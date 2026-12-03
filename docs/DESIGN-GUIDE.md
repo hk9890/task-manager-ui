@@ -545,8 +545,9 @@ focuses it.
   and the cursor in `QueryAccentColor`. An empty query shows the placeholder in `TextMutedColor`,
   so the line says what a key press does. A text wider than the line loses its front. A board too
   narrow for all its columns names the hidden ones at the right end of the same line, muted, each
-  side behind its step glyph: `‹ Not Ready`, `In Progress · Done ›`. While the query needs the
-  room it counts them, `2 ›`, then draws the glyphs alone, then nothing (`hiddenColumns`).
+  side behind its step glyph: `‹ Not Ready`, `In Progress · Done ›`. On a line that would leave
+  the query fewer than `minQueryRoom` cells it counts them, `2 ›`, then draws the glyphs alone,
+  then nothing (`hiddenColumns`).
 - `issuerow.RenderCompact` marks every occurrence of a query word in the title and the ID with
   `styles.MatchTextStyle` (`RenderConfig.Match`). It marks the text after the cut to width, so a
   mark adds no cell.
@@ -781,12 +782,15 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
   error row and the dividers between the offset and the selection, and the renderer slides the
   window itself when a divider appears between the key press and the draw. Done keeps the
   backend's close-date order and draws none.
-- A board column's header reads its total, `Column.Total`, whatever the window shows; while a
-  filter is active it reads `N of M`, the matching rows of the loaded rows (`Column.Loaded`). The
-  issues outside the window are counted on the bottom border, `3 earlier · 18 more`, then
-  `18 more`, then `+18` as the width shrinks; the pages not loaded yet count as more, unless a
-  filter chose the rows. A loading column has no such note (`extentNote`,
-  `internal/ui/board/board.go`, which the docs tab and the store search share).
+- A board column's header reads its total, `Column.Total`, whatever the window shows, and
+  `issuerow.SkeletonGlyph` on its first load. While a filter is active it reads `N of M`, the
+  matching rows of the loaded rows (`Column.Loaded`). The store search loads one page and no
+  other, so a page the store holds more matches than reads `N of M` too: the page of every match.
+- The issues outside the window are counted on the bottom border, `3 earlier · 18 more`, then
+  `18 more`, then `+18` as the width shrinks. The pages a load-more can still fetch count as
+  more; under a filter and in the search only the rows held count. A refresh keeps the note; a
+  load-more in flight has none (`extentNote`, `internal/ui/board/board.go`, which the docs tab and
+  the store search share).
 - A detail pane's header reads a plain `N` only when its whole list fits, and `N of M` when its
   window clips; a skeleton pane reads `issuerow.SkeletonGlyph` (`internal/ui/detail/details.go`).
 
@@ -1007,8 +1011,9 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 - A cold start draws skeleton rows (`issuerow.RenderCompactSkeleton`) rather than an empty frame.
   Their shade cycles through `styles.SkeletonShades` on the phase from `loading.SkeletonPhase`, which
   advances every 4 spinner frames for a ~1.2 s pulse.
-- A refresh draws the stale rows as they are, at full contrast: the spinner already says a reload
-  is in flight, and a tint on every refresh read as flicker.
+- A list's refresh draws the stale rows as they are, at full contrast, and keeps the counts on
+  its bottom border: the spinner already says a reload is in flight, and a tint on every refresh
+  read as flicker. Detail still tints its panes while it reloads.
 - Launch success and failure both reach the operator as a toast; a launcher never fails silently.
 
 ## Text and markdown

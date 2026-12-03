@@ -283,8 +283,8 @@ func (m *Model) uiColumn() uiboard.Column {
 		Total:        m.total,
 		TotalIsExact: m.total <= len(m.issues),
 		// Only the first search draws the column as loading. A search runs after
-		// every edit, and dimming the rows for each one would flicker them; the
-		// header spinner says a search is in flight.
+		// every edit, and drawing every one as a load would flicker the column;
+		// the header spinner says a search is in flight.
 		Loading: m.loading && !m.settled,
 		Error:   errText,
 	}

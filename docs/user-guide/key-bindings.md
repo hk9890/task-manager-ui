@@ -163,8 +163,7 @@ the filter of a tab reads only the titles and IDs of the rows already loaded.
 - `tab`, `shift+tab` — leave the search for a tab
 
 With an empty query the search lists the open issues. A search returns at most
-100 issues; the header reads the `M` matches the store holds, and the bottom
-border counts the ones below the screen, those past the first 100 included. The
+100 issues; the header reads `100 of M` when the store holds `M` matches. The
 matched words are marked in the title and the ID, so a result found through its
 description carries no mark. Edit, comment and close act on the selected
 result.

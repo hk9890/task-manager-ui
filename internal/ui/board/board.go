@@ -44,12 +44,11 @@ type Column struct {
 	// When Loading is true and Rows is non-empty, stale rows are shown as-is
 	// (the global header spinner signals the in-flight state).
 	Loading bool
-	// Total is the number of issues in this column as reported by the repository.
-	// TotalIsExact is false when the rendered row list is truncated to a height
-	// cap and not all issues are visible, in which case the renderer shows
-	// "N of M" (e.g. "50 of 75") to communicate that only N of the M total
-	// issues are shown. The exact total M is never rendered with a lower-bound
-	// "+" suffix to avoid misrepresenting an exact count.
+	// Total is the number of issues in this column as reported by the
+	// repository; the header reads it. TotalIsExact is false when Rows holds
+	// fewer of them than Total: the bottom border then counts the rest as
+	// more on a board column, and the store search, which loads no second
+	// page, reads "N of M" in the header.
 	Total        int
 	TotalIsExact bool
 	// Loaded is the number of rows in memory that the query chose Rows from.
@@ -118,8 +117,15 @@ func Render(state State) string {
 		// the rows the filter chose of the rows it chose from. What the window
 		// does not show is on the bottom border.
 		topRight := fmt.Sprintf("%d", col.Total)
-		if state.Query != "" && !state.Search {
+		switch {
+		case col.Loading && len(col.Rows) == 0:
+			topRight = issuerow.SkeletonGlyph
+		case state.Query != "" && !state.Search:
 			topRight = fmt.Sprintf("%d of %d", len(col.Rows), col.Loaded)
+		case state.Search && !col.TotalIsExact:
+			// The search returns one page and never loads another: the
+			// header says the store holds more than the list does.
+			topRight = fmt.Sprintf("%d of %d", len(col.Rows), col.Total)
 		}
 
 		above, below := view.extent(state, col)
@@ -296,12 +302,11 @@ type columnView struct {
 	noteRoom int
 }
 
-// windowed reports whether col draws its rows through the scroll window. A
-// loading column does not — the skeleton and stale-refresh paths manage their
-// own row counts — unless a load-more is in flight (offset > 0 indicates deep
-// navigation with a pending page fetch).
+// windowed reports whether col draws its rows through the scroll window: every
+// column with rows does, a refresh and a load-more included. The skeleton of a
+// cold start manages its own row count.
 func windowed(col Column) bool {
-	return len(col.Rows) > 0 && (!col.Loading || col.ScrollOffset > 0)
+	return len(col.Rows) > 0
 }
 
 // viewColumn builds the idx-th visible column of state.
@@ -342,15 +347,16 @@ func (f frame) viewColumn(state State, idx int) columnView {
 }
 
 // extent is how many issues of col lie above and below the drawn ones. Below
-// counts the issues not loaded yet too, unless a filter chose the rows: the
-// filter sees the loaded rows only. A column that draws no window, or loads a
-// page, has no extent.
+// counts the issues a load-more can still fetch, on a board column whose
+// total is not loaded yet; a filter sees the loaded rows only, and the search
+// loads no second page. A column that draws no window, or loads a page, has
+// no extent; a refresh keeps it.
 func (v columnView) extent(state State, col Column) (above, below int) {
-	if v.first < 0 || col.Loading {
+	if v.first < 0 || (col.Loading && col.ScrollOffset > 0) {
 		return 0, 0
 	}
 	remaining := col.Total
-	if col.TotalIsExact || (state.Query != "" && !state.Search) {
+	if col.TotalIsExact || state.Search || state.Query != "" {
 		remaining = len(col.Rows)
 	}
 	return v.first, max(0, remaining-v.last-1)

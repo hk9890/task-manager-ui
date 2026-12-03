@@ -10,7 +10,7 @@ const cardinalityThreshold = 500
 
 // Inputs carries the five data groups returned by the dashboard fetch plan.
 // ClosedLimit is the cap that was sent to taskmgr; it is used to determine whether
-// the visible row list is truncated (i.e. whether to show the "N of M" badge).
+// the loaded row list is truncated (TotalIsExact).
 // ClosedTotal is the real DB population count of closed issues (from CountIssues).
 // When > 0 it overrides len(Closed) as Done.Total so the header shows the
 // actual count rather than the capped slice size.
@@ -60,7 +60,7 @@ type Columns struct {
 type ColumnData struct {
 	Issues       []domain.IssueSummary
 	Total        int
-	TotalIsExact bool // false when the visible row list is truncated; renderer shows "N of M" (closed only)
+	TotalIsExact bool // false when the loaded row list is truncated; the board counts the rest as more (closed only)
 }
 
 // CardinalityWarning is a data-level signal returned to the caller so that
