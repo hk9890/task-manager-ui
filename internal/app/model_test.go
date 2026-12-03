@@ -171,7 +171,7 @@ func TestModelStartupSynchronizesSelectionAfterBoardInitSelectionMessage(t *test
 					observedVisibleBoardState = true
 				}
 				footer := testui.Downsample(m.renderFooter())
-				if !strings.Contains(footer, "left/right columns") {
+				if !strings.Contains(footer, "←→ columns") {
 					t.Fatalf("expected mode-specific help footer in board mode, got:\n%s", footer)
 				}
 			}

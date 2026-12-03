@@ -411,9 +411,14 @@ func (m Model) renderMenuBar() string {
 		if idx > 0 {
 			bar += muted.Render(barSeparator)
 		}
-		labelStyle, keyStyle := label.Bold(cell.action.name), muted
+		// The store's name is the one bright word of the bar: the header names
+		// the store nowhere else.
+		labelStyle, keyStyle := label, muted
+		if cell.action.name {
+			labelStyle = label.Foreground(styles.TextPrimaryColor).Bold(true)
+		}
 		if m.barPointer != nil && cell.covers(*m.barPointer) {
-			labelStyle = label.Background(styles.ShellHoverBgColor).Bold(true)
+			labelStyle = labelStyle.Background(styles.ShellHoverBgColor).Bold(true)
 			keyStyle = muted.Background(styles.ShellHoverBgColor)
 		}
 		text, key := cell.runs()
@@ -618,9 +623,11 @@ func (m Model) paneScrolls() bool {
 // with one, and the issue key only with a linked issue. paneScrolls says the
 // active tab draws the pane beside its list, which the page keys then scroll.
 func footerHints(active mode.ID, keys config.ResolvedKeyBindings, agentRow *uiagents.Row, paneScrolls bool) []styles.KeyHint {
-	primary := keys.DisplayPrimary
+	primary := func(context, action string) string {
+		return styles.LegendKey(keys.DisplayPrimary(context, action))
+	}
 	pair := func(context, first, second string) string {
-		return primary(context, first) + "/" + primary(context, second)
+		return styles.LegendPair(keys.DisplayPrimary(context, first), keys.DisplayPrimary(context, second))
 	}
 	help := styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionHelp), Desc: "help"}
 	quit := styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionQuit), Desc: "quit"}
@@ -635,7 +642,7 @@ func footerHints(active mode.ID, keys config.ResolvedKeyBindings, agentRow *uiag
 	switch active {
 	case mode.Docs:
 		hints := []styles.KeyHint{
-			{Key: pair(config.BoardContext, config.BoardActionMoveDown, config.BoardActionMoveUp), Desc: "docs"},
+			{Key: pair(config.BoardContext, config.BoardActionMoveUp, config.BoardActionMoveDown), Desc: "docs"},
 			{Key: primary(config.BoardContext, config.BoardActionOpenDetail), Desc: "detail"},
 		}
 		// Without the preview the page keys page the list, as the move keys say.
@@ -649,7 +656,7 @@ func footerHints(active mode.ID, keys config.ResolvedKeyBindings, agentRow *uiag
 			help, quit,
 		)
 	case mode.Agents:
-		hints := []styles.KeyHint{{Key: pair(config.BoardContext, config.BoardActionMoveDown, config.BoardActionMoveUp), Desc: "agents"}}
+		hints := []styles.KeyHint{{Key: pair(config.BoardContext, config.BoardActionMoveUp, config.BoardActionMoveDown), Desc: "agents"}}
 		if agentRow != nil {
 			// A gone agent is resumed, not focused, and unlinked, not closed.
 			openDesc, closeDesc := "focus", "close"
@@ -675,7 +682,7 @@ func footerHints(active mode.ID, keys config.ResolvedKeyBindings, agentRow *uiag
 		)
 	case mode.Search:
 		return []styles.KeyHint{
-			{Key: pair(config.BoardContext, config.BoardActionMoveDown, config.BoardActionMoveUp), Desc: "results"},
+			{Key: pair(config.BoardContext, config.BoardActionMoveUp, config.BoardActionMoveDown), Desc: "results"},
 			{Key: primary(config.BoardContext, config.BoardActionOpenDetail), Desc: "detail"},
 			{Key: "type", Desc: "search"},
 			{Key: "ctrl+t", Desc: "open/all"},
@@ -686,7 +693,7 @@ func footerHints(active mode.ID, keys config.ResolvedKeyBindings, agentRow *uiag
 		}
 	case mode.Detail:
 		return []styles.KeyHint{
-			{Key: pair(config.DetailContext, config.DetailActionScrollDown, config.DetailActionScrollUp), Desc: "scroll"},
+			{Key: pair(config.DetailContext, config.DetailActionScrollUp, config.DetailActionScrollDown), Desc: "scroll"},
 			{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "back"},
 			{Key: primary(config.ShellContext, config.ShellActionUpdateIssue), Desc: "edit"},
 			{Key: primary(config.ShellContext, config.ShellActionCommentIssue), Desc: "comment"},
@@ -697,7 +704,7 @@ func footerHints(active mode.ID, keys config.ResolvedKeyBindings, agentRow *uiag
 	default:
 		return []styles.KeyHint{
 			{Key: pair(config.BoardContext, config.BoardActionMoveLeft, config.BoardActionMoveRight), Desc: "columns"},
-			{Key: pair(config.BoardContext, config.BoardActionMoveDown, config.BoardActionMoveUp), Desc: "issues"},
+			{Key: pair(config.BoardContext, config.BoardActionMoveUp, config.BoardActionMoveDown), Desc: "issues"},
 			{Key: primary(config.BoardContext, config.BoardActionOpenDetail), Desc: "detail"},
 			filter, clear,
 			create,

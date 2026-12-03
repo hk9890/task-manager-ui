@@ -247,9 +247,10 @@ func TestASizeThatLeavesTheScreenAsItIsKeepsTheMenu(t *testing.T) {
 // sends the border, but leaves the quote and the search no text.
 func TestABoxOfBordersAloneLeavesQuoteAndSearchOff(t *testing.T) {
 	m, copied := newSelectingShell(t)
-	// The empty column draws its placeholder right of its left border.
-	x, y := testui.FindCell(t, testui.View(m), "(no issues)")
-	x--
+	// The empty column draws its placeholder right of its left border and
+	// the 2-cell gutter.
+	x, y := testui.FindCell(t, testui.View(m), "No issues")
+	x -= 3
 	m = send(t, m, testui.Click(x, y, tea.MouseLeft))
 	m = send(t, m, testui.Drag(x, y+2))
 	m = send(t, m, testui.Release(x, y+2))

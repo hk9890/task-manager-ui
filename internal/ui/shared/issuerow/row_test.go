@@ -1,7 +1,9 @@
 package issuerow
 
 import (
+	"image/color"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,6 +13,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	"github.com/hk9890/task-manager-ui/internal/ui/shared/renderhelpers"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
@@ -275,21 +278,30 @@ func skeletonRuns(lines []string, glyph string) []int {
 }
 
 // TestRenderCompactSkeletonSegmentStructure verifies that the skeleton row has
-// the shape of a real one: an "X" type slot and a title bar on the first line,
-// then "X" priority and state slots and an ID bar on the second.
+// the shape of a real one, every slot a bar: the type and the title on the
+// first line, then the priority, the status and the ID on the second, and the
+// status left out where the list implies it.
 func TestRenderCompactSkeletonSegmentStructure(t *testing.T) {
 	testui.ForceTrueColor(t)
 
 	for _, styled := range []bool{false, true} {
-		lines := RenderCompactSkeleton(SkeletonOpts{Width: 80, Seed: 0, Styled: styled})
-
-		if got := skeletonRuns(lines, SkeletonMetaGlyph); len(got) != 2 || got[0] != 1 || got[1] != 2 {
-			t.Errorf("styled %v: expected %s metadata runs [1 2] (type, then priority and state), got %v in %q",
-				styled, SkeletonMetaGlyph, got, plainLines(lines))
-		}
-		if got := skeletonRuns(lines, SkeletonGlyph); len(got) != 2 || got[0] != 1 || got[1] != 1 {
-			t.Errorf("styled %v: expected %s bar runs [1 1] (title, then id), got %v in %q",
-				styled, SkeletonGlyph, got, plainLines(lines))
+		for _, tc := range []struct {
+			implied bool
+			want    []int
+		}{
+			{implied: false, want: []int{2, 3}},
+			{implied: true, want: []int{2, 2}},
+		} {
+			lines := RenderCompactSkeleton(SkeletonOpts{Width: 80, Seed: 0, Styled: styled, ImpliedStatus: tc.implied})
+			if got := skeletonRuns(lines, SkeletonGlyph); !slices.Equal(got, tc.want) {
+				t.Errorf("styled %v, implied status %v: want %s runs %v, got %v in %q",
+					styled, tc.implied, SkeletonGlyph, tc.want, got, plainLines(lines))
+			}
+			for _, line := range plainLines(lines) {
+				if strings.Trim(line, " "+SkeletonGlyph) != "" {
+					t.Errorf("a skeleton row draws %s bars alone, got %q", SkeletonGlyph, line)
+				}
+			}
 		}
 	}
 }
@@ -301,12 +313,12 @@ func TestRenderCompactSkeletonSixDistinctTitleFills(t *testing.T) {
 	seen := make(map[int]bool)
 	for seed := 0; seed < 6; seed++ {
 		lines := RenderCompactSkeleton(SkeletonOpts{Width: 80, Seed: seed, Styled: false})
-		// The title bar is the bar of the first line.
+		// The first line holds the one-cell type bar, then the title bar.
 		runs := re.FindAllString(lines[0], -1)
-		if len(runs) != 1 {
-			t.Fatalf("seed %d: expected one %s title bar in %q", seed, SkeletonGlyph, lines[0])
+		if len(runs) != 2 || runs[0] != SkeletonGlyph {
+			t.Fatalf("seed %d: expected a one-cell %s type bar and a title bar in %q", seed, SkeletonGlyph, lines[0])
 		}
-		seen[len([]rune(runs[0]))] = true
+		seen[len([]rune(runs[1]))] = true
 	}
 	if len(seen) != 6 {
 		t.Errorf("expected 6 distinct title bar widths across seeds 0-5, got %d: %v", len(seen), seen)
@@ -317,160 +329,6 @@ func TestRenderCompactSkeletonSixDistinctTitleFills(t *testing.T) {
 func TestSkeletonGlyphConstants(t *testing.T) {
 	if SkeletonGlyph != "░" {
 		t.Errorf("SkeletonGlyph = %q; want %q (U+2591 LIGHT SHADE)", SkeletonGlyph, "░")
-	}
-	if SkeletonMetaGlyph != "X" {
-		t.Errorf("SkeletonMetaGlyph = %q; want %q", SkeletonMetaGlyph, "X")
-	}
-}
-
-// TestRenderCompactDimFalseIsUnchanged is a regression guard: with Dim==false the
-// output must be byte-identical to the baseline (no Dim field set at all).
-func TestRenderCompactDimFalseIsUnchanged(t *testing.T) {
-	testui.ForceTrueColor(t)
-
-	cfg := RenderConfig{
-		Issue: domain.IssueSummary{
-			ID:       "task-manager-ui-u5s",
-			Title:    "Regression guard row",
-			Type:     "task",
-			Status:   "open",
-			Priority: 2,
-		},
-		Selected: false,
-		Width:    72,
-		Styled:   true,
-	}
-
-	// Baseline: zero-value Dim and Phase (Dim==false is the default).
-	baseline := strings.Join(RenderCompact(cfg), "\n")
-
-	// Explicit Dim==false must be byte-identical.
-	cfg.Dim = false
-	cfg.Phase = 1
-	got := strings.Join(RenderCompact(cfg), "\n")
-
-	if got != baseline {
-		t.Fatalf("Dim==false output differs from baseline:\nbaseline: %q\ngot:      %q", baseline, got)
-	}
-}
-
-// TestRenderCompactDimAppliesSkeletonShadesForeground verifies that when
-// Dim==true && Selected==false both lines carry the SkeletonShades[phase]
-// ANSI sequence as a foreground color code.
-func TestRenderCompactDimAppliesSkeletonShadesForeground(t *testing.T) {
-	testui.ForceTrueColor(t)
-
-	for phase := 0; phase < len(styles.SkeletonShades); phase++ {
-		phase := phase
-		t.Run("phase"+string(rune('0'+phase)), func(t *testing.T) {
-			dimmed := RenderCompact(RenderConfig{
-				Issue: domain.IssueSummary{
-					ID:       "task-manager-ui-dim1",
-					Title:    "Dim foreground test",
-					Type:     "task",
-					Status:   "open",
-					Priority: 1,
-				},
-				Selected: false,
-				Width:    72,
-				Styled:   true,
-				Dim:      true,
-				Phase:    phase,
-			})
-
-			// The plain text must still contain the issue content.
-			plain := plainLines(dimmed)
-			if !strings.Contains(plain[0], "Dim foreground test") || !strings.Contains(plain[1], "task-manager-ui-dim1") {
-				t.Fatalf("phase %d: expected title and id in plain text, got: %q", phase, plain)
-			}
-
-			// Assert the specific SkeletonShades[phase] ANSI foreground sequence is present.
-			// Render a sentinel string with the expected color and extract the escape prefix
-			// (everything before the sentinel character) to check it appears in dimmed output.
-			sentinel := "\x00"
-			rendered := lipgloss.NewStyle().Foreground(skeletonColor(phase)).Render(sentinel)
-			ansiPrefix := strings.SplitN(rendered, sentinel, 2)[0]
-			for i, line := range dimmed {
-				if !strings.Contains(line, ansiPrefix) {
-					t.Fatalf("phase %d: expected SkeletonShades[%d] ANSI sequence %q on line %d, got: %q",
-						phase, phase, ansiPrefix, i, line)
-				}
-			}
-
-			// Verify the row with Dim differs from the same row without Dim.
-			undimmed := RenderCompact(RenderConfig{
-				Issue: domain.IssueSummary{
-					ID:       "task-manager-ui-dim1",
-					Title:    "Dim foreground test",
-					Type:     "task",
-					Status:   "open",
-					Priority: 1,
-				},
-				Selected: false,
-				Width:    72,
-				Styled:   true,
-				Dim:      false,
-			})
-			for i := range dimmed {
-				if dimmed[i] == undimmed[i] {
-					t.Fatalf("phase %d: line %d of Dim==true is identical to Dim==false — dim not applied", phase, i)
-				}
-			}
-		})
-	}
-}
-
-// TestRenderCompactDimSelectedPreservesSelectionAndDimsForeground verifies the
-// selection-conflict rule: when Selected==true && Dim==true the selection
-// indicator is preserved in the output AND a dim foreground ANSI code is
-// present in the content portion.
-func TestRenderCompactDimSelectedPreservesSelectionAndDimsForeground(t *testing.T) {
-	testui.ForceTrueColor(t)
-
-	dimmedSelected := RenderCompact(RenderConfig{
-		Issue: domain.IssueSummary{
-			ID:       "task-manager-ui-sc1",
-			Title:    "Selection conflict test",
-			Type:     "bug",
-			Status:   "blocked",
-			Priority: 0,
-		},
-		Selected: true,
-		Width:    72,
-		Styled:   true,
-		Dim:      true,
-		Phase:    0,
-	})
-
-	// The selected-but-not-dimmed row, to compare against.
-	selectedOnly := RenderCompact(RenderConfig{
-		Issue: domain.IssueSummary{
-			ID:       "task-manager-ui-sc1",
-			Title:    "Selection conflict test",
-			Type:     "bug",
-			Status:   "blocked",
-			Priority: 0,
-		},
-		Selected: true,
-		Width:    72,
-		Styled:   true,
-		Dim:      false,
-	})
-
-	_, styledPrefix := styles.SelectionPrefix(true, true)
-	for i, line := range dimmedSelected {
-		// The plain text must still contain the selection prefix.
-		if plain := testui.AnsiEscapePattern.ReplaceAllString(line, ""); !strings.HasPrefix(plain, "▌ ") {
-			t.Fatalf("expected selection prefix '▌ ' on line %d of a dimmed+selected row, got: %q", i, plain)
-		}
-		// The selection bar keeps its own colour: the tint is on the content only.
-		if !strings.Contains(line, strings.TrimSuffix(styledPrefix, " ")) {
-			t.Fatalf("expected the selection bar in its own style on line %d, got: %q", i, line)
-		}
-		// The dimmed+selected row must differ from the selected-but-not-dimmed row.
-		if line == selectedOnly[i] {
-			t.Fatalf("expected line %d of dimmed+selected to differ from selected-only\ngot: %q", i, line)
-		}
 	}
 }
 
@@ -592,5 +450,116 @@ func TestRenderCompactDrawsTheAgentMarkInTheColourOfItsStatus(t *testing.T) {
 
 	if got := RenderCompact(RenderConfig{Issue: issue, Width: 40})[1]; strings.Contains(got, styles.Glyphs.Agent) {
 		t.Errorf("a row with no agent draws the mark: %q", got)
+	}
+}
+
+// A list whose every row has one status says it itself, so a row with that
+// status leaves its status token out and the agent mark follows the priority.
+// A row with another status, such as a blocked one in Not Ready, keeps it.
+func TestRenderCompactLeavesOutTheStatusTheListImplies(t *testing.T) {
+	testui.ForceTrueColor(t)
+
+	tests := []struct {
+		status, implied string
+		agent           agent.Status
+		want            string
+	}{
+		{status: "in_progress", implied: "in_progress", want: "    P1 TM-2"},
+		{status: "in_progress", implied: "in_progress", agent: agent.Running, want: "    P1 ● TM-2"},
+		{status: "closed", implied: "closed", want: "    P1 TM-2"},
+		{status: "open", implied: "open", want: "    P1 TM-2"},
+		{status: "blocked", implied: "open", want: "    P1 BLK TM-2"},
+		{status: "in_progress", implied: "closed", want: "    P1 IP TM-2"},
+		{status: "open", implied: "", want: "    P1 OPN TM-2"},
+	}
+	for _, tc := range tests {
+		for _, styled := range []bool{false, true} {
+			issue := domain.IssueSummary{ID: "TM-2", Title: "Implied", Type: "task", Status: tc.status, Priority: 1}
+			lines := RenderCompact(RenderConfig{Issue: issue, Width: 40, Styled: styled, Agent: tc.agent, ImpliedStatus: tc.implied})
+			if got := strings.TrimRight(plainLines(lines)[1], " "); got != tc.want {
+				t.Errorf("styled %v, %s in a %q list, agent %q: second line = %q, want %q",
+					styled, tc.status, tc.implied, tc.agent, got, tc.want)
+			}
+		}
+	}
+}
+
+// foreground is the escape a run in c opens with.
+func foreground(c color.Color) string {
+	on, _, _ := strings.Cut(lipgloss.NewStyle().Foreground(c).Render("x"), "x")
+	return on
+}
+
+// A closed row recedes: its title is drawn in the secondary text colour and
+// its priority muted, whatever the priority. Selected, it is drawn as any
+// other row, and an open row keeps its priority colour.
+func TestRenderCompactClosedRowRecedesUnlessSelected(t *testing.T) {
+	testui.ForceTrueColor(t)
+
+	if styles.TextSecondaryColor == styles.IssuePriorityP1Color || styles.TextMutedColor == styles.IssuePriorityP1Color {
+		t.Fatal("fixture: the receding roles share a colour with P1")
+	}
+	render := func(status string, selected bool) []string {
+		issue := domain.IssueSummary{ID: "TM-3", Title: "Receding", Type: "task", Status: status, Priority: 1}
+		return RenderCompact(RenderConfig{Issue: issue, Width: 40, Styled: true, Selected: selected})
+	}
+	recededTitle := foreground(styles.TextSecondaryColor) + "Receding"
+	mutedPriority := foreground(styles.TextMutedColor) + "P1"
+	p1 := foreground(styles.IssuePriorityP1Color) + "P1"
+
+	closed := render("closed", false)
+	if !strings.Contains(closed[0], recededTitle) {
+		t.Errorf("closed row: title is not in the secondary text colour: %q", closed[0])
+	}
+	if !strings.Contains(closed[1], mutedPriority) {
+		t.Errorf("closed row: priority is not muted: %q", closed[1])
+	}
+
+	for _, tc := range []struct {
+		what  string
+		lines []string
+	}{
+		{"open row", render("open", false)},
+		{"selected closed row", render("closed", true)},
+	} {
+		if strings.Contains(tc.lines[0], recededTitle) {
+			t.Errorf("%s: title recedes: %q", tc.what, tc.lines[0])
+		}
+		if !strings.Contains(tc.lines[1], p1) {
+			t.Errorf("%s: priority is not in the P1 colour: %q", tc.what, tc.lines[1])
+		}
+	}
+}
+
+// On the selection band a priority that asks for no action takes the
+// secondary text colour, and off it its own grey; a priority that asks for
+// action keeps its colour on the band. The ID keeps the muted ID style on and
+// off the band.
+func TestRenderCompactSelectedRowLiftsTheQuietPriority(t *testing.T) {
+	testui.ForceTrueColor(t)
+
+	render := func(priority int, selected bool) string {
+		issue := domain.IssueSummary{ID: "TM-4", Title: "Band", Type: "task", Status: "open", Priority: priority}
+		return RenderCompact(RenderConfig{Issue: issue, Width: 40, Styled: true, Selected: selected})[1]
+	}
+
+	for _, priority := range []int{2, 3} {
+		token := renderhelpers.CompactPriority(priority)
+		if selected := render(priority, true); !strings.Contains(selected, foreground(styles.TextSecondaryColor)+token) {
+			t.Errorf("P%d selected: the priority is not in the secondary text colour: %q", priority, selected)
+		}
+		unselected := render(priority, false)
+		if !strings.Contains(unselected, styles.IssuePriorityStyle(priority).Render(token)) {
+			t.Errorf("P%d unselected: the priority is not in its own colour: %q", priority, unselected)
+		}
+		for _, line := range []string{render(priority, true), unselected} {
+			if !strings.Contains(line, styles.IssueIDMutedStyle.Render("TM-4")) {
+				t.Errorf("P%d: the ID is not in the muted ID style: %q", priority, line)
+			}
+		}
+	}
+
+	if got := render(1, true); !strings.Contains(got, foreground(styles.IssuePriorityP1Color)+"P1") {
+		t.Errorf("P1 selected: the priority lost its colour: %q", got)
 	}
 }

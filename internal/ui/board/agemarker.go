@@ -172,45 +172,32 @@ func MaxOffset(col Column, capacity int, now time.Time) int {
 	return offset
 }
 
-const (
-	markerEdge = "───"
-	markerRule = '─'
-)
-
-// renderAgeMarker draws one divider row at width: the rule, the label, the
-// rule again, the count, the rule. The label falls back to its short form when
-// the long one does not fit, and the count is dropped after that.
+// renderAgeMarker draws one divider row at width: after the selection gutter,
+// the label and the count, then a rule to one cell short of the edge. The
+// label falls back to its short form when the long one does not fit, and the
+// count is dropped after that.
 func renderAgeMarker(marker ageMarker, width int, styled bool) string {
+	gutter, _ := styles.SelectionPrefix(false, false)
 	count := strconv.Itoa(marker.Count)
-	line := markerLine(marker.threshold.Label, count, width)
-	if line == "" {
-		line = markerLine(marker.threshold.Short, count, width)
+	texts := []string{
+		marker.threshold.Label + " · " + count,
+		marker.threshold.Short + " · " + count,
+		marker.threshold.Short,
 	}
-	if line == "" {
-		line = markerLine(marker.threshold.Short, "", width)
-	}
-	if line == "" {
-		line = textutil.TruncateString(markerEdge+" "+marker.threshold.Short, width)
+	text := textutil.TruncateString(gutter+marker.threshold.Short, width)
+	rule := ""
+	for _, candidate := range texts {
+		if fill := width - lipgloss.Width(gutter+candidate) - 2; fill >= 1 {
+			text = gutter + candidate
+			rule = " " + strings.Repeat(markerRule, fill)
+			break
+		}
 	}
 	if !styled {
-		return line
+		return text + rule
 	}
-	return lipgloss.NewStyle().Foreground(styles.TextMutedColor).Render(line)
+	return lipgloss.NewStyle().Foreground(styles.TextMutedColor).Render(text) +
+		lipgloss.NewStyle().Foreground(styles.ShellRuleColor).Render(rule)
 }
 
-// markerLine lays out "─── label ─── count ───" to exactly width, or returns
-// "" when even a single rule cell between the parts would not fit.
-func markerLine(label, count string, width int) string {
-	var right string
-	if count != "" {
-		right = " " + count + " " + markerEdge
-	} else {
-		right = " " + markerEdge
-	}
-	fixed := lipgloss.Width(markerEdge+" "+label+" ") + lipgloss.Width(right)
-	fill := width - fixed
-	if fill < 1 {
-		return ""
-	}
-	return markerEdge + " " + label + " " + strings.Repeat(string(markerRule), fill) + right
-}
+const markerRule = "─"

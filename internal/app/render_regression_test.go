@@ -260,7 +260,7 @@ func TestModelDetailModeRendersConfigurableFooterHelp(t *testing.T) {
 	m = applyMessages(t, m, runBatch(cmd))
 
 	view := testui.View(m)
-	if !strings.Contains(view, "down/up scroll") || !strings.Contains(view, "home/end bounds") {
+	if !strings.Contains(view, "↑↓ scroll") || !strings.Contains(view, "home/end bounds") {
 		t.Fatalf("expected detail footer help to include configurable detail bindings, got:\n%s", view)
 	}
 }
@@ -535,7 +535,7 @@ func TestModelFixtureShapedBoardCaptureGolden(t *testing.T) {
 	if strings.Contains(view, "Selected Issue") {
 		t.Fatalf("expected board view without selected issue sidebar, got:\n%s", view)
 	}
-	if !strings.Contains(view, "T Seed fixture root task") || !strings.Contains(view, "P1 OPN bwf-1") {
+	if !strings.Contains(view, "T Seed fixture root task") || !strings.Contains(view, "P1 bwf-1") {
 		t.Fatalf("expected fixture-shaped issue title in board capture, got:\n%s", view)
 	}
 	if strings.Count(view, "│") < 20 {

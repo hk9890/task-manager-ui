@@ -42,7 +42,8 @@ func agentBoard(t *testing.T) *Model {
 }
 
 // cardMeta is the second line of the card of id in the plain view: the
-// priority, the status, the agent mark and the ID.
+// priority, the status when it differs from the one the column implies, the
+// agent mark and the ID.
 func cardMeta(t *testing.T, m *Model, id string) string {
 	t.Helper()
 	plain := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
@@ -73,10 +74,10 @@ func TestLiveAgentsMarkOnlyTheInProgressCardsTheyCommentedOn(t *testing.T) {
 
 	mark := styles.Glyphs.Agent
 	for id, want := range map[string]string{
-		"TM-1": "P2 OPN TM-1",
-		"TM-2": "P1 IP " + mark + " TM-2",
-		"TM-3": "P1 IP " + mark + " TM-3",
-		"TM-4": "P1 IP TM-4",
+		"TM-1": "P2 TM-1",
+		"TM-2": "P1 " + mark + " TM-2",
+		"TM-3": "P1 " + mark + " TM-3",
+		"TM-4": "P1 TM-4",
 	} {
 		if got := cardMeta(t, m, id); got != want {
 			t.Errorf("card %s reads %q, want %q", id, got, want)
@@ -111,10 +112,10 @@ func TestALinkLabelMarksTheCardInAnyColumn(t *testing.T) {
 	m.SetLiveAgents(map[string]agent.Status{"s-1": agent.NeedsYou})
 
 	mark := styles.Glyphs.Agent
-	if got := cardMeta(t, m, "TM-1"); got != "P2 OPN "+mark+" TM-1" {
+	if got := cardMeta(t, m, "TM-1"); got != "P2 "+mark+" TM-1" {
 		t.Errorf("card TM-1 reads %q, want the mark", got)
 	}
-	if got := cardMeta(t, m, "TM-2"); got != "P2 OPN TM-2" {
+	if got := cardMeta(t, m, "TM-2"); got != "P2 TM-2" {
 		t.Errorf("card TM-2 reads %q, want no mark", got)
 	}
 }

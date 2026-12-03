@@ -92,6 +92,8 @@ func queryState(query string) State {
 
 // TestHeaderCountsMatchesOfLoadedWhileAQueryIsActive: with a query every
 // header reads "N of M", the rows the query chose of the rows in memory.
+// Without one every header is the plain total, and the rows of a paged column
+// not loaded yet are on its bottom border.
 func TestHeaderCountsMatchesOfLoadedWhileAQueryIsActive(t *testing.T) {
 	t.Parallel()
 
@@ -102,19 +104,29 @@ func TestHeaderCountsMatchesOfLoadedWhileAQueryIsActive(t *testing.T) {
 		}
 	}
 	// A column the query emptied says so; one that had no rows says that.
-	if strings.Count(view, "(no matches)") != 1 || strings.Count(view, "(no issues)") != 1 {
-		t.Errorf("want one (no matches) column and one (no issues) column:\n%s", view)
+	if strings.Count(view, "No matches") != 1 || strings.Count(view, "No issues") != 1 {
+		t.Errorf("want one No matches column and one No issues column:\n%s", view)
+	}
+	// The filter sees the loaded rows only, so Done notes nothing below.
+	if strings.Contains(bottomBorder(view), "more") {
+		t.Errorf("with a query no bottom border counts more: %q", bottomBorder(view))
 	}
 
 	// Without a query the same columns count as they did.
 	view = plain(Render(queryState("")))
-	for _, header := range []string{" 4 ─", " 9 ─", " 0 ─", " 1 of 200 ─"} {
+	for _, header := range []string{" 4 ─", " 9 ─", " 0 ─", " 200 ─"} {
 		if !strings.Contains(view, header) {
 			t.Errorf("without a query, header %q is not drawn:\n%s", header, view)
 		}
 	}
-	if strings.Contains(view, "(no matches)") {
-		t.Errorf("without a query no column says (no matches):\n%s", view)
+	if strings.Contains(view, " of ") {
+		t.Errorf("without a query no header reads N of M:\n%s", view)
+	}
+	if !strings.HasSuffix(strings.TrimRight(bottomBorder(view), " "), "─ 199 more ─╯") {
+		t.Errorf("without a query, Done's bottom border %q does not count the 199 rows not loaded", bottomBorder(view))
+	}
+	if strings.Contains(view, "No matches") {
+		t.Errorf("without a query no column says No matches:\n%s", view)
 	}
 }
 
@@ -126,20 +138,55 @@ func TestRenderBoardWithActiveQueryGolden(t *testing.T) {
 	testui.AssertMatchesGoldenStripANSI(t, []byte(view), "board_query_active_w180.golden")
 }
 
-// TestQueryLineKeepsTheColumnWindowBesideIt: a board too narrow for its
-// columns still says which ones are drawn, after the query.
-func TestQueryLineKeepsTheColumnWindowBesideIt(t *testing.T) {
+// TestQueryLineNamesTheHiddenColumnsAtItsRightEnd: a board too narrow for its
+// columns names the ones it does not draw, at the right end of the query line.
+func TestQueryLineNamesTheHiddenColumnsAtItsRightEnd(t *testing.T) {
 	t.Parallel()
 
 	state := queryState("login")
 	state.Width = 80
 	view := Render(state)
 	head := strings.Split(plain(view), "\n")[1]
-	if want := " " + styles.Glyphs.Prompt + " login  · cols 1-2/4"; head != want {
+	query := "   " + styles.Glyphs.Prompt + " login "
+	marker := "In Progress · Done " + styles.Glyphs.StepNext
+	want := query + strings.Repeat(" ", state.Width-lipgloss.Width(query)-lipgloss.Width(marker)) + marker
+	if head != want {
 		t.Errorf("query line %q, want %q", head, want)
 	}
-	if got := lipgloss.Width(head); got > state.Width {
-		t.Errorf("query line is %d cells wide, over %d", got, state.Width)
+	if got := lipgloss.Width(head); got != state.Width {
+		t.Errorf("query line is %d cells wide, want it to end on the last cell, %d", got, state.Width)
+	}
+}
+
+// TestHiddenColumnsNamesThenCountsThenPointsThenGivesUp pins the fallbacks of
+// the marker as the query line narrows: it keeps minQueryRoom cells for the
+// query at every step.
+func TestHiddenColumnsNamesThenCountsThenPointsThenGivesUp(t *testing.T) {
+	t.Parallel()
+
+	columns := queryState("").Columns
+	prev, next := styles.Glyphs.StepPrev, styles.Glyphs.StepNext
+	names := "  " + prev + " Not Ready   In Progress · Done " + next
+	counts := "  " + prev + " 1   2 " + next
+	glyphs := "  " + prev + "   " + next
+	cases := []struct {
+		name       string
+		start, end int
+		room       int
+		want       string
+	}{
+		{name: "every column drawn", start: 0, end: 4, room: 10, want: ""},
+		{name: "both sides named", start: 1, end: 2, room: minQueryRoom + lipgloss.Width(names), want: names},
+		{name: "both sides counted", start: 1, end: 2, room: minQueryRoom + lipgloss.Width(names) - 1, want: counts},
+		{name: "both sides as glyphs", start: 1, end: 2, room: minQueryRoom + lipgloss.Width(counts) - 1, want: glyphs},
+		{name: "no room for even the glyphs", start: 1, end: 2, room: minQueryRoom + lipgloss.Width(glyphs) - 1, want: ""},
+		{name: "left side only", start: 2, end: 4, room: 80, want: "  " + prev + " Not Ready · Ready"},
+		{name: "right side only", start: 0, end: 3, room: 80, want: "  Done " + next},
+	}
+	for _, tc := range cases {
+		if got := hiddenColumns(columns, tc.start, tc.end, tc.room); got != tc.want {
+			t.Errorf("%s: marker %q, want %q", tc.name, got, tc.want)
+		}
 	}
 }
 
@@ -154,7 +201,7 @@ func TestHeadIsARuleOverTheIndentedQueryLine(t *testing.T) {
 	if want := plain(styles.Rule(state.Width)); lines[0] != want {
 		t.Errorf("first line %q, want the rule %q", lines[0], want)
 	}
-	if want := " " + styles.Glyphs.Prompt + " login "; lines[1] != want {
+	if want := "   " + styles.Glyphs.Prompt + " login "; lines[1] != want {
 		t.Errorf("second line %q, want the query line %q", lines[1], want)
 	}
 	if !strings.HasPrefix(lines[2], "╭─ Not Ready ") {
@@ -187,16 +234,16 @@ func TestEmptyColumnSaysWhetherTheQueryEmptiedIt(t *testing.T) {
 		search bool
 		want   string
 	}{
-		{name: "no query", want: "(no issues)"},
-		{name: "filter on a column with no rows", query: "login", want: "(no issues)"},
-		{name: "filter that emptied a column", col: Column{Loaded: 3}, query: "login", want: "(no matches)"},
-		{name: "filter that emptied a column whose rows reload", col: Column{Loaded: 3, Loading: true}, query: "login", want: "(no matches)"},
-		{name: "search with no query", search: true, want: "(no issues)"},
-		{name: "search that found nothing", query: "login", search: true, want: "(no matches)"},
+		{name: "no query", want: "  No issues"},
+		{name: "filter on a column with no rows", query: "login", want: "  No issues"},
+		{name: "filter that emptied a column", col: Column{Loaded: 3}, query: "login", want: "  No matches"},
+		{name: "filter that emptied a column whose rows reload", col: Column{Loaded: 3, Loading: true}, query: "login", want: "  No matches"},
+		{name: "search with no query", search: true, want: "  No issues"},
+		{name: "search that found nothing", query: "login", search: true, want: "  No matches"},
 	}
 	for _, tc := range cases {
 		rows := renderColumnRows(tc.col, 40, 0, 0, time.Time{}, -1, tc.query, tc.search).rows
-		if len(rows) != 1 || rows[0] != tc.want {
+		if len(rows) != 1 || plain(rows[0]) != tc.want {
 			t.Errorf("%s: rows %q, want [%q]", tc.name, rows, tc.want)
 		}
 	}

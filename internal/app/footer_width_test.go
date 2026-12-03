@@ -23,7 +23,7 @@ import (
 // footerSeparator stands between two hints of the legend, and footerCut ends
 // a legend that dropped hints.
 const (
-	footerSeparator = " • "
+	footerSeparator = " · "
 	footerCut       = " …"
 )
 

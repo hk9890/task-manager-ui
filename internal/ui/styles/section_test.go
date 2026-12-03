@@ -3,7 +3,27 @@ package styles
 import (
 	"strings"
 	"testing"
+
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 )
+
+// TestFormSectionBottomNoteKeepsTheBoxWidth: a note on the bottom border
+// leaves that border exactly as wide as the top one, and a note too long for
+// it leaves the plain border.
+func TestFormSectionBottomNoteKeepsTheBoxWidth(t *testing.T) {
+	for _, note := range []string{"4 more", "3 earlier · 18 more", "a note far too long for this box"} {
+		box := FormSection(FormSectionConfig{Width: 24, Height: 4, TopLeft: "Ready", TopRight: "12", BottomRight: note})
+		lines := strings.Split(ansi.Strip(box), "\n")
+		bottom := lines[len(lines)-1]
+		if got := lipgloss.Width(bottom); got != 24 {
+			t.Errorf("note %q: bottom border is %d cells, want 24: %q", note, got, bottom)
+		}
+		if fits := lipgloss.Width(note) <= 24-2-4; fits != strings.Contains(bottom, note) {
+			t.Errorf("note %q: drawn %v, want %v: %q", note, strings.Contains(bottom, note), fits, bottom)
+		}
+	}
+}
 
 func TestFormSectionRendersBordersAndContent(t *testing.T) {
 	got := FormSection(FormSectionConfig{

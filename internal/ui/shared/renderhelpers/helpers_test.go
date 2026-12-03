@@ -195,8 +195,4 @@ func TestStyledHelpersContainUnderlyingToken(t *testing.T) {
 	if got := CompactIssueStateNarrowStyled("in_progress"); !strings.Contains(got, "I") {
 		t.Fatalf("CompactIssueStateNarrowStyled should contain token I, got %q", got)
 	}
-
-	if got := CompactIssueIDMuted("task-manager-ui-9uk", 8); !strings.Contains(got, "9uk") {
-		t.Fatalf("CompactIssueIDMuted should contain compact id, got %q", got)
-	}
 }

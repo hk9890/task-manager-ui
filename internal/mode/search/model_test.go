@@ -284,7 +284,7 @@ func TestReservedKeysOfTheConfigAreTheKeysTheSurfacesTake(t *testing.T) {
 	}
 }
 
-func TestHeaderCountsThePageAgainstEveryMatchWhenTheStoreHoldsMore(t *testing.T) {
+func TestHeaderCountsEveryMatchAndTheBorderTheRestWhenTheStoreHoldsMore(t *testing.T) {
 	gw := fakes.NewTracked()
 	for i := 0; i < resultLimit+5; i++ {
 		gw.Memory.Seed(memoryrepo.Issue{ID: fmt.Sprintf("tm-%03d", i), Title: "Issue", Status: "open", Type: "task"})
@@ -294,8 +294,13 @@ func TestHeaderCountsThePageAgainstEveryMatchWhenTheStoreHoldsMore(t *testing.T)
 	if len(m.issues) != resultLimit {
 		t.Fatalf("the page holds %d results, want %d", len(m.issues), resultLimit)
 	}
-	if view := plainView(m); !strings.Contains(view, fmt.Sprintf(" %d of %d ─", resultLimit, resultLimit+5)) {
-		t.Fatalf("the header does not count the page against every match:\n%s", view)
+	view := plainView(m)
+	if !strings.Contains(view, fmt.Sprintf("─ %d ─╮", resultLimit+5)) {
+		t.Fatalf("the header does not count every match:\n%s", view)
+	}
+	const drawn = 10
+	if !strings.Contains(view, fmt.Sprintf("─ %d more ─╯", resultLimit+5-drawn)) {
+		t.Fatalf("the bottom border does not count the matches past the window, the store's included:\n%s", view)
 	}
 }
 

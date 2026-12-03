@@ -446,7 +446,7 @@ func TestAPollMarksTheInProgressCardOfTheLinkedAgent(t *testing.T) {
 	m = applyMessages(t, m, runBatch(m.Init()))
 	m = send(t, m, tea.WindowSizeMsg{Width: 160, Height: 30})
 
-	marked := "IP " + styles.Glyphs.Agent + " tm-2"
+	marked := "P1 " + styles.Glyphs.Agent + " tm-2"
 	testui.AssertContainsAll(t, plainShell(m), marked)
 
 	client.ListErr = errors.New("revier list: exit status 1")

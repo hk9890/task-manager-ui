@@ -89,7 +89,7 @@ func TestHelpIsAFullScreenOverEverySurface(t *testing.T) {
 			if !strings.HasPrefix(lines[4], " Moving and opening ─") {
 				t.Errorf("the fifth line is not the first section: %q", lines[4])
 			}
-			if got := lines[len(lines)-1]; got != " down/up scroll • esc back • pgup/pgdown page • home/end bounds" {
+			if got := lines[len(lines)-1]; got != " down/up scroll · esc back · pgup/pgdown page · home/end bounds" {
 				t.Errorf("the last line is not the help legend: %q", got)
 			}
 			for _, absent := range []string{"╭", "╰", "│", "❯", "written to"} {
