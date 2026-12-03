@@ -178,7 +178,8 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
 - `ui/shared/issuerow` is the single compact issue-row renderer for every issue list. Row rendering
   stays there.
 - A row in a list is two lines: what it is, then its details, dimmer. `issuerow.RenderCompact`
-  draws the type and the title over the priority, the status and the ID; `ui/storepicker` draws a
+  draws the type and the title over the priority, the status unless the list implies it, and the
+  ID; `ui/storepicker` draws a
   store's name and status over its project path. A list that scrolls, counts or hit-tests its rows
   reads `issuerow.Height` (the picker its own `rowLines`) rather than assuming a line. A relation
   in a detail pane is the exception, `issuerow.RenderReferenceCompact`: those panes are a few rows
@@ -582,8 +583,8 @@ it.
   names the scope.
 - Escape clears a non-empty query, and with an empty one returns to `searchFrom`
   (`Model.closeSearch`).
-- Only the first search draws the column as loading. A search runs after every edit, and dimming
-  the rows for each one would flicker them.
+- Only the first search draws the column as loading. A search runs after every edit, and drawing
+  every one as a load would flicker the column.
 
 ## Surfaces above the shell
 

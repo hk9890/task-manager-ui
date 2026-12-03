@@ -2,7 +2,6 @@ package board
 
 import (
 	"strconv"
-	"strings"
 	"time"
 
 	"charm.land/lipgloss/v2"
@@ -189,15 +188,12 @@ func renderAgeMarker(marker ageMarker, width int, styled bool) string {
 	for _, candidate := range texts {
 		if fill := width - lipgloss.Width(gutter+candidate) - 2; fill >= 1 {
 			text = gutter + candidate
-			rule = " " + strings.Repeat(markerRule, fill)
+			rule = " " + styles.Rule(fill)
 			break
 		}
 	}
 	if !styled {
-		return text + rule
+		return text + textutil.StripANSI(rule)
 	}
-	return lipgloss.NewStyle().Foreground(styles.TextMutedColor).Render(text) +
-		lipgloss.NewStyle().Foreground(styles.ShellRuleColor).Render(rule)
+	return lipgloss.NewStyle().Foreground(styles.TextMutedColor).Render(text) + rule
 }
-
-const markerRule = "─"
