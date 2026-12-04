@@ -92,6 +92,19 @@ func TestRenderIsCutToTheScreen(t *testing.T) {
 	}
 }
 
+// TestRenderCutsTheHintOnANarrowScreen: a screen too narrow for the hint
+// keeps its start in the bottom border, cut with "…", and one dash on each
+// side of it.
+func TestRenderCutsTheHintOnANarrowScreen(t *testing.T) {
+	t.Parallel()
+
+	lines := strings.Split(testui.Downsample(Render(sampleState(20))), "\n")
+	bottom := lines[len(lines)-1]
+	if want := "╰─ shift+drag if… ─╯"; bottom != want {
+		t.Errorf("bottom border = %q, want %q", bottom, want)
+	}
+}
+
 // background is the escape sequence Lip Gloss starts a band of a colour role
 // with.
 func background(role color.Color) string {

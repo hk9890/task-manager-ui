@@ -547,6 +547,7 @@ func (m Model) renderFooter() string {
 	}
 	if m.active == mode.Detail {
 		state.detailFocus = m.detail.FocusedPane()
+		state.detailRelations = m.detail.HasRelations()
 	}
 	hints := footerHints(m.active, m.keys, state)
 	// Detail is where the launch keys work, so it is where their being off is
@@ -650,17 +651,23 @@ type footerState struct {
 	searchQuery bool
 	// detailFocus is the pane of Detail the keys act on; its legend follows it.
 	detailFocus uidetail.FocusPane
+	// detailRelations says the Dependencies pane of Detail holds a relation:
+	// without one its move keys and Enter do nothing, and the legend leaves
+	// them out.
+	detailRelations bool
 }
 
 // detailHints is the legend of Detail: what the keys do in the focused pane.
 // The edit and agent keys stand on their buttons on the ID line, which stays
 // on screen, so the legend leaves them out.
-func detailHints(focus uidetail.FocusPane, primary func(context, action string) string, pair func(context, first, second string) string, help, quit styles.KeyHint) []styles.KeyHint {
+func detailHints(focus uidetail.FocusPane, relations bool, primary func(context, action string) string, pair func(context, first, second string) string, help, quit styles.KeyHint) []styles.KeyHint {
 	moves := pair(config.DetailContext, config.DetailActionScrollUp, config.DetailActionScrollDown)
 	hints := []styles.KeyHint{{Key: styles.LegendPair("left", "right"), Desc: "panes"}}
 	switch focus {
 	case uidetail.FocusPaneDependencies:
-		hints = append(hints, styles.KeyHint{Key: moves, Desc: "issues"}, styles.KeyHint{Key: "enter", Desc: "open"})
+		if relations {
+			hints = append(hints, styles.KeyHint{Key: moves, Desc: "issues"}, styles.KeyHint{Key: "enter", Desc: "open"})
+		}
 	case uidetail.FocusPaneComments:
 		hints = append(hints,
 			styles.KeyHint{Key: moves, Desc: "comments"},
@@ -750,7 +757,7 @@ func footerHints(active mode.ID, keys config.ResolvedKeyBindings, state footerSt
 			help, quit, tabs,
 		}
 	case mode.Detail:
-		return detailHints(state.detailFocus, primary, pair, help, quit)
+		return detailHints(state.detailFocus, state.detailRelations, primary, pair, help, quit)
 	default:
 		return []styles.KeyHint{
 			{Key: pair(config.BoardContext, config.BoardActionMoveLeft, config.BoardActionMoveRight), Desc: "columns"},

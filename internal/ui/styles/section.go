@@ -93,7 +93,8 @@ type OverlayFrameConfig struct {
 
 // OverlayFrame frames an overlay: the border in OverlayBorderColor, the title
 // bold in OverlayTitleColor, the note in TextMutedColor. Each content line is
-// padded to the inner width. A title is cut so that one dash stays after it.
+// padded to the inner width. A title and a note are each cut so that one dash
+// stays on each side of them.
 func OverlayFrame(cfg OverlayFrameConfig) string {
 	innerWidth := max(cfg.Width-2, 1)
 	borderStyle := lipgloss.NewStyle().Foreground(OverlayBorderColor)
@@ -101,7 +102,8 @@ func OverlayFrame(cfg OverlayFrameConfig) string {
 	noteStyle := lipgloss.NewStyle().Foreground(TextMutedColor)
 	title := textutil.TruncateString(cfg.Title, innerWidth-4)
 	top := buildFormTopBorder(title, "", innerWidth, borderStyle, titleStyle, noteStyle)
-	bottom := buildFormBottomBorder(cfg.Note, innerWidth, borderStyle, noteStyle)
+	note := textutil.TruncateString(cfg.Note, innerWidth-4)
+	bottom := buildFormBottomBorder(note, innerWidth, borderStyle, noteStyle)
 	return top + "\n" + strings.Join(framedLines(cfg.Content, innerWidth, borderStyle), "\n") + "\n" + bottom
 }
 

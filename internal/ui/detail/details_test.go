@@ -1125,7 +1125,7 @@ func TestARefreshDrawsTheStaleDetailAsItIs(t *testing.T) {
 
 // TestSkeletonRenderDoesNotShowLiteralZeroOrNoneInCountsAndDeps is a regression
 // test for the skeleton-counts regression: with state.Skeleton==true, no pane
-// may render a literal "0" count or a "(none)" line — the skeleton draws
+// may render a "0" count or the "No dependencies" line — the skeleton draws
 // placeholder glyphs instead.
 func TestSkeletonRenderDoesNotShowLiteralZeroOrNoneInCountsAndDeps(t *testing.T) {
 	t.Parallel()
@@ -1141,22 +1141,7 @@ func TestSkeletonRenderDoesNotShowLiteralZeroOrNoneInCountsAndDeps(t *testing.T)
 	})
 
 	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
-
-	for _, forbidden := range []string{"Comments: 0", "Blocked by: 0", "Blocks: 0", "Related: 0"} {
-		if strings.Contains(plain, forbidden) {
-			t.Errorf("expected no literal zero count in skeleton render, but found %q:\n%s", forbidden, plain)
-		}
-	}
-
-	// Dependencies pane must not show "(none)" — should show skeleton glyphs instead.
-	if strings.Contains(plain, "(none)") {
-		t.Errorf("expected no '(none)' in skeleton render dependencies pane, got:\n%s", plain)
-	}
-
-	// Content pane TopRight must not show "0 comments" — should show skeleton glyphs.
-	if strings.Contains(plain, "0 comments") {
-		t.Errorf("expected no '0 comments' in skeleton render content pane header, got:\n%s", plain)
-	}
+	assertNoZeroCountOrEmptyState(t, plain)
 
 	// Skeleton glyph must be present (confirms loading-state treatment is active).
 	if !strings.Contains(plain, issuerow.SkeletonGlyph) {
@@ -1178,16 +1163,18 @@ func TestSkeletonRenderAtTwoColumnWidthDoesNotShowLiteralZeroOrNone(t *testing.T
 		Height:      30,
 	})
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	assertNoZeroCountOrEmptyState(t, testui.AnsiEscapePattern.ReplaceAllString(view, ""))
+}
 
-	for _, forbidden := range []string{"Comments: 0", "Blocked by: 0", "Blocks: 0", "Related: 0"} {
+// assertNoZeroCountOrEmptyState fails when a skeleton draws a count or an
+// empty state as a loaded issue with nothing in it does: the count of a group
+// divider, of a pane header or of the comments, or the empty Dependencies pane.
+func assertNoZeroCountOrEmptyState(t *testing.T, plain string) {
+	t.Helper()
+	for _, forbidden := range []string{"· 0 ", "─ 0 ─", "0 comments", "Comments (0)", "No dependencies", "(none)"} {
 		if strings.Contains(plain, forbidden) {
-			t.Errorf("expected no literal zero count in two-column skeleton render, but found %q:\n%s", forbidden, plain)
+			t.Errorf("the skeleton draws %q:\n%s", forbidden, plain)
 		}
-	}
-
-	if strings.Contains(plain, "(none)") {
-		t.Errorf("expected no '(none)' in two-column skeleton render, got:\n%s", plain)
 	}
 }
 

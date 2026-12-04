@@ -467,6 +467,14 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 	}
 
 	bounds := m.paneGeometry(maxWidth, viewportHeight)
+	// A page is the rows of the pane's body less one, so a page keeps one line
+	// of the last one. The Content pane's body is the rows under its pinned
+	// header.
+	pageRows := bounds.ContentInnerHeight
+	if m.focusPane() == detail.FocusPaneDependencies {
+		pageRows = bounds.DependenciesInnerHeight
+	}
+	page := max(1, pageRows-1)
 
 	move := 0
 	action := ""
@@ -479,10 +487,10 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 		move = 1
 	case m.Keys.Match(config.DetailContext, config.DetailActionPageUp, msg):
 		action = config.DetailActionPageUp
-		move = -max(1, viewportHeight-1)
+		move = -page
 	case m.Keys.Match(config.DetailContext, config.DetailActionPageDown, msg):
 		action = config.DetailActionPageDown
-		move = max(1, viewportHeight-1)
+		move = page
 	case m.Keys.Match(config.DetailContext, config.DetailActionHome, msg):
 		action = config.DetailActionHome
 	case m.Keys.Match(config.DetailContext, config.DetailActionEnd, msg):
@@ -532,6 +540,10 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 
 // FocusedPane is the pane the keys act on, which the legend follows.
 func (m *Model) FocusedPane() detail.FocusPane { return m.focusPane() }
+
+// HasRelations reports whether the Dependencies pane holds a relation, which
+// its move keys and Enter act on.
+func (m *Model) HasRelations() bool { return len(m.BrowserItems) > 0 }
 
 func (m *Model) focusPane() detail.FocusPane {
 	switch m.FocusPane {

@@ -92,19 +92,30 @@ func PageRows(height int) int {
 }
 
 // PageOffset is the offset a page key moves a screen to from offset: up for a
-// direction of -1, down for 1. It moves PageRows, then back to where the row
-// under the Earlier indicator starts an entry, a heading or a gap, so a page
-// does not open in the middle of a description. A page down that would move
-// back to offset or above it keeps the full page.
+// direction of -1, down for 1. It moves PageRows, then to where the row under
+// the Earlier indicator starts an entry, a heading or a gap, so a page does not
+// open in the middle of a description. A page down moves back to it, and keeps
+// the full page when that is offset or above. A page up moves forward to it,
+// so the page still reaches the line under the old Earlier indicator, and
+// keeps the full page when that is offset or below.
 func PageOffset(sections []Section, width, height, offset, direction int) int {
 	lines, cont := sectionLines(sections, width)
 	last := max(len(lines)-styles.ScreenBodyRows(height), 0)
 	paged := textutil.Clamp(offset+direction*PageRows(height), 0, last)
 	target := paged
+	if direction < 0 {
+		for target > 0 && target < offset && cont[target+1] {
+			target++
+		}
+		if target >= offset {
+			return paged
+		}
+		return target
+	}
 	for target > 0 && target+1 < len(cont) && cont[target+1] {
 		target--
 	}
-	if direction > 0 && target <= offset {
+	if target <= offset {
 		return paged
 	}
 	return target

@@ -147,7 +147,7 @@ The rest is the same in every set, and each has one definition:
 | Glyph | Means | Defined in |
 |---|---|---|
 | `…` | truncated content — one cell, so it keeps more text than `...` | `textutil.TruncateString`, `textutil.TruncateStringFront`; `legendCut` (`internal/ui/styles/legend.go`) where the legend drops hints; `capLines` (`internal/ui/toaster/toaster.go`) where a toast drops lines; `errorLines` (`internal/ui/issueedit/issueedit.go`) where the refusal of a save drops lines |
-| `╭ ╮ ╰ ╯ ─ │` | a section border (a modal and the selection menu frame themselves with `styles.OverlayFrame`: the title in the top border, bold in `OverlayTitleColor`, the border in `OverlayBorderColor`, a note on the bottom border in `TextMutedColor`; a toast frames itself with `lipgloss.RoundedBorder()`) | `styles.FormSection` |
+| `╭ ╮ ╰ ╯ ─ │` | a section border (a modal and the selection menu frame themselves with `styles.OverlayFrame`: the title in the top border, bold in `OverlayTitleColor`, the border in `OverlayBorderColor`, a note on the bottom border in `TextMutedColor`, each cut with `…` so that one dash stays on each side; a toast frames itself with `lipgloss.RoundedBorder()`) | `styles.FormSection` |
 | `░` | skeleton loading bar, in every slot of a skeleton row | `issuerow.SkeletonGlyph` |
 | `├─ └─ │` | comment output tree | `internal/ui/detail/comments.go` |
 | `─` in `BorderDefaultColor` | the rule under the Content header, between two comments, and under the head of the Agent pane | `styles.ContentRule` in `internal/ui/styles/format.go` |
@@ -256,6 +256,9 @@ one clickable row today is the row of an agent
 - The ID line, the title and the rule under them stay at the top of the Content pane while its
   body scrolls, so the issue and its `agent` and `edit` buttons stay on screen. The Docs Preview
   pins the same three lines. A pane under `pinMinRows` inner rows scrolls them with the body.
+- A page key moves the Content pane by the rows of its body under the pinned lines, less one
+  (`ScrollOffsets.ContentInnerHeight`), as the Preview does (`detail.PreviewPageRows`). It moves
+  the Dependencies pane by its inner rows less one. A page skips no line.
 - A pane in skeleton state draws no button and reports none.
 
 ### A clickable row in the Details pane
@@ -373,7 +376,8 @@ and the key legend below (`Model.renderFooter`).
   `footerHints` by how much an operator needs them. The tab keys come last: the tab strip names the
   tabs. A shell action with no button, such as creating an issue, is named there.
   Detail's legend follows the focused pane: `←→ panes`, then what ↑↓ and Enter do there, then
-  Escape, the comment key, help and quit. The edit and agent keys stand on their buttons on the ID
+  Escape, the comment key, help and quit. A Dependencies pane with no relation names no ↑↓ and no
+  Enter: the keys do nothing there (`footerState.detailRelations`). The edit and agent keys stand on their buttons on the ID
   line, so the legend leaves them out.
   The workspace height is measured from the rendered chrome (`Model.workspaceSize`), so none of
   the four lines may wrap. `Model.renderSurface` cuts the body to that height: a renderer keeps a
@@ -781,8 +785,10 @@ picker, the configuration screen and the issue editor included, and `Model.activ
   the detail scroll keys scroll it, and every other key does nothing, quit included. It opens at
   the top (`Model.openHelp`); `scrollHelpBy` clamps the offset to `helpscreen.MaxOffset`, also
   after a resize. `MaxOffset` counts the wrapped lines at the screen's width, and a page key
-  moves up to `helpscreen.PageRows`, the body less the two indicator rows, and back to where the
-  row under the indicator starts an entry, a heading or a gap (`helpscreen.PageOffset`).
+  moves up to `helpscreen.PageRows`, the body less the two indicator rows, then to where the
+  row under the indicator starts an entry, a heading or a gap (`helpscreen.PageOffset`). A page
+  down moves back to it; a page up moves forward to it, so the page still draws the line under
+  the old Earlier indicator and skips no line.
 
 When nothing resolved for the working directory, the picker offers to create a store there as two
 action rows above the registry — `Row.Action` in `internal/ui/storepicker`. An action is a row, not
@@ -942,7 +948,8 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   `internal/ui/selectmenu`) beside the release cell, over the frozen screen with the box still on
   it. `selectmenu.Place` puts it one cell clear of the release cell, on the side away from the
   press, so it leaves the box clear, and on the other side where it would leave the screen.
-  - Its hint, `shift+drag if not copied`, is the note on its bottom border.
+  - Its hint, `shift+drag if not copied`, is the note on its bottom border, cut with `…` on a
+    narrow screen.
   - Its title says sent, not copied: OSC 52 has no reply.
   - It offers a quote of the text in a new comment on the selected issue, an agent asked about the
     text, a store search for the text on one line, and close. The quote and the ask go to the issue

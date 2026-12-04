@@ -14,6 +14,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
@@ -239,16 +240,44 @@ func TestTheDetailLegendFollowsTheFocusedPane(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
-		focus uidetail.FocusPane
-		want  string
+		focus     uidetail.FocusPane
+		relations bool
+		want      string
 	}{
 		{focus: uidetail.FocusPaneContent, want: "←→ panes · ↑↓ scroll · pgup/pgdown page · esc back · alt+a comment · alt+h help · ctrl+c quit"},
-		{focus: uidetail.FocusPaneDependencies, want: "←→ panes · ↑↓ issues · enter open · esc back · alt+a comment · alt+h help · ctrl+c quit"},
+		{focus: uidetail.FocusPaneDependencies, relations: true, want: "←→ panes · ↑↓ issues · enter open · esc back · alt+a comment · alt+h help · ctrl+c quit"},
+		// Without a relation the move keys and Enter do nothing in the pane.
+		{focus: uidetail.FocusPaneDependencies, want: "←→ panes · esc back · alt+a comment · alt+h help · ctrl+c quit"},
 		{focus: uidetail.FocusPaneComments, want: "←→ panes · ↑↓ comments · enter edit · alt+d delete · esc back · alt+a comment · alt+h help · ctrl+c quit"},
 	} {
-		if legend := testui.Downsample(styles.KeyLegend(footerHints(mode.Detail, keys, footerState{detailFocus: tc.focus}), 0)); legend != tc.want {
-			t.Errorf("focus %d: legend = %q, want %q", tc.focus, legend, tc.want)
+		state := footerState{detailFocus: tc.focus, detailRelations: tc.relations}
+		if legend := testui.Downsample(styles.KeyLegend(footerHints(mode.Detail, keys, state), 0)); legend != tc.want {
+			t.Errorf("focus %d, relations %v: legend = %q, want %q", tc.focus, tc.relations, legend, tc.want)
 		}
+	}
+}
+
+// TestTheDetailFooterReadsTheRelationsOfTheIssue: the shell tells the legend
+// whether the Dependencies pane holds a relation.
+func TestTheDetailFooterReadsTheRelationsOfTheIssue(t *testing.T) {
+	t.Parallel()
+
+	services, err := NewServices(fakes.NewTracked(), config.Default(), t.TempDir())
+	if err != nil {
+		t.Fatalf("NewServices returned error: %v", err)
+	}
+	m := mustNewModel(t, services)
+	m.active = mode.Detail
+	m.width = 200
+	m.detail.FocusPane = uidetail.FocusPaneDependencies
+	m.detail.Detail = domain.IssueDetail{Summary: domain.IssueSummary{ID: "tm-1", Title: "Main issue"}}
+	if footer := testui.Downsample(m.renderFooter()); strings.Contains(footer, "↑↓ issues") || strings.Contains(footer, "enter open") {
+		t.Errorf("an issue with no relation names the keys of a relation: %q", footer)
+	}
+
+	m.detail.BrowserItems = []domain.IssueReference{{ID: "tm-child", Title: "Child issue"}}
+	if footer := testui.Downsample(m.renderFooter()); !strings.Contains(footer, "↑↓ issues") || !strings.Contains(footer, "enter open") {
+		t.Errorf("an issue with a relation does not name the keys of a relation: %q", footer)
 	}
 }
 

@@ -504,3 +504,51 @@ func TestPageOffsetMovesBackToTheEntry(t *testing.T) {
 		t.Fatal("fixture: no page of the sample lands on a wrapped line")
 	}
 }
+
+// pagingSections is one section: a heading on line 0, eleven entries of one
+// line, an entry wrapped over lines 12 to 15 at 40 columns, then more entries
+// of one line.
+func pagingSections() []Section {
+	entries := make([]Entry, 0, 37)
+	for range 11 {
+		entries = append(entries, Entry{Key: "k", Desc: "one line"})
+	}
+	entries = append(entries, Entry{Key: "k", Desc: strings.TrimSpace(strings.Repeat("word ", 24))})
+	for range 25 {
+		entries = append(entries, Entry{Key: "k", Desc: "one line"})
+	}
+	return []Section{{Title: "Paging", Entries: entries}}
+}
+
+// A page up that lands in a wrapped entry moves forward to the next entry, so
+// the page still draws the line under the old Earlier indicator; moving back
+// would skip it. A page down still moves back to the entry.
+func TestPageOffsetLeavesNoGap(t *testing.T) {
+	t.Parallel()
+
+	const width, height = 40, 15 // 10 body rows, a page of 8
+	sections := pagingSections()
+	if _, cont := sectionLines(sections, width); !slices.Equal(cont[12:17], []bool{false, true, true, true, false}) {
+		t.Fatalf("fixture: lines 12 to 16 are continuations %v, want the entry wrapped over 12 to 15", cont[12:17])
+	}
+	for _, tc := range []struct {
+		name              string
+		offset, direction int
+		want              int
+	}{
+		// From 20 the body shows 21..28. Back to 11 would show 12..19 and
+		// never 20; forward to 15 shows 16..23.
+		{name: "a page up into a wrapped entry moves forward", offset: 20, direction: -1, want: 15},
+		{name: "a page up onto an entry keeps the full page", offset: 28, direction: -1, want: 20},
+		{name: "a page up past the top stops at it", offset: 5, direction: -1, want: 0},
+		{name: "a page down into a wrapped entry moves back", offset: 4, direction: 1, want: 11},
+	} {
+		got := PageOffset(sections, width, height, tc.offset, tc.direction)
+		if got != tc.want {
+			t.Errorf("%s: from %d moved to %d, want %d", tc.name, tc.offset, got, tc.want)
+		}
+		if tc.direction < 0 && got+PageRows(height) < tc.offset {
+			t.Errorf("%s: from %d to %d leaves line %d undrawn", tc.name, tc.offset, got, tc.offset)
+		}
+	}
+}

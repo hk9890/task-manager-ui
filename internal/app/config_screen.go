@@ -63,7 +63,7 @@ func shortHome(path string) string {
 	if err != nil || home == "" {
 		return path
 	}
-	if rest, ok := strings.CutPrefix(path, home+string(filepath.Separator)); ok {
+	if rest, ok := strings.CutPrefix(path, filepath.Clean(home)+string(filepath.Separator)); ok {
 		return "~" + string(filepath.Separator) + rest
 	}
 	return path

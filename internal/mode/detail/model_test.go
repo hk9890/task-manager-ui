@@ -190,6 +190,59 @@ func TestModelDetailScrollMovesViewportForLongContent(t *testing.T) {
 	}
 }
 
+// drawnLines is the numbers of the description lines "Line N" the view draws,
+// in order.
+func drawnLines(view string) []int {
+	var numbers []int
+	for _, line := range strings.Split(textutil.StripANSI(view), "\n") {
+		_, rest, ok := strings.Cut(line, "Line ")
+		if !ok {
+			continue
+		}
+		digits := strings.TrimRight(strings.Fields(rest)[0], "│")
+		if number, err := strconv.Atoi(digits); err == nil {
+			numbers = append(numbers, number)
+		}
+	}
+	return numbers
+}
+
+// A page key in the Content pane pages by the rows of the body under the
+// pinned header less one, so no line is skipped: the page after a page down
+// starts on the last description line drawn before it, or on the line after it
+// when the row the page keeps is the blank one between two paragraphs.
+func TestModelDetailPageDownSkipsNoLineUnderThePinnedHeader(t *testing.T) {
+	t.Parallel()
+
+	descriptionLines := make([]string, 0, 80)
+	for i := 1; i <= 80; i++ {
+		descriptionLines = append(descriptionLines, "Line "+strconv.Itoa(i))
+	}
+	m := Model{
+		selectionID: "tm-2",
+		targetID:    "tm-2",
+		Detail: domain.IssueDetail{
+			Summary:     domain.IssueSummary{ID: "tm-2", Title: "Long issue", Status: "open", Type: "task", Priority: 1},
+			Description: strings.Join(descriptionLines, "\n\n"),
+		},
+	}
+	for _, size := range []struct{ width, height int }{{80, 30}, {160, 30}} {
+		m.ContentScrollOffset = 0
+		before := drawnLines(m.View(size.width, size.height, false, 0))
+		if len(before) < 2 {
+			t.Fatalf("%dx%d fixture: the view draws description lines %v", size.width, size.height, before)
+		}
+		if consumed, _ := m.HandleKey(testui.Press("pgdown"), size.width, size.height); !consumed {
+			t.Fatalf("%dx%d: page down not consumed", size.width, size.height)
+		}
+		after := drawnLines(m.View(size.width, size.height, false, 0))
+		last := before[len(before)-1]
+		if len(after) == 0 || after[0] < last || after[0] > last+1 {
+			t.Errorf("%dx%d: page down drew lines %v after %v, want them to start on line %d or %d", size.width, size.height, after, before, last, last+1)
+		}
+	}
+}
+
 func TestModelDetailScrollRecomputesLineCountWhenWidthChanges(t *testing.T) {
 	t.Parallel()
 

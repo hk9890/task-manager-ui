@@ -430,6 +430,25 @@ func TestTheConfigScreenNamesTheHomeDirectoryAsTilde(t *testing.T) {
 	}
 }
 
+// shortHome names a path under HOME from ~ also when HOME ends in a
+// separator, and leaves a path outside HOME, or a sibling that only starts
+// with its name, as it is. Not parallel: it sets HOME.
+func TestShortHomeNamesAPathUnderHomeFromTilde(t *testing.T) {
+	for _, tc := range []struct {
+		home, path, want string
+	}{
+		{home: "/home/op", path: "/home/op/.config/taskmgr-ui/config.yaml", want: "~/.config/taskmgr-ui/config.yaml"},
+		{home: "/home/op/", path: "/home/op/.config/taskmgr-ui/config.yaml", want: "~/.config/taskmgr-ui/config.yaml"},
+		{home: "/home/op", path: "/home/operator/config.yaml", want: "/home/operator/config.yaml"},
+		{home: "/home/op", path: "/etc/taskmgr-ui/config.yaml", want: "/etc/taskmgr-ui/config.yaml"},
+	} {
+		t.Setenv("HOME", tc.home)
+		if got := shortHome(tc.path); got != tc.want {
+			t.Errorf("HOME %q: shortHome(%q) = %q, want %q", tc.home, tc.path, got, tc.want)
+		}
+	}
+}
+
 // A change is applied on the colour profile the app was started with: on a
 // 256-colour terminal the hover is a grey of the ramp, not the true-colour
 // surface (docs/DESIGN-GUIDE.md). Not parallel: it changes the styles.
