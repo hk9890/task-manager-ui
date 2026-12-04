@@ -400,30 +400,35 @@ func (m *Model) textCursorOnFirstLine() bool {
 // textDown moves the text cursor one drawn line down. On the last drawn line
 // it moves nothing and reports false.
 //
-// The widget counts an empty row under a line that fills the width. The cursor
-// is in that row only at the end of the line. From anywhere else in the line
-// the widget does not move the cursor past the row, so the line below is
-// reached from the end of the line.
+// The widget counts an empty row under a line that fills the width, and moves
+// the cursor down into it. Down passes over that row: to the line below, or,
+// under the last line, out of the text.
 func (m *Model) textDown(msg tea.KeyPressMsg) bool {
-	line := m.text.Line()
-	lastLine := line == m.text.LineCount()-1
-	before := m.text.LineInfo()
-	if lastLine && before.RowOffset+1 >= before.Height {
+	column := m.text.Column()
+	lastLine := m.text.Line() == m.text.LineCount()-1
+	if before := m.text.LineInfo(); lastLine && before.RowOffset+1 >= before.Height {
 		return false
 	}
 
 	m.moveText(msg, 1)
-	if m.text.Line() != line || m.text.LineInfo().RowOffset != before.RowOffset {
+	if !m.textCursorUnderFullLine() {
 		return true
 	}
 	if lastLine {
+		m.text.SetCursorColumn(column)
 		return false
 	}
-
-	m.text.CursorEnd()
 	m.moveText(msg, 1)
-	m.text.SetCursorColumn(min(before.ColumnOffset, m.text.LineInfo().Width-1))
 	return true
+}
+
+// textCursorUnderFullLine reports whether the cursor is in the empty row the
+// widget counts under a line that fills the width: at the end of the line, in
+// a row with no text.
+func (m *Model) textCursorUnderFullLine() bool {
+	info := m.text.LineInfo()
+	line := strings.Split(m.text.Value(), "\n")[m.text.Line()]
+	return info.RowOffset > 0 && info.ColumnOffset == 0 && m.text.Column() == utf8.RuneCountInString(line)
 }
 
 // HandleKey processes one key press and reports whether the screen consumed
