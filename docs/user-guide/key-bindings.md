@@ -147,9 +147,9 @@ comment and close act on the issue of the selected agent.
 ## Store Search
 
 `alt+f`, or the `search` button on the menu bar, opens the store search from a
-tab or from detail. It is not a tab: no tab is marked while it is up, and the `search`
-button on the menu bar is lit instead. It asks
-the store when you stop typing, and it also finds an issue through its description;
+tab or from detail. It is not a tab: no tab is marked while it is up, and the
+`search` button on the menu bar is lit instead. It asks the store when you stop
+typing, and it also finds an issue through its description;
 the filter of a tab reads only the titles and IDs of the rows already loaded.
 
 - type, `backspace`, `ctrl+w`, `ctrl+u` — edit the query, as in the filter; the search runs a moment after the last key

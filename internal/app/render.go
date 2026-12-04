@@ -399,7 +399,8 @@ func (m Model) renderHeader() string {
 // renderMenuBar draws the buttons from the left and the version flush right.
 // The version is the first to go when the two do not fit. The button under the
 // pointer takes the hover background over its whole cell, a step below the
-// selected row's, and a bold label.
+// selected row's, and a bold label. A button whose surface is up is drawn as
+// an active tab is, and the pointer does not change it.
 //
 // In Detail the tab line is not drawn, so the spinner stands in the bar's
 // first cell, the gutter in front of the store button's label: the column it

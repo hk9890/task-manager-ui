@@ -52,8 +52,9 @@ shell. Every other package is pure.
   grey is too faint on `RowSelectedBgColor`.
 - Focus on a pane or a column is `BorderHighlightFocusColor` on the border. Only the tabs, the
   `search` button while the search is up, the modal buttons and the Save and Cancel buttons of the
-  issue editor carry a state on a background instead, each with its own `Focus` role. A button at rest is its label on the selection surface,
-  Surface1 (`Button*BgColor`): the primary in `TextPrimaryColor`, the secondary in
+  issue editor carry a state on a background instead: the tabs and that button in the
+  `ShellTabActive*` roles, each other button in its own `Focus` role. A button at rest is its label
+  on the selection surface, Surface1 (`Button*BgColor`): the primary in `TextPrimaryColor`, the secondary in
   `TextSecondaryColor`, a danger button in `ErrorTextColor`. The focused one is `ButtonTextColor` on
   the focus colour, or on Red for a danger button: the one solid block of colour on the screen marks
   what Enter acts on. A row's
@@ -321,6 +322,9 @@ and the key legend below (`Model.renderFooter`).
   (`barCell.covers`); a separator cell runs nothing.
 - Under the pointer the whole cell takes `ShellHoverBgColor` and the label turns bold
   (`Model.renderMenuBar`). No foreground changes.
+- A button that opens a surface names it in `barAction.surface`. While that surface is up the
+  button is drawn as an active tab is, and the pointer does not change it: only `search` does
+  this, because the store search lights no tab.
 - The rule under the bar is `styles.InsetRule`: it starts one cell in, under the first button's
   label, and ends at the screen's edge.
 - The first button opens the store picker, and its label is the active store's name
