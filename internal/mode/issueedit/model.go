@@ -389,11 +389,6 @@ func (m *Model) textCursorOnFirstLine() bool {
 	return m.text.Line() == 0 && m.text.LineInfo().RowOffset == 0
 }
 
-// The widget counts an empty row under a line that fills the width, and the
-// cursor is in that row at the end of the line. Up and down pass over the row.
-// The widget also moves the cursor up or down into it, past the end of a row
-// of wide characters too.
-
 // textDown moves the text cursor one drawn line down. On the last drawn line
 // it moves nothing and reports false.
 func (m *Model) textDown(msg tea.KeyPressMsg) bool {
@@ -423,13 +418,19 @@ func (m *Model) textUp(msg tea.KeyPressMsg) {
 }
 
 // textLeaveEmptyRow moves a cursor the widget left in the empty row under a
-// full line onto the last character of that line.
+// full line onto the last character of that line. The widget moves its window
+// to the cursor only in its own Update, so the move is a key.
 func (m *Model) textLeaveEmptyRow() {
 	if m.textCursorUnderFullLine() {
-		m.text.SetCursorColumn(m.text.Column() - 1)
+		m.moveText(tea.KeyPressMsg{Code: tea.KeyLeft}, 1)
 	}
 }
 
+// textCursorUnderFullLine reports whether the cursor is in the empty row the
+// widget counts under a line that fills the width. The cursor is in that row
+// at the end of the line. Up and down pass over the row. The widget also
+// moves the cursor up or down into it, past the end of a row of wide
+// characters too.
 func (m *Model) textCursorUnderFullLine() bool {
 	column, full := m.textLineEnd()
 	return full && m.text.Column() == column

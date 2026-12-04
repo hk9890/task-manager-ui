@@ -507,6 +507,25 @@ func TestDownOntoARowOfWideCharactersStaysOnTheRow(t *testing.T) {
 	}
 }
 
+// Up onto a row of wide characters from below passes the empty row at the top
+// of the window, and the window shows the cursor.
+func TestUpOntoARowOfWideCharactersKeepsTheCursorInTheWindow(t *testing.T) {
+	t.Parallel()
+
+	values := issueValues()
+	width := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText).text.Width()
+	values.Text = strings.Repeat("a\n", 6) + strings.Repeat("日", width/2) + strings.Repeat("\n"+strings.Repeat("x", width-1), 8)
+	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+
+	press(t, m, testui.Press("ctrl+end"))
+	press(t, m, slices.Repeat([]tea.Msg{keyUp}, 8)...)
+	row := 6 + m.text.LineInfo().RowOffset
+	if m.text.Line() != 6 || row < m.text.ScrollYOffset() || row >= m.text.ScrollYOffset()+m.text.Height() {
+		t.Errorf("up onto the row of wide characters: line %d, drawn row %d, window rows %d to %d; want line 6 in the window",
+			m.text.Line(), row, m.text.ScrollYOffset(), m.text.ScrollYOffset()+m.text.Height()-1)
+	}
+}
+
 // Down out of the text leaves its window where it was.
 func TestDownOffAFullLastLineKeepsTheWindowOfTheText(t *testing.T) {
 	t.Parallel()
