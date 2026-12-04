@@ -411,9 +411,9 @@ func TestDownLeavesALastLineThatFillsTheWidthOfTheText(t *testing.T) {
 	}
 }
 
-// The widget does not move the cursor down out of a line that fills the
-// width, unless from its end. Down reaches the line below all the same, and
-// leaves the text from the last line only.
+// The widget moves the cursor down from a line that fills the width into the
+// empty row it counts under that line. Down passes over the row to the line
+// below, and leaves the text from the last line only.
 func TestDownOnALineThatFillsTheWidthReachesTheLineBelow(t *testing.T) {
 	t.Parallel()
 
