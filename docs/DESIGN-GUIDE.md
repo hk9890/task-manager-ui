@@ -422,9 +422,8 @@ opens Detail.
   meanwhile or a round trip through another surface leaves the doc where it was.
 - The wheel over the preview scrolls it `previewWheelLines` lines a notch, never more than a page,
   the body rows less one (`detail.PreviewPageRows`), and moves no selection; a click there does
-  nothing, and ends a
-  double click begun on the list. `board.OverAside` says whether a cell is on the pane, from the
-  layout `Render` draws.
+  nothing, and ends a double click begun on the list. `board.OverAside` says whether a cell is on
+  the pane, from the layout `Render` draws.
 
 ### The Agents tab
 
@@ -477,9 +476,9 @@ store's project. It draws the list head of the board — the rule and the query 
   comes. A failed read is tried again on the next poll, never at once. The tab's reload forgets
   every message.
 - While the pane is drawn the `page_up` and `page_down` keys of the board context scroll it by its
-  rows less one, and the wheel over it scrolls it (`OnPane`); below
-  `styles.SplitMinWidth` they page the list; above it no key pages the list, which `home`, `end`
-  and the wheel still cross (`Model.page`). A new selection starts the pane at its top.
+  rows less one, and the wheel over it scrolls it (`OnPane`); below `styles.SplitMinWidth` they
+  page the list; above it no key pages the list, which `home`, `end` and the wheel still cross
+  (`Model.page`). A new selection starts the pane at its top.
 - `agents.Model.Select` clears the query, which could hide the agent asked for.
 - The move keys of the board context move the selection. `open_detail` (Enter) brings the agent to
   the front and resumes a gone one first (`ActionOpenAgent`). A resume raises an info toast,
@@ -745,10 +744,9 @@ picker, the configuration screen and the issue editor included, and `Model.activ
   with `textutil.WrapAtSpaces`, and stops one cell short of the edge. A column under
   `wrapMinWidth` cells keeps the entry on one line, cut at the edge.
 - A body that does not start at the first line draws `scroll.Earlier` on its first row, and one
-  that does not end at the last line `scroll.More` on its last row:
-  help has no border to count them on. Each counts the lines beyond the window, not the one it
-  stands on. A
-  body under `clipMinRows` rows draws lines alone (`window`, `internal/ui/helpscreen/helpscreen.go`).
+  that does not end at the last line `scroll.More` on its last row: help has no border to count
+  them on. Each counts the lines beyond the window, not the one it stands on. A body under
+  `clipMinRows` rows draws lines alone (`window`, `internal/ui/helpscreen/helpscreen.go`).
 - The screen is drawn from the resolved bindings and the applied theme on every frame
   (`Model.renderHelp`), and the model holds only `helpOffset`. It therefore shows a rebound key
   and follows a theme change with no rebuild.
@@ -790,8 +788,8 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
 - The Details pane of Detail is no focus stop (`focusStops`, `internal/mode/detail/model.go`), so
   its border never takes the focus colour; it has no cursor and no scroll offset. A pane too short
   for its lines counts the rest on its bottom border (`RenderDetailsPane`). Its `Agents` group is
-  drawn only with
-  a linked agent, right after `Core` so a short pane keeps it, and its rows take a click
+  drawn only with a linked agent, right after `Core` so a short pane keeps it, and its rows take a
+  click
   ([A clickable row in the Details pane](#a-clickable-row-in-the-details-pane)). Every action on
   the issue itself is a key and a button of the Content pane
   ([A button in a pane](#a-button-in-a-pane)).
@@ -801,9 +799,9 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
 - A move that changes the selection calls `scroll.EnsureVisible(offset, sel, window)`: no pane
   spends a row on an indicator, so the window is the rows it draws. It counts rows of one line;
   a list of two-line rows passes its capacity in rows, as `mode/storepicker` does with
-  `RowCapacity`. The Agents tab is the
-  exception: its group headings and gaps are lines `scroll.EnsureVisible` does not count, so it
-  scrolls with `agents.EnsureVisible` (`internal/ui/agents`).
+  `RowCapacity`. The Agents tab is the exception: its group headings and gaps are lines
+  `scroll.EnsureVisible` does not count, so it scrolls with `agents.EnsureVisible`
+  (`internal/ui/agents`).
 - An empty column says `No issues`, or `No matches` when a query emptied it, after the selection
   gutter in `TextMutedColor`. A failed column pins `load failed: <error>` there in
   `ErrorTextColor`.

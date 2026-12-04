@@ -3,8 +3,8 @@ package scroll
 
 import "fmt"
 
-// Earlier and More are the indicators a clipped pane draws on its first and
-// its last row: one wording for every pane that scrolls text.
+// Earlier and More are the indicators clipped help draws on its first and its
+// last row, as it has no border to count the lines on.
 func Earlier(count int) string { return fmt.Sprintf("… (%d earlier)", count) }
 func More(count int) string    { return fmt.Sprintf("… (%d more)", count) }
 

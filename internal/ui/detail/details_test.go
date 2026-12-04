@@ -1249,7 +1249,8 @@ func TestSkeletonFalseStillShowsRealCountsAndDeps(t *testing.T) {
 }
 
 // TestRenderLongDepsWindowGolden verifies that a deps pane with more rows than
-// the inner window shows "N of M" in the header after a non-zero scroll offset.
+// the inner window reads every relation in its header after a non-zero scroll
+// offset, and counts the ones outside the window on its bottom border.
 func TestRenderLongDepsWindowGolden(t *testing.T) {
 	t.Parallel()
 

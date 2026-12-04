@@ -290,8 +290,7 @@ func TestTheDetailScrollKeysScrollAClippedHelpScreen(t *testing.T) {
 		t.Fatalf("fixture: the help screen must open clipped, on its first line:\n%s", top)
 	}
 
-	// The first and the last row count the lines beyond the window, as the
-	// indicators of a detail pane do.
+	// The first and the last row count the lines beyond the window.
 	if last := topBody[rows-1]; last != fmt.Sprintf(" … (%d more)", len(all)-rows) {
 		t.Fatalf("the last row of the clipped help is %q, want the count of the lines below", last)
 	}
