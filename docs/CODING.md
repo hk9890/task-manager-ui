@@ -238,7 +238,7 @@ need the exact one.
 | `test:coverage` | the unit + integration tiers against a coverage floor — 75 locally, 69 in CI | `.mise.toml`, `.github/workflows/ci.yml` |
 | `test:integration` | the real-OS-seam tier, plus three repo hygiene scans: no leaked tracker IDs, no stale doc citations, and no dead link anchors ([DOCUMENTING.md](DOCUMENTING.md)) | `cmd/taskmgr-ui/tracker_id_hygiene_integration_test.go`, `cmd/taskmgr-ui/doc_citation_hygiene_integration_test.go` |
 
-The guardrail and hygiene scans are ordinary Go tests needing no external service. The two hygiene
+The guardrail and hygiene scans are ordinary Go tests needing no external service. The three hygiene
 scans are tagged `//go:build integration` because they shell out to `git` — absent `git` would
 otherwise fail every unit test in the package.
 
