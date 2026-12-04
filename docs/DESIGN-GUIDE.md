@@ -210,7 +210,7 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
 - A row in a list is two lines: what it is, then its details, dimmer. `issuerow.RenderCompact`
   draws the type and the title over the priority, the status unless the list implies it, and the
   ID; `ui/storepicker` draws a store's name and status, or what a create row does, over its
-  project path. A list that scrolls, counts or hit-tests its rows reads `issuerow.Height` (the
+  project path, muted, and `TextSecondaryColor` on the selection band. A list that scrolls, counts or hit-tests its rows reads `issuerow.Height` (the
   picker its own `rowLines`) rather than assuming a line. A relation
   in a detail pane is the exception, `issuerow.RenderReferenceCompact`: those panes are a few rows
   tall.

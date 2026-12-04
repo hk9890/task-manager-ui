@@ -1,6 +1,7 @@
 package storepicker
 
 import (
+	"image/color"
 	"strings"
 	"testing"
 
@@ -540,6 +541,25 @@ func TestTheListingErrorIsDrawnInTheErrorTextColour(t *testing.T) {
 	on, _, _ := strings.Cut(lipgloss.NewStyle().Foreground(styles.ErrorTextColor).Render("x"), "x")
 	if want := on + "  Store listing failed: "; !strings.Contains(view, want) {
 		t.Errorf("expected %q in the view: %q", want, view)
+	}
+}
+
+// The path line of the selected row is secondary text: muted text on the
+// selection band falls below a readable contrast, as on the Agents tab.
+func TestTheSelectedPathIsSecondaryText(t *testing.T) {
+	testui.ForceTrueColor(t)
+	rows := []Row{{Name: "alpha", ProjectPath: "/work/alpha", Usable: true}, {Name: "beta", ProjectPath: "/work/beta", Usable: true}}
+	view := Render(State{Rows: rows, SelectedRow: 0, Width: 80, Height: 12, Help: "help"})
+
+	inColour := func(c color.Color, text string) string {
+		on, _, _ := strings.Cut(lipgloss.NewStyle().Foreground(c).Render("x"), "x")
+		return on + text
+	}
+	if !strings.Contains(view, inColour(styles.TextSecondaryColor, "/work/alpha")) {
+		t.Errorf("the selected path is not in TextSecondaryColor: %q", view)
+	}
+	if !strings.Contains(view, inColour(styles.TextMutedColor, "/work/beta")) {
+		t.Errorf("an unselected path is not in TextMutedColor: %q", view)
 	}
 }
 

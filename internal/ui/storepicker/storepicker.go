@@ -276,7 +276,11 @@ func renderRow(row Row, selected bool, innerWidth int) []string {
 
 	plainPrefix, renderedPrefix := styles.SelectionPrefix(selected, true)
 	textWidth := max(innerWidth-lipgloss.Width(plainPrefix), 0)
-	path := renderedPrefix + lipgloss.NewStyle().Foreground(styles.TextMutedColor).Render(textutil.TruncateStringFront(row.ProjectPath, textWidth))
+	pathColor := styles.TextMutedColor
+	if selected {
+		pathColor = styles.TextSecondaryColor
+	}
+	path := renderedPrefix + lipgloss.NewStyle().Foreground(pathColor).Render(textutil.TruncateStringFront(row.ProjectPath, textWidth))
 
 	if row.Action != "" {
 		label := textutil.TruncateString(row.Action, textWidth)
