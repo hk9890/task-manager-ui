@@ -34,6 +34,10 @@ type State struct {
 	// Empty is why there is no agent, drawn under "No agents" when Rows is
 	// empty; "" draws "No agents" alone.
 	Empty string
+	// Loading is true until the first poll answers: the list draws skeleton
+	// rows in SkeletonPhase, see loading.SkeletonPhase.
+	Loading       bool
+	SkeletonPhase int
 	// Hover is the row under the pointer, -1 for none.
 	Hover int
 	// Query is the filter text as typed, and Placeholder what the query line
@@ -50,24 +54,23 @@ type State struct {
 const (
 	// headLines is the rule and the query line above the list box.
 	headLines = 2
-	// queryIndent puts the prompt under the first menu-bar button, as on
-	// the board.
-	queryIndent = 1
+	// queryIndent puts the prompt over the box title and the row text, as
+	// on the board.
+	queryIndent = 3
 	// RowLines is the lines of one row: the agent, then its details.
 	RowLines = 2
-	// gapLines is the blank line between the two groups.
-	gapLines = 1
 
 	linkedTitle   = "Linked"
 	unlinkedTitle = "Not linked"
 	emptyText     = "No agents"
-	noMatchText   = "No agent matches the filter"
+	noMatchText   = "No matches"
 )
 
-// line is one line of the list: a group heading, a gap, or a line of a row.
+// line is one line of the list: a group divider or a line of a row.
 type line struct {
-	row     int // -1 for a heading or a gap
-	heading string
+	row int // -1 for a divider
+	// divider is the forms of a divider's text, the widest first.
+	divider []string
 	first   bool // the first line of row
 }
 
@@ -82,10 +85,7 @@ func layout(rows []Row) []line {
 		if from == to {
 			return
 		}
-		if len(lines) > 0 {
-			lines = append(lines, line{row: -1})
-		}
-		lines = append(lines, line{row: -1, heading: fmt.Sprintf("%s (%d)", title, to-from)})
+		lines = append(lines, line{row: -1, divider: []string{fmt.Sprintf("%s · %d", title, to-from), title}})
 		for i := from; i < to; i++ {
 			lines = append(lines, line{row: i, first: true}, line{row: i})
 		}
@@ -102,7 +102,7 @@ func InnerHeight(height int) int {
 }
 
 // EnsureVisible is the scroll offset, in lines, that shows the whole of the
-// selected row, the heading above it when that fits, and starts no later
+// selected row, the divider above it when that fits, and starts no later
 // than it must. offset is the offset the list had.
 func EnsureVisible(rows []Row, selected, offset, height int) int {
 	lines := layout(rows)
@@ -118,7 +118,7 @@ func EnsureVisible(rows []Row, selected, offset, height int) int {
 		return 0
 	}
 	top := start
-	if start > 0 && lines[start-1].heading != "" {
+	if start > 0 && lines[start-1].row < 0 {
 		top = start - 1
 	}
 	switch {
@@ -154,36 +154,58 @@ func renderList(state State, width int) string {
 	window := InnerHeight(state.Height)
 
 	var content []string
-	topRight := ""
+	topRight, bottomRight := "", ""
 	switch {
+	case state.Loading:
+		topRight = issuerow.SkeletonGlyph
 	case state.Query != "" && state.Loaded > 0:
 		topRight = fmt.Sprintf("%d of %d", len(state.Rows), state.Loaded)
 	case len(state.Rows) > 0:
 		topRight = fmt.Sprintf("%d", len(state.Rows))
 	}
-	if len(state.Rows) == 0 {
+	switch {
+	case state.Loading:
+		for seed := 0; len(content) < window; seed++ {
+			content = append(content, issuerow.RenderCompactSkeleton(issuerow.SkeletonOpts{
+				Width: inner, Seed: seed, Phase: state.SkeletonPhase, Styled: true,
+			})...)
+		}
+		content = content[:window]
+	case len(state.Rows) == 0:
 		title, why := emptyText, state.Empty
 		if state.Query != "" && state.Empty == "" && state.Loaded > 0 {
 			title, why = noMatchText, ""
 		}
-		content = append(content, " "+lipgloss.NewStyle().Foreground(styles.TextPrimaryColor).Render(textutil.TruncateString(title, inner-1)))
-		for _, line := range textutil.WrapAtSpaces(displaytext.OneLine(why), inner-2) {
-			content = append(content, " "+muted(line))
+		gutter, _ := styles.SelectionPrefix(false, false)
+		content = append(content, muted(textutil.TruncateString(gutter+title, inner)))
+		for _, line := range textutil.WrapAtSpaces(displaytext.OneLine(why), inner-lipgloss.Width(gutter)) {
+			content = append(content, gutter+muted(line))
 		}
-	} else {
+	default:
 		lines := layout(state.Rows)
 		offset := clampOffset(state.ScrollOffset, len(lines), window)
+		earlier, more := 0, 0
+		for at, l := range lines {
+			switch {
+			case l.first && at < offset:
+				earlier++
+			case l.first && at >= offset+window:
+				more++
+			}
+		}
+		bottomRight = styles.ExtentNote(earlier, more, inner-4)
 		for _, l := range lines[offset:min(len(lines), offset+window)] {
 			content = append(content, renderLine(state, l, inner))
 		}
 	}
 
 	return styles.FormSection(styles.FormSectionConfig{
-		Content:  content,
-		Width:    width,
-		Height:   window + 2,
-		TopLeft:  "Agents",
-		TopRight: topRight,
+		Content:     content,
+		Width:       width,
+		Height:      window + 2,
+		TopLeft:     "Agents",
+		TopRight:    topRight,
+		BottomRight: bottomRight,
 	})
 }
 
@@ -196,10 +218,7 @@ func selectedRow(state State) *Row {
 
 func renderLine(state State, l line, width int) string {
 	if l.row < 0 {
-		if l.heading == "" {
-			return ""
-		}
-		return " " + lipgloss.NewStyle().Bold(true).Foreground(styles.TextMutedColor).Render(textutil.TruncateString(l.heading, width-1))
+		return styles.ListDivider(width, l.divider...)
 	}
 	row := state.Rows[l.row]
 	selected := l.row == state.SelectedRow
@@ -208,9 +227,9 @@ func renderLine(state State, l line, width int) string {
 	var text string
 	match := strings.Fields(state.Query)
 	if l.first {
-		text = agentLine(row.Agent, room, match)
+		text = agentLine(row.Agent, room, match, selected)
 	} else {
-		text = issuerow.MarkMatches(textutil.TruncateString(detailText(row), room), match, mutedStyle())
+		text = issuerow.MarkMatches(textutil.TruncateString(detailText(row), room), match, styles.IssueIDMutedStyle)
 	}
 	return styles.RowHighlight(gutter+text, width, selected, l.row == state.Hover)
 }
@@ -218,7 +237,9 @@ func renderLine(state State, l line, width int) string {
 // agentLine is the name of a, its status in the colour of the status, and
 // what it does, cut to room cells. The name is cut first, so the status the
 // tab sorts by stays while there is room for it and one cell of the name.
-func agentLine(a agent.Agent, room int, match []string) string {
+// What it does is a step brighter on the selection band, where the muted
+// colour is too faint.
+func agentLine(a agent.Agent, room int, match []string, selected bool) string {
 	status := "  " + displaytext.OneLine(agent.StatusWord(a.Status))
 	nameRoom := room
 	if room > lipgloss.Width(status) {
@@ -233,7 +254,11 @@ func agentLine(a agent.Agent, room int, match []string) string {
 	out += statusStyle(a.Status).Render(status)
 	left -= lipgloss.Width(status)
 	if activity := strings.TrimSpace(displaytext.OneLine(a.Activity)); activity != "" && left > 4 {
-		out += issuerow.MarkMatches(textutil.TruncateString(" · "+activity, left), match, mutedStyle())
+		activityStyle := mutedStyle()
+		if selected {
+			activityStyle = lipgloss.NewStyle().Foreground(styles.TextSecondaryColor)
+		}
+		out += issuerow.MarkMatches(textutil.TruncateString(" · "+activity, left), match, activityStyle)
 	}
 	return out
 }
@@ -269,7 +294,7 @@ func mutedStyle() lipgloss.Style {
 }
 
 // HitTest is the row drawn at cell (x, y) of Render's output: ok is false on
-// the head, a border, a heading, a gap, below the last row and on the pane.
+// the head, a border, a divider, below the last row and on the pane.
 func HitTest(state State, x, y int) (row int, ok bool) {
 	width, _, _ := styles.SplitWidths(max(state.Width, 6))
 	window := InnerHeight(state.Height)

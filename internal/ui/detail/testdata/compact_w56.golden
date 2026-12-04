@@ -2,24 +2,15 @@ Full detail sample
 tm-22 · in_progress
 
 Details
-  Core
-  Type    : feature
-  Status  : in_progress
-  Priority: P2
-  ------------------------------------------------------
-  Ownership
-  Assignee: alice
-  ------------------------------------------------------
-  Labels
+  Core ────────────────────────────────────────────────
+  Type      feature
+  Status    in_progress
+  Priority  P2
+  Ownership ───────────────────────────────────────────
+  Assignee  alice
+  Labels ──────────────────────────────────────────────
   • backend
   • ui
-  ------------------------------------------------------
-  Counts
-  Comments  : 1
-  Blocked by: 1
-  Blocks    : 1
-  Related   : 1
-  Children  : 0
 
 Description
 Ship issue detail rendering for standalone mode.

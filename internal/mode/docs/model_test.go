@@ -87,6 +87,18 @@ func TestDocsModeListsOnlyDocsIncludingOpenAndClosed(t *testing.T) {
 	testui.AssertNotContainsAny(t, view, "tm-3", "Wire the tab strip")
 }
 
+// The column implies open: an open doc leaves its status token out, and only
+// a closed doc draws it.
+func TestTheDocsColumnDrawsTheStatusOfAClosedDocOnly(t *testing.T) {
+	gw := fakes.NewTracked()
+	seedMixed(gw)
+
+	view := testui.AnsiEscapePattern.ReplaceAllString(loadedModel(t, gw).View(0), "")
+
+	testui.AssertContainsAll(t, view, "│▌   P2 tm-1 ", "│    P2 CLS tm-2 ")
+	testui.AssertNotContainsAny(t, view, "│▌   P2 OPN tm-1")
+}
+
 func TestDocsModeQueriesTheRepositoryWithTheDocTypeFilter(t *testing.T) {
 	repo := fakes.NewTracked()
 	m := NewModel(context.Background(), repo, nil)
@@ -230,6 +242,15 @@ func TestDocsModeEmptyStateHasNoSelection(t *testing.T) {
 	if cmd != nil {
 		t.Fatalf("expected movement to be inert with no docs, got %#v", cmd())
 	}
+
+	view := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	testui.AssertContainsAll(t, view, "│  No docs ")
+	testui.AssertNotContainsAny(t, view, "No issues")
+
+	typeText(m, "auth")
+	view = testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	testui.AssertContainsAll(t, view, "│  No docs ")
+	testui.AssertNotContainsAny(t, view, "No issues", "No matches")
 }
 
 func TestDocsModeIsLazyUntilInit(t *testing.T) {

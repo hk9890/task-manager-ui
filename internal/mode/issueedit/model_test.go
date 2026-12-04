@@ -192,6 +192,21 @@ func TestCloseOpensOnTheReasonAndKeepsTheOldStatusAsBaseline(t *testing.T) {
 	}
 }
 
+// An editor the close key opened says so in its title, whatever status the
+// operator steps to.
+func TestACloseIsTitledCloseIssue(t *testing.T) {
+	t.Parallel()
+
+	m := openOn(t, Options{Kind: KindEdit, Values: issueValues(), Close: true}, uiissueedit.FieldStatus)
+	if view := plainView(m); !strings.Contains(view, "Close issue tm-1") {
+		t.Fatalf("a close is not titled Close issue tm-1:\n%s", view)
+	}
+	press(t, m, testui.Press("right"))
+	if view := plainView(m); !strings.Contains(view, "Close issue tm-1") || strings.Contains(view, "‹ closed ›") {
+		t.Errorf("after a step of the status the title or the status is wrong:\n%s", view)
+	}
+}
+
 // The reason of an issue closed before is drawn and takes neither the focus
 // nor a click: the store takes a reason only when it closes.
 func TestReasonOfAnIssueClosedBeforeIsReadOnly(t *testing.T) {

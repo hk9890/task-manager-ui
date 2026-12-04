@@ -45,7 +45,7 @@ func TestMetadataFieldsOrderAndCoverage(t *testing.T) {
 		got = append(got, field.label)
 	}
 
-	want := []string{"Type", "Status", "Priority", "Assignee", "Owner", "Created", "Updated", "Duration", "Closed", "Reason", "Comments", "Blocked by", "Blocks", "Related", "Children"}
+	want := []string{"Type", "Status", "Priority", "Assignee", "Owner", "Created", "Updated", "Duration", "Closed", "Reason"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("metadata field order mismatch\n got: %v\nwant: %v", got, want)
 	}
@@ -67,7 +67,7 @@ func TestMetadataFieldsOmitEmptyOptionalValues(t *testing.T) {
 		got = append(got, field.label)
 	}
 
-	want := []string{"Type", "Status", "Priority", "Comments", "Blocked by", "Blocks", "Related", "Children"}
+	want := []string{"Type", "Status", "Priority"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("unexpected field set\n got: %v\nwant: %v", got, want)
 	}
@@ -83,7 +83,7 @@ func TestRenderMetadataRailRespectsWidth(t *testing.T) {
 			Status:   "open",
 			Labels:   []string{"this-is-an-extremely-long-label-that-must-be-truncated"},
 		},
-	}, 20, false)
+	}, 20)
 
 	if len(lines) == 0 {
 		t.Fatal("expected metadata lines")
@@ -106,7 +106,7 @@ func TestRenderMetadataRailIndentsEveryLineAndMarksNone(t *testing.T) {
 			Status:   "open",
 			Labels:   []string{"ui"},
 		},
-	}, 44, false)
+	}, 44)
 
 	if len(lines) == 0 {
 		t.Fatal("expected metadata lines")
@@ -133,7 +133,7 @@ func TestRenderMetadataRailLabelLinesAlignWithFieldColumn(t *testing.T) {
 			Status:   "open",
 			Labels:   []string{"backend"},
 		},
-	}, 48, false)
+	}, 48)
 
 	typeLine := findLineContaining(t, lines, "Type")
 	labelLine := findLineContaining(t, lines, "• backend")
@@ -149,7 +149,9 @@ func TestRenderMetadataRailLabelLinesAlignWithFieldColumn(t *testing.T) {
 	}
 }
 
-func TestRenderMetadataRailDividerIsIndented(t *testing.T) {
+// A group stands under a list divider: its title muted after the gutter,
+// then a rule. No line of dashes parts the groups.
+func TestRenderMetadataRailHeadsEachGroupWithAListDivider(t *testing.T) {
 	t.Parallel()
 
 	lines := renderMetadataRail(domain.IssueDetail{
@@ -159,12 +161,37 @@ func TestRenderMetadataRailDividerIsIndented(t *testing.T) {
 			Status:   "open",
 			Labels:   []string{"ui"},
 		},
-	}, 32, false)
+	}, 32)
 
-	divider := findLineContaining(t, lines, "----")
-	plain := metadataANSIPattern.ReplaceAllString(divider, "")
-	if !strings.HasPrefix(plain, "  -") {
-		t.Fatalf("expected the divider to be indented, got %q", plain)
+	for _, title := range []string{"Core", "Labels"} {
+		plain := metadataANSIPattern.ReplaceAllString(findLineContaining(t, lines, title), "")
+		if !strings.HasPrefix(plain, "  "+title+" ─") {
+			t.Errorf("the %s group does not stand under a divider: %q", title, plain)
+		}
+	}
+	if strings.Contains(strings.Join(lines, "\n"), "----") {
+		t.Errorf("a line of dashes parts the groups:\n%s", strings.Join(lines, "\n"))
+	}
+}
+
+// The fields are one table: every label padded to the widest label of the
+// pane, two spaces, then the value. No colon.
+func TestRenderMetadataRailIsOneTable(t *testing.T) {
+	t.Parallel()
+
+	lines := renderMetadataRail(domain.IssueDetail{
+		Summary: domain.IssueSummary{Type: "task", Priority: 1, Status: "open", Assignee: "alice"},
+		Creator: "hans",
+	}, 40)
+
+	view := metadataANSIPattern.ReplaceAllString(strings.Join(lines, "\n"), "")
+	for _, want := range []string{"  Type      task", "  Priority  P1", "  Owner     hans", "  Assignee  alice"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("the pane does not draw %q:\n%s", want, view)
+		}
+	}
+	if strings.Contains(view, ":") {
+		t.Errorf("a field carries a colon:\n%s", view)
 	}
 }
 
@@ -178,7 +205,7 @@ func TestRenderMetadataRailVeryNarrowWidthsDegradeSafely(t *testing.T) {
 				Priority: 1,
 				Status:   "open",
 			},
-		}, width, false)
+		}, width)
 
 		if len(lines) == 0 {
 			t.Fatalf("expected metadata lines for width=%d", width)
@@ -201,7 +228,7 @@ func TestRenderMetadataRailAlignsTheLabels(t *testing.T) {
 			Priority: 1,
 			Status:   "open",
 		},
-	}, 40, false)
+	}, 40)
 
 	plainLines := make([]string, 0, len(lines))
 	for _, line := range lines {
@@ -250,9 +277,9 @@ func TestMetadataGroupsIncludeLabelsAsDedicatedSection(t *testing.T) {
 			Status:   "open",
 			Labels:   []string{"ui", "backend"},
 		},
-	}, false)
+	})
 
-	if len(groups) < 3 {
+	if len(groups) < 2 {
 		t.Fatalf("expected grouped metadata sections, got %d", len(groups))
 	}
 
@@ -260,8 +287,10 @@ func TestMetadataGroupsIncludeLabelsAsDedicatedSection(t *testing.T) {
 		t.Fatalf("expected labels group in dedicated section, got %#v", groups[1])
 	}
 
-	if groups[len(groups)-1].title != "Counts" {
-		t.Fatalf("expected counts group at end, got %q", groups[len(groups)-1].title)
+	for _, group := range groups {
+		if group.title == "Counts" {
+			t.Fatalf("the pane repeats the counts other panes draw: %#v", group)
+		}
 	}
 }
 
@@ -317,7 +346,7 @@ func TestRenderMetadataRailWithChildrenGolden(t *testing.T) {
 			{ID: "tm-c2", Title: "Child two"},
 			{ID: "tm-c3", Title: "Child three"},
 		},
-	}, 44, false)
+	}, 44)
 
 	testui.AssertMatchesGolden(t, []byte(strings.Join(lines, "\n")), "metadata_with_children_w44.golden")
 }
@@ -349,7 +378,7 @@ func TestTheDetailsPaneListsTheLinkedAgentsRightAfterCore(t *testing.T) {
 	view = testui.Downsample(view)
 	_, priorityY := testui.FindCell(t, view, "Priority")
 	_, agentsY := testui.FindCell(t, view, "Agents")
-	if agentsY != priorityY+2 {
+	if agentsY != priorityY+1 {
 		t.Errorf("the Agents group on row %d does not follow Core, which ends on row %d:\n%s", agentsY, priorityY, view)
 	}
 	previous := agentsY

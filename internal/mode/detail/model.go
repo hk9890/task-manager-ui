@@ -467,6 +467,14 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 	}
 
 	bounds := m.paneGeometry(maxWidth, viewportHeight)
+	// A page is the rows of the pane's body less one, so a page keeps one line
+	// of the last one. The Content pane's body is the rows under its pinned
+	// header.
+	pageRows := bounds.ContentInnerHeight
+	if m.focusPane() == detail.FocusPaneDependencies {
+		pageRows = bounds.DependenciesInnerHeight
+	}
+	page := max(1, pageRows-1)
 
 	move := 0
 	action := ""
@@ -479,10 +487,10 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 		move = 1
 	case m.Keys.Match(config.DetailContext, config.DetailActionPageUp, msg):
 		action = config.DetailActionPageUp
-		move = -max(1, viewportHeight-1)
+		move = -page
 	case m.Keys.Match(config.DetailContext, config.DetailActionPageDown, msg):
 		action = config.DetailActionPageDown
-		move = max(1, viewportHeight-1)
+		move = page
 	case m.Keys.Match(config.DetailContext, config.DetailActionHome, msg):
 		action = config.DetailActionHome
 	case m.Keys.Match(config.DetailContext, config.DetailActionEnd, msg):
@@ -530,6 +538,13 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 	}
 }
 
+// FocusedPane is the pane the keys act on, which the legend follows.
+func (m *Model) FocusedPane() detail.FocusPane { return m.focusPane() }
+
+// HasRelations reports whether the Dependencies pane holds a relation, which
+// its move keys and Enter act on.
+func (m *Model) HasRelations() bool { return len(m.BrowserItems) > 0 }
+
 func (m *Model) focusPane() detail.FocusPane {
 	switch m.FocusPane {
 	case detail.FocusPaneDependencies, detail.FocusPaneContent:
@@ -572,10 +587,9 @@ func (m *Model) scrollToComment(maxWidth, viewportHeight int) {
 		return
 	}
 	geometry := m.paneGeometry(maxWidth, viewportHeight)
-	inner := geometry.ContentInnerHeight
-	total := geometry.Content + inner
-	offset := scroll.EnsureVisibleClipped(m.ContentScrollOffset, last, inner, total)
-	m.ContentScrollOffset = scroll.EnsureVisibleClipped(offset, first, inner, total)
+	offset := scroll.EnsureVisible(m.ContentScrollOffset, last, geometry.ContentInnerHeight)
+	offset = scroll.EnsureVisible(offset, first, geometry.ContentInnerHeight)
+	m.ContentScrollOffset = textutil.Clamp(offset, 0, geometry.Content)
 }
 
 func (m *Model) moveRelatedSelection(delta, maxWidth, viewportHeight int) bool {
@@ -600,10 +614,8 @@ func (m *Model) moveRelatedSelection(delta, maxWidth, viewportHeight int) bool {
 		lineIdx := detail.DependencyRefLineIndex(m.BrowserSelectedIndex, m.BrowserItems, m.Detail)
 		if lineIdx >= 0 {
 			geometry := m.paneGeometry(maxWidth, viewportHeight)
-			// Bounds are max(0, lines-inner), so lines == bound+inner whenever the
-			// pane clips; when it does not, the sum is inner and nothing scrolls.
-			total := geometry.Dependencies + geometry.DependenciesInnerHeight
-			m.DependenciesScrollOffset = scroll.EnsureVisibleClipped(m.DependenciesScrollOffset, lineIdx, geometry.DependenciesInnerHeight, total)
+			offset := scroll.EnsureVisible(m.DependenciesScrollOffset, lineIdx, geometry.DependenciesInnerHeight)
+			m.DependenciesScrollOffset = textutil.Clamp(offset, 0, geometry.Dependencies)
 		}
 	}
 

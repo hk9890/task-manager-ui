@@ -95,8 +95,11 @@ func TestThePageKeysScrollThePreviewAndLeaveTheSelection(t *testing.T) {
 	if m.list.SelectedRow != 0 {
 		t.Fatalf("pgdown moved the selection to row %d", m.list.SelectedRow)
 	}
+	if page := uidetail.PreviewPageRows(m.previewState(0)); m.preview.offset != page {
+		t.Fatalf("pgdown scrolled %d lines, want a page of %d", m.preview.offset, page)
+	}
 	view := m.View(0)
-	testui.AssertContainsAll(t, view, "earlier)")
+	testui.AssertContainsAll(t, view, " earlier · ")
 	testui.AssertNotContainsAny(t, view, "Paragraph line 01.")
 
 	m.Update(testui.Press("pgup"))
@@ -130,9 +133,9 @@ func TestThePreviewScrollStopsAtTheEndOfTheDoc(t *testing.T) {
 	for range 20 {
 		m.Update(testui.Press("pgdown"))
 	}
-	view := m.View(0)
-	testui.AssertContainsAll(t, view, "Paragraph line 60.")
-	testui.AssertNotContainsAny(t, view, "more)")
+	view := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	testui.AssertContainsAll(t, view, "Paragraph line 60.", " earlier ─╯")
+	testui.AssertNotContainsAny(t, view, " more ─╯")
 }
 
 func TestAResizeHoldsTheScrollInsideTheDoc(t *testing.T) {

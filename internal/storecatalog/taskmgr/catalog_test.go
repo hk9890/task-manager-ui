@@ -280,13 +280,13 @@ func TestOpenAnUnregisteredNameFails(t *testing.T) {
 func TestStoreNameForLocalAndCentralStores(t *testing.T) {
 	t.Parallel()
 
-	local := tasks.ResolveInfo{Kind: tasks.ResolvedLocal, ProjectPath: "/home/hans/dev/widget", StorePath: "/home/hans/dev/widget/.tasks"}
+	local := tasks.ResolveInfo{Kind: tasks.ResolvedLocal, ProjectPath: "/home/user/dev/widget", StorePath: "/home/user/dev/widget/.tasks"}
 	if got := StoreName(local); got != "widget" {
 		t.Errorf("local store name: got %q, want the project directory's name", got)
 	}
 
 	for _, kind := range []tasks.ResolveKind{tasks.ResolvedCentral, tasks.ResolvedOverrideName} {
-		central := tasks.ResolveInfo{Kind: kind, ProjectPath: "/home/hans/dev/widget", StorePath: "/home/hans/.taskmgr/stores/widget-tracker"}
+		central := tasks.ResolveInfo{Kind: kind, ProjectPath: "/home/user/dev/widget", StorePath: "/home/user/.taskmgr/stores/widget-tracker"}
 		if got := StoreName(central); got != "widget-tracker" {
 			t.Errorf("central store name (%v): got %q, want the registry name", kind, got)
 		}
@@ -298,7 +298,7 @@ func TestStoreNameForLocalAndCentralStores(t *testing.T) {
 func TestStoreNameReplacesControlCharacters(t *testing.T) {
 	t.Parallel()
 
-	info := tasks.ResolveInfo{Kind: tasks.ResolvedLocal, ProjectPath: "/home/hans/dev/\ta\nb\t\x1bc\n"}
+	info := tasks.ResolveInfo{Kind: tasks.ResolvedLocal, ProjectPath: "/home/user/dev/\ta\nb\t\x1bc\n"}
 	if got := StoreName(info); got != "a b c" {
 		t.Errorf("store name: got %q, want %q", got, "a b c")
 	}
@@ -392,7 +392,7 @@ func TestCreateCentralWithATakenNameFails(t *testing.T) {
 func TestDerivePrefixIsTheSDKDefault(t *testing.T) {
 	t.Parallel()
 
-	if got, want := New("tester").DerivePrefix("/home/hans/dev/widget"), tasks.DerivePrefix("/home/hans/dev/widget"); got != want {
+	if got, want := New("tester").DerivePrefix("/home/user/dev/widget"), tasks.DerivePrefix("/home/user/dev/widget"); got != want {
 		t.Errorf("DerivePrefix: got %q, want the SDK's %q", got, want)
 	}
 }

@@ -25,6 +25,14 @@ const (
 
 	// queryPlaceholder is what the query line says while nothing is typed.
 	queryPlaceholder = "filter docs"
+
+	// openStatus is the status the column implies: only a closed doc draws its
+	// status token.
+	openStatus = "open"
+
+	// noDocsRow is what the column says when it is empty and no query emptied
+	// it.
+	noDocsRow = "No docs"
 )
 
 // docsLoadedMsg carries the result of a docs Search repository call.
@@ -179,6 +187,10 @@ func (m *Model) uiColumn() uiboard.Column {
 	if m.err != nil {
 		errText = m.err.Error()
 	}
+	empty := ""
+	if m.query.Empty() || len(m.issues) == 0 {
+		empty = noDocsRow
+	}
 	return uiboard.Column{
 		Title:        columnTitle,
 		Rows:         m.shown,
@@ -189,6 +201,8 @@ func (m *Model) uiColumn() uiboard.Column {
 		Loaded:       len(m.issues),
 		Loading:      m.loading,
 		Error:        errText,
+		Status:       openStatus,
+		Empty:        empty,
 	}
 }
 

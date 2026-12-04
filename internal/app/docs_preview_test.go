@@ -120,13 +120,13 @@ func TestATabRoundTripKeepsThePreviewScrolled(t *testing.T) {
 	m = pressKey(t, m, "down")
 	m = pressKey(t, m, "up")
 	m = pressKey(t, m, "pgdown")
-	if !strings.Contains(plainShell(m), "earlier)") {
+	if !strings.Contains(plainShell(m), " earlier · ") {
 		t.Fatalf("setup: pgdown did not scroll the preview:\n%s", plainShell(m))
 	}
 
 	m = pressKey(t, m, "shift+tab")
 	m = pressKey(t, m, "tab")
-	if view := plainShell(m); !strings.Contains(view, "earlier)") {
+	if view := plainShell(m); !strings.Contains(view, " earlier · ") {
 		t.Fatalf("the round trip opened the doc at its top:\n%s", view)
 	}
 }

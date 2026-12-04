@@ -2,20 +2,12 @@ Epic with children compact
 tm-epic-compact · in_progress
 
 Details
-  Core
-  Type    : epic
-  Status  : in_progress
-  Priority: P1
-  ------------------------------------------------------
-  Ownership
-  Assignee: alice
-  ------------------------------------------------------
-  Counts
-  Comments  : 0
-  Blocked by: 1
-  Blocks    : 0
-  Related   : 0
-  Children  : 3
+  Core ────────────────────────────────────────────────
+  Type      epic
+  Status    in_progress
+  Priority  P1
+  Ownership ───────────────────────────────────────────
+  Assignee  alice
 
 Description
 An epic summary for the compact surface.

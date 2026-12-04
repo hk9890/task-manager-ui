@@ -6,8 +6,44 @@ import (
 
 	"charm.land/lipgloss/v2"
 
+	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/fatalerror"
+	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
+
+// On a wide terminal the body keeps a measure a reader can follow: it is
+// wrapped at 72 cells and the block is centred, over the legend "q quit".
+func TestTheBodyKeepsAMeasureOnAWideScreen(t *testing.T) {
+	t.Parallel()
+
+	body := strings.Repeat("word ", 60)
+	view := testui.AnsiEscapePattern.ReplaceAllString(fatalerror.Render(fatalerror.State{Title: "title", Body: body, Width: 200, Height: 30}), "")
+
+	for _, line := range strings.Split(view, "\n") {
+		if got := lipgloss.Width(strings.TrimSpace(line)); got > 72 {
+			t.Errorf("a body line is %d cells wide, want at most 72: %q", got, strings.TrimSpace(line))
+		}
+	}
+	if !strings.Contains(view, "q quit") || strings.Contains(view, "Press q") {
+		t.Errorf("expected the legend %q and not the old hint:\n%s", "q quit", view)
+	}
+}
+
+func TestTheTitleIsBoldInTheErrorTextColour(t *testing.T) {
+	testui.ForceTrueColor(t)
+	// ErrorTextColor shares its hue with ToastBorderErrorColor in every
+	// theme, so the role takes a colour of its own here.
+	previous := styles.ErrorTextColor
+	styles.ErrorTextColor = styles.StoreActiveColor
+	t.Cleanup(func() { styles.ErrorTextColor = previous })
+
+	view := fatalerror.Render(fatalerror.State{Title: "No task-manager store here", Body: "body", Width: 80, Height: 24})
+
+	on, _, _ := strings.Cut(lipgloss.NewStyle().Bold(true).Foreground(styles.ErrorTextColor).Render("x"), "x")
+	if !strings.Contains(view, on+"No task-manager store here") {
+		t.Errorf("the title is not bold in ErrorTextColor: %q", view)
+	}
+}
 
 // TestBodyWrapsAtSpacesAndKeepsAFlagWhole: the body names the flags that open
 // a store. A wrap that also breaks after a hyphen put "--" at the end of one
@@ -70,13 +106,13 @@ func TestViewNoDatabaseShowsTailoredContent(t *testing.T) {
 	t.Parallel()
 
 	view := fatalerror.Render(fatalerror.State{
-		Title:  "no task-manager store here",
+		Title:  "No task-manager store here",
 		Body:   "No .tasks store was found in this directory.",
 		Width:  80,
 		Height: 24,
 	})
 
-	if !strings.Contains(view, "no task-manager store here") {
+	if !strings.Contains(view, "No task-manager store here") {
 		t.Errorf("expected title in no-database view, got:\n%s", view)
 	}
 	if !strings.Contains(view, "No .tasks store") {

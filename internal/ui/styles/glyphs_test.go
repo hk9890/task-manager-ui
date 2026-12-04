@@ -101,3 +101,24 @@ func TestGlyphSetIssueVocabulary(t *testing.T) {
 		drawn[glyph] = priority
 	}
 }
+
+// TestGlyphSetNamesEveryArrowKey: a legend draws an arrow key with the set's
+// glyph, so every set names all four, and the sets that draw glyphs draw each
+// in one cell, which LegendPair joins without a slash.
+func TestGlyphSetNamesEveryArrowKey(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range GlyphSets() {
+		set := glyphSets[name]
+		keys := map[string]string{"left": set.KeyLeft, "right": set.KeyRight, "up": set.KeyUp, "down": set.KeyDown}
+		for key, glyph := range keys {
+			if glyph == "" {
+				t.Errorf("%s: the %s key has no name", name, key)
+				continue
+			}
+			if name != "ascii" && lipgloss.Width(glyph) != 1 {
+				t.Errorf("%s: the %s key %q is %d cells wide, want 1", name, key, glyph, lipgloss.Width(glyph))
+			}
+		}
+	}
+}

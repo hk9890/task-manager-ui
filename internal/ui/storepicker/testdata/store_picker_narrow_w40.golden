@@ -1,12 +1,12 @@
 ╭─ Task Stores ──────────────────── 3 ─╮
 │▌ task-manager-ui               active│
-│▌ /home/hans/dev/github/task-manager-…│
+│▌ …ome/user/dev/github/task-manager-ui│
 │  task-manager                        │
-│  /home/hans/dev/github/task-manager  │
+│  /home/user/dev/github/task-manager  │
 │  moved-away                  dangling│
-│  /home/hans/dev/moved-away           │
+│  /home/user/dev/moved-away           │
 │                                      │
 │                                      │
 │                                      │
 ╰──────────────────────────────────────╯
-Stores: j/k · r · esc · ctrl+q
+ Stores: j/k · r · esc · ctrl+q

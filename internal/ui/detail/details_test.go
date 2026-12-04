@@ -144,6 +144,7 @@ func TestRenderDependencyRowsHighlightSelectedIssue(t *testing.T) {
 			Related:   []domain.IssueReference{{ID: "tm-42", Title: "Search sync"}},
 		},
 		BrowserSelectedIssueID: "tm-9",
+		FocusPane:              FocusPaneDependencies,
 		Width:                  100,
 	})
 
@@ -460,7 +461,7 @@ func TestRenderWideLayoutWithBrowserUsesLeftIssueBrowserPanel(t *testing.T) {
 	if !strings.Contains(view, "Dependencies") {
 		t.Fatalf("expected left dependencies panel in wide layout, got:\n%s", view)
 	}
-	if !strings.Contains(view, "Parent (1)") {
+	if !strings.Contains(view, "Parent · 1") {
 		t.Fatalf("expected parent group (parent only, no siblings) in dependencies panel, got:\n%s", view)
 	}
 }
@@ -490,7 +491,7 @@ func TestRenderDependenciesOmitsParentGroupWhenNoParent(t *testing.T) {
 		Width: InspectorThreeColumnMinWidth,
 	})
 
-	if strings.Contains(view, "Parent (") {
+	if strings.Contains(view, "Parent ·") {
 		t.Fatalf("expected dependency-only view to omit the parent group, got:\n%s", view)
 	}
 }
@@ -541,7 +542,7 @@ func TestRenderDependenciesPaneLinesDoNotRenderDuplicateIssueRowsAcrossGroups(t 
 	if got := strings.Count(joined, "tm-1"); got != 1 {
 		t.Fatalf("expected duplicate dependency row tm-1 to render once, got %d occurrences in:\n%s", got, joined)
 	}
-	if !strings.Contains(joined, "Related (1)") {
+	if !strings.Contains(joined, "Related · 1") {
 		t.Fatalf("expected related group count to reflect de-duplicated rows, got:\n%s", joined)
 	}
 }
@@ -1048,11 +1049,10 @@ func TestMaxScrollOffsets(t *testing.T) {
 			wantZeroContent: true,
 		},
 		{
-			// The responsive bottom pane is shorter (~10 inner rows), and the
-			// Children group adds 2 lines (label + "(none)"), so a dep offset > 0
-			// is expected for an empty detail in narrow/short viewports.
+			// An issue with no relation draws one line in the Dependencies pane.
 			name:            "empty detail responsive layout: no content scroll",
 			state:           State{Detail: emptyDetail, Width: InspectorTwoColumnMinWidth - 10, Height: 30},
+			wantZeroDeps:    true,
 			wantZeroContent: true,
 		},
 		{
@@ -1094,19 +1094,14 @@ func TestMaxScrollOffsets(t *testing.T) {
 	}
 }
 
-// TestRefreshDetailsCarriesDimPhaseStyle verifies that when details is in the
-// refresh state (Loading=true, Summary.ID != ""), the rendered pane block is
-// wrapped with a Faint+Foreground style sourced from SkeletonShades[phase].
-// The stale title must remain visible after ANSI-stripping.
-func TestRefreshDetailsCarriesDimPhaseStyle(t *testing.T) {
+// A refresh draws the stale detail as it is: the spinner in the menu bar says
+// a reload is in flight, and a tint on every refresh read as flicker.
+func TestARefreshDrawsTheStaleDetailAsItIs(t *testing.T) {
 	testui.ForceTrueColor(t)
 
-	const phase = 0
-
-	view := Render(State{
+	state := State{
 		SelectionID:   "tm-9",
-		Loading:       true,
-		SkeletonPhase: phase,
+		SkeletonPhase: 2,
 		Detail: domain.IssueDetail{
 			Summary: domain.IssueSummary{
 				ID:       "tm-9",
@@ -1116,32 +1111,22 @@ func TestRefreshDetailsCarriesDimPhaseStyle(t *testing.T) {
 				Priority: 1,
 			},
 			Description: "Stale description body",
+			BlockedBy:   []domain.IssueReference{{ID: "tm-1", Title: "Blocker"}},
 		},
 		Width:  120,
 		Height: 24,
-	})
-
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
-	if !strings.Contains(plain, "Stale Detail Title") {
-		t.Fatalf("stale detail title not visible (ANSI-stripped), got:\n%s", plain)
 	}
-
-	// Faint+Foreground(SkeletonShades[phase]): render a sentinel in that style
-	// and take the escape before it.
-	const sentinel = "\x00"
-	wantANSI, _, _ := strings.Cut(lipgloss.NewStyle().Faint(true).Foreground(styles.SkeletonShades[phase]).Render(sentinel), sentinel)
-	if wantANSI == "" {
-		t.Fatal("expected the skeleton shade to render an ANSI sequence")
-	}
-	if !strings.Contains(view, wantANSI) {
-		t.Fatalf("expected dim ANSI sequence %q in refresh detail view, got:\n%s", wantANSI, view)
+	loaded := Render(state)
+	state.Loading = true
+	if refreshing := Render(state); refreshing != loaded {
+		t.Errorf("a refresh draws the detail otherwise than the loaded one:\n%s\n---\n%s", refreshing, loaded)
 	}
 }
 
 // TestSkeletonRenderDoesNotShowLiteralZeroOrNoneInCountsAndDeps is a regression
-// test for the skeleton-counts regression: with state.Skeleton==true, the Counts panel
-// must not render literal "0" values and the Dependencies pane must not render
-// "(none)" — both must use placeholder glyphs instead.
+// test for the skeleton-counts regression: with state.Skeleton==true, no pane
+// may render a "0" count or the "No dependencies" line — the skeleton draws
+// placeholder glyphs instead.
 func TestSkeletonRenderDoesNotShowLiteralZeroOrNoneInCountsAndDeps(t *testing.T) {
 	t.Parallel()
 
@@ -1156,23 +1141,7 @@ func TestSkeletonRenderDoesNotShowLiteralZeroOrNoneInCountsAndDeps(t *testing.T)
 	})
 
 	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
-
-	// Counts panel must not show literal "0" values for any count field.
-	for _, forbidden := range []string{"Comments: 0", "Blocked by: 0", "Blocks: 0", "Related: 0"} {
-		if strings.Contains(plain, forbidden) {
-			t.Errorf("expected no literal zero count in skeleton render, but found %q:\n%s", forbidden, plain)
-		}
-	}
-
-	// Dependencies pane must not show "(none)" — should show skeleton glyphs instead.
-	if strings.Contains(plain, "(none)") {
-		t.Errorf("expected no '(none)' in skeleton render dependencies pane, got:\n%s", plain)
-	}
-
-	// Content pane TopRight must not show "0 comments" — should show skeleton glyphs.
-	if strings.Contains(plain, "0 comments") {
-		t.Errorf("expected no '0 comments' in skeleton render content pane header, got:\n%s", plain)
-	}
+	assertNoZeroCountOrEmptyState(t, plain)
 
 	// Skeleton glyph must be present (confirms loading-state treatment is active).
 	if !strings.Contains(plain, issuerow.SkeletonGlyph) {
@@ -1194,16 +1163,18 @@ func TestSkeletonRenderAtTwoColumnWidthDoesNotShowLiteralZeroOrNone(t *testing.T
 		Height:      30,
 	})
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	assertNoZeroCountOrEmptyState(t, testui.AnsiEscapePattern.ReplaceAllString(view, ""))
+}
 
-	for _, forbidden := range []string{"Comments: 0", "Blocked by: 0", "Blocks: 0", "Related: 0"} {
+// assertNoZeroCountOrEmptyState fails when a skeleton draws a count or an
+// empty state as a loaded issue with nothing in it does: the count of a group
+// divider, of a pane header or of the comments, or the empty Dependencies pane.
+func assertNoZeroCountOrEmptyState(t *testing.T, plain string) {
+	t.Helper()
+	for _, forbidden := range []string{"· 0 ", "─ 0 ─", "0 comments", "Comments (0)", "No dependencies", "(none)"} {
 		if strings.Contains(plain, forbidden) {
-			t.Errorf("expected no literal zero count in two-column skeleton render, but found %q:\n%s", forbidden, plain)
+			t.Errorf("the skeleton draws %q:\n%s", forbidden, plain)
 		}
-	}
-
-	if strings.Contains(plain, "(none)") {
-		t.Errorf("expected no '(none)' in two-column skeleton render, got:\n%s", plain)
 	}
 }
 
@@ -1232,24 +1203,20 @@ func TestSkeletonFalseStillShowsRealCountsAndDeps(t *testing.T) {
 
 	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
 
-	// Counts section uses aligned label format, e.g. "Comments  : 2" — check label and value separately.
-	if !strings.Contains(plain, "Comments") || !strings.Contains(plain, ": 2") {
-		t.Errorf("expected real comment count '2' when skeleton=false, got:\n%s", plain)
+	if !strings.Contains(plain, "2 comments") {
+		t.Errorf("expected real comment count '2 comments' when skeleton=false, got:\n%s", plain)
 	}
-	if !strings.Contains(plain, "Blocked by") || !strings.Contains(plain, ": 1") {
-		t.Errorf("expected real blocked-by count '1' when skeleton=false, got:\n%s", plain)
+	if !strings.Contains(plain, "Blocked by · 1") {
+		t.Errorf("expected real dep header 'Blocked by · 1' when skeleton=false, got:\n%s", plain)
 	}
-	if !strings.Contains(plain, "Blocked by (1)") {
-		t.Errorf("expected real dep header 'Blocked by (1)' when skeleton=false, got:\n%s", plain)
-	}
-	// Skeleton glyph must NOT appear as a count placeholder in the Counts section.
-	if strings.Contains(plain, ": "+issuerow.SkeletonGlyph) {
-		t.Errorf("expected no skeleton glyphs in non-skeleton render Counts, but found in:\n%s", plain)
+	if strings.Contains(plain, issuerow.SkeletonGlyph) {
+		t.Errorf("expected no skeleton glyphs in non-skeleton render, but found in:\n%s", plain)
 	}
 }
 
 // TestRenderLongDepsWindowGolden verifies that a deps pane with more rows than
-// the inner window shows "N of M" in the header after a non-zero scroll offset.
+// the inner window reads every relation in its header after a non-zero scroll
+// offset, and counts the ones outside the window on its bottom border.
 func TestRenderLongDepsWindowGolden(t *testing.T) {
 	t.Parallel()
 
@@ -1273,8 +1240,8 @@ func TestRenderLongDepsWindowGolden(t *testing.T) {
 	}
 
 	// Use three-pane width and small height so the deps pane is clipped.
-	// At height=15, innerHeight=13; with 30 deps + 4 group headers + 3 separators
-	// = 37 rendered lines, only 13 are visible.
+	// At height=15, innerHeight=13; with 30 deps under 3 group dividers = 33
+	// rendered lines, only 13 are visible.
 	view := Render(State{
 		SelectionID:              "tm-main",
 		Detail:                   detail,
@@ -1287,9 +1254,11 @@ func TestRenderLongDepsWindowGolden(t *testing.T) {
 
 	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
 
-	// Header must show "N of M" since the window clips.
-	if !strings.Contains(plain, "of") {
-		t.Fatalf("expected 'N of M' in Dependencies header when window clips, got:\n%s", plain)
+	// The header reads every relation; the bottom border counts the ones
+	// outside the window, never lines.
+	lines := strings.Split(plain, "\n")
+	if !strings.Contains(lines[0], "─ 30 ─╮") || !strings.Contains(lines[len(lines)-1], " 9 earlier · 10 more ─╯") {
+		t.Fatalf("the Dependencies pane does not count its relations:\n%s", plain)
 	}
 
 	testui.AssertMatchesGolden(t, []byte(view), "long_deps_window_w3col.golden")
@@ -1360,15 +1329,15 @@ func TestDependencyRefLineIndexChildrenConsistency(t *testing.T) {
 
 	// Verify the Children group header is present and correctly placed (before the Parent
 	// group, which is absent here, per group order: Blocked by, Blocks, Related, Children, Parent).
-	if !strings.Contains(joinedLines, "Children (3)") {
-		t.Errorf("expected 'Children (3)' in rendered deps pane, got:\n%s", joinedLines)
+	if !strings.Contains(joinedLines, "Children · 3") {
+		t.Errorf("expected 'Children · 3' in rendered deps pane, got:\n%s", joinedLines)
 	}
 
 	// Children group must appear after Related group in the rendered output.
-	relatedIdx := strings.Index(joinedLines, "Related (")
-	childrenIdx := strings.Index(joinedLines, "Children (")
+	relatedIdx := strings.Index(joinedLines, "Related ·")
+	childrenIdx := strings.Index(joinedLines, "Children ·")
 	if relatedIdx < 0 || childrenIdx < 0 {
-		t.Errorf("expected both 'Related (' and 'Children (' in output:\n%s", joinedLines)
+		t.Errorf("expected both 'Related ·' and 'Children ·' in output:\n%s", joinedLines)
 	} else if childrenIdx <= relatedIdx {
 		t.Errorf("expected Children group after Related group, relatedIdx=%d childrenIdx=%d", relatedIdx, childrenIdx)
 	}
@@ -1430,6 +1399,7 @@ func TestRenderCursorRowUsesSelectionPrefixGolden(t *testing.T) {
 			{ID: "tm-other", Title: "Other issue"},
 		},
 		BrowserSelectedIssueID: "tm-cursor", // cursor on this row
+		FocusPane:              FocusPaneDependencies,
 		Width:                  InspectorTwoColumnMinWidth,
 		Height:                 18,
 	})
@@ -1464,6 +1434,7 @@ func TestRenderEpicChildrenCursorPrefixGolden(t *testing.T) {
 			{ID: "tm-child2", Title: "Child task two"},
 		},
 		BrowserSelectedIssueID: "tm-child1", // cursor on child1 → carries the prefix
+		FocusPane:              FocusPaneDependencies,
 		Width:                  InspectorThreeColumnMinWidth,
 		Height:                 18,
 	})
@@ -1543,37 +1514,111 @@ func TestContentBodySkeletonIsProseNotBoardRows(t *testing.T) {
 	}
 }
 
-// TestRelationSkeletonKeepsOneLineAGroup holds the relation pane's cold start
-// to the height it has once loaded: an issue row is two lines elsewhere, and a
-// relation, loading or loaded, keeps to one.
-func TestRelationSkeletonKeepsOneLineAGroup(t *testing.T) {
+// TestRelationSkeletonDrawsEveryGroup: the skeleton cannot know which group
+// is empty, so it draws every group under its divider with one full-width
+// placeholder line, and no line wider than the pane.
+func TestRelationSkeletonDrawsEveryGroup(t *testing.T) {
 	t.Parallel()
 
 	const width = 30
 	groups := []relationshipGroup{{Label: "Blocked by"}, {Label: "Blocks"}, {Label: "Related"}, {Label: "Children"}}
 
 	skeleton := renderRelationshipGroups(groups, refMarks{}, width, true, 0)
-	loaded := renderRelationshipGroups(groups, refMarks{}, width, false, 0)
-	if len(skeleton) != len(loaded) {
-		t.Fatalf("the skeleton is %d lines, the loaded pane with no relations %d:\n%s", len(skeleton), len(loaded), strings.Join(skeleton, "\n"))
+	if len(skeleton) != 2*len(groups) {
+		t.Fatalf("the skeleton is %d lines, want a divider and a placeholder for each of %d groups:\n%s", len(skeleton), len(groups), strings.Join(skeleton, "\n"))
 	}
-
-	bars := 0
 	for idx, line := range skeleton {
 		if got := lipgloss.Width(line); got > width {
 			t.Errorf("skeleton line %d is %d cells wide, want at most %d: %q", idx, got, width, line)
 		}
-		// A group is its label, then one placeholder line where "(none)" or
-		// its first relation goes.
-		if loaded[idx] == "(none)" {
-			bars++
-			if !strings.Contains(line, issuerow.SkeletonGlyph) || lipgloss.Width(line) != width {
-				t.Errorf("skeleton line %d is not a full-width placeholder: %q", idx, line)
+		plain := textutil.StripANSI(line)
+		if idx%2 == 0 {
+			if want := "  " + groups[idx/2].Label + " · " + issuerow.SkeletonGlyph; !strings.HasPrefix(plain, want) {
+				t.Errorf("skeleton line %d is %q, want the divider %q", idx, plain, want)
 			}
+			continue
+		}
+		if !strings.Contains(plain, issuerow.SkeletonGlyph) || lipgloss.Width(line) != width {
+			t.Errorf("skeleton line %d is not a full-width placeholder: %q", idx, line)
 		}
 	}
-	if bars != len(groups) {
-		t.Fatalf("expected one placeholder line a group, got %d for %d groups", bars, len(groups))
+}
+
+// Only a group that holds a relation is drawn; an issue with none says so on
+// one quiet line.
+func TestTheDependenciesPaneDrawsOnlyTheGroupsThatHoldARelation(t *testing.T) {
+	t.Parallel()
+
+	lines := renderDependenciesPaneLines(domain.IssueDetail{
+		Children: []domain.IssueReference{{ID: "tm-c1", Title: "Child"}},
+	}, nil, "", 40, false, 0)
+	plain := textutil.StripANSI(strings.Join(lines, "\n"))
+	if want := "  Children · 1 ─"; !strings.HasPrefix(plain, want) {
+		t.Errorf("the pane does not open with %q:\n%s", want, plain)
+	}
+	for _, empty := range []string{"Blocked by", "Blocks", "Related", "(none)"} {
+		if strings.Contains(plain, empty) {
+			t.Errorf("the pane draws %q for an empty group:\n%s", empty, plain)
+		}
+	}
+
+	none := renderDependenciesPaneLines(domain.IssueDetail{}, nil, "", 40, false, 0)
+	if len(none) != 1 || textutil.StripANSI(none[0]) != "  "+noDependencies {
+		t.Errorf("an issue with no relation draws %q, want one line %q", none, "  "+noDependencies)
+	}
+}
+
+// DependencyRefLineIndex names the line Render draws the relation on, for an
+// epic with only Children.
+func TestDependencyRefLineIndexIsTheLineRenderDrawsTheChildOn(t *testing.T) {
+	t.Parallel()
+
+	detail := domain.IssueDetail{
+		Summary: domain.IssueSummary{ID: "tm-epic", Title: "Epic", Status: "open", Type: "epic", Priority: 1},
+		Children: []domain.IssueReference{
+			{ID: "tm-c1", Title: "First child", Type: "task", Priority: 2, Status: "open"},
+			{ID: "tm-c2", Title: "Second child", Type: "task", Priority: 2, Status: "open"},
+		},
+	}
+	items := detail.Children
+	view := testui.Downsample(Render(State{SelectionID: "tm-epic", Detail: detail, BrowserItems: items, Width: InspectorThreeColumnMinWidth, Height: 24}))
+	_, header := testui.FindCell(t, view, "Dependencies")
+	for idx, ref := range items {
+		_, y := testui.FindCell(t, view, ref.Title)
+		if got := DependencyRefLineIndex(idx, items, detail); got != y-header-1 {
+			t.Errorf("%s: DependencyRefLineIndex = %d, Render drew it on pane line %d:\n%s", ref.ID, got, y-header-1, view)
+		}
+	}
+}
+
+// The cursor of the Dependencies pane is drawn only while the pane has the
+// focus.
+func TestTheDependenciesCursorIsDrawnOnlyWithTheFocus(t *testing.T) {
+	t.Parallel()
+
+	state := State{
+		SelectionID: "tm-epic",
+		Detail: domain.IssueDetail{
+			Summary:  domain.IssueSummary{ID: "tm-epic", Title: "Epic", Status: "open", Type: "epic", Priority: 1},
+			Children: []domain.IssueReference{{ID: "tm-c1", Title: "First child", Type: "task", Priority: 2, Status: "open"}},
+		},
+		BrowserItems:           []domain.IssueReference{{ID: "tm-c1", Title: "First child"}},
+		BrowserSelectedIssueID: "tm-c1",
+		Width:                  InspectorThreeColumnMinWidth,
+		Height:                 24,
+	}
+	for _, tc := range []struct {
+		focus FocusPane
+		want  bool
+	}{
+		{focus: FocusPaneContent, want: false},
+		{focus: FocusPaneDependencies, want: true},
+	} {
+		state.FocusPane = tc.focus
+		view := testui.Downsample(Render(state))
+		if got := strings.Contains(view, selectionGutter()+"T P2"); got != tc.want {
+			t.Errorf("focus %d: the cursor drawn = %v, want %v:\n%s", tc.focus, got, tc.want, view)
+		}
 	}
 }
 
@@ -1613,8 +1658,8 @@ func TestMaxScrollOffsetsReportsPaneInnerHeights(t *testing.T) {
 		wantContent, bottom := splitResponsiveLayoutHeights(height)
 		got := MaxScrollOffsets(stateAt(width, height))
 
-		if got.ContentInnerHeight != wantContent-2 {
-			t.Errorf("ContentInnerHeight = %d, want %d (content height minus 2 borders)", got.ContentInnerHeight, wantContent-2)
+		if got.ContentInnerHeight != wantContent-2-headerRows {
+			t.Errorf("ContentInnerHeight = %d, want %d (content height minus 2 borders and the pinned header)", got.ContentInnerHeight, wantContent-2-headerRows)
 		}
 		if got.DependenciesInnerHeight != bottom-2 {
 			t.Errorf("DependenciesInnerHeight = %d, want %d (bottom height minus 2 borders)", got.DependenciesInnerHeight, bottom-2)
@@ -1630,13 +1675,11 @@ func TestMaxScrollOffsetsReportsPaneInnerHeights(t *testing.T) {
 		}
 
 		got := MaxScrollOffsets(stateAt(width, height))
-		for name, inner := range map[string]int{
-			"Dependencies": got.DependenciesInnerHeight,
-			"Content":      got.ContentInnerHeight,
-		} {
-			if inner != height-2 {
-				t.Errorf("%sInnerHeight = %d, want %d (viewport height minus 2 borders)", name, inner, height-2)
-			}
+		if got.DependenciesInnerHeight != height-2 {
+			t.Errorf("DependenciesInnerHeight = %d, want %d (viewport height minus 2 borders)", got.DependenciesInnerHeight, height-2)
+		}
+		if got.ContentInnerHeight != height-2-headerRows {
+			t.Errorf("ContentInnerHeight = %d, want %d (viewport height minus 2 borders and the pinned header)", got.ContentInnerHeight, height-2-headerRows)
 		}
 	})
 
@@ -1652,53 +1695,59 @@ func TestMaxScrollOffsetsReportsPaneInnerHeights(t *testing.T) {
 	})
 }
 
-// TestSliceWithOffsetDrawsTheScrolledOffIndicatorFromTheFirstStep pins the
-// first scroll step of every detail and search pane. Offset 1 is the most
-// common scroll position, and it is the case commit 286a3d8 ("keep the
-// selection off a pane's scroll-indicator rows") exists to protect: without the
-// indicator at offset 1 the scrolled-off affordance silently disappears and the
-// selection can land on a row the viewer reads as content.
-func TestSliceWithOffsetDrawsTheScrolledOffIndicatorFromTheFirstStep(t *testing.T) {
+// A scrolled Content pane keeps the ID line and the title at its top and
+// counts the body lines outside the window on its bottom border; no row of
+// the pane is an indicator.
+func TestTheScrolledContentPaneKeepsItsHeaderAndCountsOnTheBorder(t *testing.T) {
 	t.Parallel()
 
-	lines := []string{"one", "two", "three", "four", "five", "six"}
-	const height, width = 3, 40
-
-	cases := []struct {
-		name          string
-		offset        int
-		wantFirstRow  string
-		wantRemaining string
-	}{
-		{"unscrolled pane shows real content on its first row", 0, "one", "… (3 more)"},
-		{"first scroll step shows the one-earlier indicator", 1, "… (1 earlier)", "… (2 more)"},
-		{"second scroll step counts two earlier", 2, "… (2 earlier)", "… (1 more)"},
-		{"last window shows no more-indicator", 3, "… (3 earlier)", ""},
+	var paragraphs []string
+	for i := 1; i <= 40; i++ {
+		paragraphs = append(paragraphs, fmt.Sprintf("Line %02d.", i))
 	}
+	view := testui.Downsample(Render(State{
+		SelectionID: "tm-1",
+		Detail: domain.IssueDetail{
+			Summary:     domain.IssueSummary{ID: "tm-1", Title: "Expose the ledger", Status: "open", Type: "feature", Priority: 1},
+			Description: strings.Join(paragraphs, "\n\n"),
+		},
+		ContentScrollOffset: 5,
+		Width:               80,
+		Height:              24,
+	}))
+	lines := strings.Split(view, "\n")
+	if !strings.Contains(lines[1], "tm-1") || !strings.Contains(lines[2], "Expose the ledger") {
+		t.Errorf("the ID and the title are not on content lines 0 and 1:\n%s", view)
+	}
+	contentHeight, _ := splitResponsiveLayoutHeights(24)
+	if border := lines[contentHeight-1]; !strings.Contains(border, " 5 earlier · ") || !strings.HasSuffix(strings.TrimRight(border, " "), " more ─╯") {
+		t.Errorf("the bottom border is %q, want it to count 5 earlier and the rest", border)
+	}
+	testui.AssertNotContainsAny(t, view, "earlier)", "more)")
+}
 
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
+// The Dependencies header reads every relation it draws, the Parent included,
+// at both layouts.
+func TestTheDependenciesHeaderCountsEveryRelation(t *testing.T) {
+	t.Parallel()
 
-			window, gotOffset := sliceWithOffset(lines, tc.offset, height, width)
-			if gotOffset != tc.offset {
-				t.Fatalf("offset = %d, want %d", gotOffset, tc.offset)
+	detail := domain.IssueDetail{
+		Summary:            domain.IssueSummary{ID: "tm-1", Title: "One", Status: "open", Type: "task"},
+		BlockedBy:          []domain.IssueReference{{ID: "tm-2", Title: "Two"}},
+		Blocks:             []domain.IssueReference{{ID: "tm-3", Title: "Three"}},
+		ParentGroupBrowser: domain.ParentGroupBrowserContext{Parent: domain.IssueReference{ID: "tm-4", Title: "Four"}},
+	}
+	for _, width := range []int{80, 140} {
+		view := testui.Downsample(Render(State{SelectionID: "tm-1", Detail: detail, Width: width, Height: 24}))
+		var header string
+		for _, line := range strings.Split(view, "\n") {
+			if strings.Contains(line, "Dependencies") {
+				header = line
 			}
-			if len(window) != height {
-				t.Fatalf("window height = %d, want %d", len(window), height)
-			}
-			if window[0] != tc.wantFirstRow {
-				t.Errorf("first row = %q, want %q", window[0], tc.wantFirstRow)
-			}
-			last := window[len(window)-1]
-			if tc.wantRemaining == "" {
-				if strings.Contains(last, "more)") {
-					t.Errorf("last row = %q, want no more-indicator", last)
-				}
-			} else if last != tc.wantRemaining {
-				t.Errorf("last row = %q, want %q", last, tc.wantRemaining)
-			}
-		})
+		}
+		if !strings.Contains(header, "─ Dependencies ─") || !strings.Contains(header, "─ 3 ─╮") {
+			t.Errorf("at width %d the Dependencies header is %q, want it to read 3", width, header)
+		}
 	}
 }
 

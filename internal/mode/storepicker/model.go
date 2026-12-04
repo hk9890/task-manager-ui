@@ -257,11 +257,11 @@ func (m *Model) viewState(spinnerFrame int, help string) uistorepicker.State {
 
 	rows := make([]uistorepicker.Row, 0, m.rowCount())
 	for _, kind := range m.createKinds() {
-		label := "Create a local store in " + m.createDir
+		label := "Create a local store"
 		if kind == CentralStore {
-			label = "Create a central store for " + m.createDir
+			label = "Create a central store"
 		}
-		rows = append(rows, uistorepicker.Row{Action: label})
+		rows = append(rows, uistorepicker.Row{Action: label, ProjectPath: m.createDir})
 	}
 	for _, entry := range m.entries {
 		rows = append(rows, uistorepicker.Row{

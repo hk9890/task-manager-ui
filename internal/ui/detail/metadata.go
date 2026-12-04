@@ -6,10 +6,13 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/lipgloss/v2"
+
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
+	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
 type metadataField struct {
@@ -29,23 +32,32 @@ type metadataGroup struct {
 	valueFirst bool
 }
 
-const (
-	metadataDividerRune = "-"
-	// metadataIndent is the blank cells in front of every line of the rail.
-	metadataIndent = 2
-)
-
-func renderMetadataRail(detail domain.IssueDetail, width int, skeleton bool) []string {
-	lines, _ := renderMetadataGroups(metadataGroups(detail, skeleton), width)
+func renderMetadataRail(detail domain.IssueDetail, width int) []string {
+	lines, _ := renderMetadataGroups(metadataGroups(detail), width)
 	return lines
 }
 
-// renderMetadataGroups draws the groups, and reports for each line the
-// session of the agent it stands for, "" for a line that stands for none.
+// renderMetadataGroups draws each group under a list divider and its fields
+// as one table: the label muted and padded to the widest label of the pane,
+// two spaces, then the value. It reports for each line the session of the
+// agent it stands for, "" for a line that stands for none.
 func renderMetadataGroups(groups []metadataGroup, width int) (lines, sessions []string) {
 	if len(groups) == 0 || width < 1 {
 		return nil, nil
 	}
+
+	labelWidth := 0
+	for _, group := range groups {
+		if group.valueFirst {
+			continue
+		}
+		for _, field := range group.fields {
+			labelWidth = max(labelWidth, lipgloss.Width(displaytext.OneLine(field.label)))
+		}
+	}
+	muted := lipgloss.NewStyle().Foreground(styles.TextMutedColor)
+	primary := lipgloss.NewStyle().Foreground(styles.TextPrimaryColor)
+	gutter, _ := styles.SelectionPrefix(false, false)
 
 	out := make([]string, 0, 24)
 	sessions = make([]string, 0, 24)
@@ -53,27 +65,25 @@ func renderMetadataGroups(groups []metadataGroup, width int) (lines, sessions []
 		out = append(out, line)
 		sessions = append(sessions, session)
 	}
-	for i, group := range groups {
-		if i > 0 {
-			add(renderMetadataPrefixedLine(strings.Repeat(metadataDividerRune, max(0, width-metadataIndent)), width), "")
-		}
-
+	for _, group := range groups {
 		if group.title != "" {
-			add(renderMetadataPrefixedLine(group.title, width), "")
+			add(styles.ListDivider(width, group.title), "")
 		}
 
-		labelWidth, valueWidth := 0, 0
-		for _, field := range group.fields {
-			labelWidth = max(labelWidth, len(field.label))
-			valueWidth = max(valueWidth, len(field.value))
-		}
-
-		for _, field := range group.fields {
-			line := fmt.Sprintf("%-*s: %s", labelWidth, field.label, field.value)
-			if group.valueFirst {
-				line = fmt.Sprintf("%-*s  %s", valueWidth, field.value, field.label)
+		if group.valueFirst {
+			valueWidth := 0
+			for _, field := range group.fields {
+				valueWidth = max(valueWidth, lipgloss.Width(field.value))
 			}
-			add(renderMetadataPrefixedLine(line, width), field.session)
+			for _, field := range group.fields {
+				add(renderMetadataPrefixedLine(textutil.PadToWidth(field.value, valueWidth)+"  "+field.label, width), field.session)
+			}
+		} else {
+			for _, field := range group.fields {
+				label := textutil.PadToWidth(displaytext.OneLine(field.label), labelWidth)
+				line := gutter + muted.Render(label) + "  " + primary.Render(displaytext.OneLine(field.value))
+				add(textutil.TruncateString(line, width), field.session)
+			}
 		}
 
 		for _, label := range group.labels {
@@ -85,14 +95,12 @@ func renderMetadataGroups(groups []metadataGroup, width int) (lines, sessions []
 }
 
 func renderMetadataPrefixedLine(content string, width int) string {
-	if width <= metadataIndent {
-		return strings.Repeat(" ", max(0, width))
-	}
-	return strings.Repeat(" ", metadataIndent) + textutil.TruncateString(displaytext.OneLine(content), width-metadataIndent)
+	gutter, _ := styles.SelectionPrefix(false, false)
+	return textutil.TruncateString(gutter+displaytext.OneLine(content), width)
 }
 
 func metadataFields(detail domain.IssueDetail) []metadataField {
-	groups := metadataGroups(detail, false)
+	groups := metadataGroups(detail)
 	fields := make([]metadataField, 0, 16)
 	for _, group := range groups {
 		fields = append(fields, group.fields...)
@@ -100,11 +108,7 @@ func metadataFields(detail domain.IssueDetail) []metadataField {
 	return fields
 }
 
-// skeletonCountValue is the placeholder string used in the Counts metadata
-// group when skeleton is true, keeping the value column stable.
-const skeletonCountValue = "░░"
-
-func metadataGroups(detail domain.IssueDetail, skeleton bool) []metadataGroup {
+func metadataGroups(detail domain.IssueDetail) []metadataGroup {
 	summary := detail.Summary
 	groups := make([]metadataGroup, 0, 6)
 
@@ -156,26 +160,6 @@ func metadataGroups(detail domain.IssueDetail, skeleton bool) []metadataGroup {
 	if labels := renderLabelLines(agent.VisibleLabels(summary.Labels)); len(labels) > 0 {
 		groups = append(groups, metadataGroup{title: "Labels", labels: labels})
 	}
-
-	counts := metadataGroup{title: "Counts"}
-	if skeleton {
-		counts.fields = append(counts.fields,
-			metadataField{label: "Comments", value: skeletonCountValue},
-			metadataField{label: "Blocked by", value: skeletonCountValue},
-			metadataField{label: "Blocks", value: skeletonCountValue},
-			metadataField{label: "Related", value: skeletonCountValue},
-			metadataField{label: "Children", value: skeletonCountValue},
-		)
-	} else {
-		counts.fields = append(counts.fields,
-			metadataField{label: "Comments", value: fmt.Sprintf("%d", len(detail.Comments))},
-			metadataField{label: "Blocked by", value: fmt.Sprintf("%d", len(detail.BlockedBy))},
-			metadataField{label: "Blocks", value: fmt.Sprintf("%d", len(detail.Blocks))},
-			metadataField{label: "Related", value: fmt.Sprintf("%d", len(detail.Related))},
-			metadataField{label: "Children", value: fmt.Sprintf("%d", len(detail.Children))},
-		)
-	}
-	groups = append(groups, counts)
 
 	return groups
 }

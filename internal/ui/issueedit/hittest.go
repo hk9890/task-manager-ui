@@ -36,10 +36,10 @@ func buttonAt(state State, x int) (Hit, bool) {
 		return Hit{}, false
 	}
 	save, cancel := buttons(state)
-	saveEnd := gutterWidth + lipgloss.Width(save)
+	saveEnd := formIndent + lipgloss.Width(save)
 	cancelStart := saveEnd + buttonGap
 	switch {
-	case x >= gutterWidth && x < saveEnd:
+	case x >= formIndent && x < saveEnd:
 		return Hit{Field: FieldSave}, true
 	case x >= cancelStart && x < cancelStart+lipgloss.Width(cancel):
 		return Hit{Field: FieldCancel}, true

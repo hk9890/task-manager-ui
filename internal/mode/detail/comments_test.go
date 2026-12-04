@@ -169,6 +169,33 @@ func TestThePaneScrollsToTheSelectedComment(t *testing.T) {
 	drawnWhole("end", 12)
 }
 
+// A comment taller than the body window starts at its header line, under the
+// pinned ID line and title, wherever the cursor goes.
+func TestTheHeaderOfATallSelectedCommentIsDrawn(t *testing.T) {
+	t.Parallel()
+
+	m := commentsDetail(t, 0)
+	issue := issueWithComments(4)
+	for idx := range issue.Comments {
+		issue.Comments[idx].Body = strings.Repeat(fmt.Sprintf("body-%d line\n\n", idx+1), 20)
+	}
+	m.ApplyLoadedDetail("tm-1", issue)
+	m.FocusPane = uidetail.FocusPaneComments
+
+	for step, press := range []string{"down", "down", "down", "up", "up", "end", "home"} {
+		key(t, m, testui.Press(press))
+		comment, _ := m.SelectedComment()
+		view := testui.AnsiEscapePattern.ReplaceAllString(m.View(commentsWidth, commentsHeight, false, 0), "")
+		lines := barLines(m)
+		if len(lines) == 0 || !strings.Contains(lines[0], comment.Author) {
+			t.Fatalf("step %d (%s): the header of %s is not drawn under the bar:\n%s", step, press, comment.Author, view)
+		}
+		if !strings.Contains(view, "Issue A") {
+			t.Fatalf("step %d (%s): the pinned title scrolled away:\n%s", step, press, view)
+		}
+	}
+}
+
 // Enter and the delete key act on a comment only while the comments have the
 // focus. Elsewhere the delete key is left to the shell.
 func TestEnterAndTheDeleteKeyAskTheShellOnlyWithTheCommentsFocused(t *testing.T) {

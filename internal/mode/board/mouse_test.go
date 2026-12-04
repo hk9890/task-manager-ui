@@ -247,6 +247,23 @@ func clippedBoard(t *testing.T) *Model {
 	return m
 }
 
+// assertHiddenColumns checks the right end of the query line names the
+// columns the board does not draw, as want: "Done ›" when the board draws the
+// first three columns, "‹ Not Ready" when it draws the last three.
+func assertHiddenColumns(t *testing.T, m *Model, want string) {
+	t.Helper()
+	view := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	for _, line := range strings.Split(view, "\n") {
+		if strings.Contains(line, "❯") {
+			if !strings.HasSuffix(line, "   "+want) {
+				t.Fatalf("the query line does not end with %q:\n%s", want, view)
+			}
+			return
+		}
+	}
+	t.Fatalf("the board draws no query line:\n%s", view)
+}
+
 func assertColumnsDrawn(t *testing.T, m *Model, want string) {
 	t.Helper()
 	if view := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), ""); !strings.Contains(view, want) {
@@ -261,14 +278,14 @@ func TestAClickLeavesTheColumnsUnderThePointer(t *testing.T) {
 	t.Parallel()
 
 	m := clippedBoard(t)
-	assertColumnsDrawn(t, m, "cols 1-3/4")
+	assertHiddenColumns(t, m, "Done ›")
 
 	click := mouseAt(t, m, mode.MouseClick, "progress-two", 0)
 	cmd := m.Update(click)
 	if got := selectionFrom(t, cmd); got != "tm-8" || m.focusedColumn != 2 {
 		t.Fatalf("the click selected %q in column %d, want tm-8 in column 2", got, m.focusedColumn)
 	}
-	assertColumnsDrawn(t, m, "cols 1-3/4")
+	assertHiddenColumns(t, m, "Done ›")
 	if x, y := testui.FindCell(t, m.View(0), "progress-two"); x != click.X || y != click.Y {
 		t.Fatalf("the clicked row moved from cell (%d,%d) to (%d,%d)", click.X, click.Y, x, y)
 	}
@@ -320,16 +337,16 @@ func TestTheColumnsMoveOnlyWhenTheFocusLeavesThem(t *testing.T) {
 	if m.focusedColumn != 2 {
 		t.Fatalf("setup: focus on column %d, want 2", m.focusedColumn)
 	}
-	assertColumnsDrawn(t, m, "cols 1-3/4")
+	assertHiddenColumns(t, m, "Done ›")
 
 	_ = m.Update(right)
-	assertColumnsDrawn(t, m, "cols 2-4/4")
+	assertHiddenColumns(t, m, "‹ Not Ready")
 	_ = m.Update(left)
-	assertColumnsDrawn(t, m, "cols 2-4/4")
+	assertHiddenColumns(t, m, "‹ Not Ready")
 	_ = m.Update(left)
-	assertColumnsDrawn(t, m, "cols 2-4/4")
+	assertHiddenColumns(t, m, "‹ Not Ready")
 	_ = m.Update(left)
-	assertColumnsDrawn(t, m, "cols 1-3/4")
+	assertHiddenColumns(t, m, "Done ›")
 }
 
 // TestAResizeKeepsTheFocusedColumnDrawn widens the board until every column
@@ -346,7 +363,7 @@ func TestAResizeKeepsTheFocusedColumnDrawn(t *testing.T) {
 	}
 
 	m.SetSize(120, 24)
-	assertColumnsDrawn(t, m, "cols 2-4/4")
+	assertHiddenColumns(t, m, "‹ Not Ready")
 	assertSelectionDrawn(t, m)
 }
 
@@ -363,7 +380,7 @@ func TestTheWheelOverAnUnfocusedColumnStaysOnThatColumn(t *testing.T) {
 	if got := selectionFrom(t, cmd); got != "tm-8" || m.focusedColumn != 2 {
 		t.Fatalf("the notch selected %q in column %d, want tm-8 in column 2", got, m.focusedColumn)
 	}
-	assertColumnsDrawn(t, m, "cols 1-3/4")
+	assertHiddenColumns(t, m, "Done ›")
 
 	notch.Kind = mode.MouseWheelUp
 	cmd = m.Update(notch)

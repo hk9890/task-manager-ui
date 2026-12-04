@@ -30,7 +30,7 @@ func newNoStoreStart(t *testing.T) noStoreStart {
 	seedReady(bravoRepo, "brv-1", "Bravo store issue", "task", 1)
 	catalog := &fakes.FakeStoreCatalog{
 		Entries: []storecatalog.Entry{
-			{Name: "bravo", ProjectPath: "/home/hans/dev/bravo", StorePath: "/stores/bravo", Health: storecatalog.HealthOK},
+			{Name: "bravo", ProjectPath: "/home/user/dev/bravo", StorePath: "/stores/bravo", Health: storecatalog.HealthOK},
 		},
 		Opens: map[string]storecatalog.Opened{"bravo": {
 			Repo: bravoRepo, Name: "bravo", ProjectPath: t.TempDir(), StorePath: "/stores/bravo",
@@ -70,9 +70,13 @@ func TestNoStoreStartOpensOnThePickerAndSaysWhy(t *testing.T) {
 	if !s.m.toast.Visible() || !strings.Contains(s.m.toast.View(), "/tmp/empty") {
 		t.Errorf("expected a toast naming why there is no store, got %q", s.m.toast.View())
 	}
-	// The help line must not promise "back" when Escape quits.
+	// The help line must not promise "back" when Escape quits, and names quit
+	// once.
 	if !strings.Contains(view, "esc quit") || strings.Contains(view, "esc back") {
 		t.Errorf("the help line misnames what Escape does with no store open:\n%s", view)
+	}
+	if strings.Count(view, "quit") != 1 {
+		t.Errorf("the help line names quit more than once with no store open:\n%s", view)
 	}
 	// The fatal "no store here" screen belongs to a store that vanished after
 	// resolving, not to a start that never had one.

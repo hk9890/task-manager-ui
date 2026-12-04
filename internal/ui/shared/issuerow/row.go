@@ -36,11 +36,6 @@ const (
 	// Test assertions reference this constant so no caller hard-codes the literal rune.
 	SkeletonGlyph = "░"
 
-	// SkeletonMetaGlyph is the placeholder character for the type/priority/state
-	// metadata slots of a skeleton row. An "X" so the row reads like a real
-	// row's metadata (e.g. "T" over "P1 OPN") rather than a featureless bar.
-	SkeletonMetaGlyph = "X"
-
 	// skeletonIDWidth is the bar a skeleton row draws where the ID goes.
 	skeletonIDWidth = 8
 )
@@ -57,6 +52,9 @@ type SkeletonOpts struct {
 	Seed   int  // selects title fill width from the normative table
 	Phase  int  // styles.SkeletonShades index; modulo applied internally
 	Styled bool // when true, apply lipgloss muted foreground colour
+	// ImpliedStatus leaves the status slot out, as RenderCompact does in a
+	// list whose every row has one status.
+	ImpliedStatus bool
 }
 
 // skeletonSegment renders one fixed-width segment by repeating glyph.
@@ -78,10 +76,9 @@ func skeletonColor(phase int) color.Color {
 }
 
 // RenderCompactSkeleton renders a placeholder shaped like RenderCompact: Height
-// lines, each opts.Width cells wide. The type, priority and state slots are
-// filled with SkeletonMetaGlyph ("X"); the title and the ID are SkeletonGlyph
-// ("░") loading bars, the title bar's width varying by Seed so a column of rows
-// does not read as a uniform block.
+// lines, each opts.Width cells wide. Every slot is a SkeletonGlyph ("░") bar at
+// the width of what it stands for; the title bar's width varies by Seed, so a
+// column of rows does not read as a uniform block.
 func RenderCompactSkeleton(opts SkeletonOpts) []string {
 	width := opts.Width
 	if width <= 0 {
@@ -89,8 +86,8 @@ func RenderCompactSkeleton(opts SkeletonOpts) []string {
 	}
 
 	color := skeletonColor(opts.Phase)
-	seg := func(glyph string, n int) string {
-		return skeletonSegment(glyph, n, opts.Styled, color)
+	bar := func(n int) string {
+		return skeletonSegment(SkeletonGlyph, n, opts.Styled, color)
 	}
 
 	// Both lines: the gutter, then the type slot and a space; the title starts
@@ -98,22 +95,29 @@ func RenderCompactSkeleton(opts SkeletonOpts) []string {
 	const indent = 4
 	titleWidth := width - indent
 	if titleWidth < 1 {
-		return []string{seg(SkeletonGlyph, width), seg(SkeletonGlyph, width)}
+		return []string{bar(width), bar(width)}
 	}
 
 	idx := ((opts.Seed % 6) + 6) % 6
 	fillWidth := max(1, int(float64(titleWidth)*skeletonTitleFractions[idx]))
-	first := "  " + seg(SkeletonMetaGlyph, 1) + " " + seg(SkeletonGlyph, fillWidth) +
-		strings.Repeat(" ", titleWidth-fillWidth)
+	first := "  " + bar(1) + " " + bar(fillWidth) + strings.Repeat(" ", titleWidth-fillWidth)
 
-	// priority=2, state=3, one space after each.
-	const metaWidth = 2 + 1 + 3 + 1
+	// The priority, then the status unless it is implied, one space after each.
+	slots := []int{2, 3}
+	if opts.ImpliedStatus {
+		slots = slots[:1]
+	}
+	second := strings.Repeat(" ", indent)
+	metaWidth := 0
+	for _, slot := range slots {
+		second += bar(slot) + " "
+		metaWidth += slot + 1
+	}
 	idWidth := min(skeletonIDWidth, titleWidth-metaWidth)
 	if idWidth < 1 {
-		return []string{first, strings.Repeat(" ", indent) + seg(SkeletonMetaGlyph, titleWidth)}
+		return []string{first, strings.Repeat(" ", indent) + bar(titleWidth)}
 	}
-	second := strings.Repeat(" ", indent) + seg(SkeletonMetaGlyph, 2) + " " + seg(SkeletonMetaGlyph, 3) + " " +
-		seg(SkeletonGlyph, idWidth) + strings.Repeat(" ", titleWidth-metaWidth-idWidth)
+	second += bar(idWidth) + strings.Repeat(" ", titleWidth-metaWidth-idWidth)
 
 	return []string{first, second}
 }
@@ -135,15 +139,10 @@ type RenderConfig struct {
 	// Agent is the status of the live agent that works on the issue, "" for
 	// none. A row with one draws the agent mark after the status.
 	Agent agent.Status
-
-	// Dim, when true, applies a SkeletonShades foreground tint to the rendered
-	// row text — used to signal that the surface is refreshing stale data.
-	// Phase selects the shade index (modulo applied internally).
-	// Selection-conflict rule: when Selected==true && Dim==true, the dim shade
-	// is applied to the foreground text only; the selection indicator is
-	// preserved unchanged so the selection highlight remains visually dominant.
-	Dim   bool
-	Phase int
+	// ImpliedStatus is the status the list itself says, such as in_progress
+	// for the In Progress column: a row with that status leaves its status
+	// token out. "" draws every status.
+	ImpliedStatus string
 }
 
 // ReferenceRenderConfig configures compact related-issue row rendering.
@@ -157,10 +156,11 @@ type ReferenceRenderConfig struct {
 }
 
 // RenderCompact renders one issue as Height lines: the type and the title,
-// then the priority, the status, the agent mark when there is an agent, and
-// the ID under the title. A styled row that
-// is selected or under the pointer carries its band across the whole width of
-// both lines, and the selection bar runs down both.
+// then the priority, the status unless the list implies it, the agent mark when
+// there is an agent, and the ID under the title. A styled row that is selected
+// or under the pointer carries its band across the whole width of both lines,
+// and the selection bar runs down both. A closed row recedes: its title and
+// its priority are drawn quieter, except while it is selected.
 func RenderCompact(config RenderConfig) []string {
 	prefixPlain, prefixStyled := styles.SelectionPrefix(config.Selected, config.Styled)
 	textWidth := config.Width - lipgloss.Width(prefixPlain)
@@ -170,12 +170,15 @@ func RenderCompact(config RenderConfig) []string {
 		title = "(untitled)"
 	}
 
+	status := renderhelpers.NormalizeToken(config.Issue.Status)
+	showStatus := config.ImpliedStatus == "" || status != renderhelpers.NormalizeToken(config.ImpliedStatus)
+
 	typePlain := renderhelpers.CompactIssueType(config.Issue.Type)
 	indent := strings.Repeat(" ", lipgloss.Width(typePlain)+1)
 	metaWidth := textWidth - lipgloss.Width(indent)
-	meta := []string{
-		renderhelpers.CompactPriority(config.Issue.Priority),
-		renderhelpers.CompactIssueState(config.Issue.Status),
+	meta := []string{renderhelpers.CompactPriority(config.Issue.Priority)}
+	if showStatus {
+		meta = append(meta, renderhelpers.CompactIssueState(config.Issue.Status))
 	}
 	if config.Agent != "" {
 		meta = append(meta, styles.Glyphs.Agent)
@@ -189,12 +192,18 @@ func RenderCompact(config RenderConfig) []string {
 	}
 
 	if config.Styled && textWidth > lipgloss.Width(indent) {
+		recede := status == domain.StatusClosed && !config.Selected
+		titleStyle := lipgloss.NewStyle()
+		if recede {
+			titleStyle = titleStyle.Foreground(styles.TextSecondaryColor)
+		}
 		first = renderhelpers.CompactIssueTypeStyled(config.Issue.Type) + " " +
-			MarkMatches(textutil.TruncateString(title, metaWidth), config.Match, lipgloss.NewStyle())
+			MarkMatches(textutil.TruncateString(title, metaWidth), config.Match, titleStyle)
 		if idWidth >= 1 {
-			metaStyled := []string{
-				renderhelpers.CompactPriorityStyled(config.Issue.Priority),
-				renderhelpers.CompactIssueStateStyled(config.Issue.Status),
+			metaStyled := []string{priorityStyle(config.Issue.Priority, config.Selected, recede).
+				Render(renderhelpers.CompactPriority(config.Issue.Priority))}
+			if showStatus {
+				metaStyled = append(metaStyled, renderhelpers.CompactIssueStateStyled(config.Issue.Status))
 			}
 			if config.Agent != "" {
 				metaStyled = append(metaStyled, styles.AgentStatusStyle(config.Agent).Render(styles.Glyphs.Agent))
@@ -206,17 +215,25 @@ func RenderCompact(config RenderConfig) []string {
 
 	lines := []string{first, second}
 	for i, content := range lines {
-		if config.Dim && config.Styled {
-			// The tint goes on the content only: the selection bar stays as it
-			// is, so the selection remains visually dominant.
-			content = lipgloss.NewStyle().Foreground(skeletonColor(config.Phase)).Render(content)
-		}
 		lines[i] = prefixStyled + content
 		if config.Styled {
 			lines[i] = styles.RowHighlight(lines[i], config.Width, config.Selected, config.Hovered)
 		}
 	}
 	return lines
+}
+
+// priorityStyle is the style of the priority token of a row. A receding row
+// mutes every priority. On the selection band a priority that asks for no
+// action takes the secondary text colour: its own grey is too faint there.
+func priorityStyle(priority int, selected, recede bool) lipgloss.Style {
+	switch {
+	case recede:
+		return lipgloss.NewStyle().Foreground(styles.TextMutedColor)
+	case selected && priority >= 2:
+		return lipgloss.NewStyle().Foreground(styles.TextSecondaryColor)
+	}
+	return styles.IssuePriorityStyle(priority)
 }
 
 // MarkMatches draws text in base, and every occurrence of a word in it as
@@ -291,12 +308,17 @@ func renderReferenceCompact(config ReferenceRenderConfig) string {
 		renderhelpers.CompactIssueID(config.Issue.ID, idWidth),
 	}, " ")
 	metaStyled := metaPlain
+	titleStyle := lipgloss.NewStyle()
 	if config.Styled {
+		recede := renderhelpers.NormalizeToken(config.Issue.Status) == domain.StatusClosed && !config.Selected
+		if recede {
+			titleStyle = titleStyle.Foreground(styles.TextSecondaryColor)
+		}
 		metaStyled = strings.Join([]string{
 			renderhelpers.CompactIssueTypeStyled(config.Issue.Type),
-			renderhelpers.CompactPriorityStyled(config.Issue.Priority),
+			priorityStyle(config.Issue.Priority, config.Selected, recede).Render(renderhelpers.CompactPriority(config.Issue.Priority)),
 			renderhelpers.CompactIssueStateNarrowStyled(config.Issue.Status),
-			renderhelpers.CompactIssueIDMuted(config.Issue.ID, idWidth),
+			styles.IssueIDMutedStyle.Render(renderhelpers.CompactIssueID(config.Issue.ID, idWidth)),
 		}, " ")
 	}
 
@@ -306,7 +328,7 @@ func renderReferenceCompact(config ReferenceRenderConfig) string {
 		return textutil.TruncateString(prefixPlain+metaPlain, config.Width)
 	}
 
-	return prefixStyled + metaStyled + " " + textutil.TruncateString(title, titleWidth)
+	return prefixStyled + metaStyled + " " + titleStyle.Render(textutil.TruncateString(title, titleWidth))
 }
 
 // CompactIDWidth returns the shared max width for compact issue IDs on a

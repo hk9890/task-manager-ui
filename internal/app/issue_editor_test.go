@@ -82,6 +82,18 @@ func writeCalls(gw *fakes.TrackedRepository) []fakes.Method {
 	return out
 }
 
+// The subtitle of a new issue names the store it is written to, and says only
+// that it is new when the store has no name.
+func TestTheCreateSubtitleNamesTheStore(t *testing.T) {
+	m, _ := editorShell(t)
+	m.services.StoreName = " demo "
+
+	m = openEditor(t, m, "alt+n")
+	if subtitle := screenLines(m)[2]; strings.TrimRight(subtitle, " ") != " in demo" {
+		t.Errorf("the subtitle is %q, want the store's name", subtitle)
+	}
+}
+
 func TestCreateKeyOpensTheEditorAndSaveCreatesTheIssue(t *testing.T) {
 	m, gw := editorShell(t)
 
@@ -205,7 +217,7 @@ func TestCloseKeyOpensTheEditorOnTheReasonAndSaveCloses(t *testing.T) {
 		m, gw := editorShell(t)
 
 		m = openEditor(t, m, "delete")
-		testui.AssertContainsAll(t, plainShell(m), "Edit issue tm-1", "closed", "Reason")
+		testui.AssertContainsAll(t, plainShell(m), "Close issue tm-1", "closed", "Reason")
 		if writes := writeCalls(gw); len(writes) != 0 {
 			t.Fatalf("the close key wrote %v before a save", writes)
 		}
@@ -810,7 +822,7 @@ func TestEditorHintsNameTheBuiltInKeysAndTheBoundOnes(t *testing.T) {
 		}
 		return strings.Join(parts, ", ")
 	}
-	if got, want := hint(issueeditmode.KindEdit), "tab/shift+tab field, ctrl+s save, esc cancel, left/right change, ctrl+c quit"; got != want {
+	if got, want := hint(issueeditmode.KindEdit), "tab/shift+tab field, ctrl+s save, esc cancel, ←→ change, ctrl+c quit"; got != want {
 		t.Errorf("issue hints = %q, want %q", got, want)
 	}
 	if got, want := hint(issueeditmode.KindCommentAdd), "tab/shift+tab field, ctrl+s save, esc cancel, ctrl+c quit"; got != want {

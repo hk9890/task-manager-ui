@@ -1,6 +1,8 @@
 package app
 
 import (
+	"strings"
+
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
@@ -25,12 +27,20 @@ const helpWheelLines = 3
 // here are the ones no binding names: the query's own, the scope key of the
 // store search, the pane keys and enter in Detail, y and n in a dialog, the
 // keys that step a value on the configuration screen, the keys that move in
-// the issue editor, and the mouse.
+// the issue editor, and the mouse. An action with several keys names them
+// joined by ", "; " / " joins only the two keys of a pair of directions.
 func helpSections(keys config.ResolvedKeyBindings) []helpscreen.Section {
-	shell := func(action string) string { return keys.DisplayLabel(config.ShellContext, action) }
-	board := func(action string) string { return keys.DisplayLabel(config.BoardContext, action) }
-	detail := func(action string) string { return keys.DisplayLabel(config.DetailContext, action) }
-	dialog := func(action string) string { return keys.DisplayLabel(config.ModalContext, action) }
+	either := func(context, action string) string {
+		bound := keys.Keys(context, action)
+		for idx, key := range bound {
+			bound[idx] = config.DisplayKeyName(key)
+		}
+		return strings.Join(bound, ", ")
+	}
+	shell := func(action string) string { return either(config.ShellContext, action) }
+	board := func(action string) string { return either(config.BoardContext, action) }
+	detail := func(action string) string { return either(config.DetailContext, action) }
+	dialog := func(action string) string { return either(config.ModalContext, action) }
 	pair := func(first, second string) string { return first + " / " + second }
 
 	return []helpscreen.Section{
@@ -43,7 +53,7 @@ func helpSections(keys config.ResolvedKeyBindings) []helpscreen.Section {
 			{Key: shell(config.ShellActionEscape), Desc: "back to where the surface was opened from; hide a toast"},
 		}},
 		{Title: "Filter and search", Entries: []helpscreen.Entry{
-			{Key: "type", Desc: "filter the rows of a tab by title or ID, on the Agents tab also by tab and activity; every word must match"},
+			{Key: "type", Desc: "filter the rows of a tab by title or ID; on the Agents tab also by the agent's name, its tab and what it does; every word must match"},
 			{Key: "backspace", Desc: "delete a character of the query"},
 			{Key: "ctrl+w", Desc: "delete a word"},
 			{Key: "ctrl+u", Desc: "delete the query"},
@@ -126,7 +136,7 @@ func helpSections(keys config.ResolvedKeyBindings) []helpscreen.Section {
 			{Key: "shift+drag", Desc: "select text with the terminal instead"},
 		}},
 		{Title: "Selection menu and agent dialog", Entries: []helpscreen.Entry{
-			{Key: "up/down", Desc: "the entry above / below"},
+			{Key: pair("up", "down"), Desc: "the entry above / below"},
 			{Key: "enter", Desc: "run the entry"},
 			{Key: "click", Desc: "run the entry under it"},
 			{Key: shell(config.ShellActionEscape), Desc: "close the menu"},
@@ -140,10 +150,10 @@ func helpSections(keys config.ResolvedKeyBindings) []helpscreen.Section {
 func helpHints(keys config.ResolvedKeyBindings) []styles.KeyHint {
 	primary := keys.DisplayPrimary
 	pair := func(first, second string) string {
-		return primary(config.DetailContext, first) + "/" + primary(config.DetailContext, second)
+		return styles.LegendPair(primary(config.DetailContext, first), primary(config.DetailContext, second))
 	}
 	return []styles.KeyHint{
-		{Key: pair(config.DetailActionScrollDown, config.DetailActionScrollUp), Desc: "scroll"},
+		{Key: pair(config.DetailActionScrollUp, config.DetailActionScrollDown), Desc: "scroll"},
 		{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "back"},
 		{Key: pair(config.DetailActionPageUp, config.DetailActionPageDown), Desc: "page"},
 		{Key: pair(config.DetailActionHome, config.DetailActionEnd), Desc: "bounds"},
@@ -179,16 +189,18 @@ func (m *Model) helpKey(k tea.KeyPressMsg) {
 // (docs/DESIGN-GUIDE.md).
 func (m *Model) scrollHelp(k tea.KeyPressMsg) {
 	detailKey := func(action string) bool { return m.keys.Match(config.DetailContext, action, k) }
-	page := helpscreen.PageRows(m.height)
+	page := func(direction int) int {
+		return helpscreen.PageOffset(helpSections(m.keys), m.width, m.height, min(m.helpOffset, m.helpLastOffset()), direction)
+	}
 	switch {
 	case detailKey(config.DetailActionScrollUp):
 		m.scrollHelpBy(-1)
 	case detailKey(config.DetailActionScrollDown):
 		m.scrollHelpBy(1)
 	case detailKey(config.DetailActionPageUp):
-		m.scrollHelpBy(-page)
+		m.helpOffset = page(-1)
 	case detailKey(config.DetailActionPageDown):
-		m.scrollHelpBy(page)
+		m.helpOffset = page(1)
 	case detailKey(config.DetailActionHome):
 		m.helpOffset = 0
 	case detailKey(config.DetailActionEnd):

@@ -2,11 +2,15 @@ package detail
 
 import (
 	"fmt"
+	"slices"
 	"strings"
+
+	"charm.land/lipgloss/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/issuerow"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
+	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
 // relationshipGroup is shared relation rendering input used by multiple rails.
@@ -23,40 +27,49 @@ type refMarks struct {
 	hover  string
 }
 
-// marks is the marked rows state asks for.
+// marks is the marked rows state asks for. The cursor is drawn only while
+// the pane has the focus; the model keeps it, so it comes back with the focus.
 func (state State) marks() refMarks {
-	marks := refMarks{cursor: state.BrowserSelectedIssueID}
+	var marks refMarks
+	if state.FocusPane == FocusPaneDependencies {
+		marks.cursor = state.BrowserSelectedIssueID
+	}
 	if state.Hover != nil && state.Hover.Pane == FocusPaneDependencies {
 		marks.hover = state.Hover.RefID
 	}
 	return marks
 }
 
+// noDependencies is what the pane draws when the issue has no relation.
+const noDependencies = "No dependencies"
+
 func renderDependenciesPaneLines(detail domain.IssueDetail, browserItems []domain.IssueReference, cursorIssueID string, width int, skeleton bool, skeletonPhase int) []string {
 	return renderRelationshipGroups(dependencyGroups(detail, browserItems), refMarks{cursor: cursorIssueID}, width, skeleton, skeletonPhase)
 }
 
 // dependencyLineRefs is the reference ID each line of the dependency pane
-// holds, in the order renderRelationshipGroups draws them: "" for a label, a
-// separator and a "(none)" line. It mirrors that function's structure so a
-// line can be mapped to its reference without rendering.
+// holds, in the order renderRelationshipGroups draws them: "" for a divider
+// and for the line that says there is no relation. It mirrors that function's
+// structure so a line can be mapped to its reference without rendering.
 func dependencyLineRefs(groups []relationshipGroup) []string {
 	out := make([]string, 0, 32)
-	for _, group := range groups {
-		ordered := orderedReferences(group.Refs)
-		if len(out) > 0 {
-			out = append(out, "")
-		}
+	for _, group := range keptGroups(groups) {
 		out = append(out, "")
-		if len(ordered) == 0 {
-			out = append(out, "")
-			continue
-		}
-		for _, ref := range ordered {
+		for _, ref := range orderedReferences(group.Refs) {
 			out = append(out, ref.ID)
 		}
 	}
+	if len(out) == 0 {
+		return []string{""}
+	}
 	return out
+}
+
+// keptGroups is the groups that hold a relation, the ones the pane draws.
+func keptGroups(groups []relationshipGroup) []relationshipGroup {
+	return slices.DeleteFunc(slices.Clone(groups), func(group relationshipGroup) bool {
+		return len(group.Refs) == 0
+	})
 }
 
 func dependencyGroups(detail domain.IssueDetail, browserItems []domain.IssueReference) []relationshipGroup {
@@ -95,30 +108,29 @@ func dependencyGroups(detail domain.IssueDetail, browserItems []domain.IssueRefe
 	return out
 }
 
+// renderRelationshipGroups draws each group that holds a relation under a
+// list divider that names it and its count. The skeleton cannot know which
+// group is empty, so it draws every group with one skeleton row.
 func renderRelationshipGroups(groups []relationshipGroup, marks refMarks, width int, skeleton bool, skeletonPhase int) []string {
 	out := make([]string, 0, 32)
-	cursorIssueID := strings.TrimSpace(marks.cursor)
-	cursorMatched := false
-	for _, group := range groups {
-		ordered := orderedReferences(group.Refs)
-		if len(out) > 0 {
-			out = append(out, "")
-		}
-		if skeleton {
-			out = append(out, textutil.TruncateString(fmt.Sprintf("%s (%s)", group.Label, issuerow.SkeletonGlyph), width))
+	if skeleton {
+		for _, group := range groups {
+			out = append(out, styles.ListDivider(width, group.Label+" · "+issuerow.SkeletonGlyph, group.Label))
 			out = append(out, issuerow.RenderCompactSkeleton(issuerow.SkeletonOpts{
 				Width:  width,
 				Seed:   len(out),
 				Phase:  skeletonPhase,
 				Styled: true,
 			})[0])
-			continue
 		}
-		out = append(out, textutil.TruncateString(fmt.Sprintf("%s (%d)", group.Label, len(ordered)), width))
-		if len(ordered) == 0 {
-			out = append(out, textutil.TruncateString("(none)", width))
-			continue
-		}
+		return out
+	}
+
+	cursorIssueID := strings.TrimSpace(marks.cursor)
+	cursorMatched := false
+	for _, group := range keptGroups(groups) {
+		ordered := orderedReferences(group.Refs)
+		out = append(out, styles.ListDivider(width, fmt.Sprintf("%s · %d", group.Label, len(ordered)), group.Label))
 		for _, ref := range ordered {
 			isCursor := !cursorMatched && cursorIssueID != "" && ref.ID == cursorIssueID
 			if isCursor {
@@ -128,13 +140,22 @@ func renderRelationshipGroups(groups []relationshipGroup, marks refMarks, width 
 		}
 	}
 	if len(out) == 0 {
-		return []string{"(none)"}
+		gutter, _ := styles.SelectionPrefix(false, false)
+		return []string{lipgloss.NewStyle().Foreground(styles.TextMutedColor).Render(textutil.TruncateString(gutter+noDependencies, width))}
 	}
 	return out
 }
 
-func countDependencyReferences(detail domain.IssueDetail) int {
-	return len(detail.BlockedBy) + len(detail.Blocks) + len(detail.Related) + len(detail.Children)
+// relationCount is the relations among refs, the lines dependencyLineRefs
+// gives: a line with an ID.
+func relationCount(refs []string) int {
+	count := 0
+	for _, ref := range refs {
+		if ref != "" {
+			count++
+		}
+	}
+	return count
 }
 
 // DependencyRefLineIndex returns the zero-based line index of the
@@ -142,9 +163,9 @@ func countDependencyReferences(detail domain.IssueDetail) int {
 // (as produced by renderDependenciesPaneLines). Returns -1 if refIndex is out
 // of range or if browserItems is empty.
 //
-// The dependency pane renders groups separated by empty lines and headed by a
-// label line. This function mirrors that structure to compute the line position
-// without allocating rendered strings.
+// The dependency pane renders each group that holds a relation under a
+// divider line. This function mirrors that structure to compute the line
+// position without allocating rendered strings.
 func DependencyRefLineIndex(refIndex int, browserItems []domain.IssueReference, detail domain.IssueDetail) int {
 	if refIndex < 0 || len(browserItems) == 0 || refIndex >= len(browserItems) {
 		return -1

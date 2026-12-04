@@ -46,8 +46,8 @@ func TestTheAgentsTabListsTheLinkedAgentsAndTheOthers(t *testing.T) {
 	m, _ := agentsTab(t)
 	testui.AssertContainsAll(t, plainShell(m),
 		"Board   Docs   Agents",
-		"Linked (1)", "Tab 3  running", "tm-1  Ready first",
-		"Not linked (1)", "scratch  idle · waiting", "Tab 4",
+		"Linked · 1", "Tab 3  running", "tm-1  Ready first",
+		"Not linked · 1", "scratch  idle · waiting", "Tab 4",
 		"enter focus", "alt+x close", "alt+o issue",
 	)
 }
@@ -105,7 +105,7 @@ func TestTheAgentsTabResumesAGoneAgent(t *testing.T) {
 	client.Resumed = agent.Agent{Ref: "demo:home:5", Session: "s-gone-0123", Label: "Tab 5", Status: agent.Idle}
 	m = withLinkLabel(t, m, "s-gone-0123")
 	m = send(t, m, agentPollTickMsg{})
-	testui.AssertContainsAll(t, plainShell(m), "Linked (2)", "Session s-gone-0  gone")
+	testui.AssertContainsAll(t, plainShell(m), "Linked · 2", "Session s-gone-0  gone")
 
 	m = pressKey(t, m, "down")
 	m = pressKey(t, m, "enter")
@@ -155,7 +155,7 @@ func TestTheAgentsTabUnlinksAGoneAgent(t *testing.T) {
 		t.Errorf("toast = %q, want the unlink reported", m.toast.View())
 	}
 	m = pressKey(t, m, "alt+r")
-	if view := plainShell(m); strings.Contains(view, "s-gone-0  gone") || !strings.Contains(view, "Linked (1)") {
+	if view := plainShell(m); strings.Contains(view, "s-gone-0  gone") || !strings.Contains(view, "Linked · 1") {
 		t.Errorf("the tab after the unlink:\n%s", view)
 	}
 }
@@ -288,7 +288,7 @@ func TestTheAgentPaneKeysInTheLegendAndTheHelpAreTheBoardKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	legend := testui.Downsample(styles.KeyLegend(footerHints(mode.Agents, keys, &uiagents.Row{}, true), 0))
+	legend := testui.Downsample(styles.KeyLegend(footerHints(mode.Agents, keys, footerState{agentRow: &uiagents.Row{}, paneScrolls: true}), 0))
 	if !strings.Contains(legend, "alt+u/alt+j scroll") {
 		t.Errorf("legend = %q, want the board page keys alt+u/alt+j", legend)
 	}

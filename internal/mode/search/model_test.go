@@ -258,6 +258,25 @@ func TestScopeKeyTogglesBetweenOpenAndAllAndSearchesAgain(t *testing.T) {
 	}
 }
 
+// The open scope did not search closed issues, so its miss says so; the all
+// scope searched every issue and says No matches.
+func TestAMissNamesTheScopeItSearched(t *testing.T) {
+	gw := fakes.NewTracked()
+	seedStore(gw)
+	m := openedModel(t, gw)
+	resolve(t, m, typeText(m, "zzz"))
+
+	if view := plainView(m); !strings.Contains(view, "│  No open issue matches ") {
+		t.Fatalf("the open scope does not name its miss:\n%s", view)
+	}
+
+	resolve(t, m, m.Update(testui.Press("ctrl+t")))
+	view := plainView(m)
+	if !strings.Contains(view, "│  No matches ") || strings.Contains(view, "No open issue matches") {
+		t.Fatalf("the all scope does not say No matches:\n%s", view)
+	}
+}
+
 // TestReservedKeysOfTheConfigAreTheKeysTheSurfacesTake pins the list config
 // refuses a binding on against the code that takes those keys: every key that
 // prints nothing and is the query's or the scope's is reserved, and nothing
@@ -284,6 +303,9 @@ func TestReservedKeysOfTheConfigAreTheKeysTheSurfacesTake(t *testing.T) {
 	}
 }
 
+// The search loads one page and no other, so the header counts the page
+// against every match the store holds, and the bottom border counts only the
+// rows of the page below the window: the rest no key reaches.
 func TestHeaderCountsThePageAgainstEveryMatchWhenTheStoreHoldsMore(t *testing.T) {
 	gw := fakes.NewTracked()
 	for i := 0; i < resultLimit+5; i++ {
@@ -294,8 +316,13 @@ func TestHeaderCountsThePageAgainstEveryMatchWhenTheStoreHoldsMore(t *testing.T)
 	if len(m.issues) != resultLimit {
 		t.Fatalf("the page holds %d results, want %d", len(m.issues), resultLimit)
 	}
-	if view := plainView(m); !strings.Contains(view, fmt.Sprintf(" %d of %d ─", resultLimit, resultLimit+5)) {
+	view := plainView(m)
+	if !strings.Contains(view, fmt.Sprintf("─ %d of %d ─╮", resultLimit, resultLimit+5)) {
 		t.Fatalf("the header does not count the page against every match:\n%s", view)
+	}
+	const drawn = 10
+	if !strings.Contains(view, fmt.Sprintf("─ %d more ─╯", resultLimit-drawn)) {
+		t.Fatalf("the bottom border does not count the rows of the page past the window:\n%s", view)
 	}
 }
 

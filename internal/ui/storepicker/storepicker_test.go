@@ -1,20 +1,22 @@
 package storepicker
 
 import (
+	"image/color"
 	"strings"
 	"testing"
 
 	"charm.land/lipgloss/v2"
 
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	"github.com/hk9890/task-manager-ui/internal/ui/shared/issuerow"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
 func sampleRows() []Row {
 	return []Row{
-		{Name: "task-manager-ui", ProjectPath: "/home/hans/dev/github/task-manager-ui", Health: "ok", Usable: true, Active: true},
-		{Name: "task-manager", ProjectPath: "/home/hans/dev/github/task-manager", Health: "ok", Usable: true},
-		{Name: "sandbox", ProjectPath: "/home/hans/dev/sandbox", Health: "ok", Usable: true},
+		{Name: "task-manager-ui", ProjectPath: "/home/user/dev/github/task-manager-ui", Health: "ok", Usable: true, Active: true},
+		{Name: "task-manager", ProjectPath: "/home/user/dev/github/task-manager", Health: "ok", Usable: true},
+		{Name: "sandbox", ProjectPath: "/home/user/dev/sandbox", Health: "ok", Usable: true},
 	}
 }
 
@@ -39,9 +41,9 @@ func TestRenderGoldens(t *testing.T) {
 	t.Run("unhealthy_entries_w100", func(t *testing.T) {
 		view := Render(State{
 			Rows: []Row{
-				{Name: "task-manager-ui", ProjectPath: "/home/hans/dev/github/task-manager-ui", Health: "ok", Usable: true, Active: true},
-				{Name: "moved-away", ProjectPath: "/home/hans/dev/moved-away", Health: "dangling"},
-				{Name: "half-made", ProjectPath: "/home/hans/dev/half-made", Health: "broken"},
+				{Name: "task-manager-ui", ProjectPath: "/home/user/dev/github/task-manager-ui", Health: "ok", Usable: true, Active: true},
+				{Name: "moved-away", ProjectPath: "/home/user/dev/moved-away", Health: "dangling"},
+				{Name: "half-made", ProjectPath: "/home/user/dev/half-made", Health: "broken"},
 			},
 			Help:   "Stores: j/k move · r reload · esc back · ctrl+q quit",
 			Width:  100,
@@ -84,15 +86,15 @@ func TestRenderGoldens(t *testing.T) {
 		testui.AssertMatchesGoldenNormalized(t, []byte(view), "store_picker_loading_w100.golden")
 	})
 
-	// The window is smaller than the list, so the count reads "N of M" rather
-	// than a plain total (docs/DESIGN-GUIDE.md, Selection and scrolling).
-	// At this width a project path is longer than its line and is cut.
+	// The window is smaller than the list, so the bottom border counts the
+	// stores below it (docs/DESIGN-GUIDE.md, Selection and scrolling). At this
+	// width a project path is longer than its line and loses its front.
 	t.Run("narrow_w40", func(t *testing.T) {
 		view := Render(State{
 			Rows: []Row{
-				{Name: "task-manager-ui", ProjectPath: "/home/hans/dev/github/task-manager-ui", Health: "ok", Usable: true, Active: true},
-				{Name: "task-manager", ProjectPath: "/home/hans/dev/github/task-manager", Health: "ok", Usable: true},
-				{Name: "moved-away", ProjectPath: "/home/hans/dev/moved-away", Health: "dangling"},
+				{Name: "task-manager-ui", ProjectPath: "/home/user/dev/github/task-manager-ui", Health: "ok", Usable: true, Active: true},
+				{Name: "task-manager", ProjectPath: "/home/user/dev/github/task-manager", Health: "ok", Usable: true},
+				{Name: "moved-away", ProjectPath: "/home/user/dev/moved-away", Health: "dangling"},
 			},
 			Help:   "Stores: j/k · r · esc · ctrl+q",
 			Width:  40,
@@ -107,8 +109,8 @@ func TestRenderGoldens(t *testing.T) {
 	t.Run("long_names_w60", func(t *testing.T) {
 		view := Render(State{
 			Rows: []Row{
-				{Name: "a-very-long-registry-store-name-indeed-that-outruns-the-whole-row", ProjectPath: "/home/hans/dev/long", Health: "ok", Usable: true},
-				{Name: "short", ProjectPath: "/home/hans/dev/short", Health: "ok", Usable: true, Active: true},
+				{Name: "a-very-long-registry-store-name-indeed-that-outruns-the-whole-row", ProjectPath: "/home/user/dev/long", Health: "ok", Usable: true},
+				{Name: "short", ProjectPath: "/home/user/dev/short", Health: "ok", Usable: true, Active: true},
 			},
 			Help:   "Stores: j/k · r · esc · ctrl+q",
 			Width:  60,
@@ -122,13 +124,13 @@ func TestRenderGoldens(t *testing.T) {
 	// above the stores already registered.
 	t.Run("create_rows_w100", func(t *testing.T) {
 		rows := []Row{
-			{Action: "Create a local store in /home/hans/dev/widget"},
-			{Action: "Create a central store for /home/hans/dev/widget"},
+			{Action: "Create a local store", ProjectPath: "/home/user/dev/widget"},
+			{Action: "Create a central store", ProjectPath: "/home/user/dev/widget"},
 		}
 		rows = append(rows, sampleRows()[1:]...)
 		view := Render(State{
 			Rows:   rows,
-			Help:   "Stores: j/k move · enter open · r reload · esc quit · ctrl+q quit",
+			Help:   "Stores: j/k move · enter open · r reload · esc quit",
 			Width:  100,
 			Height: 12,
 		})
@@ -139,7 +141,7 @@ func TestRenderGoldens(t *testing.T) {
 	t.Run("clipped_window_w100", func(t *testing.T) {
 		rows := make([]Row, 0, 12)
 		for _, name := range []string{"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliett", "kilo", "lima"} {
-			rows = append(rows, Row{Name: name, ProjectPath: "/home/hans/dev/" + name, Health: "ok", Usable: true})
+			rows = append(rows, Row{Name: name, ProjectPath: "/home/user/dev/" + name, Health: "ok", Usable: true})
 		}
 
 		// Height 10 is seven content lines: three rows and a line to spare.
@@ -186,7 +188,7 @@ func TestRowCapacityMatchesRenderedRows(t *testing.T) {
 
 			rows := make([]Row, 0, capacity+5)
 			for i := 0; i < capacity+5; i++ {
-				rows = append(rows, Row{Name: "store", ProjectPath: "/home/hans/dev/store", Health: "ok", Usable: true})
+				rows = append(rows, Row{Name: "store", ProjectPath: "/home/user/dev/store", Health: "ok", Usable: true})
 			}
 			state := State{Rows: rows, SelectedRow: -1, Width: 100, Height: height, Help: "help"}
 			if hasError {
@@ -197,7 +199,7 @@ func TestRowCapacityMatchesRenderedRows(t *testing.T) {
 			if got := len(strings.Split(view, "\n")); got != height {
 				t.Errorf("height %d, error %v: the frame is %d lines", height, hasError, got)
 			}
-			names, paths := strings.Count(view, "│  store "), strings.Count(view, "│  /home/hans/dev/store ")
+			names, paths := strings.Count(view, "│  store "), strings.Count(view, "│  /home/user/dev/store ")
 			if names != capacity || paths != capacity {
 				t.Errorf("height %d, error %v: rendered %d names and %d paths, RowCapacity says %d rows:\n%s",
 					height, hasError, names, paths, capacity, view)
@@ -264,20 +266,20 @@ func TestRowDrawsTheStatusOnTheNameLineAndThePathUnderIt(t *testing.T) {
 	}
 	gutter, _ := styles.SelectionPrefix(true, false)
 
-	lines := strip(renderRow(Row{Name: "alpha", ProjectPath: "/home/hans/dev/alpha", Health: "ok", Usable: true, Active: true}, true, innerWidth))
+	lines := strip(renderRow(Row{Name: "alpha", ProjectPath: "/home/user/dev/alpha", Health: "ok", Usable: true, Active: true}, true, innerWidth))
 	if len(lines) != rowLines {
 		t.Fatalf("a store row is %d lines, want %d", len(lines), rowLines)
 	}
 	if want := gutter + "alpha" + strings.Repeat(" ", innerWidth-len("  alpha")-len("active")) + "active"; lines[0] != want {
 		t.Errorf("first line:\n got %q\nwant %q", lines[0], want)
 	}
-	if want := gutter + "/home/hans/dev/alpha"; lines[1] != want {
+	if want := gutter + "/home/user/dev/alpha"; lines[1] != want {
 		t.Errorf("second line:\n got %q\nwant %q", lines[1], want)
 	}
 
 	// A row with no token gives the name the whole line.
-	lines = strip(renderRow(Row{Name: "bravo", ProjectPath: "/home/hans/dev/bravo", Health: "ok", Usable: true}, false, innerWidth))
-	if strings.TrimRight(lines[0], " ") != "  bravo" || lines[1] != "  /home/hans/dev/bravo" {
+	lines = strip(renderRow(Row{Name: "bravo", ProjectPath: "/home/user/dev/bravo", Health: "ok", Usable: true}, false, innerWidth))
+	if strings.TrimRight(lines[0], " ") != "  bravo" || lines[1] != "  /home/user/dev/bravo" {
 		t.Errorf("an unmarked row: got %q", lines)
 	}
 
@@ -444,8 +446,8 @@ func TestStatusTokensShareOneRightEdge(t *testing.T) {
 
 	view := testui.AnsiEscapePattern.ReplaceAllString(Render(State{
 		Rows: []Row{
-			{Name: "task-manager-ui", ProjectPath: "/home/hans/dev/github/task-manager-ui", Health: "ok", Usable: true, Active: true},
-			{Name: "moved-away", ProjectPath: "/home/hans/dev/moved-away", Health: "dangling"},
+			{Name: "task-manager-ui", ProjectPath: "/home/user/dev/github/task-manager-ui", Health: "ok", Usable: true, Active: true},
+			{Name: "moved-away", ProjectPath: "/home/user/dev/moved-away", Health: "dangling"},
 		},
 		Help:   "help",
 		Width:  40,
@@ -479,15 +481,105 @@ func cellIndex(line, want string) int {
 	return lipgloss.Width(line[:idx])
 }
 
-// The header counts stores. A create row is not a store, so two of them above
-// two stores still read "2".
+// The header reads the number of stores, whatever the window shows. A create
+// row is not a store, so two of them above two stores still read "2".
 func TestTheCountIgnoresCreateRows(t *testing.T) {
 	t.Parallel()
 
-	rows := []Row{{Action: "Create a local store in /x"}, {Action: "Create a central store for /x"}}
+	rows := []Row{{Action: "Create a local store", ProjectPath: "/x"}, {Action: "Create a central store", ProjectPath: "/x"}}
 	rows = append(rows, sampleRows()[:2]...)
 
-	if got := countLabel(State{Rows: rows}, 20); got != "2" {
+	if got := countLabel(State{Rows: rows}); got != "2" {
 		t.Errorf("count: got %q, want 2", got)
+	}
+	if got := countLabel(State{Loading: true}); got != issuerow.SkeletonGlyph {
+		t.Errorf("count of a cold listing: got %q, want the skeleton glyph", got)
+	}
+}
+
+// The stores outside the window are counted on the bottom border, and the
+// create rows count in neither direction.
+func TestTheBottomBorderCountsTheStoresOutsideTheWindow(t *testing.T) {
+	t.Parallel()
+
+	rows := []Row{{Action: "Create a local store", ProjectPath: "/x"}, {Action: "Create a central store", ProjectPath: "/x"}}
+	for _, name := range []string{"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliett"} {
+		rows = append(rows, Row{Name: name, ProjectPath: "/home/user/dev/" + name, Health: "ok", Usable: true})
+	}
+
+	// Height 10 is three rows in the window.
+	for _, tc := range []struct {
+		offset     int
+		top, notes string
+	}{
+		{offset: 0, top: " 10 ─╮", notes: "─ 9 more ─╯"},
+		{offset: 4, top: " 10 ─╮", notes: "─ 2 earlier · 5 more ─╯"},
+		{offset: 9, top: " 10 ─╮", notes: "─ 7 earlier ─╯"},
+	} {
+		view := testui.AnsiEscapePattern.ReplaceAllString(Render(State{Rows: rows, ScrollOffset: tc.offset, Width: 100, Height: 10, Help: "help"}), "")
+		lines := strings.Split(view, "\n")
+		if !strings.HasSuffix(strings.TrimRight(lines[0], " "), tc.top) {
+			t.Errorf("offset %d: header %q, want it to end in %q", tc.offset, lines[0], tc.top)
+		}
+		if bottom := strings.TrimRight(lines[len(lines)-2], " "); !strings.HasSuffix(bottom, tc.notes) {
+			t.Errorf("offset %d: bottom border %q, want it to end in %q", tc.offset, bottom, tc.notes)
+		}
+	}
+}
+
+// The listing error is a quiet row after the gutter, in the error text colour.
+func TestTheListingErrorIsDrawnInTheErrorTextColour(t *testing.T) {
+	testui.ForceTrueColor(t)
+	// ErrorTextColor shares its hue with ToastBorderErrorColor in every
+	// theme, so the role takes a colour of its own here.
+	previous := styles.ErrorTextColor
+	styles.ErrorTextColor = styles.StoreActiveColor
+	t.Cleanup(func() { styles.ErrorTextColor = previous })
+
+	view := Render(State{Rows: sampleRows(), Error: "registry unreadable", Width: 100, Height: 12, Help: "help"})
+
+	on, _, _ := strings.Cut(lipgloss.NewStyle().Foreground(styles.ErrorTextColor).Render("x"), "x")
+	if want := on + "  Store listing failed: "; !strings.Contains(view, want) {
+		t.Errorf("expected %q in the view: %q", want, view)
+	}
+}
+
+// The path line of the selected row is secondary text: muted text on the
+// selection band falls below a readable contrast, as on the Agents tab.
+func TestTheSelectedPathIsSecondaryText(t *testing.T) {
+	testui.ForceTrueColor(t)
+	rows := []Row{{Name: "alpha", ProjectPath: "/work/alpha", Usable: true}, {Name: "beta", ProjectPath: "/work/beta", Usable: true}}
+	view := Render(State{Rows: rows, SelectedRow: 0, Width: 80, Height: 12, Help: "help"})
+
+	inColour := func(c color.Color, text string) string {
+		on, _, _ := strings.Cut(lipgloss.NewStyle().Foreground(c).Render("x"), "x")
+		return on + text
+	}
+	if !strings.Contains(view, inColour(styles.TextSecondaryColor, "/work/alpha")) {
+		t.Errorf("the selected path is not in TextSecondaryColor: %q", view)
+	}
+	if !strings.Contains(view, inColour(styles.TextMutedColor, "/work/beta")) {
+		t.Errorf("an unselected path is not in TextMutedColor: %q", view)
+	}
+}
+
+// A create row is two lines like a store row: what it creates, then the
+// directory. A directory too long for the line loses its front, so its own
+// name stays.
+func TestACreateRowKeepsTheLastPartOfALongDirectory(t *testing.T) {
+	t.Parallel()
+
+	dir := "/tmp/claude-1000/s/800953169027/scratchpad/a/rather/deep/tree/of/folders/picker/empty"
+	view := testui.AnsiEscapePattern.ReplaceAllString(Render(State{
+		Rows:  []Row{{Action: "Create a local store", ProjectPath: dir}},
+		Width: 80, Height: 12, Help: "help",
+	}), "")
+	lines := strings.Split(view, "\n")
+
+	if !strings.HasPrefix(lines[1], "│▌ Create a local store ") {
+		t.Errorf("first line %q, want the label alone", lines[1])
+	}
+	if path := strings.TrimRight(lines[2], " │"); !strings.HasPrefix(path, "│▌ …") || !strings.HasSuffix(path, "/picker/empty") {
+		t.Errorf("second line %q, want the directory with its front cut", lines[2])
 	}
 }

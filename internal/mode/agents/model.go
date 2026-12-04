@@ -187,6 +187,11 @@ func (m *Model) load() tea.Cmd {
 // IsLoading reports whether the read is in flight.
 func (m *Model) IsLoading() bool { return m.loading }
 
+// WaitsForHost reports whether the tab has no row because the agent host has
+// not answered its first poll: the tab draws skeleton rows. A failed poll
+// says why in absent instead.
+func (m *Model) WaitsForHost() bool { return !m.liveKnown && m.absent == "" && len(m.rows) == 0 }
+
 // SetSize gives the tab its workspace.
 func (m *Model) SetSize(width, height int) {
 	m.width, m.height = width, height
@@ -323,8 +328,8 @@ func (m *Model) matching(rows []uiagents.Row) []uiagents.Row {
 // without it.
 func (m *Model) page(direction int) tea.Cmd {
 	if m.split() {
-		// A page step keeps the lines the two scroll markers cover on screen.
-		m.scrollPane(direction * max(1, uiagents.InnerHeight(m.height)-2))
+		// A page keeps one line of the last one on screen.
+		m.scrollPane(direction * max(1, uiagents.InnerHeight(m.height)-1))
 		return nil
 	}
 	return m.move(direction * max(1, uiagents.InnerHeight(m.height)/uiagents.RowLines))
@@ -404,9 +409,10 @@ func (m *Model) mouse(msg mode.MouseMsg) tea.Cmd {
 	return nil
 }
 
-// View draws the tab.
-func (m *Model) View(int) string {
+// View draws the tab, its skeleton rows in skeletonPhase.
+func (m *Model) View(skeletonPhase int) string {
 	state := m.viewState()
+	state.SkeletonPhase = skeletonPhase
 	if m.pointer != nil {
 		if row, ok := uiagents.HitTest(state, m.pointer.X, m.pointer.Y); ok {
 			state.Hover = row
@@ -416,22 +422,22 @@ func (m *Model) View(int) string {
 }
 
 func (m *Model) viewState() uiagents.State {
-	empty := m.absent
-	if empty == "" && !m.liveKnown {
-		empty = "waiting for the agent host"
-	}
+	loading := m.WaitsForHost()
+	pane := m.pane()
+	pane.Loading = loading
 	return uiagents.State{
 		Rows:         m.rows,
 		SelectedRow:  m.selected,
 		ScrollOffset: m.offset,
 		Width:        m.width,
 		Height:       m.height,
-		Empty:        empty,
+		Empty:        m.absent,
+		Loading:      loading,
 		Hover:        -1,
 		Query:        m.query.Text(),
 		Placeholder:  queryPlaceholder,
 		Loaded:       len(m.all),
-		Pane:         m.pane(),
+		Pane:         pane,
 	}
 }
 

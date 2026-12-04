@@ -17,7 +17,7 @@ const sampleHelp = "down/up move • left/right change • esc back • ctrl+c q
 
 func sampleState(width, height int) State {
 	return State{
-		Path: "/home/hans/.config/taskmgr-ui/config.yaml",
+		Path: "/home/user/.config/taskmgr-ui/config.yaml",
 		Rows: []Row{
 			{Label: "theme", Value: "catppuccin-mocha"},
 			{Label: "glyphs", Value: "unicode"},
@@ -146,7 +146,8 @@ func TestSelectedRowCarriesTheBand(t *testing.T) {
 // The screen stands in the chrome the help screen has: the title with the
 // version at the right edge, the rule one cell in, the file line as the
 // subtitle, a rule from edge to edge, and the legend on the last line, one
-// cell in. The section heading runs its rule to the edge.
+// cell in. The section heading starts one cell in and stops one cell short of
+// the edge, as a section of help does.
 func TestRenderDrawsTheScreenChrome(t *testing.T) {
 	t.Parallel()
 
@@ -155,10 +156,10 @@ func TestRenderDrawsTheScreenChrome(t *testing.T) {
 	want := []string{
 		" Configuration" + strings.Repeat(" ", 80-len(" Configuration")-len("v1.2.3")) + "v1.2.3",
 		" " + strings.Repeat("─", 79),
-		" written to /home/hans/.config/taskmgr-ui/config.yaml as it changes",
+		" written to /home/user/.config/taskmgr-ui/config.yaml as it changes",
 		strings.Repeat("─", 80),
 		"",
-		"Appearance " + strings.Repeat("─", 80-len("Appearance ")),
+		" Appearance " + strings.Repeat("─", 80-len(" Appearance ")-1),
 	}
 	for row, line := range want {
 		if strings.TrimRight(lines[row], " ") != line {
@@ -170,15 +171,35 @@ func TestRenderDrawsTheScreenChrome(t *testing.T) {
 	}
 }
 
-// A value starts labelWidth cells after the selection gutter, on every row.
+// A row starts one cell in, as the heading: the gutter in column 1, the label
+// in column 3, and the value labelWidth cells after it, on every row. The band
+// ends where the heading's rule ends.
 func TestRenderStartsEveryValueInOneColumn(t *testing.T) {
 	t.Parallel()
 
 	view := Render(sampleState(80, 12))
-	for _, value := range []string{"‹ catppuccin-mocha ›", "‹ unicode ›"} {
-		if x, _ := testui.FindCell(t, view, value); x != 2+14 {
-			t.Errorf("%q starts on column %d, want %d", value, x, 2+14)
+	for text, want := range map[string]int{
+		styles.Glyphs.Cursor: 1, "theme": 3, "glyphs": 3,
+		"‹ catppuccin-mocha ›": 1 + 2 + 14, "‹ unicode ›": 1 + 2 + 14,
+	} {
+		if x, _ := testui.FindCell(t, view, text); x != want {
+			t.Errorf("%q starts on column %d, want %d", text, x, want)
 		}
+	}
+}
+
+// The band of the selected row stops one cell short of the edge, where the
+// rule of the heading stops. Not parallel: the colour profile is process-wide.
+func TestTheBandEndsWhereTheHeadingRuleEnds(t *testing.T) {
+	testui.ForceTrueColor(t)
+
+	_, y := testui.FindCell(t, Render(sampleState(80, 12)), "theme")
+	line := strings.Split(Render(sampleState(80, 12)), "\n")[y]
+	if width := lipgloss.Width(line); width != 79 {
+		t.Errorf("the selected row is %d cells wide, want 79: %q", width, line)
+	}
+	if !strings.HasPrefix(line, " ") {
+		t.Errorf("the band starts in the first cell: %q", line)
 	}
 }
 
@@ -213,9 +234,7 @@ func TestRenderColoursTheChromeAndTheHeading(t *testing.T) {
 		"Configuration": "1;" + foreground(styles.TextPrimaryColor),
 		"v1.2.3":        foreground(styles.ShellFooterHelpColor),
 		"written to":    foreground(styles.ScreenSubtitleColor),
-		// The step markers are part of the value: one run in its colour.
-		"‹ unicode ›": foreground(styles.TextPrimaryColor),
-		"Appearance":  "1;" + foreground(styles.SectionHeadingColor),
+		"Appearance":    "1;" + foreground(styles.SectionHeadingColor),
 	} {
 		if got := sgrBefore(t, view, text); got != want {
 			t.Errorf("%q is drawn with %q, want %q", text, got, want)
@@ -230,5 +249,44 @@ func TestRenderColoursTheChromeAndTheHeading(t *testing.T) {
 	_, rule, _ := strings.Cut(strings.Split(view, "\n")[y], "Appearance")
 	if codes := sgrPattern.FindAllStringSubmatch(rule, -1); len(codes) < 2 || codes[1][1] != foreground(styles.ShellRuleColor) {
 		t.Errorf("the rule after the heading is not in the rule colour %q: %q", foreground(styles.ShellRuleColor), rule)
+	}
+}
+
+// sgrBeforeOnRow is the SGR parameters in force where text first starts on
+// the row that draws label.
+func sgrBeforeOnRow(t *testing.T, view, label, text string) string {
+	t.Helper()
+
+	_, y := testui.FindCell(t, view, label)
+	before, _, _ := strings.Cut(strings.Split(view, "\n")[y], text)
+	codes := sgrPattern.FindAllStringSubmatch(before, -1)
+	if len(codes) == 0 {
+		return ""
+	}
+	return codes[len(codes)-1][1]
+}
+
+// The step markers are quiet chrome: muted, and on the band of the selected
+// row TextSecondaryColor, where muted is too faint. The value is text. Not
+// parallel: the colour profile is process-wide.
+func TestRenderColoursTheStepMarkersAndTheValue(t *testing.T) {
+	testui.ForceTrueColor(t)
+
+	view := Render(sampleState(100, 12))
+	muted, secondary := foreground(styles.TextMutedColor), foreground(styles.TextSecondaryColor)
+	if muted == secondary {
+		t.Fatal("fixture: the muted and the secondary role share a colour")
+	}
+	for _, tc := range []struct{ label, text, want string }{
+		{"glyphs", styles.Glyphs.StepPrev, muted},
+		{"glyphs", styles.Glyphs.StepNext, muted},
+		{"glyphs", "unicode", foreground(styles.TextPrimaryColor)},
+		{"theme", styles.Glyphs.StepPrev, secondary},
+		{"theme", styles.Glyphs.StepNext, secondary},
+		{"theme", "catppuccin-mocha", foreground(styles.TextPrimaryColor)},
+	} {
+		if got := sgrBeforeOnRow(t, view, tc.label, tc.text); got != tc.want {
+			t.Errorf("%q on the %s row is drawn with %q, want %q", tc.text, tc.label, got, tc.want)
+		}
 	}
 }

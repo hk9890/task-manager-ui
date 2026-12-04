@@ -44,13 +44,13 @@ func (m *Model) openStoreForm(kind storepickermode.StoreKind, dir string) tea.Cm
 	switch kind {
 	case storepickermode.LocalStore:
 		cfg.Title = "Create Local Store"
-		cfg.Message = "Creates a .tasks store in " + shown
+		cfg.Message = "Creates a .tasks store in\n" + shown
 		cfg.Inputs = []modal.InputConfig{
 			{Key: "prefix", Label: "ID prefix", Value: prefix},
 		}
 	case storepickermode.CentralStore:
 		cfg.Title = "Create Central Store"
-		cfg.Message = "Registers a central store for " + shown
+		cfg.Message = "Registers a central store for\n" + shown
 		cfg.Inputs = []modal.InputConfig{
 			{Key: "name", Label: "Name", Value: displaytext.OneLine(filepath.Base(dir))},
 			{Key: "prefix", Label: "ID prefix", Value: prefix},

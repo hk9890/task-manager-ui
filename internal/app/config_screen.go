@@ -2,6 +2,8 @@ package app
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -14,9 +16,9 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
 )
 
-// toastMargin is the cells a toast spends beside its text: the border, the
-// padding and the severity glyph.
-const toastMargin = 8
+// toastMargin is the cells a toast spends beside its text: the margin, the
+// border, the padding and the severity glyph.
+const toastMargin = 10
 
 // applyConfigChange makes a theme and a glyph set the ones in use: checked,
 // written to the config file, then applied. The file comes first, so a write
@@ -51,6 +53,20 @@ func (m *Model) applyConfigChange(change configscreenmode.ChangeMsg) tea.Cmd {
 	m.applyWorkspaceSizeToBrowseModes()
 	m.detail.ClampScroll(m.detailViewportWidth(), m.detailViewportHeight())
 	return nil
+}
+
+// shortHome is path as the configuration screen names it: with the home
+// directory as ~, so the line keeps the part of the path that differs. The
+// file is written through the raw path.
+func shortHome(path string) string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return path
+	}
+	if rest, ok := strings.CutPrefix(path, filepath.Clean(home)+string(filepath.Separator)); ok {
+		return "~" + string(filepath.Separator) + rest
+	}
+	return path
 }
 
 // writeUIConfig writes each value that differs from the one in use to the

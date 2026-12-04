@@ -46,9 +46,9 @@ func newTwoStores(t *testing.T) twoStores {
 	}
 	catalog := &fakes.FakeStoreCatalog{
 		Entries: []storecatalog.Entry{
-			{Name: "alpha", ProjectPath: "/home/hans/dev/alpha", StorePath: "/stores/alpha", Health: storecatalog.HealthOK},
+			{Name: "alpha", ProjectPath: "/home/user/dev/alpha", StorePath: "/stores/alpha", Health: storecatalog.HealthOK},
 			{Name: "bravo", ProjectPath: bravo.ProjectPath, StorePath: bravo.StorePath, Health: storecatalog.HealthOK},
-			{Name: "gone", ProjectPath: "/home/hans/dev/gone", StorePath: "/stores/gone", Health: storecatalog.HealthDangling},
+			{Name: "gone", ProjectPath: "/home/user/dev/gone", StorePath: "/stores/gone", Health: storecatalog.HealthDangling},
 		},
 		Opens: map[string]storecatalog.Opened{"bravo": bravo},
 	}

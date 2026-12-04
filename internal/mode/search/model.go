@@ -29,6 +29,10 @@ const (
 	titleOpen = "Results · open"
 	titleAll  = "Results · all"
 
+	// noOpenMatchRow is what the open scope says when the query matches no
+	// open issue: closed issues were not searched.
+	noOpenMatchRow = "No open issue matches"
+
 	// editPause is how long an edit of the query waits before its search runs.
 	// Keys typed inside it run one search, for the text as it is when it ends.
 	editPause = 150 * time.Millisecond
@@ -275,6 +279,10 @@ func (m *Model) uiColumn() uiboard.Column {
 	if m.includeClosed {
 		title = titleAll
 	}
+	empty := ""
+	if m.HasQuery() && !m.includeClosed {
+		empty = noOpenMatchRow
+	}
 	return uiboard.Column{
 		Title:        title,
 		Rows:         m.issues,
@@ -283,10 +291,11 @@ func (m *Model) uiColumn() uiboard.Column {
 		Total:        m.total,
 		TotalIsExact: m.total <= len(m.issues),
 		// Only the first search draws the column as loading. A search runs after
-		// every edit, and dimming the rows for each one would flicker them; the
-		// header spinner says a search is in flight.
+		// every edit, and drawing every one as a load would flicker the column;
+		// the header spinner says a search is in flight.
 		Loading: m.loading && !m.settled,
 		Error:   errText,
+		Empty:   empty,
 	}
 }
 

@@ -70,13 +70,18 @@ var (
 	QueryAccentColor color.Color
 	// MatchTextColor is the text of a row that a query word matched.
 	MatchTextColor color.Color
-	// ScreenSubtitleColor is the line under the title of a full screen.
+	// ScreenSubtitleColor is the line under the title of a full screen,
+	// TextSecondaryColor-grade.
 	ScreenSubtitleColor color.Color
-	// SectionHeadingColor is the title of a section of a full screen.
+	// SectionHeadingColor is the title of a section of a full screen,
+	// TextSecondaryColor-grade.
 	SectionHeadingColor color.Color
-	// SettingLabelColor is the name of a setting, in front of its value.
+	// SettingLabelColor is the name of a setting, in front of its value,
+	// TextSecondaryColor-grade.
 	SettingLabelColor color.Color
-	// ErrorTextColor is the text of a refused save on the issue editor.
+	// ErrorTextColor is the text of an error the screen shows: a refused
+	// save, a failed load or read, the listing error of the store picker and
+	// the title of the startup-error screen.
 	ErrorTextColor color.Color
 	// AgentRunningColor, AgentIdleColor and AgentAttentionColor are the
 	// live-agent mark of an agent that works, waits for a prompt, and
@@ -117,11 +122,11 @@ var (
 
 func buildStyles() {
 	fg := func(c color.Color) lipgloss.Style { return lipgloss.NewStyle().Foreground(c) }
-	button := func(bg color.Color) lipgloss.Style {
-		return lipgloss.NewStyle().Padding(0, 2).Bold(true).Foreground(ButtonTextColor).Background(bg)
+	rest := func(bg, fg color.Color) lipgloss.Style {
+		return lipgloss.NewStyle().Padding(0, 2).Bold(true).Foreground(fg).Background(bg)
 	}
 	focused := func(bg color.Color) lipgloss.Style {
-		return button(bg).Underline(true).UnderlineSpaces(true)
+		return rest(bg, ButtonTextColor)
 	}
 
 	SelectionIndicatorStyle = fg(BorderHighlightFocusColor).Bold(true)
@@ -145,11 +150,11 @@ func buildStyles() {
 	IssueTypeChoreStyle = fg(IssueTypeChoreColor)
 	IssueTypeDocStyle = fg(IssueTypeDocColor)
 
-	PrimaryButtonStyle = button(ButtonPrimaryBgColor)
+	PrimaryButtonStyle = rest(ButtonPrimaryBgColor, TextPrimaryColor)
 	PrimaryButtonFocusedStyle = focused(ButtonPrimaryFocusBgColor)
-	SecondaryButtonStyle = button(ButtonSecondaryBgColor)
+	SecondaryButtonStyle = rest(ButtonSecondaryBgColor, TextSecondaryColor)
 	SecondaryButtonFocusedStyle = focused(ButtonSecondaryFocusBgColor)
-	DangerButtonStyle = button(ButtonDangerBgColor)
+	DangerButtonStyle = rest(ButtonDangerBgColor, ErrorTextColor)
 	DangerButtonFocusedStyle = focused(ButtonDangerFocusBgColor)
 }
 
