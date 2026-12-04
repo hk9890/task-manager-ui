@@ -13,7 +13,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
 )
 
-const hostileDir = "/home/hans/dev/x\x1b[2Jy\tz"
+const hostileDir = "/home/user/dev/x\x1b[2Jy\tz"
 
 // TestToastCleansEachLineAndKeepsTheLineFeeds: every toast goes through
 // showToast, so an error text with an escape sequence cannot reach the

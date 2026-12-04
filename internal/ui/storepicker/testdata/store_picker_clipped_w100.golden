@@ -1,10 +1,10 @@
 ╭─ Task Stores ─────────────────────────────────────────────────────────────────────────────── 12 ─╮
 │  foxtrot                                                                                         │
-│  /home/hans/dev/foxtrot                                                                          │
+│  /home/user/dev/foxtrot                                                                          │
 │  golf                                                                                            │
-│  /home/hans/dev/golf                                                                             │
+│  /home/user/dev/golf                                                                             │
 │▌ hotel                                                                                           │
-│▌ /home/hans/dev/hotel                                                                            │
+│▌ /home/user/dev/hotel                                                                            │
 │                                                                                                  │
 ╰───────────────────────────────────────────────────────────────────────────── 5 earlier · 4 more ─╯
  Stores: j/k move · r reload · esc back · ctrl+q quit
