@@ -73,10 +73,10 @@ func renderMetadataGroups(groups []metadataGroup, width int) (lines, sessions []
 		if group.valueFirst {
 			valueWidth := 0
 			for _, field := range group.fields {
-				valueWidth = max(valueWidth, len(field.value))
+				valueWidth = max(valueWidth, lipgloss.Width(field.value))
 			}
 			for _, field := range group.fields {
-				add(renderMetadataPrefixedLine(fmt.Sprintf("%-*s  %s", valueWidth, field.value, field.label), width), field.session)
+				add(renderMetadataPrefixedLine(textutil.PadToWidth(field.value, valueWidth)+"  "+field.label, width), field.session)
 			}
 		} else {
 			for _, field := range group.fields {
