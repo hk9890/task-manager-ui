@@ -5,6 +5,8 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 )
 
 const selectionIdlePrefix = "  "
@@ -32,6 +34,27 @@ func InsetRule(width int) string {
 		return ""
 	}
 	return " " + Rule(width-1)
+}
+
+// ListDivider is a divider row inside a list: after the selection gutter, the
+// first of forms that leaves a rule of at least one cell, in TextMutedColor, a
+// space, and a Rule that ends one cell short of width. When no form leaves a
+// rule, it is the gutter and the last form, cut to width, muted.
+func ListDivider(width int, forms ...string) string {
+	gutter, _ := SelectionPrefix(false, false)
+	muted := lipgloss.NewStyle().Foreground(TextMutedColor)
+	for _, form := range forms {
+		if fill := width - lipgloss.Width(gutter+form) - 2; fill >= 1 {
+			return muted.Render(gutter+form) + " " + Rule(fill)
+		}
+	}
+	return muted.Render(textutil.TruncateString(gutter+forms[len(forms)-1], width))
+}
+
+// GroupHeading names a group of lines inside a pane of text: bold, in
+// TextMutedColor, with no rule.
+func GroupHeading(text string) string {
+	return lipgloss.NewStyle().Bold(true).Foreground(TextMutedColor).Render(text)
 }
 
 // SelectionPrefix returns the shared 2-character selection gutter prefix.

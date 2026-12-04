@@ -33,7 +33,10 @@ var flavors = map[string]catppuccin.Flavor{
 // lightThemes are the themes drawn on a light background.
 var lightThemes = map[string]bool{"catppuccin-latte": true}
 
-var darkTheme = true
+var (
+	appliedTheme string
+	darkTheme    = true
+)
 
 func init() {
 	if err := Apply(initialTheme, initialGlyphs, initialProfile); err != nil {
@@ -71,14 +74,24 @@ func Apply(theme, glyphs string, profile colorprofile.Profile) error {
 		return err
 	}
 	applyFlavor(flavors[theme], profile)
+	appliedTheme = theme
 	darkTheme = !lightThemes[theme]
 	Glyphs = glyphSets[glyphs]
 	return nil
 }
 
+// Theme is the name of the applied theme.
+func Theme() string { return appliedTheme }
+
 // Dark reports whether the applied theme draws on a dark background. Markdown
-// takes its glamour style from it.
+// picks the glamour style it starts from by it.
 func Dark() bool { return darkTheme }
+
+// Hex is a colour role as the "#rrggbb" string glamour takes.
+func Hex(c color.Color) string {
+	r, g, b, _ := c.RGBA()
+	return fmt.Sprintf("#%02x%02x%02x", r>>8, g>>8, b>>8)
+}
 
 // applyFlavor maps a Catppuccin flavour onto the roles for a terminal of the
 // given colour profile. It is the only place a colour is chosen.
@@ -119,9 +132,9 @@ func applyFlavor(f catppuccin.Flavor, profile colorprofile.Profile) {
 	QueryAccentColor = c(f.Mauve())
 	MatchTextColor = c(f.Yellow())
 
-	ScreenSubtitleColor = c(f.Blue())
-	SectionHeadingColor = c(f.Blue())
-	SettingLabelColor = c(f.Blue())
+	ScreenSubtitleColor = c(f.Subtext0())
+	SectionHeadingColor = c(f.Subtext0())
+	SettingLabelColor = c(f.Subtext0())
 	ErrorTextColor = c(f.Red())
 
 	RowSelectedBgColor = c(f.Surface1())
@@ -133,11 +146,11 @@ func applyFlavor(f catppuccin.Flavor, profile colorprofile.Profile) {
 	BorderHighlightFocusColor = c(f.Mauve())
 
 	ButtonTextColor = c(f.Base())
-	ButtonPrimaryBgColor = c(f.Sapphire())
-	ButtonPrimaryFocusBgColor = c(f.Blue())
-	ButtonSecondaryBgColor = c(f.Overlay0())
-	ButtonSecondaryFocusBgColor = c(f.Overlay2())
-	ButtonDangerBgColor = c(f.Maroon())
+	ButtonPrimaryBgColor = c(f.Surface1())
+	ButtonPrimaryFocusBgColor = c(f.Mauve())
+	ButtonSecondaryBgColor = c(f.Surface1())
+	ButtonSecondaryFocusBgColor = c(f.Mauve())
+	ButtonDangerBgColor = c(f.Surface1())
 	ButtonDangerFocusBgColor = c(f.Red())
 
 	ToastBorderSuccessColor = c(f.Green())
@@ -161,7 +174,7 @@ func applyFlavor(f catppuccin.Flavor, profile colorprofile.Profile) {
 	IssuePriorityP2Color = c(f.Overlay1())
 	IssuePriorityP3Color = c(f.Overlay1())
 
-	IssueStatusOpenColor = c(f.Green())
+	IssueStatusOpenColor = c(f.Subtext0())
 	IssueStatusReadyColor = c(f.Teal())
 	IssueStatusInProgressColor = c(f.Blue())
 	IssueStatusBlockedColor = c(f.Red())

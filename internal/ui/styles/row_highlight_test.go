@@ -210,6 +210,51 @@ func TestTheKeyOfAHoveredButtonIsReadableOnEveryTerminal(t *testing.T) {
 	})
 }
 
+// TestAFocusedButtonStandsApartOnEveryTerminal: a focused button was drawn as
+// one at rest on 16 colours, but for an underline most fonts do not show, so
+// the keys acted on a button the screen did not mark. Latte puts Surface1 and
+// Mauve in one of the 16 entries; there the label colour tells the two apart.
+func TestAFocusedButtonStandsApartOnEveryTerminal(t *testing.T) {
+	applyOnEveryTerminal(t, func(name, theme string, _ colorprofile.Profile) {
+		for _, pair := range []struct {
+			button      string
+			rest, focus lipgloss.Style
+		}{
+			{"primary", PrimaryButtonStyle, PrimaryButtonFocusedStyle},
+			{"secondary", SecondaryButtonStyle, SecondaryButtonFocusedStyle},
+			{"danger", DangerButtonStyle, DangerButtonFocusedStyle},
+		} {
+			if sameStyle(pair.rest.Underline(false), pair.focus.Underline(false)) {
+				t.Errorf("%s, %s: the focused %s button is drawn as one at rest", name, theme, pair.button)
+			}
+		}
+	})
+}
+
+// TestAFocusedButtonIsDrawnOnTheFocusColour: a button at rest stands on the
+// selection surface, and the focused one is the one solid block of the focus
+// colour on the screen.
+func TestAFocusedButtonIsDrawnOnTheFocusColour(t *testing.T) {
+	testui.ForceTrueColor(t)
+
+	background := func(c color.Color) string {
+		return strings.TrimSuffix(strings.TrimPrefix(bandOf(c), "\x1b["), "m")
+	}
+	for _, button := range []struct {
+		name  string
+		style lipgloss.Style
+		want  color.Color
+	}{
+		{"focused primary", PrimaryButtonFocusedStyle, BorderHighlightFocusColor},
+		{"focused secondary", SecondaryButtonFocusedStyle, BorderHighlightFocusColor},
+		{"primary at rest", PrimaryButtonStyle, RowSelectedBgColor},
+	} {
+		if got := button.style.Render("Save"); !strings.Contains(got, background(button.want)) {
+			t.Errorf("the %s button is not drawn on %q: %q", button.name, background(button.want), got)
+		}
+	}
+}
+
 // TestApplyOnEveryTerminalLeavesTheRolesOfTheStartProfile: the helper ends on
 // a palette profile two times in three, and a later test reads the hover roles
 // without applying a theme.

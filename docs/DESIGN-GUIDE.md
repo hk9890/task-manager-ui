@@ -20,7 +20,7 @@ shell. Every other package is pure.
   flavour of the theme. That function is the only place a colour is chosen, so a new role is one
   declaration in `colors.go` and one line there, and it then holds in every theme.
 - A new theme is one entry in `flavors`, and in `lightThemes` when it draws on a light background —
-  `styles.Dark` is what markdown takes its glamour style from.
+  `styles.Dark` picks the glamour style that `markdownStyle` starts from.
 - `styles.Apply` runs from `cmd/taskmgr-ui` before the first frame, and again on each change made
   on the configuration screen (`Model.applyConfigChange`, `internal/app/config_screen.go`). The
   roles are package variables with no guard, so call it under a running program from `Update`
@@ -45,11 +45,18 @@ shell. Every other package is pure.
 - One accent marks the screen: the focus colour, Mauve. Chrome sits below the content: the
   menu-bar labels and the legend descriptions are `TextSecondaryColor`-grade, the keys and counts
   `TextMutedColor`-grade, and the store's name is the one bright word of the bar.
+- A full screen draws no hue of its own: its subtitle (`ScreenSubtitleColor`), a section heading
+  (`SectionHeadingColor`, bold) and a setting label (`SettingLabelColor`) are
+  `TextSecondaryColor`-grade.
 - A priority that asks for no action takes `TextSecondaryColor` on the selection band: its own
   grey is too faint on `RowSelectedBgColor`.
 - Focus on a pane or a column is `BorderHighlightFocusColor` on the border. Only the tabs, the
   modal buttons and the Save and Cancel buttons of the issue editor carry focus on a background
-  instead, each with its own `Focus` role. A row's
+  instead, each with its own `Focus` role. A button at rest is its label on the selection surface,
+  Surface1 (`Button*BgColor`): the primary in `TextPrimaryColor`, the secondary in
+  `TextSecondaryColor`, a danger button in `ErrorTextColor`. The focused one is `ButtonTextColor` on
+  the focus colour, or on Red for a danger button: the one solid block of colour on the screen marks
+  what Enter acts on. A row's
   background is not focus: it is the selection or the pointer (`RowSelectedBgColor`,
   `RowHoverBgColor`).
 - The pointer lights what is under it one surface below the selection: on a true-colour terminal
@@ -93,6 +100,9 @@ The `nerd` set draws each of the three as a one-cell icon instead (`glyphSets` i
   Ready. Docs, the store search and Detail set none and draw every status.
 - Priority takes a hue only where it asks for action: P0 and P1. P2 to P4 are the quiet grey of
   `IssuePriorityP3Color`.
+- Status takes a hue only where it asks for attention. `OPN`, where every issue starts, is the grey
+  of `TextSecondaryColor` (`IssueStatusOpenColor`). `IP`, `BLK`, `RDY` and `DFR` keep their hue, and
+  `CLS` is the dimmer grey of a closed row.
 
 Adding an issue type or status takes a token in every glyph set **and** a colour: one with a
 distinct glyph but no distinct colour reads as unrecognised on the board.
@@ -175,6 +185,10 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
 - Open a section of such a screen with `styles.SectionHeading`: the title bold in
   `SectionHeadingColor`, a space, and a `styles.Rule` to the width passed. Put a blank line between
   two sections.
+- A divider inside a list is `styles.ListDivider`: after the selection gutter, the text in
+  `TextMutedColor`, a space, and a `styles.Rule` that ends one cell short of the edge. The age
+  divider of a board column is one. A heading inside a pane of text is `styles.GroupHeading`: bold,
+  `TextMutedColor`, no rule. `Last message` in the Agent pane is one.
 - A closed issue recedes in every row: its title is `TextSecondaryColor` and its priority
   `TextMutedColor`, except while it is selected (`RenderCompact`, `RenderReferenceCompact`). The
   type letter keeps its hue.
@@ -778,7 +792,8 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
 - A board column ordered by last change (`Column.AgeMarkers`) draws a muted divider before the first
   issue older than a day and another before the first older than a week: after the selection
   gutter, the label and the count of issues below it, muted, `older than 1 day · 12`, then a rule
-  in `ShellRuleColor` to one cell short of the edge (`internal/ui/board/agemarker.go`). A divider
+  in `ShellRuleColor` to one cell short of the edge (`internal/ui/board/agemarker.go`, drawn with
+  `styles.ListDivider`). A divider
   is a row, not an issue:
   `ScrollOffset` and `SelectedRow` stay issue indices. A mode model that draws through `ui/board`
   takes its offset from `board.EnsureVisible`, bounded by `board.MaxOffset`, not from
@@ -793,8 +808,8 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
 - The issues outside the window are counted on the bottom border, `3 earlier · 18 more`, then
   `18 more`, then `+18` as the width shrinks. The pages a load-more can still fetch count as
   more; under a filter and in the search only the rows held count. A refresh keeps the note; a
-  load-more in flight has none (`extentNote`, `internal/ui/board/board.go`, which the docs tab and
-  the store search share).
+  load-more in flight has none (`styles.ExtentNote`, `internal/ui/styles/extent.go`, which the
+  docs tab and the store search share).
 - A detail pane's header reads a plain `N` only when its whole list fits, and `N of M` when its
   window clips; a skeleton pane reads `issuerow.SkeletonGlyph` (`internal/ui/detail/details.go`).
 
@@ -1039,7 +1054,10 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   every width. A body is shortened in two places, each with a mark on its last line:
   a comment (`applyCommentElision`) and the description of the compact view
   (`renderMarkdownPreviewLines`).
-- glamour styles a body and wraps none of it (`renderMarkdownANSIMemoized`,
+- glamour styles a body in `markdownStyle`, built from glamour's dark or light style and the
+  roles: a heading is bold `TextPrimaryColor` with its `#` marks and no background, and the text is
+  `TextPrimaryColor`. The renderer and its memo are keyed by the applied theme (`styles.Theme`).
+  glamour wraps none of a body (`renderMarkdownANSIMemoized`,
   `internal/ui/shared/markdown/renderer.go`). `wrapRenderedLine` wraps each line at spaces, breaks
   a word only when it is wider than the line, and starts a continuation line under the text of its
   first line, with the quote bars. Only a table wider than the pane comes from a glamour render

@@ -91,7 +91,7 @@ func paneLines(pane Pane, row *Row, width int) []string {
 	if a.Session != "" {
 		lines = append(lines, field("Session", displaytext.OneLine(a.Session), width))
 	}
-	lines = append(lines, "", lipgloss.NewStyle().Bold(true).Foreground(styles.TextMutedColor).Render(messageHeading))
+	lines = append(lines, "", styles.GroupHeading(messageHeading))
 	return append(lines, messageLines(pane, a.Status, width)...)
 }
 

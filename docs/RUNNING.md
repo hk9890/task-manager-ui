@@ -212,7 +212,7 @@ A lost bar means `scroll.EnsureVisible` is not called from `moveRow` in
 `internal/mode/board/model.go`, or `scroll.EnsureVisibleClipped` from `moveRelatedSelection` in
 `internal/mode/detail/model.go` — the detail panes spend their first and last rows on the
 `… (N earlier)` / `… (N more)` indicators, so they need the clipped form. A plain bottom border on a
-clipped column means `extentNote` in `internal/ui/board/board.go` never fired; a plain count where
+clipped column means `styles.ExtentNote` (`internal/ui/styles/extent.go`) never fired; a plain count where
 `N of M` belongs on the Dependencies pane means the pane header in `internal/ui/detail/details.go`.
 
 ### Done-column pagination

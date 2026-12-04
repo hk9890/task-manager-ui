@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
@@ -36,9 +37,9 @@ func TestRenderReadOnlyMemoizesRenderedMarkdown(t *testing.T) {
 		t.Fatal("expected rendered markdown")
 	}
 
-	dark := styles.Dark()
+	theme := styles.Theme()
 	markdownCacheMu.Lock()
-	cached, ok := markdownCache[markdownCacheKey{content: content, width: width, dark: dark}]
+	cached, ok := markdownCache[markdownCacheKey{content: content, width: width, theme: theme}]
 	markdownCacheMu.Unlock()
 	if !ok {
 		t.Fatal("the rendered document was not memoized")
@@ -49,7 +50,7 @@ func TestRenderReadOnlyMemoizesRenderedMarkdown(t *testing.T) {
 
 	// Poison the entry: a second call that re-renders would not return it.
 	markdownCacheMu.Lock()
-	markdownCache[markdownCacheKey{content: content, width: width, dark: dark}] = "SENTINEL"
+	markdownCache[markdownCacheKey{content: content, width: width, theme: theme}] = "SENTINEL"
 	markdownCacheMu.Unlock()
 
 	if got := r.RenderReadOnly(content, width); got != "SENTINEL" {
@@ -62,40 +63,56 @@ func TestRenderReadOnlyMemoizesRenderedMarkdown(t *testing.T) {
 	}
 }
 
-// TestGlamourStyleFollowsTerminalBackground pins the colour rule
-// docs/DESIGN-GUIDE.md states: a surface carries a light and a dark value.
-// The glamour style was hard-pinned to "dark", so on a light terminal every
-// description, note and comment rendered in dark-theme colours.
-func TestGlamourStyleFollowsTerminalBackground(t *testing.T) {
-	if got := glamourStyleName(true); got != "dark" {
-		t.Errorf("glamourStyleName(dark) = %q, want dark", got)
-	}
-	if got := glamourStyleName(false); got != "light" {
-		t.Errorf("glamourStyleName(light) = %q, want light", got)
-	}
+// TestAThemeSwitchRendersAgain: the style is built from the roles of the
+// applied theme, and two dark themes have other roles, so a body rendered
+// under one theme is not the body of the next.
+func TestAThemeSwitchRendersAgain(t *testing.T) {
+	const content = "# Title\n\nbody"
 
 	clearMarkdownCaches()
 	t.Cleanup(clearMarkdownCaches)
+	t.Cleanup(func() {
+		if err := styles.Apply("catppuccin-mocha", "unicode", colorprofile.TrueColor); err != nil {
+			t.Fatalf("restore the start theme: %v", err)
+		}
+	})
 
-	lightRenderer, err := termRendererFor(40, false)
-	if err != nil {
-		t.Fatalf("termRendererFor(light): %v", err)
+	render := func(theme string) string {
+		t.Helper()
+		if err := styles.Apply(theme, "unicode", colorprofile.TrueColor); err != nil {
+			t.Fatalf("Apply(%q): %v", theme, err)
+		}
+		return NewRenderer().RenderReadOnly(content, 40)
 	}
-	darkRenderer, err := termRendererFor(40, true)
-	if err != nil {
-		t.Fatalf("termRendererFor(dark): %v", err)
+	if mocha, frappe := render("catppuccin-mocha"), render("catppuccin-frappe"); mocha == frappe {
+		t.Errorf("mocha and frappe render the same body: %q", mocha)
 	}
-	if lightRenderer == darkRenderer {
-		t.Error("the light and dark backgrounds share one renderer")
+}
+
+// TestTheRendererIsBuiltOncePerWidthAndTheme: building one costs 7.7ms for a
+// ~20-section document, so it is memoized, and a theme has its own.
+func TestTheRendererIsBuiltOncePerWidthAndTheme(t *testing.T) {
+	clearMarkdownCaches()
+	t.Cleanup(clearMarkdownCaches)
+
+	latte, err := termRendererFor(40, "catppuccin-latte")
+	if err != nil {
+		t.Fatalf("termRendererFor(latte): %v", err)
+	}
+	mocha, err := termRendererFor(40, "catppuccin-mocha")
+	if err != nil {
+		t.Fatalf("termRendererFor(mocha): %v", err)
+	}
+	if latte == mocha {
+		t.Error("two themes share one renderer")
 	}
 
-	// The renderer is built once per width and background.
-	again, err := termRendererFor(40, true)
+	again, err := termRendererFor(40, "catppuccin-mocha")
 	if err != nil {
-		t.Fatalf("termRendererFor(dark, again): %v", err)
+		t.Fatalf("termRendererFor(mocha, again): %v", err)
 	}
-	if again != darkRenderer {
-		t.Error("the renderer was rebuilt for a width and background already seen")
+	if again != mocha {
+		t.Error("the renderer was rebuilt for a width and theme already seen")
 	}
 }
 
