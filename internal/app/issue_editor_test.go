@@ -810,7 +810,7 @@ func TestEditorHintsNameTheBuiltInKeysAndTheBoundOnes(t *testing.T) {
 		}
 		return strings.Join(parts, ", ")
 	}
-	if got, want := hint(issueeditmode.KindEdit), "tab/shift+tab field, ctrl+s save, esc cancel, left/right change, ctrl+c quit"; got != want {
+	if got, want := hint(issueeditmode.KindEdit), "tab/shift+tab field, ctrl+s save, esc cancel, ←→ change, ctrl+c quit"; got != want {
 		t.Errorf("issue hints = %q, want %q", got, want)
 	}
 	if got, want := hint(issueeditmode.KindCommentAdd), "tab/shift+tab field, ctrl+s save, esc cancel, ctrl+c quit"; got != want {

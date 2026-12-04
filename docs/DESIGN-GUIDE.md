@@ -102,6 +102,9 @@ default branch would derive counts as no token at all.
 
 Reach for the `*Styled` variant (`CompactIssueTypeStyled`, `CompactPriorityStyled`, …) to render, and
 the plain one for width math — a styled token carries escape bytes that break `len`-based arithmetic.
+A renderer whose colour depends on its own state, such as a card's selection or a closed row's
+recede, draws the plain token in a colour role itself (`priorityStyle`,
+`internal/ui/shared/issuerow/row.go`).
 
 ## Glyphs
 
@@ -330,7 +333,8 @@ and the key legend below (`Model.renderFooter`).
   (`Model.renderFooter`). A key is `ShellFooterHelpColor`, what it does `TextSecondaryColor`, and
   the separator `ShellRuleColor`: the key is the dim run. An arrow key is its glyph and a pair of
   them stands side by side, `←→ columns`, through `styles.LegendPair`; any other key, a rebound
-  one included, is its name. `KeyLegend` drops the hints that do not
+  one included, is its name. The legends of the picker, the configuration screen, the issue
+  editor and help draw their keys the same way; the help screen's own table names them. `KeyLegend` drops the hints that do not
   fit from the end and marks the drop with ` …` where that fits. Order a surface's hints in
   `footerHints` by how much an operator needs them. A shell action with no button, such as creating an issue, is named there.
   The workspace height is measured from the rendered chrome (`Model.workspaceSize`), so none of
@@ -684,7 +688,7 @@ the surface it was opened from (`Model.closeEditor`).
   an issue reads the catalogs. Any key, click or wheel notch before the answer drops the request
   (`pendingEditor`), because each can move the selection the editor was asked for. A comment
   opens at once, with no read.
-- The legend names `tab/shift+tab`, the save key, Escape, `left/right` on an issue, and quit
+- The legend names `tab/shift+tab`, the save key, Escape, `←→` on an issue, and quit
   (`editorHints`).
 
 Help is not a mode: `Model.showHelp` puts it in the place of whatever surface is active, the

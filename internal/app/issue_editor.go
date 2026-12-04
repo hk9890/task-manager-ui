@@ -474,7 +474,7 @@ func editorHints(keys config.ResolvedKeyBindings, kind issueeditmode.Kind) []sty
 		{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "cancel"},
 	}
 	if kind == issueeditmode.KindCreate || kind == issueeditmode.KindEdit {
-		hints = append(hints, styles.KeyHint{Key: "left/right", Desc: "change"})
+		hints = append(hints, styles.KeyHint{Key: styles.LegendPair("left", "right"), Desc: "change"})
 	}
 	return append(hints, styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionQuit), Desc: "quit"})
 }

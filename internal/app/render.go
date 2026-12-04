@@ -584,7 +584,7 @@ func storePickerHints(keys config.ResolvedKeyBindings, storeOpen bool) []styles.
 	}
 	primary := keys.DisplayPrimary
 	return []styles.KeyHint{
-		{Key: primary(config.BoardContext, config.BoardActionMoveDown) + "/" + primary(config.BoardContext, config.BoardActionMoveUp), Desc: "move"},
+		{Key: styles.LegendPair(primary(config.BoardContext, config.BoardActionMoveUp), primary(config.BoardContext, config.BoardActionMoveDown)), Desc: "move"},
 		{Key: primary(config.BoardContext, config.BoardActionOpenDetail), Desc: "open"},
 		{Key: primary(config.BoardContext, config.BoardActionReload), Desc: "reload"},
 		{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: escape},
@@ -598,8 +598,8 @@ func storePickerHints(keys config.ResolvedKeyBindings, storeOpen bool) []styles.
 func configScreenHints(keys config.ResolvedKeyBindings) []styles.KeyHint {
 	primary := keys.DisplayPrimary
 	return []styles.KeyHint{
-		{Key: primary(config.BoardContext, config.BoardActionMoveDown) + "/" + primary(config.BoardContext, config.BoardActionMoveUp), Desc: "move"},
-		{Key: "left/right", Desc: "change"},
+		{Key: styles.LegendPair(primary(config.BoardContext, config.BoardActionMoveUp), primary(config.BoardContext, config.BoardActionMoveDown)), Desc: "move"},
+		{Key: styles.LegendPair("left", "right"), Desc: "change"},
 		{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "back"},
 		{Key: primary(config.ShellContext, config.ShellActionQuit), Desc: "quit"},
 	}
