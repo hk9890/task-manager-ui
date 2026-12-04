@@ -94,18 +94,11 @@ func HitTest(state State, x, y int) (hit Hit, ok bool) {
 		return hit, true
 	}
 
-	// The window sliceWithOffset draws, whose first and last rows turn into
-	// the "… (N earlier)" and "… (N more)" indicators when it clips.
 	refs := dependencyLineRefs(dependencyGroups(state.Detail, state.BrowserItems))
-	offset := max(0, min(state.DependenciesScrollOffset, len(refs)-innerHeight))
-	end := min(len(refs), offset+innerHeight)
-	if offset+line >= end {
-		return hit, true
+	index := max(0, min(state.DependenciesScrollOffset, len(refs)-innerHeight)) + line
+	if index < len(refs) {
+		hit.RefID = refs[index]
 	}
-	if (offset > 0 && line == 0) || (end < len(refs) && offset+line == end-1) {
-		return hit, true
-	}
-	hit.RefID = refs[offset+line]
 	return hit, true
 }
 
@@ -126,12 +119,12 @@ func hitContent(state State, pane rect, x, y int) Hit {
 	}
 	contentPane := state.contentPane(pane.width, pane.height)
 	content := renderContentPaneLines(contentPane, pane.width-2, innerHeight)
-	// The window sliceWithOffset draws; its two indicator rows are no line.
-	total := len(content.lines)
-	offset := max(0, min(state.ContentScrollOffset, total-innerHeight))
-	end := min(total, offset+innerHeight)
-	index := offset + line
-	if index >= end || (offset > 0 && line == 0) || (end < total && index == end-1) {
+	// A line of the pinned header is that line; under it the body scrolls.
+	index := line
+	if line >= content.header {
+		index += max(0, min(state.ContentScrollOffset, len(content.lines)-innerHeight))
+	}
+	if index >= len(content.lines) {
 		return hit
 	}
 
@@ -178,9 +171,7 @@ func hitDetails(state State, pane rect, x, y int) (hit Hit, ok bool) {
 		return Hit{}, false
 	}
 	_, sessions := detailsPaneLines(state.detailsPane(pane.width, pane.height), pane.width)
-	// The window sliceWithOffset draws from the top; its last row is the
-	// "… (N more)" indicator when it clips.
-	if line >= len(sessions) || (len(sessions) > innerHeight && line == innerHeight-1) {
+	if line >= len(sessions) {
 		return Hit{}, false
 	}
 	if sessions[line] == "" {

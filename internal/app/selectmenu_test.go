@@ -5,11 +5,13 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	"github.com/hk9890/task-manager-ui/internal/ui/selectmenu"
 	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
 )
 
@@ -48,10 +50,23 @@ func TestReleaseCopiesAndOpensTheMenuBesideThePointer(t *testing.T) {
 	_, endY := testui.FindCell(t, view, "progress-second")
 	_, titleY := testui.FindCell(t, view, "Sent ")
 	if titleY != endY+2 {
-		t.Fatalf("the menu title is on row %d, want %d: the row under the release, below the border", titleY, endY+2)
+		t.Fatalf("the menu title is on row %d, want %d: the top border, one blank row under the release", titleY, endY+2)
 	}
 	if !strings.Contains(view, "\x1b[0;7m") {
 		t.Fatalf("the box left the screen when the menu opened:\n%s", view)
+	}
+}
+
+// TestTheMenuStandsInABlankRing: the row above the menu is blank from one
+// cell left of it to one cell right of it.
+func TestTheMenuStandsInABlankRing(t *testing.T) {
+	m, _ := selectTwoTitles(t)
+	view := testui.View(m)
+	left, top := testui.FindCell(t, view, "╭─ Sent ")
+	width, _ := selectmenu.Size(m.selMenu.state())
+	above := ansi.Strip(ansi.Cut(strings.Split(view, "\n")[top-1], left-1, left+width+1))
+	if strings.TrimSpace(above) != "" || len(above) != width+2 {
+		t.Fatalf("the row above the menu is %q, want %d blank cells:\n%s", above, width+2, view)
 	}
 }
 
@@ -84,8 +99,8 @@ func TestTheQuoteGoesToTheIssueItsLabelNames(t *testing.T) {
 // takes no key and no click but quit, so a menu over it could not be closed.
 func TestTheStartupErrorIsDrawnOverTheMenu(t *testing.T) {
 	m, _ := selectTwoTitles(t)
-	m.fatalErrTitle = "no task-manager store here"
-	if view := testui.View(m); !strings.Contains(view, "no task-manager store here") {
+	m.fatalErrTitle = "No task-manager store here"
+	if view := testui.View(m); !strings.Contains(view, "No task-manager store here") {
 		t.Fatalf("the menu hides the startup error:\n%s", view)
 	}
 }
@@ -225,8 +240,8 @@ func TestTheStartupErrorIsDrawnOverADrag(t *testing.T) {
 	if !m.sel.active {
 		t.Fatal("the drag did not begin")
 	}
-	m.fatalErrTitle = "no task-manager store here"
-	if view := testui.View(m); !strings.Contains(view, "no task-manager store here") {
+	m.fatalErrTitle = "No task-manager store here"
+	if view := testui.View(m); !strings.Contains(view, "No task-manager store here") {
 		t.Fatalf("the drag hides the startup error:\n%s", view)
 	}
 }
@@ -247,9 +262,10 @@ func TestASizeThatLeavesTheScreenAsItIsKeepsTheMenu(t *testing.T) {
 // sends the border, but leaves the quote and the search no text.
 func TestABoxOfBordersAloneLeavesQuoteAndSearchOff(t *testing.T) {
 	m, copied := newSelectingShell(t)
-	// The empty column draws its placeholder right of its left border.
-	x, y := testui.FindCell(t, testui.View(m), "(no issues)")
-	x--
+	// The empty column draws its placeholder right of its left border and
+	// the 2-cell gutter.
+	x, y := testui.FindCell(t, testui.View(m), "No issues")
+	x -= 3
 	m = send(t, m, testui.Click(x, y, tea.MouseLeft))
 	m = send(t, m, testui.Drag(x, y+2))
 	m = send(t, m, testui.Release(x, y+2))

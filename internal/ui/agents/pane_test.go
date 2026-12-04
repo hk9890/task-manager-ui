@@ -1,10 +1,15 @@
 package agents
 
 import (
+	"image/color"
+	"slices"
 	"strings"
 	"testing"
 
+	"charm.land/lipgloss/v2"
+
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
@@ -69,20 +74,29 @@ func TestThePaneSaysWhereTheMessageIs(t *testing.T) {
 	}
 }
 
-// A message longer than the pane scrolls: the window says how many lines are
-// above and below it, and PaneMaxOffset leaves no blank line at the bottom.
+// A message longer than the pane scrolls: the bottom border counts the lines
+// above and below the window, and PaneMaxOffset leaves no blank line at the
+// bottom.
 func TestTheMessageScrolls(t *testing.T) {
 	t.Parallel()
 	state := splitState()
 	state.Pane.Message = strings.Repeat("line\n\n", 40)
-	if view := testui.Downsample(Render(state)); !strings.Contains(view, "more)") {
-		t.Errorf("a long message does not say there is more:\n%s", view)
+	if border := lastLine(testui.Downsample(Render(state))); !strings.HasSuffix(border, " more ─╯") || strings.Contains(border, "earlier") {
+		t.Errorf("a long message does not count the lines below on the border: %q", border)
 	}
 	state.Pane.ScrollOffset = PaneMaxOffset(state)
 	view := testui.Downsample(Render(state))
-	if !strings.Contains(view, "earlier)") || strings.Contains(view, "more)") {
-		t.Errorf("at the last offset the window is wrong:\n%s", view)
+	if border := lastLine(view); !strings.HasSuffix(border, " earlier ─╯") || strings.Contains(border, "more") {
+		t.Errorf("at the last offset the border is %q, want the lines above alone", border)
 	}
+	if strings.Contains(view, "earlier)") || strings.Contains(view, "more)") {
+		t.Errorf("the pane spends a row on a scroll mark:\n%s", view)
+	}
+}
+
+func lastLine(view string) string {
+	lines := strings.Split(strings.TrimRight(view, " \n"), "\n")
+	return strings.TrimRight(lines[len(lines)-1], " ")
 }
 
 // The query line stands above the list, and a query that matches nothing
@@ -95,7 +109,7 @@ func TestTheQueryLineFiltersTheList(t *testing.T) {
 		t.Errorf("the empty query line shows no placeholder:\n%s", view)
 	}
 	state.Query, state.Rows, state.Loaded = "nothing", nil, 4
-	if view := testui.Downsample(Render(state)); !strings.Contains(view, "No agent matches the filter") || strings.Contains(view, "No agents") {
+	if view := testui.Downsample(Render(state)); !strings.Contains(view, "No matches") || strings.Contains(view, "No agents") {
 		t.Errorf("an empty match is not told apart:\n%s", view)
 	}
 }
@@ -142,9 +156,49 @@ func TestTheMatchMarksAndThePaneRuleCarryTheirRoles(t *testing.T) {
 		t.Errorf("the query word is not marked in the match style:\n%q", view)
 	}
 	_, pane, _ := styles.SplitWidths(state.Width)
-	if !strings.Contains(view, styles.ContentRule(pane-2-2*panePad)) {
+	if !strings.Contains(view, styles.ContentRule(pane-2)) {
 		t.Errorf("the pane rule is not the content rule:\n%q", view)
 	}
+}
+
+// Every line of text in the pane starts after the 2-cell gutter, in the column
+// of the pane title; only the rule runs from border to border. A failed read
+// is an error row with no toast glyph.
+func TestThePaneDrawsItsTextAfterTheGutter(t *testing.T) {
+	testui.ForceTrueColor(t)
+	state := splitState()
+	lines := paneLines(state.Pane, selectedRow(state), 50)
+	var starts []string
+	for _, line := range lines {
+		plain := textutil.StripANSI(line)
+		if plain == "" || strings.HasPrefix(plain, "──") {
+			continue
+		}
+		if !strings.HasPrefix(plain, "  ") {
+			t.Errorf("the line starts left of inner column 2: %q", plain)
+		}
+		starts = append(starts, strings.Fields(plain)[0])
+	}
+	for _, want := range []string{"  Tab 4", "  Editing", "  Issue", "  Session", "  Last message", "  ## Done", "  I moved", "  • the list"} {
+		if !slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(textutil.StripANSI(line), want) }) {
+			t.Errorf("no line starts with %q: %q", want, starts)
+		}
+	}
+
+	failed := paneLines(Pane{Error: "revier timed out"}, selectedRow(state), 50)
+	last := failed[len(failed)-1]
+	if want := "  " + drawnIn(styles.ErrorTextColor, "read failed: revier timed out"); !strings.HasPrefix(last, want) {
+		t.Errorf("the failed read is %q, want it to open with %q", last, want)
+	}
+	if strings.Contains(strings.Join(failed, "\n"), styles.Glyphs.ToastWarn) {
+		t.Errorf("the failed read holds the toast glyph: %q", failed)
+	}
+}
+
+// drawnIn is text drawn in the foreground c, as Lip Gloss opens such a run.
+func drawnIn(c color.Color, text string) string {
+	on, _, _ := strings.Cut(lipgloss.NewStyle().Foreground(c).Render("x"), "x")
+	return on + text
 }
 
 // Under a filter the header counts the matches of the loaded agents.

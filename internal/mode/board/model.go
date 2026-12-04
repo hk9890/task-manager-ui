@@ -34,6 +34,20 @@ const (
 	// In Progress and the Done column in m.columns.
 	inProgressColumnIndex = 2
 	doneColumnIndex       = 3
+)
+
+// columnStatus is the status each column says by itself, by its title: Not
+// Ready and Ready hold open issues, In Progress and Done their own status. A
+// card leaves that token out and shows only a status that differs, such as a
+// blocked one.
+var columnStatus = map[string]string{
+	sectionTitleNotReady:   "open",
+	sectionTitleReady:      "open",
+	sectionTitleInProgress: domain.StatusInProgress,
+	sectionTitleDone:       domain.StatusClosed,
+}
+
+const (
 
 	// loadMoreThreshold is the number of remaining loaded items below which
 	// the model dispatches a background load-more when the cursor approaches
@@ -358,6 +372,7 @@ func (m *Model) uiColumn(colIdx, selectedRow int) uiboard.Column {
 		Error:        errStr,
 		AgeMarkers:   colIdx != doneColumnIndex,
 		Agents:       m.agentMarksOf(colIdx),
+		Status:       columnStatus[col.title],
 	}
 }
 

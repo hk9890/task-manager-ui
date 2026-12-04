@@ -80,7 +80,7 @@ docs outside the canonical set, and what this repository decided not to document
 
 ### Recording a task, a TODO, or an issue
 
-**MUST read [docs/CHANGE-WORKFLOW.md](docs/CHANGE-WORKFLOW.md) and invoke the `tasks:tasks-writing`
+**MUST read [docs/CHANGE-WORKFLOW.md](docs/CHANGE-WORKFLOW.md) and invoke the `tasks:tasks-core`
 skill before recording any task, TODO or issue** — this project tracks its work in `taskmgr`.
 
 ### Commit, branch, worktree, PR, merge

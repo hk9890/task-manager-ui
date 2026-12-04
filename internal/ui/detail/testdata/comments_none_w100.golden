@@ -1,9 +1,9 @@
 ╭─ Content ─────────────────────────────────────────────────────────────────────────── 0 comments ─╮
-│B P0 OPN tm-77                                                         agent alt+i  ·  edit alt+u │
-│Comments heavy issue                                                                              │
+│  B P0 OPN tm-77                                                       agent alt+i  ·  edit alt+u │
+│  Comments heavy issue                                                                            │
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
-│Description                                                                                       │
-│Short description                                                                                 │
+│  Description                                                                                     │
+│  Short description                                                                               │
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
@@ -14,17 +14,17 @@
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
-│Comments (0)                                                                            add alt+a │
+│  Comments (0)                                                                          add alt+a │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-╭─ Dependencies ────────────────────────────────────── 10 of 11 ─╮  ╭─ Details ────────────────────╮
-│Blocked by (0)                                                  │  │  Core                        │
-│(none)                                                          │  │  Type    : bug               │
-│                                                                │  │  Status  : open              │
-│Blocks (0)                                                      │  │  Priority: P0                │
-│(none)                                                          │  │  ----------------------------│
-│                                                                │  │  Counts                      │
-│Related (0)                                                     │  │  Comments  : 0               │
-│(none)                                                          │  │  Blocked by: 0               │
-│                                                                │  │  Blocks    : 0               │
-│… (1 more)                                                      │  │… (1 more)                    │
+╭─ Dependencies ───────────────────────────────────────────── 0 ─╮  ╭─ Details ────────────────────╮
+│  No dependencies                                               │  │  Core ────────────────────── │
+│                                                                │  │  Type      bug               │
+│                                                                │  │  Status    open              │
+│                                                                │  │  Priority  P0                │
+│                                                                │  │                              │
+│                                                                │  │                              │
+│                                                                │  │                              │
+│                                                                │  │                              │
+│                                                                │  │                              │
+│                                                                │  │                              │
 ╰────────────────────────────────────────────────────────────────╯  ╰──────────────────────────────╯

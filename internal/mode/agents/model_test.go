@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/repository/memory"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	uiagents "github.com/hk9890/task-manager-ui/internal/ui/agents"
+	"github.com/hk9890/task-manager-ui/internal/ui/shared/issuerow"
 )
 
 func keys(t *testing.T) config.ResolvedKeyBindings {
@@ -283,14 +285,22 @@ func TestASecondClickBringsTheAgentToTheFront(t *testing.T) {
 	}
 }
 
-// Without an agent the tab says why: the reason the shell gave, or that the
-// host has not answered yet.
+// Until the host first answers the tab draws skeleton rows; without an agent
+// after that it says why, with the reason the shell gave.
 func TestAnEmptyTabSaysWhy(t *testing.T) {
 	t.Parallel()
 	m := newTab(t)
-	testui.AssertContainsAll(t, testui.Downsample(m.View(0)), "No agents", "waiting for the agent host")
-	m.SetAgents(nil, false, polledLater, "no agent host: agents are off", nil)
-	testui.AssertContainsAll(t, testui.Downsample(m.View(0)), "No agents", "no agent host: agents are off")
+	if state := m.viewState(); !state.Loading || !state.Pane.Loading {
+		t.Errorf("before the first poll the tab is not loading: %+v", state)
+	}
+	if view := testui.Downsample(m.View(0)); !strings.Contains(view, issuerow.SkeletonGlyph) || strings.Contains(view, "No agents") {
+		t.Errorf("before the first poll the tab draws no skeleton:\n%s", view)
+	}
+	m.SetAgents(nil, false, polledLater, "the agent host failed: timed out", nil)
+	if m.viewState().Loading {
+		t.Error("after a failed poll the tab is still loading")
+	}
+	testui.AssertContainsAll(t, testui.Downsample(m.View(0)), "No agents", "the agent host failed: timed out")
 }
 
 // The read keeps the issues with a link label, closed ones included.

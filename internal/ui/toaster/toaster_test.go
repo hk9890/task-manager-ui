@@ -1,6 +1,7 @@
 package toaster
 
 import (
+	"image/color"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
+	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
@@ -153,4 +155,49 @@ func TestToastGlyphWidthsAgreeWithWcwidth(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestTheToastClosesAboveTheBottomBorderWithABlankCellEachSide: on a
+// 10-row screen the toast's bottom border is on row 7, so the bottom border
+// of a column on row 8 stays whole, and a blank cell stands left and right
+// of the box.
+func TestTheToastClosesAboveTheBottomBorderWithABlankCellEachSide(t *testing.T) {
+	t.Parallel()
+
+	const width, height = 40, 10
+	bg := rectOf(".", width, height)
+	lines := strings.Split(ansi.Strip(New().Show("Saved", StyleSuccess).Overlay(bg, width, height)), "\n")
+	if !strings.Contains(lines[7], "╰") || strings.Contains(lines[8], "╰") {
+		t.Errorf("the toast does not close on row 7:\n%s", strings.Join(lines, "\n"))
+	}
+	if !strings.Contains(lines[7], ". ╰") || !strings.Contains(lines[7], "╯ .") {
+		t.Errorf("no blank cell stands beside the box: %q", lines[7])
+	}
+}
+
+// TestTheToastGlyphIsDrawnInTheBorderRole: the severity glyph takes the
+// colour of the toast's border. Not parallel: the colour profile is
+// process-wide.
+func TestTheToastGlyphIsDrawnInTheBorderRole(t *testing.T) {
+	testui.ForceTrueColor(t)
+
+	for _, tc := range []struct {
+		style Style
+		glyph string
+		role  color.Color
+	}{
+		{StyleSuccess, styles.Glyphs.ToastSuccess, styles.ToastBorderSuccessColor},
+		{StyleError, styles.Glyphs.ToastError, styles.ToastBorderErrorColor},
+		{StyleInfo, styles.Glyphs.ToastInfo, styles.ToastBorderInfoColor},
+		{StyleWarn, styles.Glyphs.ToastWarn, styles.ToastBorderWarnColor},
+	} {
+		want := lipgloss.NewStyle().Foreground(tc.role).Render(tc.glyph)
+		if view := New().Show("Saved", tc.style).View(); !strings.Contains(view, want) {
+			t.Errorf("style %v: the glyph %q is not in the border role: %q", tc.style, tc.glyph, view)
+		}
+	}
+}
+
+func rectOf(fill string, width, height int) string {
+	return strings.TrimSuffix(strings.Repeat(strings.Repeat(fill, width)+"\n", height), "\n")
 }

@@ -342,7 +342,8 @@ func hoverBackground() string {
 // TestHoveredButtonTakesTheHoverBackgroundOverItsWholeCell: the pointer lights
 // a button from its leading space to its trailing one — the label bold on the
 // hover background, the key on the same background — and nothing else on the
-// bar. The label keeps its foreground. The store's name rests bold in the buttons' colour, so on it the
+// bar. The label keeps its foreground: ShellActionColor, a step below the text
+// colour, and on the store's name the bold text colour, so on it the
 // background is what the pointer adds.
 func TestHoveredButtonTakesTheHoverBackgroundOverItsWholeCell(t *testing.T) {
 	testui.ForceTrueColor(t)
@@ -351,21 +352,27 @@ func TestHoveredButtonTakesTheHoverBackgroundOverItsWholeCell(t *testing.T) {
 	m.width = 120
 	rest := m.renderMenuBar()
 
-	// A label rests in the text colour, so the pointer adds the background and
-	// the weight and changes no foreground.
-	if styles.ShellActionColor != styles.TextPrimaryColor {
-		t.Fatalf("a button's label rests in %q, want the text colour %q", styles.ShellActionColor, styles.TextPrimaryColor)
+	// A label rests in the action colour, a step below the text colour, and
+	// the store's name in the bold text colour: the one bright word of the bar.
+	if styles.ShellActionColor == styles.TextPrimaryColor {
+		t.Fatalf("a button's label rests in the text colour %q, want a step below it", styles.TextPrimaryColor)
 	}
-	label := lipgloss.NewStyle().Foreground(styles.ShellActionColor)
-	lit := label.Background(styles.ShellHoverBgColor).Bold(true)
 	key := lipgloss.NewStyle().Foreground(styles.ShellFooterHelpColor)
 
 	for idx, cell := range m.barCells() {
+		label := lipgloss.NewStyle().Foreground(styles.ShellActionColor)
+		if cell.action.name {
+			label = lipgloss.NewStyle().Foreground(styles.TextPrimaryColor).Bold(true)
+		}
+		// The pointer adds the background and the weight and changes no
+		// foreground.
+		lit := label.Background(styles.ShellHoverBgColor).Bold(true)
+
 		text, hint := cell.runs()
 		if text != " "+cell.label+" " || hint != cell.key+" " {
 			t.Fatalf("%s: the button's runs are %q and %q, want a space on each side", cell.label, text, hint)
 		}
-		if atRest := label.Bold(cell.action.name).Render(text) + key.Render(hint); !strings.Contains(rest, atRest) {
+		if atRest := label.Render(text) + key.Render(hint); !strings.Contains(rest, atRest) {
 			t.Errorf("%s: the bar at rest does not draw the button as %q:\n%q", cell.label, atRest, rest)
 		}
 
@@ -387,7 +394,7 @@ func TestHoveredButtonTakesTheHoverBackgroundOverItsWholeCell(t *testing.T) {
 			if !strings.Contains(hovered, want) {
 				t.Errorf("%s, pointer at column %d: the button is not drawn as %q:\n%q", cell.label, x, want, hovered)
 			}
-			if got := strings.Replace(hovered, want, label.Bold(cell.action.name).Render(text)+key.Render(hint), 1); got != rest {
+			if got := strings.Replace(hovered, want, label.Render(text)+key.Render(hint), 1); got != rest {
 				t.Errorf("%s, pointer at column %d: the hover changed more than button %d:\nrest    %q\nhovered %q", cell.label, x, idx, rest, hovered)
 			}
 			if lipgloss.Width(hovered) != lipgloss.Width(rest) || testui.AnsiEscapePattern.ReplaceAllString(hovered, "") != testui.AnsiEscapePattern.ReplaceAllString(rest, "") {
@@ -403,6 +410,34 @@ func TestHoveredButtonTakesTheHoverBackgroundOverItsWholeCell(t *testing.T) {
 		if hovered := m.renderMenuBar(); hovered != rest {
 			t.Errorf("pointer at column %d, off every button: the bar is not as it is at rest:\n%q", x, hovered)
 		}
+	}
+}
+
+// TestTheSearchButtonIsLitWhileTheSearchIsUp: the store search lights no tab,
+// so its button on the menu bar is drawn as an active tab is, and the pointer
+// does not change it. On the Board it rests as every other button does.
+func TestTheSearchButtonIsLitWhileTheSearchIsUp(t *testing.T) {
+	testui.ForceTrueColor(t)
+
+	m := newHeaderShell(t, config.Default())
+	m.width = 120
+	key := m.keys.DisplayPrimary(config.ShellContext, config.ShellActionOpenSearch)
+	lit := lipgloss.NewStyle().Foreground(styles.ShellTabActiveTextColor).Background(styles.ShellTabActiveBgColor).Bold(true).Render(" search ") +
+		lipgloss.NewStyle().Foreground(styles.ShellFooterHelpColor).Background(styles.ShellTabActiveBgColor).Render(key+" ")
+
+	if bar := m.renderMenuBar(); strings.Contains(bar, lit) {
+		t.Errorf("on the Board the search button is lit:\n%q", bar)
+	}
+
+	m.active = mode.Search
+	bar := m.renderMenuBar()
+	if !strings.Contains(bar, lit) {
+		t.Fatalf("while the search is up the button is not drawn as %q:\n%q", lit, bar)
+	}
+	x, _ := testui.FindCell(t, testui.AnsiEscapePattern.ReplaceAllString(bar, ""), "search")
+	m.barPointer = &x
+	if hovered := m.renderMenuBar(); hovered != bar {
+		t.Errorf("the pointer changed the lit search button:\nlit     %q\nhovered %q", bar, hovered)
 	}
 }
 

@@ -1,5 +1,5 @@
 ╭─ Task Stores ⠋ ────────────────────────────────────────────────────────────────────────────── ░ ─╮
-│Reading the central store registry…                                                               │
+│  Reading the central store registry…                                                             │
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
@@ -13,4 +13,4 @@
 │                                                                                                  │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-Stores: j/k move · r reload · esc back · ctrl+q quit
+ Stores: j/k move · r reload · esc back · ctrl+q quit

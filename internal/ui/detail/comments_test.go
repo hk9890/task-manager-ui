@@ -203,8 +203,9 @@ func TestHitTestFindsTheButtonsAndTheCommentsWhereRenderDrewThem(t *testing.T) {
 	}
 }
 
-// A scrolled pane reports the comment under the pointer and nothing on its
-// two indicator rows, and a skeleton pane has no button.
+// A scrolled pane reports the comment under the pointer, the buttons of its
+// pinned ID line and the line on its last row, and a skeleton pane has no
+// button.
 func TestHitTestFollowsTheScrolledContentWindow(t *testing.T) {
 	t.Parallel()
 
@@ -217,9 +218,29 @@ func TestHitTestFollowsTheScrolledContentWindow(t *testing.T) {
 	if hit, ok := HitTest(state, x, y); !ok || hit.Pane != FocusPaneComments || hit.Comment != 2 {
 		t.Errorf("HitTest on the last comment of a scrolled pane = %+v, %v", hit, ok)
 	}
-	x, y = testui.FindCell(t, view, "earlier)")
-	if hit, _ := HitTest(state, x, y); hit != (Hit{Pane: FocusPaneContent}) {
-		t.Errorf("HitTest on the indicator row = %+v, want the pane alone", hit)
+	x, y = testui.FindCell(t, view, "edit alt+u")
+	if hit, ok := HitTest(state, x, y); !ok || hit.Button != ButtonEdit {
+		t.Errorf("HitTest on the edit button of a scrolled pane = %+v, %v", hit, ok)
+	}
+
+	// The last row of a window with lines below it is a line, not a mark.
+	pane := layoutPanes(state.Width, state.Height).content
+	inner := pane.height - 2
+	content := renderContentPaneLines(state.contentPane(pane.width, pane.height), pane.width-2, inner)
+	clipped := false
+	for offset := 0; offset < MaxScrollOffsets(state).Content; offset++ {
+		want := content.comment[offset+inner-1]
+		if want < 0 {
+			continue
+		}
+		clipped = true
+		state.ContentScrollOffset = offset
+		if hit, ok := HitTest(state, pane.x+3, pane.y+inner); !ok || hit.Pane != FocusPaneComments || hit.Comment != want {
+			t.Errorf("offset %d: HitTest on the last row = %+v, %v; want comment %d", offset, hit, ok, want)
+		}
+	}
+	if !clipped {
+		t.Fatalf("no window of the fixture clips a comment on its last row")
 	}
 
 	state = commentsState(t)

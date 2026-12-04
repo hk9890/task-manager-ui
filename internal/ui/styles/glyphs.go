@@ -19,9 +19,17 @@ type GlyphSet struct {
 	// Prompt stands in front of a query line.
 	Prompt string
 	// StepPrev and StepNext stand on either side of a value the operator
-	// steps through.
+	// steps through, and of the columns a board too narrow for all of them
+	// hides.
 	StepPrev string
 	StepNext string
+
+	// KeyLeft, KeyRight, KeyUp and KeyDown name the arrow keys in a key
+	// legend.
+	KeyLeft  string
+	KeyRight string
+	KeyUp    string
+	KeyDown  string
 
 	ToastSuccess string
 	ToastError   string
@@ -73,7 +81,11 @@ var glyphSets = map[string]GlyphSet{
 		Prompt:       "❯",
 		StepPrev:     "‹",
 		StepNext:     "›",
-		ToastSuccess: "✅", ToastError: "❌", ToastInfo: "ℹ", ToastWarn: "⚠",
+		KeyLeft:      "←",
+		KeyRight:     "→",
+		KeyUp:        "↑",
+		KeyDown:      "↓",
+		ToastSuccess: "✓", ToastError: "✗", ToastInfo: "ℹ", ToastWarn: "⚠",
 		Agent:     "●",
 		issueType: letterTypes, issueTypeUnknown: "?",
 	},
@@ -83,6 +95,10 @@ var glyphSets = map[string]GlyphSet{
 		Prompt:       "❯",
 		StepPrev:     "‹",
 		StepNext:     "›",
+		KeyLeft:      "←",
+		KeyRight:     "→",
+		KeyUp:        "↑",
+		KeyDown:      "↓",
 		ToastSuccess: "", // nf-fa-check
 		ToastError:   "", // nf-fa-times
 		ToastInfo:    "", // nf-fa-info
@@ -119,6 +135,10 @@ var glyphSets = map[string]GlyphSet{
 		Prompt:   ">",
 		StepPrev: "<",
 		StepNext: ">",
+		KeyLeft:  "left",
+		KeyRight: "right",
+		KeyUp:    "up",
+		KeyDown:  "down",
 		// Five frames: the shell counts ten, and a cycle that divides it does
 		// not jump where the count wraps.
 		Spinner:      []string{".", "o", "O", "o", "."},

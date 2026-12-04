@@ -21,7 +21,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
 )
 
-const storelessDir = "/home/hans/dev/widget"
+const storelessDir = "/home/user/dev/widget"
 
 type storelessStart struct {
 	m       Model
@@ -38,7 +38,7 @@ func newStorelessStart(t *testing.T) storelessStart {
 	seedReady(created, "wdg-1", "Widget store issue", "task", 1)
 	catalog := &fakes.FakeStoreCatalog{
 		Entries: []storecatalog.Entry{
-			{Name: "bravo", ProjectPath: "/home/hans/dev/bravo", StorePath: "/stores/bravo", Health: storecatalog.HealthOK},
+			{Name: "bravo", ProjectPath: "/home/user/dev/bravo", StorePath: "/stores/bravo", Health: storecatalog.HealthOK},
 		},
 		Created: storecatalog.Opened{
 			Repo: created, Name: "widget", ProjectPath: t.TempDir(), StorePath: storelessDir + "/.tasks",
@@ -90,7 +90,7 @@ func TestStorelessStartOffersToCreateAStoreThere(t *testing.T) {
 	s := newStorelessStart(t)
 
 	view := pickerView(s.m)
-	for _, want := range []string{"Create a local store in " + storelessDir, "Create a central store for " + storelessDir, "bravo"} {
+	for _, want := range []string{"Create a local store", "Create a central store", storelessDir, "bravo"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("expected %q on the picker:\n%s", want, view)
 		}

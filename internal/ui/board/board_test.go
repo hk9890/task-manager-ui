@@ -201,41 +201,24 @@ func TestRenderBoardDrawsTheAgentMarkOnAnInProgressCard(t *testing.T) {
 	testui.AssertMatchesGoldenNormalized(t, []byte(rendered), "board_agent_mark_w120.golden")
 }
 
-// TestRefreshBoardCarriesDimPhaseStyle verifies that when a board column is
-// in the refresh state (Loading=true, existing rows present), the rendered
-// output contains the SkeletonShades[phase] ANSI color sequence, confirming
-// that Dim+Phase are threaded to RenderCompact.
-func TestRefreshBoardCarriesDimPhaseStyle(t *testing.T) {
+// TestRefreshBoardKeepsTheStaleRowsAsTheyAre verifies that a column whose
+// rows reload draws them exactly as a column at rest: the header spinner says
+// the reload is in flight, and a tint that pulsed on every refresh was noise.
+func TestRefreshBoardKeepsTheStaleRowsAsTheyAre(t *testing.T) {
 	testui.ForceTrueColor(t)
 
-	const phase = 1 // pick a non-zero phase for a distinct shade
-
-	rows := renderColumnRows(Column{
-		Loading: true,
+	col := Column{
 		Rows: []domain.IssueSummary{
 			{ID: "tm-1", Title: "Stale Board Issue", Status: "open", Type: "task", Priority: 1},
 		},
 		SelectedRow: -1,
-	}, 80, phase, 0, time.Time{}, -1, "", false).rows
-
-	if len(rows) == 0 {
-		t.Fatal("expected at least one rendered row")
 	}
+	atRest := renderColumnRows(col, 80, 1, 0, time.Time{}, -1, "", false).rows
+	col.Loading = true
+	refreshing := renderColumnRows(col, 80, 1, 0, time.Time{}, -1, "", false).rows
 
-	// The row must be visibly present after ANSI stripping.
-	plain := testui.AnsiEscapePattern.ReplaceAllString(rows[0], "")
-	if !strings.Contains(plain, "Stale Board Issue") {
-		t.Fatalf("stale row title not visible (ANSI-stripped), got: %q", plain)
-	}
-
-	// Every line of the row must carry SkeletonShades[phase] as a foreground
-	// ANSI escape.
-	r, g, b, _ := styles.SkeletonShades[phase].RGBA()
-	wantANSI := fmt.Sprintf("38;2;%d;%d;%d", r>>8, g>>8, b>>8)
-	for _, row := range rows {
-		if !strings.Contains(row, wantANSI) {
-			t.Fatalf("expected dim ANSI sequence %q in refresh row, got: %q", wantANSI, row)
-		}
+	if strings.Join(refreshing, "\n") != strings.Join(atRest, "\n") {
+		t.Fatalf("a refreshing column draws its rows differently:\nrefreshing: %q\nat rest:    %q", refreshing, atRest)
 	}
 }
 
@@ -250,7 +233,7 @@ func TestSkeletonRows(t *testing.T) {
 	for colIndex, count := range skeletonRowCounts {
 		want := count * issuerow.Height
 		for _, phase := range []int{0, 1, 2} {
-			rows := skeletonRows(width, phase, colIndex)
+			rows := skeletonRows(width, phase, colIndex, false)
 			if len(rows) != want {
 				t.Errorf("col=%d phase=%d: skeletonRows returned %d lines, want %d", colIndex, phase, len(rows), want)
 			}
@@ -263,7 +246,7 @@ func TestSkeletonRows(t *testing.T) {
 	}
 
 	// colIndex wraps via safe-modulo for boards with more columns than the table.
-	if got, want := len(skeletonRows(width, 0, len(skeletonRowCounts))), skeletonRowCounts[0]*issuerow.Height; got != want {
+	if got, want := len(skeletonRows(width, 0, len(skeletonRowCounts), false)), skeletonRowCounts[0]*issuerow.Height; got != want {
 		t.Errorf("colIndex wrap: got %d lines, want %d", got, want)
 	}
 }
@@ -271,12 +254,12 @@ func TestSkeletonRows(t *testing.T) {
 // TestDoneColumnHeaderBadge verifies that the Done column renders the correct
 // header badge depending on whether the row list is truncated.
 //
-// After the scroll-window fix, the renderer shows "N of M" whenever
-// the scroll window is smaller than the full row list — regardless of
-// TotalIsExact. The invariants are:
+// The header always shows the column total; what the window does not show,
+// clipped or not loaded yet, is on the bottom border. The invariants are:
 //
-//   - When all rows fit in the window: show exact count, no "+" or "N of M".
-//   - When the window clips rows: show "N of M", never "75+".
+//   - When all rows fit in the window: the total, no "+" and no note.
+//   - When the window clips rows: the total, never "75+", and "N more" below.
+//   - When rows are not loaded yet: the total, and they count as more below.
 //
 // This covers the fix for a bug where an exact closed-count
 // was rendered as "75+" (lower-bound notation) because the row list was capped.
@@ -322,32 +305,35 @@ func TestDoneColumnHeaderBadge(t *testing.T) {
 		if strings.Contains(plain, "of") {
 			t.Fatalf("exact count must not render 'N of M' when all rows fit, got:\n%s", plain)
 		}
+		assertExtentNote(t, plain, "")
 	})
 
-	t.Run("window clips rows — shows N of M not N+", func(t *testing.T) {
-		// 75 rows, total=75, height=24 → 20 content lines → clips → shows "N of 75".
-		// The exact N depends on window arithmetic; verify "of 75" and no "75+".
+	t.Run("window clips rows — total in header, the rest below", func(t *testing.T) {
+		// 75 rows, total=75, height=24 → 20 content lines → ten issues drawn,
+		// the other 65 noted on the bottom border.
 		state := makeState(75, 75, true, 24)
 		plain := testui.AnsiEscapePattern.ReplaceAllString(Render(state), "")
 
-		if !strings.Contains(plain, "of 75") {
-			t.Fatalf("expected 'N of 75' badge when window clips rows, got:\n%s", plain)
+		if !strings.Contains(plain, " 75 ─╮") {
+			t.Fatalf("expected the total '75' in header when window clips rows, got:\n%s", plain)
 		}
+		assertExtentNote(t, plain, "65 more")
 		if strings.Contains(plain, "75+") {
 			t.Fatalf("clipped rows must not render lower-bound '75+', got:\n%s", plain)
 		}
 	})
 
-	t.Run("truncated list shows N of M not N+", func(t *testing.T) {
-		// 50 visible rows, 75 total, TotalIsExact=false, tall terminal → all 50 fit.
+	t.Run("truncated list shows the total and the unloaded rest below", func(t *testing.T) {
+		// 50 loaded rows, 75 total, TotalIsExact=false, tall terminal → all 50 fit.
 		// Content = height-4 = 100 lines, so all 50 two-line rows fit.
-		// The header should show "50 of 75" because TotalIsExact=false (DB has more).
+		// The header shows 75; the 25 not loaded yet are "25 more" below.
 		state := makeState(50, 75, false, 104)
 		plain := testui.AnsiEscapePattern.ReplaceAllString(Render(state), "")
 
-		if !strings.Contains(plain, "50 of 75") {
-			t.Fatalf("expected '50 of 75' badge in header, got:\n%s", plain)
+		if !strings.Contains(plain, " 75 ─╮") {
+			t.Fatalf("expected the total '75' in header, got:\n%s", plain)
 		}
+		assertExtentNote(t, plain, "25 more")
 		if strings.Contains(plain, "75+") {
 			t.Fatalf("truncated list must not render exact count as lower-bound '75+', got:\n%s", plain)
 		}
@@ -355,13 +341,14 @@ func TestDoneColumnHeaderBadge(t *testing.T) {
 }
 
 // TestRenderLargeColumnScrollWindowGolden verifies the board renderer with a
-// large column + non-zero ScrollOffset. The header must show "N of M" and the
-// visible rows must match the scroll window (offset=20, four two-line rows and half a fifth).
+// large column + non-zero ScrollOffset. The header must show the total, the
+// bottom border the issues outside the window, and the visible rows must match
+// the scroll window (offset=20, four two-line rows and half a fifth).
 func TestRenderLargeColumnScrollWindowGolden(t *testing.T) {
 	t.Parallel()
 
 	// 50 rows, ScrollOffset=20, height=13 → innerHeight=9 → window shows rows 20..23
-	// and the title of row 24, which the header does not count.
+	// and the title of row 24, which is not drawn whole.
 	const rowCount = 50
 	issues := make([]domain.IssueSummary, rowCount)
 	for i := range issues {
@@ -390,10 +377,12 @@ func TestRenderLargeColumnScrollWindowGolden(t *testing.T) {
 	rendered := Render(state)
 	plain := testui.AnsiEscapePattern.ReplaceAllString(rendered, "")
 
-	// Header must show "N of 50".
-	if !strings.Contains(plain, "4 of 50") {
-		t.Errorf("expected '4 of 50' in header, got:\n%s", plain)
+	// The header keeps the total; the bottom border counts the 20 issues above
+	// the window and the 26 below it, the half-drawn row 24 among them.
+	if !strings.Contains(plain, " 50 ─╮") {
+		t.Errorf("expected the total '50' in header, got:\n%s", plain)
 	}
+	assertExtentNote(t, plain, "20 earlier · 26 more")
 
 	// First row in window must be row 20.
 	if !strings.Contains(plain, "number 20") {
@@ -416,7 +405,8 @@ func TestRenderLargeColumnScrollWindowGolden(t *testing.T) {
 // TestRenderDoneLoadingMore verifies the "load more in flight" affordance: when
 // col.Loading=true, ScrollOffset>0, and rows are present (60 of 736 loaded),
 // the renderer shows real rows plus a skeleton row at the bottom of the visible
-// window and the header reads "60 of 736". The skeleton row is as tall as an
+// window, the header reads the total "736", and the bottom border notes
+// nothing while the page loads. The skeleton row is as tall as an
 // issue row and follows the last issue, so the window is scrolled to the end of
 // the loaded rows.
 func TestRenderDoneLoadingMore(t *testing.T) {
@@ -452,10 +442,12 @@ func TestRenderDoneLoadingMore(t *testing.T) {
 	rendered := Render(state)
 	plain := testui.AnsiEscapePattern.ReplaceAllString(rendered, "")
 
-	// Header must show loaded count of total.
-	if !strings.Contains(plain, "60 of 736") {
-		t.Errorf("expected '60 of 736' header badge, got:\n%s", plain)
+	// The header shows the real total, not the loaded count, and the bottom
+	// border has no note while the page loads.
+	if !strings.Contains(plain, " 736 ─╮") || strings.Contains(plain, "60 of") {
+		t.Errorf("expected the total '736' header badge, got:\n%s", plain)
 	}
+	assertExtentNote(t, plain, "")
 
 	// Selected row 58 must be visible with the cursor indicator on both lines.
 	testui.AssertContainsAll(t, plain, selectedGutter+"T Closed issue 58", selectedGutter+"  P0 CLS tm-done-58")
@@ -464,7 +456,7 @@ func TestRenderDoneLoadingMore(t *testing.T) {
 	// with every line of a row.
 	skeletonLines := 0
 	for _, line := range strings.Split(plain, "\n") {
-		if strings.Contains(line, issuerow.SkeletonMetaGlyph) && strings.Contains(line, issuerow.SkeletonGlyph) {
+		if strings.Contains(line, issuerow.SkeletonGlyph) {
 			skeletonLines++
 		}
 	}
@@ -550,7 +542,7 @@ func TestRenderDoneDeepNavigation(t *testing.T) {
 // issues 13..15 in the window; SelectedRow=15 is the last visible issue.
 //
 //   - Buggy:  the raw offset slices the error row off and shifts the window up.
-//   - Fixed:  [⚠ error] + issues 13..15.
+//   - Fixed:  [load failed] + issues 13..15.
 //
 // Discriminating assertions (fail if the fix is reverted): the pinned error row
 // is present (buggy slices it off) and off-window issue 12 is absent (buggy
@@ -589,13 +581,15 @@ func TestRenderErrorRowPinnedAboveScrolledWindow(t *testing.T) {
 
 	// (a) The pinned error row must survive the scroll window. The pre-fix
 	// renderer sliced it off the top whenever ScrollOffset > 0.
-	if !strings.Contains(plain, "⚠ load failed") {
-		t.Errorf("expected pinned error row '⚠ load failed' alongside scrolled issues, got:\n%s", plain)
+	if !strings.Contains(plain, "│  load failed: taskmgr query timed out") {
+		t.Errorf("expected pinned error row 'load failed' alongside scrolled issues, got:\n%s", plain)
 	}
 
 	// (b) The selected issue (the last visible issue) must be present, with
-	// both of its lines.
-	testui.AssertContainsAll(t, plain, selectedGutter+"T Issue marker 15", selectedGutter+"  P0 --- tm-15", "3 of 20")
+	// both of its lines, and the bottom border counts the issues on either
+	// side of the window: the error row is not one of them.
+	testui.AssertContainsAll(t, plain, selectedGutter+"T Issue marker 15", selectedGutter+"  P0 --- tm-15")
+	assertExtentNote(t, plain, "13 earlier · 4 more")
 
 	// (c) Off-by-one leak: issue 12 sits one row above the intended window top.
 	// The fix keeps it out of view; the buggy raw-offset slice pulled it in.

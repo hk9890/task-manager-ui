@@ -40,7 +40,7 @@ func TestDocsFilterNarrowsTheColumnAndCountsMatchesOfLoaded(t *testing.T) {
 		t.Fatalf("setup: the column shows %q", got)
 	}
 	view := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
-	if lines := strings.Split(view, "\n"); !strings.HasPrefix(lines[1], " ❯ filter docs") {
+	if lines := strings.Split(view, "\n"); !strings.HasPrefix(lines[1], "   ❯ filter docs") {
 		t.Fatalf("the docs tab does not open on its query line:\n%s", view)
 	}
 
@@ -117,7 +117,7 @@ func TestDocsFilterKeepsTheSelectionOnItsDoc(t *testing.T) {
 	if m.currentSelection() != nil {
 		t.Fatalf("a query nothing matches left the selection %#v", m.currentSelection())
 	}
-	if view := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), ""); !strings.Contains(view, "(no matches)") || !strings.Contains(view, " 0 of 3 ─") {
+	if view := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), ""); !strings.Contains(view, "│  No matches ") || !strings.Contains(view, " 0 of 3 ─") {
 		t.Errorf("an emptied column must say so:\n%s", view)
 	}
 }

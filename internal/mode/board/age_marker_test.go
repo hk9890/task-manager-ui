@@ -59,9 +59,10 @@ func TestBoardModeScrollKeepsTheChevronVisibleAcrossAgeMarkers(t *testing.T) {
 	}
 
 	// At the end both dividers sit above the window: every content row is an
-	// issue and the header counts them all.
+	// issue, the header counts them all and the bottom border the eleven
+	// above the window.
 	plain := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
-	testui.AssertContainsAll(t, plain, "9 of 20")
+	testui.AssertContainsAll(t, plain, "─ 20 ─╮", "─ 11 earlier ─╯")
 	testui.AssertNotContainsAny(t, plain, "older than")
 }
 
@@ -70,7 +71,7 @@ func TestBoardModeScrollKeepsTheChevronVisibleAcrossAgeMarkers(t *testing.T) {
 func selectedReadyLines(idx int) []string {
 	return []string{
 		fmt.Sprintf("%sT Ready %02d", selectedGutter, idx),
-		fmt.Sprintf("%s  P2 OPN tm-%02d", selectedGutter, idx),
+		fmt.Sprintf("%s  P2 tm-%02d", selectedGutter, idx),
 	}
 }
 
@@ -108,11 +109,11 @@ func TestBoardModeChevronSurvivesADividerAppearingWhileIdle(t *testing.T) {
 		_ = m.Update(testui.Press("down"))
 	}
 	plain := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
-	testui.AssertContainsAll(t, plain, append(selectedReadyLines(8), "9 of 12")...)
+	testui.AssertContainsAll(t, plain, append(selectedReadyLines(8), "─ 12 ─╮", "─ 3 more ─╯")...)
 
 	now = now.Add(25 * time.Minute)
 	plain = testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
-	testui.AssertContainsAll(t, plain, append(selectedReadyLines(8), "older than 1 day", "8 of 12")...)
+	testui.AssertContainsAll(t, plain, append(selectedReadyLines(8), "older than 1 day", "─ 12 ─╮", "─ 1 earlier · 3 more ─╯")...)
 }
 
 // TestBoardModeTinySectionStillDrawsTheSelectedRow: three content rows cannot
@@ -141,7 +142,7 @@ func TestBoardModeTinySectionStillDrawsTheSelectedRow(t *testing.T) {
 		_ = m.Update(testui.Press("right"))
 	}
 	plain := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
-	testui.AssertContainsAll(t, plain, append(selectedReadyLines(0), "older than 1 week", "1 of 3")...)
+	testui.AssertContainsAll(t, plain, append(selectedReadyLines(0), "older than 1 week", "─ 3 ─╮", "─ 2 more ─╯")...)
 	testui.AssertNotContainsAny(t, plain, "older than 1 day")
 	for step := 1; step < 3; step++ {
 		_ = m.Update(testui.Press("down"))

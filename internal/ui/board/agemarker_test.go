@@ -87,8 +87,11 @@ func TestRenderAgeMarkerFillsTheWidthAndDegradesLabelThenCount(t *testing.T) {
 		width int
 		want  string
 	}{
-		{width: 40, want: "─── older than 1 week " + strings.Repeat("─", 11) + " 12 ───"},
-		{width: 26, want: "─── > 1 week ────── 12 ───"},
+		{width: 40, want: "  older than 1 week · 12 " + strings.Repeat("─", 14)},
+		{width: 26, want: "  > 1 week · 12 " + strings.Repeat("─", 9)},
+		{width: 17, want: "  > 1 week " + strings.Repeat("─", 5)},
+		{width: 12, want: "  > 1 week"},
+		{width: 8, want: "  > 1 w…"},
 	}
 	for _, tc := range cases {
 		got := renderAgeMarker(marker, tc.width, false)
@@ -96,10 +99,39 @@ func TestRenderAgeMarkerFillsTheWidthAndDegradesLabelThenCount(t *testing.T) {
 			t.Errorf("width %d: got %q, want %q", tc.width, got, tc.want)
 		}
 	}
+	// A drawn rule stops one cell short of the edge.
 	for width := 6; width <= 60; width++ {
-		if w := lipgloss.Width(renderAgeMarker(marker, width, true)); w > width {
-			t.Errorf("styled width %d: rendered %d cells", width, w)
+		line := renderAgeMarker(marker, width, true)
+		limit := width
+		if strings.Contains(line, "─") {
+			limit = width - 1
 		}
+		if w := lipgloss.Width(line); w > limit {
+			t.Errorf("styled width %d: rendered %d cells, want at most %d", width, w, limit)
+		}
+	}
+}
+
+// bottomBorder is the last line of a plain board view: the bottom border of
+// its columns, which notes the issues outside the window.
+func bottomBorder(plain string) string {
+	lines := strings.Split(strings.TrimRight(plain, "\n"), "\n")
+	return lines[len(lines)-1]
+}
+
+// assertExtentNote fails unless the bottom border of the one column in plain
+// carries note at its right end, or, for "", no note at all.
+func assertExtentNote(t *testing.T, plain, note string) {
+	t.Helper()
+	border := bottomBorder(plain)
+	if note == "" {
+		if strings.Trim(border, "╰─╯") != "" {
+			t.Fatalf("bottom border %q carries a note, want none:\n%s", border, plain)
+		}
+		return
+	}
+	if !strings.HasSuffix(border, "─ "+note+" ─╯") {
+		t.Fatalf("bottom border %q, want the note %q:\n%s", border, note, plain)
 	}
 }
 
@@ -128,24 +160,27 @@ func TestRenderWindowsOnIssueIndexAcrossDividers(t *testing.T) {
 	const height = 11 // 7 content rows: a divider and three two-line issues
 
 	// Scrolled to the fourth issue: the divider drawn directly above it opens
-	// the window, the selected row is on screen, and the header counts issues
-	// only — the divider is not one of the "N of M".
+	// the window, the selected row is on screen, and the bottom border counts issues
+	// only — the divider is not one of the three earlier.
 	plain := renderAged(rows, 3, 3, height, true, markerNow)
-	testui.AssertContainsAll(t, plain, append(selectedLines(3), "older than 1 week", "tm-04", "tm-05", "3 of 6")...)
+	testui.AssertContainsAll(t, plain, append(selectedLines(3), "older than 1 week", "tm-04", "tm-05")...)
 	testui.AssertNotContainsAny(t, plain, "older than 1 day", "tm-02")
+	assertExtentNote(t, plain, "3 earlier")
 
 	// From the top the window holds the first divider and three issues, and
-	// the header says so.
+	// the bottom border says so.
 	plain = renderAged(rows, 0, 0, height, true, markerNow)
-	testui.AssertContainsAll(t, plain, append(selectedLines(0), "older than 1 day", "tm-01", "tm-02", "3 of 6")...)
+	testui.AssertContainsAll(t, plain, append(selectedLines(0), "older than 1 day", "tm-01", "tm-02")...)
 	testui.AssertNotContainsAny(t, plain, "older than 1 week", "Issue 03", "tm-03")
+	assertExtentNote(t, plain, "3 more")
 
 	// Without markers the line the divider took goes to the fourth issue. It
 	// is half an issue: the title is drawn, the line under it is not, and the
-	// header does not count it.
+	// bottom border still counts it as more.
 	plain = renderAged(rows, 0, 0, height, false, markerNow)
-	testui.AssertContainsAll(t, plain, "tm-00", "tm-01", "tm-02", "Issue 03", "3 of 6")
+	testui.AssertContainsAll(t, plain, "tm-00", "tm-01", "tm-02", "Issue 03")
 	testui.AssertNotContainsAny(t, plain, "tm-03")
+	assertExtentNote(t, plain, "3 more")
 	if strings.Contains(plain, "older than") {
 		t.Fatalf("expected no divider when AgeMarkers is false:\n%s", plain)
 	}
@@ -172,26 +207,32 @@ func TestRenderSlidesTheWindowToKeepTheSelectedRowDrawn(t *testing.T) {
 	}
 	rows := agedRows(ages...)
 	plain := renderAged(rows, 0, 8, 22, true, markerNow)
-	testui.AssertContainsAll(t, plain, append(selectedLines(8), "Issue 00", "9 of 12")...)
+	testui.AssertContainsAll(t, plain, append(selectedLines(8), "Issue 00")...)
 	testui.AssertNotContainsAny(t, plain, "older than")
+	assertExtentNote(t, plain, "3 more")
 
+	// The cut first issue is not drawn whole, so it counts as one earlier.
 	plain = renderAged(rows, 0, 8, 22, true, markerNow.Add(25*time.Minute))
-	testui.AssertContainsAll(t, plain, append(selectedLines(8), "tm-00", "Issue 01", "older than 1 day", "8 of 12")...)
+	testui.AssertContainsAll(t, plain, append(selectedLines(8), "tm-00", "Issue 01", "older than 1 day")...)
 	testui.AssertNotContainsAny(t, plain, "Issue 00")
+	assertExtentNote(t, plain, "1 earlier · 3 more")
 
 	// Three content rows, three stale issues, the first selected: the window
 	// keeps the divider it has room for and both lines of the selected row,
 	// never two dividers and half an issue.
 	rows = agedRows(30*day, 31*day, 32*day)
 	plain = renderAged(rows, 0, 0, 7, true, markerNow)
-	testui.AssertContainsAll(t, plain, append(selectedLines(0), "older than 1 week", "1 of 3")...)
+	testui.AssertContainsAll(t, plain, append(selectedLines(0), "older than 1 week")...)
 	testui.AssertNotContainsAny(t, plain, "older than 1 day")
+	assertExtentNote(t, plain, "2 more")
 
 	// One content row cannot hold an issue. It draws the title of the selected
-	// one, which says which issue it is, and counts no issue as visible.
+	// one, which says which issue it is; with no issue drawn whole the bottom
+	// border has nothing to count from, and the header keeps the total.
 	plain = renderAged(rows, 0, 1, 5, true, markerNow)
-	testui.AssertContainsAll(t, plain, selectedLines(1)[0], "0 of 3")
+	testui.AssertContainsAll(t, plain, selectedLines(1)[0], " 3 ─╮")
 	testui.AssertNotContainsAny(t, plain, "older than", "tm-01")
+	assertExtentNote(t, plain, "")
 }
 
 func TestEnsureVisibleCountsOnlyTheDividersInsideTheWindow(t *testing.T) {
@@ -223,13 +264,14 @@ func TestEnsureVisibleCountsOnlyTheDividersInsideTheWindow(t *testing.T) {
 	}
 
 	// At the end both dividers are above the window, so it holds nine issues
-	// and the header counts all of them.
+	// and the bottom border counts the eleven above it.
 	if offset != 11 {
 		t.Fatalf("expected offset 11 at the last row, got %d", offset)
 	}
 	plain := renderAged(rows, offset, 19, capacity+headLines+2, true, markerNow)
-	testui.AssertContainsAll(t, plain, append(selectedLines(19), "tm-11", "9 of 20")...)
+	testui.AssertContainsAll(t, plain, append(selectedLines(19), "tm-11")...)
 	testui.AssertNotContainsAny(t, plain, "older than")
+	assertExtentNote(t, plain, "11 earlier")
 
 	// Moving back up slides only when the selection leaves the window.
 	if got := EnsureVisible(column(11, 10), capacity, markerNow); got != 10 {
@@ -253,7 +295,8 @@ func TestEnsureVisibleCountsOnlyTheDividersInsideTheWindow(t *testing.T) {
 // content rows — the odd one leaves half a row at the bottom — and with the
 // rows that take lines from the issues: the dividers and the pinned error row.
 // After every move both lines of the selected issue are drawn, the header
-// counts the issues drawn whole, and HitTest finds the issue on either line.
+// keeps the total, the bottom border counts the issues not drawn whole above
+// and below the window, and HitTest finds the issue on either line.
 func TestEnsureVisibleKeepsBothLinesOfTheSelectedIssueDrawn(t *testing.T) {
 	t.Parallel()
 
@@ -301,14 +344,30 @@ func TestEnsureVisibleKeepsBothLinesOfTheSelectedIssueDrawn(t *testing.T) {
 					}
 
 					plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
-					whole := 0
+					first, last := -1, -1
 					for idx := range rows {
 						if strings.Contains(plain, fmt.Sprintf("Issue %02d", idx)) && strings.Contains(plain, fmt.Sprintf("tm-%02d", idx)) {
-							whole++
+							if first < 0 {
+								first = idx
+							}
+							last = idx
 						}
 					}
-					if want := fmt.Sprintf(" %d of %d ", whole, len(rows)); !strings.Contains(plain, want) {
-						t.Fatalf("sel %d offset %d: %d issues drawn whole, header does not read %q:\n%s", sel, col.ScrollOffset, whole, want, plain)
+					if want := fmt.Sprintf(" %d ─╮", len(rows)); !strings.Contains(plain, want) {
+						t.Fatalf("sel %d offset %d: header does not read %q:\n%s", sel, col.ScrollOffset, want, plain)
+					}
+					above, below := first, len(rows)-1-last
+					var note string
+					switch {
+					case above > 0 && below > 0:
+						note = fmt.Sprintf("%d earlier · %d more", above, below)
+					case above > 0:
+						note = fmt.Sprintf("%d earlier", above)
+					case below > 0:
+						note = fmt.Sprintf("%d more", below)
+					}
+					if border := bottomBorder(plain); !strings.HasSuffix(border, "─ "+note+" ─╯") {
+						t.Fatalf("sel %d offset %d: issues %d..%d drawn whole, bottom border %q does not read %q:\n%s", sel, col.ScrollOffset, first, last, border, note, plain)
 					}
 				}
 			})
@@ -318,7 +377,8 @@ func TestEnsureVisibleKeepsBothLinesOfTheSelectedIssueDrawn(t *testing.T) {
 
 // TestRenderCountsOnlyTheIssuesDrawnWhole pins the half row an odd number of
 // content rows leaves at the bottom: its title is drawn and a click on it
-// lands on that issue, but the header does not count it.
+// lands on that issue, but it is not drawn whole, so the bottom border counts
+// it as one more.
 func TestRenderCountsOnlyTheIssuesDrawnWhole(t *testing.T) {
 	t.Parallel()
 
@@ -331,8 +391,9 @@ func TestRenderCountsOnlyTheIssuesDrawnWhole(t *testing.T) {
 	}
 	view := Render(state)
 	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
-	testui.AssertContainsAll(t, plain, "tm-00", "tm-01", "Issue 02", " 2 of 4 ")
+	testui.AssertContainsAll(t, plain, "tm-00", "tm-01", "Issue 02", " 4 ─╮")
 	testui.AssertNotContainsAny(t, plain, "tm-02", "Issue 03")
+	assertExtentNote(t, plain, "2 more")
 
 	x, y := testui.FindCell(t, view, "Issue 02")
 	if hit, ok := HitTest(state, x, y); !ok || hit.Row != 2 {
@@ -342,14 +403,16 @@ func TestRenderCountsOnlyTheIssuesDrawnWhole(t *testing.T) {
 	// An even number of content rows holds whole issues only.
 	state.Height = 10
 	plain = testui.AnsiEscapePattern.ReplaceAllString(Render(state), "")
-	testui.AssertContainsAll(t, plain, "tm-02", " 3 of 4 ")
+	testui.AssertContainsAll(t, plain, "tm-02")
 	testui.AssertNotContainsAny(t, plain, "Issue 03")
+	assertExtentNote(t, plain, "1 more")
 
-	// With every issue drawn whole the header is the plain total.
+	// With every issue drawn whole the bottom border has no note.
 	state.Height = 12
 	plain = testui.AnsiEscapePattern.ReplaceAllString(Render(state), "")
-	testui.AssertContainsAll(t, plain, "tm-03", " 4 ")
+	testui.AssertContainsAll(t, plain, "tm-03", " 4 ─╮")
 	testui.AssertNotContainsAny(t, plain, " of 4")
+	assertExtentNote(t, plain, "")
 }
 
 // TestMaxOffsetIsTheFirstIssueTheRestOfTheListFitsFrom pins the bound a mode
@@ -419,5 +482,5 @@ func TestRenderKeepsTheEmptyPlaceholderWhenMarkersAreOn(t *testing.T) {
 		Height:  6,
 		Now:     markerNow,
 	})
-	testui.AssertContainsAll(t, view, "(no issues)")
+	testui.AssertContainsAll(t, view, "No issues")
 }

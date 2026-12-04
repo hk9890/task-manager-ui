@@ -85,7 +85,7 @@ func TestFilterNarrowsAllFourColumnsAndCountsMatchesOfLoaded(t *testing.T) {
 		t.Fatalf("after the query the board shows %q, want %q", got, want)
 	}
 	view := plainView(m)
-	for _, want := range []string{"❯ LOGIN", " 1 of 2 ─", " 2 of 3 ─", " 0 of 1 ─", "(no matches)"} {
+	for _, want := range []string{"❯ LOGIN", " 1 of 2 ─", " 2 of 3 ─", " 0 of 1 ─", "No matches"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the filtered board does not draw %q:\n%s", want, view)
 		}

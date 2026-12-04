@@ -22,7 +22,7 @@ func TestModelViewRendersRepresentativeStates(t *testing.T) {
 		t.Parallel()
 
 		m := Model{}
-		view := m.View(100, 20, false, 0)
+		view := testui.Downsample(m.View(100, 20, false, 0))
 		if !strings.Contains(view, "No selected issue.") {
 			t.Fatalf("expected no-selection state, got:\n%s", view)
 		}
@@ -34,7 +34,7 @@ func TestModelViewRendersRepresentativeStates(t *testing.T) {
 		// Cold-start: Loading=true, no prior detail (Detail.Summary.ID == "").
 		// Expect skeleton placeholder, NOT a full-screen loading takeover.
 		m := Model{selectionID: "tm-2", targetID: "tm-2", loading: true}
-		view := m.View(100, 20, false, 0)
+		view := testui.Downsample(m.View(100, 20, false, 0))
 		if strings.Contains(view, "Loading details for") {
 			t.Fatalf("cold-start loading should NOT show full-screen takeover, got:\n%s", view)
 		}
@@ -47,8 +47,8 @@ func TestModelViewRendersRepresentativeStates(t *testing.T) {
 		t.Parallel()
 
 		m := Model{selectionID: "tm-2", errText: "boom"}
-		view := m.View(100, 20, false, 0)
-		if !strings.Contains(view, "Failed to load details for tm-2") || !strings.Contains(view, "boom") {
+		view := testui.Downsample(m.View(100, 20, false, 0))
+		if !strings.Contains(view, "load failed: tm-2: boom") {
 			t.Fatalf("expected detail error state, got:\n%s", view)
 		}
 	})
@@ -67,8 +67,8 @@ func TestModelViewSelectionChangeRendersSelectedIssueDetail(t *testing.T) {
 		},
 	}
 
-	view := m.View(100, 20, false, 0)
-	if !strings.Contains(view, "Second issue") || !strings.Contains(view, "tm-2") || !strings.Contains(view, "Type    : task") {
+	view := testui.Downsample(m.View(100, 20, false, 0))
+	if !strings.Contains(view, "Second issue") || !strings.Contains(view, "tm-2") || !strings.Contains(view, "Type      task") {
 		t.Fatalf("expected tm-2 detail rendering, got:\n%s", view)
 	}
 
@@ -80,8 +80,8 @@ func TestModelViewSelectionChangeRendersSelectedIssueDetail(t *testing.T) {
 		Summary: domain.IssueSummary{ID: "tm-4", Title: "Fourth issue", Status: "open", Type: "bug", Priority: 1},
 	}
 
-	view = m.View(100, 20, false, 0)
-	if !strings.Contains(view, "Fourth issue") || !strings.Contains(view, "tm-4") || !strings.Contains(view, "Type    : bug") {
+	view = testui.Downsample(m.View(100, 20, false, 0))
+	if !strings.Contains(view, "Fourth issue") || !strings.Contains(view, "tm-4") || !strings.Contains(view, "Type      bug") {
 		t.Fatalf("expected tm-4 detail rendering after selection change, got:\n%s", view)
 	}
 	if strings.Contains(view, "tm-2\n") {
@@ -187,6 +187,111 @@ func TestModelDetailScrollMovesViewportForLongContent(t *testing.T) {
 	// sits one line below it and is off-screen in this short viewport.
 	if !strings.Contains(homeView, "tm-2") {
 		t.Fatalf("expected home to return to top, got:\n%s", homeView)
+	}
+}
+
+// drawnLines is the numbers of the description lines "Line N" the view draws,
+// in order.
+func drawnLines(view string) []int {
+	var numbers []int
+	for _, line := range strings.Split(textutil.StripANSI(view), "\n") {
+		_, rest, ok := strings.Cut(line, "Line ")
+		if !ok {
+			continue
+		}
+		digits := strings.TrimRight(strings.Fields(rest)[0], "│")
+		if number, err := strconv.Atoi(digits); err == nil {
+			numbers = append(numbers, number)
+		}
+	}
+	return numbers
+}
+
+// A page key in the Content pane pages by the rows of the body under the
+// pinned header less one, so no line is skipped: the page after a page down
+// starts on the last description line drawn before it, or on the line after it
+// when the row the page keeps is the blank one between two paragraphs.
+func TestModelDetailPageDownSkipsNoLineUnderThePinnedHeader(t *testing.T) {
+	t.Parallel()
+
+	descriptionLines := make([]string, 0, 80)
+	for i := 1; i <= 80; i++ {
+		descriptionLines = append(descriptionLines, "Line "+strconv.Itoa(i))
+	}
+	m := Model{
+		selectionID: "tm-2",
+		targetID:    "tm-2",
+		Detail: domain.IssueDetail{
+			Summary:     domain.IssueSummary{ID: "tm-2", Title: "Long issue", Status: "open", Type: "task", Priority: 1},
+			Description: strings.Join(descriptionLines, "\n\n"),
+		},
+	}
+	for _, size := range []struct{ width, height int }{{80, 30}, {160, 30}} {
+		m.ContentScrollOffset = 0
+		before := drawnLines(m.View(size.width, size.height, false, 0))
+		if len(before) < 2 {
+			t.Fatalf("%dx%d fixture: the view draws description lines %v", size.width, size.height, before)
+		}
+		if consumed, _ := m.HandleKey(testui.Press("pgdown"), size.width, size.height); !consumed {
+			t.Fatalf("%dx%d: page down not consumed", size.width, size.height)
+		}
+		after := drawnLines(m.View(size.width, size.height, false, 0))
+		last := before[len(before)-1]
+		if len(after) == 0 || after[0] < last || after[0] > last+1 {
+			t.Errorf("%dx%d: page down drew lines %v after %v, want them to start on line %d or %d", size.width, size.height, after, before, last, last+1)
+		}
+	}
+}
+
+// drawnRelations is the numbers of the relations "dep-N" the view draws, in
+// order.
+func drawnRelations(view string) []int {
+	var numbers []int
+	for _, line := range strings.Split(textutil.StripANSI(view), "\n") {
+		_, rest, ok := strings.Cut(line, "dep-")
+		if !ok {
+			continue
+		}
+		if number, err := strconv.Atoi(strings.Fields(rest)[0]); err == nil {
+			numbers = append(numbers, number)
+		}
+	}
+	return numbers
+}
+
+// A page key in the Dependencies pane pages by its inner rows less one, so
+// the page after a page down starts on the last relation drawn before it.
+func TestModelDetailPageDownInTheDependenciesPaneSkipsNoRelation(t *testing.T) {
+	t.Parallel()
+
+	blocks := make([]domain.IssueReference, 0, 60)
+	for i := 10; i < 70; i++ {
+		blocks = append(blocks, domain.IssueReference{ID: "dep-" + strconv.Itoa(i), Title: "Blocked work", Status: "open", Type: "task", Priority: 2})
+	}
+	issue := domain.IssueDetail{
+		Summary: domain.IssueSummary{ID: "tm-2", Title: "Blocking issue", Status: "open", Type: "task", Priority: 1},
+		Blocks:  blocks,
+	}
+	m := Model{
+		selectionID:  "tm-2",
+		targetID:     "tm-2",
+		FocusPane:    detail.FocusPaneDependencies,
+		Detail:       issue,
+		BrowserItems: browserItemsFromDependencies(issue),
+	}
+	for _, size := range []struct{ width, height int }{{80, 30}, {160, 30}} {
+		m.DependenciesScrollOffset = 0
+		before := drawnRelations(m.View(size.width, size.height, false, 0))
+		if len(before) < 2 {
+			t.Fatalf("%dx%d fixture: the view draws relations %v", size.width, size.height, before)
+		}
+		if consumed, _ := m.HandleKey(testui.Press("pgdown"), size.width, size.height); !consumed {
+			t.Fatalf("%dx%d: page down not consumed", size.width, size.height)
+		}
+		after := drawnRelations(m.View(size.width, size.height, false, 0))
+		if last := before[len(before)-1]; len(after) == 0 || after[0] != last {
+			t.Errorf("%dx%d: page down drew relations %v after %v, want them to start on %d", size.width, size.height, after, before, last)
+		}
 	}
 }
 
@@ -368,7 +473,7 @@ func TestModelRenderDetailUsesLoadingPreviewStubUntilPreviewDetailArrives(t *tes
 	// PlaceholderDetail now stores Description="" and relies on State.Skeleton=true
 	// (set by View()) to render ▓ rows via the Skeleton seam.  Verify that the
 	// rendered view (which goes through the Skeleton seam) contains the glyph.
-	view := m.View(100, 20, false, 0)
+	view := testui.Downsample(m.View(100, 20, false, 0))
 	if !strings.Contains(view, issuerow.SkeletonGlyph) {
 		t.Fatalf("expected placeholder view to contain skeleton glyph, got:\n%s", view)
 	}
@@ -710,7 +815,7 @@ func TestColdStartViewRendersSkeleton(t *testing.T) {
 		// Detail.Summary.ID is "", simulating cold-start.
 	}
 
-	view := m.View(100, 20, false, 0)
+	view := testui.Downsample(m.View(100, 20, false, 0))
 
 	// Must NOT be a full-screen loading takeover.
 	if strings.Contains(view, "Loading details for") {
@@ -739,7 +844,7 @@ func TestRefreshSameIssueKeepsStaleContent(t *testing.T) {
 		},
 	}
 
-	view := m.View(100, 20, false, 0)
+	view := testui.Downsample(m.View(100, 20, false, 0))
 	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
 
 	// Must NOT be a full-screen loading takeover.
@@ -773,7 +878,7 @@ func TestRefreshDifferentPreviouslyLoadedIssueKeepsStaleContent(t *testing.T) {
 		},
 	}
 
-	view := m.View(100, 20, false, 0)
+	view := testui.Downsample(m.View(100, 20, false, 0))
 	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
 
 	// Must NOT be a full-screen loading takeover.
@@ -828,7 +933,7 @@ func TestScrollResetOnIssueSwitchViaApplyLoadedDetail(t *testing.T) {
 
 	// The view while loading with the placeholder must NOT be a full-screen
 	// loading takeover (Summary.ID is "tm-2" from the placeholder).
-	view := m.View(100, 20, false, 0)
+	view := testui.Downsample(m.View(100, 20, false, 0))
 	if strings.Contains(view, "Loading details for") {
 		t.Errorf("placeholder-loaded detail should NOT show full-screen loading takeover, got:\n%s", view)
 	}
@@ -864,7 +969,7 @@ func TestPlaceholderDetailHasEmptyDescriptionAndSkeletonSeamRendersGlyph(t *test
 			Summary: domain.IssueSummary{ID: "tm-1"},
 		},
 	}
-	view := m.View(100, 20, false, 0)
+	view := testui.Downsample(m.View(100, 20, false, 0))
 	if !strings.Contains(view, issuerow.SkeletonGlyph) {
 		t.Errorf("expected rendered view to contain skeleton glyph %q via Skeleton seam, got:\n%s", issuerow.SkeletonGlyph, view)
 	}
@@ -1236,8 +1341,8 @@ func TestRenderDetailChildrenAnchoredToBaseDetail(t *testing.T) {
 	// Use a wide terminal for layout stability.
 	view := m.View(detail.InspectorThreeColumnMinWidth, 24, false, 0)
 	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
-	if !strings.Contains(plain, "Children (2)") {
-		t.Errorf("expected 'Children (2)' in rendered deps pane, got:\n%s", plain)
+	if !strings.Contains(plain, "Children · 2") {
+		t.Errorf("expected 'Children · 2' in rendered deps pane, got:\n%s", plain)
 	}
 	// The preview target's child must NOT appear — only anchor's children are shown.
 	if strings.Contains(plain, "other-child") {
@@ -1405,18 +1510,10 @@ func TestDrillFromDepsFocusClearDrillFocusCancels(t *testing.T) {
 }
 
 // TestModelDetailDependencySelectionStaysVisibleInResponsiveLayout pins the
-// chevron to a row the viewer can actually see while the Dependencies pane is
-// clipped, in the responsive (narrow) layout.
-//
-// A clipped pane spends rows on affordances: scrolled off the top it replaces
-// its first row with "… (N earlier)", and with content below it replaces its
-// last row with "… (N more)". EnsureVisible alone only kept the selection
-// inside [offset, offset+height), which is satisfied by exactly those two
-// overwritten rows — so holding "down" slid the window correctly while the
-// chevron marking the selection rendered on no visible row at all.
-//
-// The existing detail tests drive the wide three-pane branch, where the taller
-// pane hides the boundary; this one pins the narrow branch that shipped broken.
+// chevron to a drawn row while the Dependencies pane is clipped, in the
+// responsive (narrow) layout: the selected relation is drawn at every step.
+// The pane counts what it does not show on its bottom border, so every row of
+// its window is a line and scroll.EnsureVisible keeps the selection on one.
 func TestModelDetailDependencySelectionStaysVisibleInResponsiveLayout(t *testing.T) {
 	t.Parallel()
 

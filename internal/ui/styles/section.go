@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+
+	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 )
 
 const (
@@ -24,6 +26,9 @@ type FormSectionConfig struct {
 
 	TopLeft  string
 	TopRight string
+	// BottomRight is a note inlaid at the right end of the bottom border, such
+	// as what a list holds beyond its window.
+	BottomRight string
 
 	Focused            bool
 	FocusedBorderColor color.Color
@@ -37,21 +42,25 @@ func FormSection(cfg FormSectionConfig) string {
 	}
 
 	borderColor := BorderDefaultColor
-	titleColor := BorderDefaultColor
+	titleColor := TextSecondaryColor
 	if cfg.Focused && cfg.FocusedBorderColor != nil {
 		borderColor = cfg.FocusedBorderColor
 		titleColor = cfg.FocusedBorderColor
 	}
 
+	// The title is text, not border, so it stays readable on an unfocused
+	// box. The notes on the right and on the bottom are quiet in both states:
+	// only the border and the title carry the focus.
 	borderStyle := lipgloss.NewStyle().Foreground(borderColor)
 	titleStyle := lipgloss.NewStyle().Bold(true).Foreground(titleColor)
+	noteStyle := lipgloss.NewStyle().Foreground(TextMutedColor)
 	innerWidth := cfg.Width - 2
 	if innerWidth < 1 {
 		innerWidth = 1
 	}
 
-	top := buildFormTopBorder(cfg.TopLeft, cfg.TopRight, innerWidth, borderStyle, titleStyle)
-	bottom := buildFormBottomBorder(innerWidth, borderStyle)
+	top := buildFormTopBorder(cfg.TopLeft, cfg.TopRight, innerWidth, borderStyle, titleStyle, noteStyle)
+	bottom := buildFormBottomBorder(cfg.BottomRight, innerWidth, borderStyle, noteStyle)
 
 	content := cfg.Content
 	if len(content) == 0 {
@@ -70,20 +79,45 @@ func FormSection(cfg FormSectionConfig) string {
 		}
 	}
 
-	lines := make([]string, 0, len(content))
-	for _, row := range content {
-		lineWidth := lipgloss.Width(row)
-		pad := ""
-		if lineWidth < innerWidth {
-			pad = strings.Repeat(" ", innerWidth-lineWidth)
-		}
-		lines = append(lines, borderStyle.Render(borderVertical)+row+pad+borderStyle.Render(borderVertical))
-	}
-
-	return top + "\n" + strings.Join(lines, "\n") + "\n" + bottom
+	return top + "\n" + strings.Join(framedLines(content, innerWidth, borderStyle), "\n") + "\n" + bottom
 }
 
-func buildFormTopBorder(title, rightTitle string, innerWidth int, borderStyle, titleStyle lipgloss.Style) string {
+// OverlayFrameConfig is an overlay's frame: Title inlaid in the top border,
+// Note at the right end of the bottom border.
+type OverlayFrameConfig struct {
+	Title   string
+	Note    string
+	Content []string
+	Width   int
+}
+
+// OverlayFrame frames an overlay: the border in OverlayBorderColor, the title
+// bold in OverlayTitleColor, the note in TextMutedColor. Each content line is
+// padded to the inner width. A title and a note are each cut so that one dash
+// stays on each side of them.
+func OverlayFrame(cfg OverlayFrameConfig) string {
+	innerWidth := max(cfg.Width-2, 1)
+	borderStyle := lipgloss.NewStyle().Foreground(OverlayBorderColor)
+	titleStyle := lipgloss.NewStyle().Bold(true).Foreground(OverlayTitleColor)
+	noteStyle := lipgloss.NewStyle().Foreground(TextMutedColor)
+	title := textutil.TruncateString(cfg.Title, innerWidth-4)
+	top := buildFormTopBorder(title, "", innerWidth, borderStyle, titleStyle, noteStyle)
+	note := textutil.TruncateString(cfg.Note, innerWidth-4)
+	bottom := buildFormBottomBorder(note, innerWidth, borderStyle, noteStyle)
+	return top + "\n" + strings.Join(framedLines(cfg.Content, innerWidth, borderStyle), "\n") + "\n" + bottom
+}
+
+// framedLines puts each line between two side borders, padded to innerWidth.
+func framedLines(content []string, innerWidth int, borderStyle lipgloss.Style) []string {
+	side := borderStyle.Render(borderVertical)
+	lines := make([]string, 0, len(content))
+	for _, row := range content {
+		lines = append(lines, side+row+strings.Repeat(" ", max(innerWidth-lipgloss.Width(row), 0))+side)
+	}
+	return lines
+}
+
+func buildFormTopBorder(title, rightTitle string, innerWidth int, borderStyle, titleStyle, noteStyle lipgloss.Style) string {
 	if title == "" && rightTitle == "" {
 		return borderStyle.Render(borderTopLeft + strings.Repeat(borderHorizontal, innerWidth) + borderTopRight)
 	}
@@ -98,7 +132,7 @@ func buildFormTopBorder(title, rightTitle string, innerWidth int, borderStyle, t
 	rightPart := ""
 	rightWidth := 0
 	if rightTitle != "" {
-		rightPart = titleStyle.Render(rightTitle)
+		rightPart = noteStyle.Render(rightTitle)
 		rightWidth = lipgloss.Width(rightTitle)
 	}
 
@@ -133,6 +167,14 @@ func buildFormTopBorder(title, rightTitle string, innerWidth int, borderStyle, t
 	return b.String()
 }
 
-func buildFormBottomBorder(innerWidth int, borderStyle lipgloss.Style) string {
-	return borderStyle.Render(borderBottomLeft + strings.Repeat(borderHorizontal, innerWidth) + borderBottomRight)
+// buildFormBottomBorder draws the bottom border, with note inlaid at its
+// right end as TopRight is on the top border. A note that leaves no dash
+// before it is left out.
+func buildFormBottomBorder(note string, innerWidth int, borderStyle, noteStyle lipgloss.Style) string {
+	dashes := innerWidth - lipgloss.Width(note) - 3
+	if note == "" || dashes < 1 {
+		return borderStyle.Render(borderBottomLeft + strings.Repeat(borderHorizontal, innerWidth) + borderBottomRight)
+	}
+	return borderStyle.Render(borderBottomLeft+strings.Repeat(borderHorizontal, dashes)+" ") +
+		noteStyle.Render(note) + borderStyle.Render(" "+borderHorizontal+borderBottomRight)
 }

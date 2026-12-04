@@ -11,6 +11,8 @@ import (
 	"unicode/utf8"
 
 	"charm.land/glamour/v2"
+	glamouransi "charm.land/glamour/v2/ansi"
+	glamourstyles "charm.land/glamour/v2/styles"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -42,20 +44,20 @@ const (
 // table wider than the pane is taken from a render at the width, because
 // glamour sizes its columns.
 func renderMarkdownANSIMemoized(content string, width int) (string, error) {
-	dark := styles.Dark()
+	theme := styles.Theme()
 
-	if cached, ok := lookupRenderedMarkdown(content, width, dark); ok {
+	if cached, ok := lookupRenderedMarkdown(content, width, theme); ok {
 		return cached, nil
 	}
 
 	limit := max(1, width-rightMargin)
 	source := joinSoftBreaks(content)
-	lines, err := renderLines(source, 0, dark)
+	lines, err := renderLines(source, 0, theme)
 	if err != nil {
 		return "", err
 	}
 	if slices.ContainsFunc(tableBlocks(lines), func(table lineRange) bool { return !fits(lines[table.start:table.end], limit) }) {
-		fitted, err := renderLines(source, width, dark)
+		fitted, err := renderLines(source, limit, theme)
 		if err != nil {
 			return "", err
 		}
@@ -68,18 +70,19 @@ func renderMarkdownANSIMemoized(content string, width int) (string, error) {
 	}
 	rendered := strings.Join(wrapped, "\n")
 
-	storeRenderedMarkdown(content, width, dark, rendered)
+	storeRenderedMarkdown(content, width, theme, rendered)
 	return rendered, nil
 }
 
-// rightMargin is the blank cells a rendered line keeps before the pane edge:
-// the margin glamour's document style has on the left.
+// rightMargin is the blank cells a rendered line keeps before the pane edge.
 const rightMargin = 2
 
 // renderLines returns the lines glamour renders source as, wrapped at wrap
-// cells, or not wrapped when wrap is 0.
-func renderLines(source string, wrap int, dark bool) ([]string, error) {
-	renderer, err := termRendererFor(wrap, dark)
+// cells, or not wrapped when wrap is 0. A list, a quote, a code block and a
+// table open with a blank line of their own; the body starts at its first
+// drawn line.
+func renderLines(source string, wrap int, theme string) ([]string, error) {
+	renderer, err := termRendererFor(wrap, theme)
 	if err != nil {
 		return nil, err
 	}
@@ -89,19 +92,21 @@ func renderLines(source string, wrap int, dark bool) ([]string, error) {
 		return nil, err
 	}
 	rendered = hyperlinkPattern.ReplaceAllString(rendered, "")
-	return strings.Split(strings.TrimRight(rendered, "\n"), "\n"), nil
+	lines := strings.Split(strings.TrimRight(rendered, "\n"), "\n")
+	first := slices.IndexFunc(lines, func(line string) bool { return strings.TrimSpace(ansi.Strip(line)) != "" })
+	return lines[max(first, 0):], nil
 }
 
 // hyperlinkPattern is an OSC 8 sequence, which glamour opens and closes every
 // link with. The panes draw a link as its text alone.
 var hyperlinkPattern = regexp.MustCompile("\x1b]8;[^\x07\x1b]*(?:\x07|\x1b\\\\)")
 
-// markdownCacheKey identifies one rendered result. dark is part of the key
-// because the style is chosen from the applied theme (styles.Dark).
+// markdownCacheKey identifies one rendered result. theme is part of the key
+// because the style is built from the applied theme's roles (markdownStyle).
 type markdownCacheKey struct {
 	content string
 	width   int
-	dark    bool
+	theme   string
 }
 
 // markdownCacheMaxEntries caps the memo. Detail mode re-renders a handful of
@@ -126,7 +131,7 @@ var (
 // two documents, or a panic in the walk. Building a renderer per call was what
 // used to keep them apart; memoizing it removed that isolation.
 //
-// The mutex is per (wrap width, background). Every body is rendered by the
+// The mutex is per (wrap width, theme). Every body is rendered by the
 // renderer that wraps nothing, so two first renders of a theme wait for each
 // other; the memo above means a repeated body does not reach here at all.
 type lockedRenderer struct {
@@ -140,32 +145,32 @@ func (l *lockedRenderer) Render(content string) (string, error) {
 	return l.renderer.Render(content)
 }
 
-func lookupRenderedMarkdown(content string, width int, dark bool) (string, bool) {
+func lookupRenderedMarkdown(content string, width int, theme string) (string, bool) {
 	markdownCacheMu.Lock()
 	defer markdownCacheMu.Unlock()
-	rendered, ok := markdownCache[markdownCacheKey{content: content, width: width, dark: dark}]
+	rendered, ok := markdownCache[markdownCacheKey{content: content, width: width, theme: theme}]
 	return rendered, ok
 }
 
-func storeRenderedMarkdown(content string, width int, dark bool, rendered string) {
+func storeRenderedMarkdown(content string, width int, theme string, rendered string) {
 	markdownCacheMu.Lock()
 	defer markdownCacheMu.Unlock()
 	if len(markdownCache) >= markdownCacheMaxEntries {
 		markdownCache = map[markdownCacheKey]string{}
 	}
-	markdownCache[markdownCacheKey{content: content, width: width, dark: dark}] = rendered
+	markdownCache[markdownCacheKey{content: content, width: width, theme: theme}] = rendered
 }
 
 // termRendererFor returns the glamour renderer for one wrap width and
-// background, building it once. A fresh renderer was constructed on every call: 7.7ms and
+// theme, building it once. A fresh renderer was constructed on every call: 7.7ms and
 // 2.9MB for a ~20-section document, 77.5ms and 30MB for a 21KB description.
 //
 // The style follows the applied theme the way every colour role in this app
 // does. It was pinned to "dark", so under a light theme every description,
 // note and comment rendered in dark-theme colours while the chrome around
 // them did not (docs/DESIGN-GUIDE.md, Colour roles).
-func termRendererFor(width int, dark bool) (*lockedRenderer, error) {
-	key := markdownCacheKey{width: width, dark: dark}
+func termRendererFor(width int, theme string) (*lockedRenderer, error) {
+	key := markdownCacheKey{width: width, theme: theme}
 
 	markdownCacheMu.Lock()
 	defer markdownCacheMu.Unlock()
@@ -176,7 +181,7 @@ func termRendererFor(width int, dark bool) (*lockedRenderer, error) {
 	// A line end left in a paragraph after joinSoftBreaks is a hard break,
 	// which glamour otherwise draws as a space.
 	renderer, err := glamour.NewTermRenderer(
-		glamour.WithStandardStyle(glamourStyleName(dark)),
+		glamour.WithStyles(markdownStyle()),
 		glamour.WithWordWrap(width),
 		glamour.WithPreservedNewLines(),
 	)
@@ -192,13 +197,27 @@ func termRendererFor(width int, dark bool) (*lockedRenderer, error) {
 	return locked, nil
 }
 
-// glamourStyleName maps the background the applied theme draws on to a glamour
-// standard style.
-func glamourStyleName(dark bool) string {
-	if dark {
-		return "dark"
+// markdownStyle is glamour's dark or light style in the roles of the applied
+// theme: the text and every heading in TextPrimaryColor, a heading bold with
+// its # marks and no background. The document is flush: no margin and no blank
+// line above the first block, so the pane puts every line after its gutter.
+// The copy shares its pointers with glamour's package value, so a field is set
+// to a new pointer and never written through.
+func markdownStyle() glamouransi.StyleConfig {
+	style := glamourstyles.LightStyleConfig
+	if styles.Dark() {
+		style = glamourstyles.DarkStyleConfig
 	}
-	return "light"
+	text := styles.Hex(styles.TextPrimaryColor)
+	style.Document.Color = &text
+	flush := uint(0)
+	style.Document.Margin = &flush
+	style.Document.BlockPrefix = ""
+	style.Document.BlockSuffix = ""
+	style.Heading.Color = &text
+	style.H1 = glamouransi.StyleBlock{StylePrimitive: glamouransi.StylePrimitive{Prefix: "# "}}
+	style.H6 = glamouransi.StyleBlock{StylePrimitive: glamouransi.StylePrimitive{Prefix: "###### "}}
+	return style
 }
 
 // Renderer renders markdown for read-only terminal viewing surfaces.
@@ -240,8 +259,9 @@ func (r Renderer) render(input string, width int, guessPlain bool) string {
 	}
 
 	width = normalizeWidth(width)
+	measure := max(1, width-rightMargin)
 	if guessPlain && isEffectivelyPlainText(content) {
-		return renderPlain(content, width)
+		return renderPlain(content, measure)
 	}
 
 	renderANSI := r.renderANSI
@@ -251,11 +271,11 @@ func (r Renderer) render(input string, width int, guessPlain bool) string {
 
 	rendered, err := renderANSI(content, width)
 	if err != nil {
-		return renderPlain(content, width)
+		return renderPlain(content, measure)
 	}
 
 	if strings.TrimSpace(textutil.StripANSI(rendered)) == "" {
-		return renderPlain(content, width)
+		return renderPlain(content, measure)
 	}
 
 	return strings.TrimRight(rendered, "\n")

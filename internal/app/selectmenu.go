@@ -137,7 +137,7 @@ func (s *selectionMenu) state() selectmenu.State {
 // draws live over it.
 func (s *selectionMenu) view(width, height int, under string) string {
 	menu := selectmenu.Render(s.state())
-	return overlay.Place(overlay.Config{Width: width, Height: height, Position: overlay.At, X: s.at.x, Y: s.at.y}, menu, under)
+	return overlay.Place(overlay.Config{Width: width, Height: height, Position: overlay.At, X: s.at.x, Y: s.at.y, Halo: true}, menu, under)
 }
 
 // selectionMenuKey works the menu by key: up and down move the cursor over

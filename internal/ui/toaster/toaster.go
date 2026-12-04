@@ -98,12 +98,12 @@ func (m Model) Visible() bool {
 	return m.visible
 }
 
-// toastChromeWidth is what the box spends on itself: one border cell and one
-// padding cell on each side. glyphCells is the severity glyph plus its trailing
-// space — ✅ and ❌ measure two cells and ℹ and ⚠ one, so budgeting the widest
-// keeps every style inside the terminal.
+// toastChromeWidth is what the box spends on itself: one margin cell, one
+// border cell and one padding cell on each side. glyphCells is the severity
+// glyph plus its trailing space — a nerd glyph may measure two cells and the
+// others one, so budgeting the widest keeps every style inside the terminal.
 const (
-	toastChromeWidth = 4
+	toastChromeWidth = 6
 	glyphCells       = 3
 )
 
@@ -142,26 +142,22 @@ func (m Model) view(maxWidth int) string {
 		message = clipLines(message, textWidth(maxWidth))
 	}
 
-	s := lipgloss.NewStyle().
-		Padding(0, 1).
-		Border(lipgloss.RoundedBorder())
-
-	content := styles.Glyphs.ToastSuccess + " " + message
+	glyph, colour := styles.Glyphs.ToastSuccess, styles.ToastBorderSuccessColor
 	switch m.style {
 	case StyleError:
-		s = s.BorderForeground(styles.ToastBorderErrorColor)
-		content = styles.Glyphs.ToastError + " " + message
+		glyph, colour = styles.Glyphs.ToastError, styles.ToastBorderErrorColor
 	case StyleInfo:
-		s = s.BorderForeground(styles.ToastBorderInfoColor)
-		content = styles.Glyphs.ToastInfo + " " + message
+		glyph, colour = styles.Glyphs.ToastInfo, styles.ToastBorderInfoColor
 	case StyleWarn:
-		s = s.BorderForeground(styles.ToastBorderWarnColor)
-		content = styles.Glyphs.ToastWarn + " " + message
-	default:
-		s = s.BorderForeground(styles.ToastBorderSuccessColor)
+		glyph, colour = styles.Glyphs.ToastWarn, styles.ToastBorderWarnColor
 	}
 
-	return s.Render(content)
+	return lipgloss.NewStyle().
+		Margin(0, 1).
+		Padding(0, 1).
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(colour).
+		Render(lipgloss.NewStyle().Foreground(colour).Render(glyph) + " " + message)
 }
 
 // Overlay places the toast over a background using bottom-center placement.
@@ -174,7 +170,7 @@ func (m Model) Overlay(bg string, width, height int) string {
 		Width:    width,
 		Height:   height,
 		Position: overlay.Bottom,
-		PadY:     1,
+		PadY:     2,
 	}, m.view(width), bg)
 }
 

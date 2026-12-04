@@ -89,6 +89,9 @@ type Model struct {
 	kind     Kind
 	issueID  string
 	subtitle string
+	// closing is an editor the close key opened: its title says so, whatever
+	// status the operator steps to.
+	closing bool
 
 	title    textinput.Model
 	assignee textinput.Model
@@ -124,6 +127,7 @@ func (m *Model) Open(opts Options) {
 	m.kind = opts.Kind
 	m.issueID = opts.IssueID
 	m.subtitle = opts.Subtitle
+	m.closing = opts.Close
 	m.errText = ""
 	m.saving = false
 
@@ -613,6 +617,9 @@ func (m *Model) heading() (title, textLabel string) {
 		return fmt.Sprintf("New comment on %s", m.issueID), "Comment"
 	case KindCommentEdit:
 		return fmt.Sprintf("Edit comment on %s", m.issueID), "Comment"
+	}
+	if m.closing {
+		return fmt.Sprintf("Close issue %s", m.issueID), "Description"
 	}
 	return fmt.Sprintf("Edit issue %s", m.issueID), "Description"
 }

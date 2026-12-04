@@ -400,7 +400,7 @@ func TestAModalTooTallForTheViewportIsClippedAboveItsBottomBorder(t *testing.T) 
 	if lines[0] != whole[0] || lines[11] != whole[len(whole)-1] {
 		t.Fatalf("the clipped modal lost a border:\n%s", m.View())
 	}
-	if !strings.Contains(lines[1], "Tall") || !strings.Contains(m.View(), "line-00") {
+	if !strings.Contains(lines[0], "Tall") || !strings.Contains(lines[2], "line-00") {
 		t.Fatalf("the clipped modal does not open on its first line:\n%s", m.View())
 	}
 	// 9 content rows are drawn above the indicator.
@@ -411,5 +411,28 @@ func TestAModalTooTallForTheViewportIsClippedAboveItsBottomBorder(t *testing.T) 
 	m.SetSize(80, len(whole)+2)
 	if m.View() != strings.Join(whole, "\n") {
 		t.Fatalf("a modal that fits is clipped:\n%s", m.View())
+	}
+}
+
+// TestTheTitleStandsInTheTopBorderAndAnInputOneCellIn: no title row and no
+// divider under it, so the padding row comes first; the text of an input
+// starts one cell after the side border of its section.
+func TestTheTitleStandsInTheTopBorderAndAnInputOneCellIn(t *testing.T) {
+	t.Parallel()
+
+	m := New(Config{Title: "Create Local Store", Message: "Creates a store", Inputs: []InputConfig{{Key: "prefix", Label: "ID prefix", Value: "pfx"}}})
+	view := testui.Downsample(m.View())
+	lines := strings.Split(view, "\n")
+	if !strings.HasPrefix(lines[0], "╭─ Create Local Store ─") {
+		t.Errorf("the title is not in the top border: %q", lines[0])
+	}
+	if strings.Trim(lines[1], "│ ") != "" {
+		t.Errorf("the line under the top border is not the blank padding: %q", lines[1])
+	}
+	if strings.Contains(view, "│───") {
+		t.Errorf("the modal still draws a divider:\n%s", view)
+	}
+	if !strings.Contains(view, "│ │ pfx") {
+		t.Errorf("the input text does not stand one cell in:\n%s", view)
 	}
 }

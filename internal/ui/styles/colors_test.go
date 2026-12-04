@@ -128,6 +128,19 @@ func TestIssueStatusStyle(t *testing.T) {
 	}
 }
 
+// OPN is where every issue starts and asks for nothing, so it is the grey of
+// secondary text; a status that asks for attention keeps its hue.
+func TestAnOpenStatusIsTheGreyOfSecondaryText(t *testing.T) {
+	testui.ForceTrueColor(t)
+
+	if got := IssueStatusStyle("open").Render("OPN"); !strings.HasPrefix(got, drawnIn(TextSecondaryColor, "OPN")) {
+		t.Errorf("OPN is not drawn in secondary text: %q", got)
+	}
+	if got := IssueStatusStyle("in_progress").Render("IP"); strings.HasPrefix(got, drawnIn(TextSecondaryColor, "IP")) {
+		t.Errorf("IP lost its hue: %q", got)
+	}
+}
+
 func TestIssueStatusStyleDefaultBranch(t *testing.T) {
 	testui.ForceTrueColor(t)
 
