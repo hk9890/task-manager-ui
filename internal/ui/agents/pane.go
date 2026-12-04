@@ -90,21 +90,9 @@ func paneLines(pane Pane, row *Row, inner int) []string {
 	body = append(body, "", styles.GroupHeading(messageHeading))
 	body = append(body, messageLines(pane, a.Status, width)...)
 
-	lines := afterGutter(gutter, head)
+	lines := styles.AfterGutter(head)
 	lines = append(lines, styles.ContentRule(inner))
-	return append(lines, afterGutter(gutter, body)...)
-}
-
-// afterGutter puts each line after the gutter; a line that draws nothing
-// stays empty.
-func afterGutter(gutter string, lines []string) []string {
-	out := make([]string, len(lines))
-	for idx, line := range lines {
-		if strings.TrimSpace(textutil.StripANSI(line)) != "" {
-			out[idx] = gutter + line
-		}
-	}
-	return out
+	return append(lines, styles.AfterGutter(body)...)
 }
 
 // issueLines is the issue the agent is linked to as Detail's Content pane

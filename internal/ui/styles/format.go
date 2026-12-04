@@ -57,6 +57,20 @@ func GroupHeading(text string) string {
 	return lipgloss.NewStyle().Bold(true).Foreground(TextMutedColor).Render(text)
 }
 
+// AfterGutter puts each line after the selection gutter, so text inside a pane
+// starts in the column of the pane title. A line that draws nothing stays
+// empty.
+func AfterGutter(lines []string) []string {
+	gutter, _ := SelectionPrefix(false, false)
+	out := make([]string, len(lines))
+	for idx, line := range lines {
+		if strings.TrimSpace(textutil.StripANSI(line)) != "" {
+			out[idx] = gutter + line
+		}
+	}
+	return out
+}
+
 // SelectionPrefix returns the shared 2-character selection gutter prefix.
 // The plain variant is unstyled and should be used for width math/truncation.
 // The rendered variant applies app-wide selection styling when requested.

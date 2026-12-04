@@ -614,18 +614,6 @@ func contentTitle(summary domain.IssueSummary, width int) string {
 	return lipgloss.NewStyle().Bold(true).Foreground(styles.TextPrimaryColor).Render(title)
 }
 
-// afterGutter puts each line after the gutter; a line that draws nothing
-// stays empty.
-func afterGutter(gutter string, lines []string) []string {
-	out := make([]string, len(lines))
-	for idx, line := range lines {
-		if strings.TrimSpace(textutil.StripANSI(line)) != "" {
-			out[idx] = gutter + line
-		}
-	}
-	return out
-}
-
 // errorLines is message wrapped at width, each line after the gutter in
 // ErrorTextColor.
 func errorLines(gutter, message string, width int) []string {
@@ -694,16 +682,16 @@ func renderContentPaneLines(pane ContentPaneState, width, availableHeight int) c
 		// of varying-width ░ lines with blank-line gaps reads as a document
 		// body rather than a list of board rows.
 		n := max(1, availableHeight-len(upper))
-		upper = append(upper, afterGutter(gutter, renderProseContentSkeleton(text, n, pane.SkeletonPhase))...)
+		upper = append(upper, styles.AfterGutter(renderProseContentSkeleton(text, n, pane.SkeletonPhase))...)
 		return contentLines{lines: upper, comment: noComment(len(upper)), heading: -1}
 	}
 
-	upper = append(upper, afterGutter(gutter, renderMarkdownMultiline(detail.Description, "(no description)", text))...)
+	upper = append(upper, styles.AfterGutter(renderMarkdownMultiline(detail.Description, "(no description)", text))...)
 
 	if strings.TrimSpace(detail.Notes) != "" {
 		upper = append(upper, "")
 		upper = append(upper, gutter+styles.GroupHeading("Notes"))
-		upper = append(upper, afterGutter(gutter, renderMarkdownMultiline(detail.Notes, "(no notes)", text))...)
+		upper = append(upper, styles.AfterGutter(renderMarkdownMultiline(detail.Notes, "(no notes)", text))...)
 	}
 
 	heading := "Comments (0)"

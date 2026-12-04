@@ -201,8 +201,8 @@ func termRendererFor(width int, theme string) (*lockedRenderer, error) {
 // theme: the text and every heading in TextPrimaryColor, a heading bold with
 // its # marks and no background. The document is flush: no margin and no blank
 // line above the first block, so the pane puts every line after its gutter.
-// The copy shares its pointers with glamour's
-// package value, so a field is set to a new pointer and never written through.
+// The copy shares its pointers with glamour's package value, so a field is set
+// to a new pointer and never written through.
 func markdownStyle() glamouransi.StyleConfig {
 	style := glamourstyles.LightStyleConfig
 	if styles.Dark() {

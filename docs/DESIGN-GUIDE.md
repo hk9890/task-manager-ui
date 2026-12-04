@@ -192,10 +192,10 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
   divider of a board column is one. A heading inside a pane of text is `styles.GroupHeading`: bold,
   `TextMutedColor`, no rule. `Last message` in the Agent pane is one.
 - Inside a pane every line of text starts after the 2-cell selection gutter, in the column of the
-  pane's title and of a list's row text. Only a rule runs from border to border. The Content pane
-  of Detail, the Docs Preview and the Agent pane follow this rule. The issue title in the Content
-  pane and the Preview is bold in `TextPrimaryColor`. Their headings (Description, Notes, the
-  Comments heading) are `styles.GroupHeading`.
+  pane's title and of a list's row text (`styles.AfterGutter`). Only a rule runs from border to
+  border. The Content pane of Detail, the Docs Preview and the Agent pane follow this rule. The
+  issue title in the Content pane and the Preview is bold in `TextPrimaryColor`. Their headings
+  (Description, Notes, the Comments heading) are `styles.GroupHeading`.
 - A closed issue recedes in every row: its title is `TextSecondaryColor` and its priority
   `TextMutedColor`, except while it is selected (`RenderCompact`, `RenderReferenceCompact`). The
   type letter keeps its hue.

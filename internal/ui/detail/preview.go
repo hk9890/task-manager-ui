@@ -70,7 +70,7 @@ func previewLines(state PreviewState, width, height int) []string {
 
 	summary := state.Detail.Summary
 	if state.Skeleton && summary.ID == "" {
-		return afterGutter(gutter, renderProseContentSkeleton(text, height, state.SkeletonPhase))
+		return styles.AfterGutter(renderProseContentSkeleton(text, height, state.SkeletonPhase))
 	}
 	lines := []string{
 		gutter + contentHeaderMetaRow(summary, text),
@@ -82,12 +82,12 @@ func previewLines(state PreviewState, width, height int) []string {
 	case strings.TrimSpace(state.Error) != "":
 		lines = append(lines, errorLines(gutter, "load failed: "+displaytext.OneLine(state.Error), text)...)
 	case state.Skeleton:
-		lines = append(lines, afterGutter(gutter, renderProseContentSkeleton(text, max(1, height-len(lines)), state.SkeletonPhase))...)
+		lines = append(lines, styles.AfterGutter(renderProseContentSkeleton(text, max(1, height-len(lines)), state.SkeletonPhase))...)
 	default:
-		lines = append(lines, afterGutter(gutter, renderMarkdownMultiline(state.Detail.Description, "(no description)", text))...)
+		lines = append(lines, styles.AfterGutter(renderMarkdownMultiline(state.Detail.Description, "(no description)", text))...)
 		if strings.TrimSpace(state.Detail.Notes) != "" {
 			lines = append(lines, "", gutter+styles.GroupHeading("Notes"))
-			lines = append(lines, afterGutter(gutter, renderMarkdownMultiline(state.Detail.Notes, "(no notes)", text))...)
+			lines = append(lines, styles.AfterGutter(renderMarkdownMultiline(state.Detail.Notes, "(no notes)", text))...)
 		}
 	}
 	return lines
