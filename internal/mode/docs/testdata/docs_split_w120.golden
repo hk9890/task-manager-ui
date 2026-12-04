@@ -2,11 +2,11 @@
    ❯ filter docs
 ╭─ Docs ─────────────────────────── 3 ─╮  ╭─ Preview ──────────────────────────────────────────────────────────────────╮
 │▌ D Auth redesign                     │  │  D P0 OPN tm-1                                                             │
-│▌   P0 OPN tm-1                       │  │  Auth redesign                                                             │
+│▌   P0 tm-1                           │  │  Auth redesign                                                             │
 │  D Session notes                     │  │────────────────────────────────────────────────────────────────────────────│
-│    P0 OPN tm-2                       │  │  Paragraph line 01.                                                        │
+│    P0 tm-2                           │  │  Paragraph line 01.                                                        │
 │  D Handover                          │  │                                                                            │
-│    P0 OPN tm-3                       │  │  Paragraph line 02.                                                        │
+│    P0 tm-3                           │  │  Paragraph line 02.                                                        │
 │                                      │  │                                                                            │
 │                                      │  │  Paragraph line 03.                                                        │
 │                                      │  │                                                                            │

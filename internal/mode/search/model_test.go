@@ -258,6 +258,25 @@ func TestScopeKeyTogglesBetweenOpenAndAllAndSearchesAgain(t *testing.T) {
 	}
 }
 
+// The open scope did not search closed issues, so its miss says so; the all
+// scope searched every issue and says No matches.
+func TestAMissNamesTheScopeItSearched(t *testing.T) {
+	gw := fakes.NewTracked()
+	seedStore(gw)
+	m := openedModel(t, gw)
+	resolve(t, m, typeText(m, "zzz"))
+
+	if view := plainView(m); !strings.Contains(view, "│  No open issue matches ") {
+		t.Fatalf("the open scope does not name its miss:\n%s", view)
+	}
+
+	resolve(t, m, m.Update(testui.Press("ctrl+t")))
+	view := plainView(m)
+	if !strings.Contains(view, "│  No matches ") || strings.Contains(view, "No open issue matches") {
+		t.Fatalf("the all scope does not say No matches:\n%s", view)
+	}
+}
+
 // TestReservedKeysOfTheConfigAreTheKeysTheSurfacesTake pins the list config
 // refuses a binding on against the code that takes those keys: every key that
 // prints nothing and is the query's or the scope's is reserved, and nothing

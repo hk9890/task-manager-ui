@@ -99,7 +99,8 @@ The `nerd` set draws each of the three as a one-cell icon instead (`glyphSets` i
 - A list whose every row has one status says it once: a board column sets `Column.Status`
   (`columnStatus`, `internal/mode/board/model.go`), and a card with that status leaves its token
   out (`RenderConfig.ImpliedStatus`). Only a status that differs is drawn, such as `BLK` in Not
-  Ready. Docs, the store search and Detail set none and draw every status.
+  Ready. The Docs column implies open, so only a closed doc draws its status; the store search and
+  Detail set none and draw every status.
 - Priority takes a hue only where it asks for action: P0 and P1. P2 to P4 are the quiet grey of
   `IssuePriorityP3Color`.
 - Status takes a hue only where it asks for attention. `OPN`, where every issue starts, is the grey
@@ -811,6 +812,9 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
 - An empty column says `No issues`, or `No matches` when a query emptied it, after the selection
   gutter in `TextMutedColor`. A failed column pins `load failed: <error>` there in
   `ErrorTextColor`.
+  A list that names its rows says it in their noun through `Column.Empty`: `No docs` on the Docs
+  tab, and `No open issue matches` in the open scope of the store search, where closed issues were
+  not searched.
 - The Dependencies pane of Detail draws only the groups that hold a relation, each under a
   `styles.ListDivider` that names it and its count, `Blocked by · 1`, and says `No dependencies`
   after the gutter in `TextMutedColor` when none does. The skeleton draws every group. Its cursor,

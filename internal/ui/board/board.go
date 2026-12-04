@@ -66,6 +66,9 @@ type Column struct {
 	// In Progress: a row with that status leaves its status token out, and
 	// only a row with another status shows one. "" shows every status.
 	Status string
+	// Empty is what the column says when it has no row and no error; "" says
+	// No issues, or No matches when a query emptied it.
+	Empty string
 }
 
 // State is the full board renderer input.
@@ -563,6 +566,14 @@ const (
 	noIssuesRow  = "No issues"
 )
 
+// emptyRow is what col says with no row to draw: its own Empty, or fallback.
+func emptyRow(col Column, fallback string) string {
+	if col.Empty != "" {
+		return col.Empty
+	}
+	return fallback
+}
+
 // quietRow draws text as a line of a column: after the selection gutter, so
 // it starts with the titles of the rows, in style, cut to width.
 func quietRow(text string, width int, style lipgloss.Style) string {
@@ -590,7 +601,7 @@ func renderColumnRows(col Column, maxWidth, skeletonPhase, colIndex int, now tim
 			if query != "" && !search && col.Loaded > 0 {
 				// The filter left none of the loaded rows, and they reload
 				// behind it: a skeleton here would pulse on every refresh.
-				out.rows = append(out.rows, quietRow(noMatchesRow, maxWidth, muted))
+				out.rows = append(out.rows, quietRow(emptyRow(col, noMatchesRow), maxWidth, muted))
 				return out
 			}
 			// Cold-start: no data yet — show skeleton rows.
@@ -620,10 +631,10 @@ func renderColumnRows(col Column, maxWidth, skeletonPhase, colIndex int, now tim
 	// Not loading — render normally.
 	if out.prefix == 0 && len(col.Rows) == 0 {
 		if query != "" && (search || col.Loaded > 0) {
-			out.rows = append(out.rows, quietRow(noMatchesRow, maxWidth, muted))
+			out.rows = append(out.rows, quietRow(emptyRow(col, noMatchesRow), maxWidth, muted))
 			return out
 		}
-		out.rows = append(out.rows, quietRow(noIssuesRow, maxWidth, muted))
+		out.rows = append(out.rows, quietRow(emptyRow(col, noIssuesRow), maxWidth, muted))
 		return out
 	}
 

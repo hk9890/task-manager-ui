@@ -32,6 +32,7 @@ func TestTheQuietRowsOfAColumnTakeTheirColours(t *testing.T) {
 	}{
 		{what: "empty column", want: drawnIn(styles.TextMutedColor, "  "+noIssuesRow)},
 		{what: "emptied by the filter", col: Column{Loaded: 3}, query: "login", want: drawnIn(styles.TextMutedColor, "  "+noMatchesRow)},
+		{what: "column that names its rows", col: Column{Empty: "No docs"}, want: drawnIn(styles.TextMutedColor, "  No docs")},
 		{what: "failed column", col: Column{Error: "timed out"}, want: drawnIn(styles.ErrorTextColor, "  load failed: timed out")},
 	} {
 		rows := renderColumnRows(tc.col, 40, 0, 0, time.Time{}, -1, tc.query, false).rows
