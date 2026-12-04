@@ -132,7 +132,7 @@ column below shows the `unicode` set:
 | `❯` | the prompt in front of a query line | `Prompt` |
 | `‹ ›` | either side of a value the operator steps through, on the configuration screen and the issue editor; and the columns a narrow board hides, on that side | `StepPrev`, `StepNext` |
 | `← → ↑ ↓` | an arrow key in a key legend, through `styles.LegendKey`; two of them side by side, `←→`, through `styles.LegendPair` | `KeyLeft`, `KeyRight`, `KeyUp`, `KeyDown` |
-| `✅ ❌ ℹ ⚠` | toast severity, in a toast only | `ToastSuccess` and its siblings |
+| `✓ ✗ ℹ ⚠` | toast severity, in a toast only, in the colour of the toast's border | `ToastSuccess` and its siblings |
 | `●` | a live revier agent works on the issue, in the colour of the agent's status; after the status token, or the priority where the column implies the status, of a card whose link label names the agent, in any column, and of an In Progress card the agent commented on; drawn only with an agent | `Agent` |
 | the issue tokens above | type, priority, status | `IssueType`, `Priority`, `Status` |
 
@@ -146,7 +146,7 @@ The rest is the same in every set, and each has one definition:
 | Glyph | Means | Defined in |
 |---|---|---|
 | `…` | truncated content — one cell, so it keeps more text than `...` | `textutil.TruncateString`, `textutil.TruncateStringFront`; `legendCut` (`internal/ui/styles/legend.go`) where the legend drops hints; `capLines` (`internal/ui/toaster/toaster.go`) where a toast drops lines; `errorLines` (`internal/ui/issueedit/issueedit.go`) where the refusal of a save drops lines |
-| `╭ ╮ ╰ ╯ ─ │` | a section border (a modal or toast frames itself with `lipgloss.RoundedBorder()`) | `styles.FormSection` |
+| `╭ ╮ ╰ ╯ ─ │` | a section border (a modal and the selection menu frame themselves with `styles.OverlayFrame`: the title in the top border, bold in `OverlayTitleColor`, the border in `OverlayBorderColor`, a note on the bottom border in `TextMutedColor`; a toast frames itself with `lipgloss.RoundedBorder()`) | `styles.FormSection` |
 | `░` | skeleton loading bar, in every slot of a skeleton row | `issuerow.SkeletonGlyph` |
 | `├─ └─ │` | comment output tree | `internal/ui/detail/comments.go` |
 | `─` in `BorderDefaultColor` | the rule under the Content header, between two comments, and under the head of the Agent pane | `styles.ContentRule` in `internal/ui/styles/format.go` |
@@ -191,8 +191,9 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
 - A divider inside a list is `styles.ListDivider`: after the selection gutter, the text in
   `TextMutedColor`, a space, and a `styles.Rule` that ends one cell short of the edge. The age
   divider of a board column is one, and so is a group head of the Dependencies pane and of the
-  Details pane of Detail, and a group of the Agents tab. A heading inside a pane of text is
-  `styles.GroupHeading`: bold, `TextMutedColor`, no rule. `Last message` in the Agent pane is one.
+  Details pane of Detail, a group of the Agents tab, and a heading of the agent dialog. A heading
+  inside a pane of text is `styles.GroupHeading`: bold, `TextMutedColor`, no rule. `Last message`
+  in the Agent pane is one.
 - Inside a pane every line of text starts after the 2-cell selection gutter, in the column of the
   pane's title and of a list's row text (`styles.AfterGutter`). Only a rule runs from border to
   border. The Content pane of Detail, the Docs Preview and the Agent pane follow this rule. The
@@ -916,8 +917,9 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   is drawn.
 - The release opens the selection menu (`internal/app/selectmenu.go`, drawn by
   `internal/ui/selectmenu`) beside the release cell, over the frozen screen with the box still on
-  it. `selectmenu.Place` puts it on the side of the cell away from the press, so it leaves the box
-  clear, and on the other side where it would leave the screen.
+  it. `selectmenu.Place` puts it one cell clear of the release cell, on the side away from the
+  press, so it leaves the box clear, and on the other side where it would leave the screen.
+  - Its hint, `shift+drag if not copied`, is the note on its bottom border.
   - Its title says sent, not copied: OSC 52 has no reply.
   - It offers a quote of the text in a new comment on the selected issue, an agent asked about the
     text, a store search for the text on one line, and close. The quote and the ask go to the issue
@@ -950,14 +952,18 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 - Place an overlay with `overlay.Place` — it is ANSI-aware, splicing the foreground into the
   background line by line while preserving the escapes on both sides. Lip Gloss's own placement
   helpers corrupt already-rendered colour, so they are not an alternative here.
-- A modal is centred (`overlay.Center`); a toast is bottom-centred with `PadY: 1`
-  (`overlay.Bottom`). Both are placed on the screen, so the margin stays blank around them.
+- A modal is centred (`overlay.Center`); a toast is bottom-centred with `PadY: 2`
+  (`overlay.Bottom`), so it closes above the bottom border of a column, and stands one blank cell
+  clear of the text on each side. Both are placed on the screen, so the margin stays blank around
+  them.
+- A modal, the selection menu and the agent dialog stand in a ring of one blank cell
+  (`overlay.Config.Halo`), so their border never touches a line of the screen under it.
 - The action modal, the toast, the selection menu and the agent dialog are the only overlays. Help
   is a full screen ([Surfaces above the shell](#surfaces-above-the-shell)).
 - The agent dialog is the selection menu's overlay (`selectionMenu`, drawn by
   `internal/ui/selectmenu`) with other entries: `launch_agent` and the `agent` button open it in
   Detail (`Model.openAgentDialog`, `internal/app/agents.go`). It is centred over the screen as it
-  was when it opened, titled `Agents on <id>`, and takes keys and the mouse as the selection menu
+  was when it opened, titled `Agents on <id>` in its top border, and takes keys and the mouse as the selection menu
   does. The issue and its agents are taken when it opens. Its entries, in order:
   - `Focus <title>` and `Close <title>` for each live linked agent, `Resume <title>` and
     `Unlink <title>` for each gone one. Unlink removes the link label from every open issue
@@ -971,12 +977,12 @@ The selection menu is the one exception: no key selects text, so no key reaches 
     issue keeps the label, because the store refuses the change. A removal that fails raises an
     error toast that names the issue. An agent that ends by itself keeps its label, is `gone` and
     can be resumed or unlinked. A resume reopens the conversation and brings it to the front.
-  - The heading `Start new`, then one entry per configured intent. A heading is a muted bold line
-    without the gutter that takes no cursor and no click (`selectmenu.Entry.Heading`). On a closed
+  - The heading `Start new`, then one entry per configured intent. A heading is a
+    `styles.ListDivider` and takes no cursor and no click (`selectmenu.Entry.Heading`). On a closed
     issue the store refuses the link label: the heading reads `Start new: off, the issue is closed`
     and the intents are off. Without an intent the part is left out.
   - Cancel, which closes the dialog. It is not named Close, so it does not read as the close of
-    an agent. The dialog has no hint line.
+    an agent. The dialog has no hint, so its bottom border is plain.
 
   The cursor opens on the first entry that is on. An intent starts the agent through the agent
   host without the focus, so the operator stays in taskmgr-ui, and raises an info toast at once, because a start takes as long as the agent takes to

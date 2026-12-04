@@ -30,12 +30,12 @@ func TestPlaceKeepsTheMenuOnTheScreen(t *testing.T) {
 		x, y         int
 		wantX, wantY int
 	}{
-		{name: "a drag down and right: below and right", x: 10, y: 5, wantX: 11, wantY: 6},
-		{name: "right edge puts it left of the cell", x: 75, y: 5, wantX: 55, wantY: 6},
-		{name: "bottom edge puts it above the cell", x: 10, y: 22, wantX: 11, wantY: 14},
-		{name: "a corner does both", x: 79, y: 23, wantX: 59, wantY: 15},
-		{name: "a drag up and left: above and left, clear of the box", fromX: 40, fromY: 20, x: 30, y: 15, wantX: 10, wantY: 7},
-		{name: "up and left with no room there: below and right", fromX: 10, fromY: 10, x: 2, y: 3, wantX: 3, wantY: 4},
+		{name: "a drag down and right: below and right", x: 10, y: 5, wantX: 12, wantY: 7},
+		{name: "right edge puts it left of the cell", x: 75, y: 5, wantX: 54, wantY: 7},
+		{name: "bottom edge puts it above the cell", x: 10, y: 22, wantX: 12, wantY: 13},
+		{name: "a corner does both", x: 79, y: 23, wantX: 58, wantY: 14},
+		{name: "a drag up and left: above and left, clear of the box", fromX: 40, fromY: 20, x: 30, y: 15, wantX: 9, wantY: 6},
+		{name: "up and left with no room there: below and right", fromX: 10, fromY: 10, x: 2, y: 3, wantX: 4, wantY: 5},
 	}
 	for _, tc := range cases {
 		left, top := Place(tc.fromX, tc.fromY, tc.x, tc.y, 20, 8, 80, 24)
@@ -59,11 +59,17 @@ func TestHitTestReportsTheEntryRenderDrewThere(t *testing.T) {
 			t.Errorf("%s drawn at %d,%d: HitTest reports entry %d, inside %v", label, x, y, entry, inside)
 		}
 	}
+	width, height := Size(state)
 	x, y := testui.FindCell(t, view, "Sent")
+	if y != 0 {
+		t.Errorf("the title is on line %d, want the top border", y)
+	}
 	if entry, inside := HitTest(state, x, y); !inside || entry != -1 {
 		t.Errorf("the title is entry %d, inside %v: want no entry, on the menu", entry, inside)
 	}
-	width, height := Size(state)
+	if _, y := testui.FindCell(t, view, "shift+drag"); y != height-1 {
+		t.Errorf("the hint is on line %d, want the bottom border, %d", y, height-1)
+	}
 	if _, inside := HitTest(state, width, height-1); inside {
 		t.Error("the cell right of the menu is on it")
 	}
@@ -126,9 +132,9 @@ func TestRenderBandsTheCursorAndTheHoverAndMutesADisabledEntry(t *testing.T) {
 	}
 }
 
-// A heading stands one cell in from the border, without the gutter, and takes
-// no cursor: an entry stands after the gutter.
-func TestAHeadingIsDrawnWithoutTheGutterAndTakesNoCursor(t *testing.T) {
+// A heading is a list divider: its text stands after the gutter, in the
+// column of the entries, a rule follows it, and it takes no cursor.
+func TestAHeadingIsAListDividerAndTakesNoCursor(t *testing.T) {
 	t.Parallel()
 
 	state := State{
@@ -142,10 +148,13 @@ func TestAHeadingIsDrawnWithoutTheGutterAndTakesNoCursor(t *testing.T) {
 		t.Error("a heading is on")
 	}
 	view := Render(state)
-	headingX, _ := testui.FindCell(t, view, "Start new")
+	headingX, headingY := testui.FindCell(t, view, "Start new")
 	entryX, _ := testui.FindCell(t, view, "implement")
-	if headingX != 2 || entryX != 1+gutterCells {
-		t.Errorf("the heading starts in column %d and the entry in %d, want 2 and %d", headingX, entryX, 1+gutterCells)
+	if headingX != 1+gutterCells || entryX != 1+gutterCells {
+		t.Errorf("the heading starts in column %d and the entry in %d, want both in %d", headingX, entryX, 1+gutterCells)
+	}
+	if heading := testui.Downsample(strings.Split(view, "\n")[headingY]); !strings.Contains(heading, "Start new ─") {
+		t.Errorf("the heading has no rule: %q", heading)
 	}
 	if plain := testui.Downsample(view); strings.Contains(plain, styles.Glyphs.Cursor) {
 		t.Errorf("a heading under the cursor draws the cursor:\n%s", plain)

@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+
+	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 )
 
 const (
@@ -77,17 +79,40 @@ func FormSection(cfg FormSectionConfig) string {
 		}
 	}
 
+	return top + "\n" + strings.Join(framedLines(content, innerWidth, borderStyle), "\n") + "\n" + bottom
+}
+
+// OverlayFrameConfig is an overlay's frame: Title inlaid in the top border,
+// Note at the right end of the bottom border.
+type OverlayFrameConfig struct {
+	Title   string
+	Note    string
+	Content []string
+	Width   int
+}
+
+// OverlayFrame frames an overlay: the border in OverlayBorderColor, the title
+// bold in OverlayTitleColor, the note in TextMutedColor. Each content line is
+// padded to the inner width. A title is cut so that one dash stays after it.
+func OverlayFrame(cfg OverlayFrameConfig) string {
+	innerWidth := max(cfg.Width-2, 1)
+	borderStyle := lipgloss.NewStyle().Foreground(OverlayBorderColor)
+	titleStyle := lipgloss.NewStyle().Bold(true).Foreground(OverlayTitleColor)
+	noteStyle := lipgloss.NewStyle().Foreground(TextMutedColor)
+	title := textutil.TruncateString(cfg.Title, innerWidth-4)
+	top := buildFormTopBorder(title, "", innerWidth, borderStyle, titleStyle, noteStyle)
+	bottom := buildFormBottomBorder(cfg.Note, innerWidth, borderStyle, noteStyle)
+	return top + "\n" + strings.Join(framedLines(cfg.Content, innerWidth, borderStyle), "\n") + "\n" + bottom
+}
+
+// framedLines puts each line between two side borders, padded to innerWidth.
+func framedLines(content []string, innerWidth int, borderStyle lipgloss.Style) []string {
+	side := borderStyle.Render(borderVertical)
 	lines := make([]string, 0, len(content))
 	for _, row := range content {
-		lineWidth := lipgloss.Width(row)
-		pad := ""
-		if lineWidth < innerWidth {
-			pad = strings.Repeat(" ", innerWidth-lineWidth)
-		}
-		lines = append(lines, borderStyle.Render(borderVertical)+row+pad+borderStyle.Render(borderVertical))
+		lines = append(lines, side+row+strings.Repeat(" ", max(innerWidth-lipgloss.Width(row), 0))+side)
 	}
-
-	return top + "\n" + strings.Join(lines, "\n") + "\n" + bottom
+	return lines
 }
 
 func buildFormTopBorder(title, rightTitle string, innerWidth int, borderStyle, titleStyle, noteStyle lipgloss.Style) string {

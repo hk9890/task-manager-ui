@@ -14,9 +14,9 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
 )
 
-// toastMargin is the cells a toast spends beside its text: the border, the
-// padding and the severity glyph.
-const toastMargin = 8
+// toastMargin is the cells a toast spends beside its text: the margin, the
+// border, the padding and the severity glyph.
+const toastMargin = 10
 
 // applyConfigChange makes a theme and a glyph set the ones in use: checked,
 // written to the config file, then applied. The file comes first, so a write
