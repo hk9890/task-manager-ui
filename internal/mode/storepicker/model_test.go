@@ -486,6 +486,13 @@ func TestCreateRowsAskToCreateAStore(t *testing.T) {
 	m.SetCreateTarget("/home/hans/dev/widget")
 	run(t, m, m.Init())
 
+	view := ansi.ReplaceAllString(m.View(0, "help"), "")
+	for _, want := range []string{"▌ Create a local store ", "  Create a central store ", "  /home/hans/dev/widget "} {
+		if !strings.Contains(view, want) {
+			t.Errorf("expected %q on the picker:\n%s", want, view)
+		}
+	}
+
 	for row, want := range []StoreKind{LocalStore, CentralStore} {
 		m.selectedRow = row
 		if _, ok := m.SelectedEntry(); ok {

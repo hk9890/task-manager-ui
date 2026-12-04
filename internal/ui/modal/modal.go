@@ -132,7 +132,7 @@ func NewWithKeys(cfg Config, km KeyMap) Model {
 			ti := textinput.New()
 			ti.SetStyles(inputStyles())
 			ti.Placeholder = inputCfg.Placeholder
-			ti.SetWidth(36)
+			ti.SetWidth(35)
 			ti.Prompt = ""
 			// A terminal with the kitty keyboard protocol reports the shift
 			// of backspace, which others hide.
@@ -324,18 +324,9 @@ func (m Model) View() string {
 
 // render draws the whole modal, however tall, and reports its content width.
 func (m Model) render() (string, int) {
-	minWidth := max(40, m.config.MinWidth)
-	contentWidth := max(minWidth, lipgloss.Width(m.config.Title))
-	boxWidth := contentWidth + 2
-
-	titleStyle := lipgloss.NewStyle().
-		Bold(true).
-		Foreground(styles.OverlayTitleColor).
-		PaddingLeft(1)
-
-	divider := lipgloss.NewStyle().
-		Foreground(styles.OverlayBorderColor).
-		Render(strings.Repeat("─", boxWidth))
+	// The title stands in the top border with a dash and a space on each
+	// side, and the body's padding gives the border two cells more.
+	contentWidth := max(40, m.config.MinWidth, lipgloss.Width(m.config.Title)+2)
 
 	var content strings.Builder
 	if m.config.Message != "" {
@@ -354,13 +345,12 @@ func (m Model) render() (string, int) {
 
 	content.WriteString(m.renderButtons())
 
-	body := titleStyle.Render(m.config.Title) + "\n" + divider + "\n" + lipgloss.NewStyle().Padding(1, 1).Render(content.String())
-	// The width of a bordered style counts the border.
-	rendered := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(styles.OverlayBorderColor).
-		Width(boxWidth + 2).
-		Render(body)
+	body := lipgloss.NewStyle().Padding(1, 1).Render(content.String())
+	rendered := styles.OverlayFrame(styles.OverlayFrameConfig{
+		Title:   m.config.Title,
+		Content: strings.Split(body, "\n"),
+		Width:   contentWidth + 4,
+	})
 
 	return rendered, contentWidth
 }
@@ -415,7 +405,7 @@ func (m Model) renderInputSection(index int, label string, width int) string {
 		label = "Input"
 	}
 	return styles.FormSection(styles.FormSectionConfig{
-		Content:            []string{m.inputs[index].View()},
+		Content:            []string{" " + m.inputs[index].View()},
 		Width:              width,
 		TopLeft:            label,
 		Focused:            m.focusedInput == index,
@@ -463,6 +453,7 @@ func (m Model) Overlay(bg string) string {
 		Width:    m.width,
 		Height:   m.height,
 		Position: overlay.Center,
+		Halo:     true,
 	}, m.View(), bg)
 }
 

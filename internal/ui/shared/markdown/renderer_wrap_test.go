@@ -92,7 +92,7 @@ func TestAQuoteKeepsItsBarOnEveryLine(t *testing.T) {
 	const body = "> A quote with a long text that must wrap inside the quote block without breaking the bar on the left side of it at all."
 	for width := 20; width <= 120; width++ {
 		for _, line := range renderedLines(t, body, width) {
-			if strings.TrimSpace(line) != "" && !strings.HasPrefix(line, "  │ ") {
+			if strings.TrimSpace(line) != "" && !strings.HasPrefix(line, "│ ") {
 				t.Fatalf("width %d: a quote line has no bar: %q", width, line)
 			}
 		}
@@ -105,14 +105,14 @@ func TestAWrappedLineStartsUnderTheTextOfItsFirstLine(t *testing.T) {
 	t.Parallel()
 
 	code := renderedLines(t, "text\n\n    $ curl -s 'https://extensions.gnome.org/extension-info/' | jq .version | sort | uniq | head", 40)
-	for _, line := range code[3:] {
-		if !strings.HasPrefix(line, "    ") {
+	for _, line := range code[2:] {
+		if !strings.HasPrefix(line, "  ") {
 			t.Errorf("a code line lost its indent: %q", line)
 		}
 	}
 
 	item := renderedLines(t, "1. first\n   - nested item with a long text that must wrap under the nested bullet and keep its indent", 50)
-	nested := slices.IndexFunc(item, func(line string) bool { return strings.HasPrefix(line, "    • nested") })
+	nested := slices.IndexFunc(item, func(line string) bool { return strings.HasPrefix(line, "  • nested") })
 	if nested < 0 || nested+1 >= len(item) {
 		t.Fatalf("expected the nested item to wrap, got %q", item)
 	}
@@ -120,23 +120,23 @@ func TestAWrappedLineStartsUnderTheTextOfItsFirstLine(t *testing.T) {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		if !strings.HasPrefix(line, "      ") || strings.HasPrefix(line, "       ") {
+		if !strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "     ") {
 			t.Errorf("the item does not continue under its text: %q", line)
 		}
 	}
 }
 
-// TestAParagraphThatStartsWithInlineCodeHangsAtTheMargin: glamour pads inline
+// TestAParagraphThatStartsWithInlineCodeHangsAtTheEdge: glamour pads inline
 // code with a space on the code's background. That space is text.
-func TestAParagraphThatStartsWithInlineCodeHangsAtTheMargin(t *testing.T) {
+func TestAParagraphThatStartsWithInlineCodeHangsAtTheEdge(t *testing.T) {
 	t.Parallel()
 
 	lines := renderedLines(t, "## T\n\n`code` and then enough words that this paragraph has to wrap at this width", 40)
-	if len(lines) < 5 {
+	if len(lines) < 4 {
 		t.Fatalf("expected the paragraph to wrap, got %q", lines)
 	}
-	if !strings.HasPrefix(lines[4], "  ") || strings.HasPrefix(lines[4], "   ") {
-		t.Errorf("the second line does not start at the 2-cell margin: %q", lines[4])
+	if strings.HasPrefix(lines[3], " ") {
+		t.Errorf("the second line does not start at the edge: %q", lines[3])
 	}
 }
 
@@ -278,10 +278,10 @@ func TestAWordThatStartsWithPunctuationIsNotCut(t *testing.T) {
 	const code = "Run `go test`, then `go vet`, then `mise run ci`, and read what each of the three prints (`stdout`)."
 	for width := 30; width <= 100; width++ {
 		lines := renderedLines(t, "## T\n\n"+words, width)
-		if got, want := strings.Fields(strings.Join(lines[3:], " ")), strings.Fields(words); !slices.Equal(got, want) {
-			t.Fatalf("width %d: a word is cut: %q", width, lines[3:])
+		if got, want := strings.Fields(strings.Join(lines[2:], " ")), strings.Fields(words); !slices.Equal(got, want) {
+			t.Fatalf("width %d: a word is cut: %q", width, lines[2:])
 		}
-		for _, line := range renderedLines(t, "## T\n\n"+code, width)[3:] {
+		for _, line := range renderedLines(t, "## T\n\n"+code, width)[2:] {
 			if text := strings.TrimSpace(line); strings.HasPrefix(text, ",") || strings.HasPrefix(text, ")") {
 				t.Fatalf("width %d: a line starts with the punctuation behind inline code: %q", width, line)
 			}

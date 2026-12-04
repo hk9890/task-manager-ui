@@ -76,11 +76,12 @@ func TestHitTestFindsEveryReferenceWhereRenderDrewIt(t *testing.T) {
 }
 
 // TestHitTestFollowsTheScrolledDependenciesWindow scrolls the pane and checks
-// that the rows still map to what is drawn, and that the two rows the window
-// spends on its "… (N earlier)" and "… (N more)" indicators hold no reference.
+// that the rows still map to what is drawn, the first and the last row of the
+// window included: no row is an indicator.
 func TestHitTestFollowsTheScrolledDependenciesWindow(t *testing.T) {
 	t.Parallel()
 
+	// The window of twelve rows from line 6 on is the twelve children.
 	state := hitTestState(160, 14)
 	state.DependenciesScrollOffset = 6
 	view := Render(state)
@@ -100,10 +101,16 @@ func TestHitTestFollowsTheScrolledDependenciesWindow(t *testing.T) {
 		t.Fatalf("the scrolled window drew no reference row:\n%s", view)
 	}
 
-	for _, indicator := range []string{"earlier)", "(8 more)"} {
-		x, y := testui.FindCell(t, view, indicator)
-		if hit, ok := HitTest(state, x, y); !ok || hit.Pane != FocusPaneDependencies || hit.RefID != "" {
-			t.Errorf("HitTest on the %q indicator = %+v, %v; want the pane with no reference", indicator, hit, ok)
+	pane := layoutPanes(state.Width, state.Height).dependencies
+	refs := dependencyLineRefs(dependencyGroups(state.Detail, state.BrowserItems))
+	inner := pane.height - 2
+	for _, row := range []int{0, inner - 1} {
+		want := refs[state.DependenciesScrollOffset+row]
+		if want == "" {
+			t.Fatalf("the fixture draws no reference on row %d", row)
+		}
+		if hit, ok := HitTest(state, pane.x+3, pane.y+1+row); !ok || hit.RefID != want {
+			t.Errorf("HitTest on row %d of the window = %+v, %v; want %s", row, hit, ok, want)
 		}
 	}
 }
@@ -118,7 +125,7 @@ func TestHitTestNamesThePaneUnderThePointer(t *testing.T) {
 		for text, want := range map[string]FocusPane{
 			"body-text":      FocusPaneContent,
 			"Dependencies ─": FocusPaneDependencies,
-			"Blocked by (2)": FocusPaneDependencies,
+			"Blocked by · 2": FocusPaneDependencies,
 		} {
 			x, y := testui.FindCell(t, view, text)
 			hit, ok := HitTest(state, x, y)
@@ -177,6 +184,7 @@ func TestRenderBandsTheCursorAndTheHoveredReference(t *testing.T) {
 
 	state := hitTestState(160, 70)
 	state.BrowserSelectedIssueID = "tm-ch01"
+	state.FocusPane = FocusPaneDependencies
 	state.Hover = &Hit{Pane: FocusPaneDependencies, RefID: "tm-ch04"}
 	view := Render(state)
 
@@ -231,25 +239,24 @@ func TestHitTestFindsEveryAgentRowWhereRenderDrewIt(t *testing.T) {
 	}
 }
 
-// A pane too short for its lines ends on "… (N more)", and that row is no
-// agent, though an agent row stands under it in the full list.
-func TestHitTestFindsNoAgentUnderTheMoreIndicator(t *testing.T) {
+// A pane too short for its lines counts the rest on its bottom border, so
+// its last row is still a line of the pane and takes a click.
+func TestHitTestFindsTheAgentOnTheLastRowOfAClippedPane(t *testing.T) {
 	t.Parallel()
 
-	// Core takes four lines, the divider and the Agents title two more, so
-	// a pane of eight inner lines draws Tab 3 and turns Tab 5 into the
-	// indicator.
-	state := agentsState(160, 10)
+	// Core takes four lines and the Agents divider one more, so a pane of
+	// six inner lines draws Tab 3 on its last row and not Tab 5.
+	state := agentsState(160, 8)
 	view := Render(state)
 	if strings.Contains(view, "Tab 5") {
-		t.Fatalf("fixture draws Tab 5:\n%s", view)
+		t.Fatalf("fixture does not clip the pane after Tab 3:\n%s", view)
 	}
 	x, y := testui.FindCell(t, view, "running  Tab 3")
+	if y != state.Height-2 {
+		t.Fatalf("Tab 3 is on line %d, want the last row %d:\n%s", y, state.Height-2, view)
+	}
 	if hit, ok := HitTest(state, x, y); !ok || hit.Agent != "s-3" {
 		t.Errorf("HitTest on Tab 3 = %+v, %v; want s-3", hit, ok)
-	}
-	if hit, ok := HitTest(state, x, y+1); ok {
-		t.Errorf("HitTest on the indicator = %+v, want no hit", hit)
 	}
 }
 

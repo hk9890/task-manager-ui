@@ -14,6 +14,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/repository/memory"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	uiagents "github.com/hk9890/task-manager-ui/internal/ui/agents"
 )
 
 // splitTab is a tab wide enough for the Agent pane, entered, whose reads
@@ -138,8 +139,8 @@ func TestOnlyTheRestingSelectionIsRead(t *testing.T) {
 	}
 }
 
-// The page keys scroll the pane while it is drawn, and the wheel over it
-// scrolls it; a new selection starts it at the top.
+// The page keys scroll the pane by its rows less one while it is drawn, and
+// the wheel over it scrolls it; a new selection starts it at the top.
 func TestThePageKeysScrollThePane(t *testing.T) {
 	t.Parallel()
 	m := NewModel(context.Background(), memory.New(), nil, keys(t), func(context.Context, agent.Agent) (string, error) {
@@ -150,8 +151,8 @@ func TestThePageKeysScrollThePane(t *testing.T) {
 	settle(t, m, m.SetAgents([]agent.Agent{live("s-1", "1", agent.Idle), live("s-2", "2", agent.Idle)}, true, polledLater, "", nil))
 
 	m.Update(testui.Press("pgdown"))
-	if m.paneOffset == 0 || m.selected != 0 {
-		t.Fatalf("pgdown: pane offset %d, selected %d; want the pane scrolled", m.paneOffset, m.selected)
+	if page := uiagents.InnerHeight(30) - 1; m.paneOffset != page || m.selected != 0 {
+		t.Fatalf("pgdown: pane offset %d, selected %d; want the pane scrolled a page of %d", m.paneOffset, m.selected, page)
 	}
 	scrolled := m.paneOffset
 	m.Update(mode.MouseMsg{Kind: mode.MouseWheelDown, X: 100, Y: 10})

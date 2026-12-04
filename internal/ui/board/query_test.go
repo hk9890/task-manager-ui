@@ -240,6 +240,9 @@ func TestEmptyColumnSaysWhetherTheQueryEmptiedIt(t *testing.T) {
 		{name: "filter that emptied a column whose rows reload", col: Column{Loaded: 3, Loading: true}, query: "login", want: "  No matches"},
 		{name: "search with no query", search: true, want: "  No issues"},
 		{name: "search that found nothing", query: "login", search: true, want: "  No matches"},
+		{name: "column that names its rows", col: Column{Empty: "No docs"}, want: "  No docs"},
+		{name: "search that names its miss", col: Column{Empty: "No open issue matches"}, query: "login", search: true, want: "  No open issue matches"},
+		{name: "filter that emptied a column that names its miss", col: Column{Loaded: 3, Loading: true, Empty: "No open issue matches"}, query: "login", want: "  No open issue matches"},
 	}
 	for _, tc := range cases {
 		rows := renderColumnRows(tc.col, 40, 0, 0, time.Time{}, -1, tc.query, tc.search).rows

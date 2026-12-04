@@ -10,6 +10,10 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
+// maxMeasure is the widest the body is wrapped, so a wide terminal still
+// draws lines a reader can follow.
+const maxMeasure = 72
+
 // State is the input to Render: the title/body to show and the size of the
 // screen it is drawn on.
 type State struct {
@@ -25,13 +29,10 @@ type State struct {
 func Render(state State) string {
 	titleStyle := lipgloss.NewStyle().
 		Bold(true).
-		Foreground(styles.ToastBorderErrorColor)
+		Foreground(styles.ErrorTextColor)
 
 	bodyStyle := lipgloss.NewStyle().
 		Foreground(styles.TextPrimaryColor)
-
-	hintStyle := lipgloss.NewStyle().
-		Foreground(styles.TextMutedColor)
 
 	width, height := state.Width, state.Height
 	if width <= 0 {
@@ -40,16 +41,16 @@ func Render(state State) string {
 	if height <= 0 {
 		height = 24
 	}
+	measure := max(1, min(width-4, maxMeasure))
 
-	// The body is wrapped to the screen: a line wider than it runs through
-	// the margin and off the terminal. It is wrapped at its spaces, so a flag
-	// the body tells the operator to type stays on one line.
+	// The body is wrapped at its spaces, so a flag the body tells the
+	// operator to type stays on one line.
 	content := lipgloss.JoinVertical(lipgloss.Left,
 		titleStyle.Render(state.Title),
 		"",
-		bodyStyle.Render(strings.Join(textutil.WrapAtSpaces(state.Body, width), "\n")),
+		bodyStyle.Render(strings.Join(textutil.WrapAtSpaces(state.Body, measure), "\n")),
 		"",
-		hintStyle.Render("Press q or ctrl+c to quit."),
+		styles.KeyLegend([]styles.KeyHint{{Key: "q", Desc: "quit"}}, measure),
 	)
 
 	return lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, content)

@@ -85,7 +85,7 @@ var glyphSets = map[string]GlyphSet{
 		KeyRight:     "→",
 		KeyUp:        "↑",
 		KeyDown:      "↓",
-		ToastSuccess: "✅", ToastError: "❌", ToastInfo: "ℹ", ToastWarn: "⚠",
+		ToastSuccess: "✓", ToastError: "✗", ToastInfo: "ℹ", ToastWarn: "⚠",
 		Agent:     "●",
 		issueType: letterTypes, issueTypeUnknown: "?",
 	},

@@ -179,3 +179,46 @@ func rect(width, height int, fill string) string {
 
 	return strings.Join(lines, "\n")
 }
+
+// TestPlaceHaloBlanksARingAroundTheForeground: the cells one away from the
+// foreground are blank, those beyond keep the background, and the ring stops
+// at the edges of the screen. Without Halo nothing around it changes.
+func TestPlaceHaloBlanksARingAroundTheForeground(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		cfg  Config
+		want string
+	}{
+		{
+			name: "a ring of one cell, the rest kept",
+			cfg:  Config{Width: 7, Height: 5, Position: At, X: 2, Y: 1, Halo: true},
+			want: ".    ..\n. XX ..\n. XX ..\n.    ..\n.......",
+		},
+		{
+			name: "clamped at the top left",
+			cfg:  Config{Width: 7, Height: 5, Position: At, X: 0, Y: 0, Halo: true},
+			want: "XX ....\nXX ....\n   ....\n.......\n.......",
+		},
+		{
+			name: "clamped at the bottom right",
+			cfg:  Config{Width: 7, Height: 5, Position: At, X: 5, Y: 3, Halo: true},
+			want: ".......\n.......\n....   \n.... XX\n.... XX",
+		},
+		{
+			name: "no halo",
+			cfg:  Config{Width: 7, Height: 5, Position: At, X: 2, Y: 1},
+			want: ".......\n..XX...\n..XX...\n.......\n.......",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := Place(tc.cfg, "XX\nXX", rect(7, 5, ".")); got != tc.want {
+				t.Fatalf("Place() mismatch\nwant:\n%s\ngot:\n%s", tc.want, got)
+			}
+		})
+	}
+}

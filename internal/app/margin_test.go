@@ -27,7 +27,7 @@ var marginSurfaces = map[string]func(*testing.T, Model) Model{
 	"issue editor": func(t *testing.T, m Model) Model { return pressKey(t, m, "alt+u") },
 	"help":         func(t *testing.T, m Model) Model { return pressKey(t, m, "alt+h") },
 	"startup error": func(_ *testing.T, m Model) Model {
-		m.fatalErrTitle = "no task-manager store here"
+		m.fatalErrTitle = "No task-manager store here"
 		m.fatalErrBody = strings.Repeat("No task-manager store resolved for this directory. ", 8)
 		return m
 	},
@@ -150,12 +150,14 @@ func TestToastAndModalSitInsideTheMargin(t *testing.T) {
 }
 
 // changedBox is the box an overlay drew: the cells of over that differ from
-// under.
+// under and are not blank. The blank cells an overlay leaves around its frame
+// are not the box.
 func changedBox(over, under []string, width int) (left, right, top, bottom int) {
 	left, right, top, bottom = width, -1, len(over), -1
 	for y := range over {
 		for x := 0; x < width; x++ {
-			if ansi.Cut(over[y], x, x+1) != ansi.Cut(under[y], x, x+1) {
+			cell := ansi.Cut(over[y], x, x+1)
+			if cell != ansi.Cut(under[y], x, x+1) && ansi.Strip(cell) != " " {
 				left, right, top, bottom = min(left, x), max(right, x), min(top, y), max(bottom, y)
 			}
 		}

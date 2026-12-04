@@ -4,8 +4,6 @@ import (
 	"strconv"
 	"time"
 
-	"charm.land/lipgloss/v2"
-
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/issuerow"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
@@ -176,24 +174,14 @@ func MaxOffset(col Column, capacity int, now time.Time) int {
 // label falls back to its short form when the long one does not fit, and the
 // count is dropped after that.
 func renderAgeMarker(marker ageMarker, width int, styled bool) string {
-	gutter, _ := styles.SelectionPrefix(false, false)
 	count := strconv.Itoa(marker.Count)
-	texts := []string{
-		marker.threshold.Label + " · " + count,
-		marker.threshold.Short + " · " + count,
+	divider := styles.ListDivider(width,
+		marker.threshold.Label+" · "+count,
+		marker.threshold.Short+" · "+count,
 		marker.threshold.Short,
-	}
-	text := textutil.TruncateString(gutter+marker.threshold.Short, width)
-	rule := ""
-	for _, candidate := range texts {
-		if fill := width - lipgloss.Width(gutter+candidate) - 2; fill >= 1 {
-			text = gutter + candidate
-			rule = " " + styles.Rule(fill)
-			break
-		}
-	}
+	)
 	if !styled {
-		return text + textutil.StripANSI(rule)
+		return textutil.StripANSI(divider)
 	}
-	return lipgloss.NewStyle().Foreground(styles.TextMutedColor).Render(text) + rule
+	return divider
 }

@@ -398,6 +398,57 @@ func TestAChangeIsWrittenAppliedAndKept(t *testing.T) {
 	testui.AssertContainsAll(t, plainShell(m), "> filter issues", "> T Fix login prompt")
 }
 
+// The screen names a path under the home directory from ~, and a path outside
+// it as it is; the change is still written to the raw path. Not parallel: it
+// sets HOME and changes the styles.
+func TestTheConfigScreenNamesTheHomeDirectoryAsTilde(t *testing.T) {
+	restoreStyles(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	m, _ := configShell(t)
+	if strings.HasPrefix(m.services.ConfigPath, home) {
+		t.Fatalf("fixture: the outside path %q is under HOME", m.services.ConfigPath)
+	}
+	outside := plainShell(openConfigScreen(t, m))
+	if !strings.Contains(outside, "taskmgr-ui/config.yaml as it changes") || strings.Contains(outside, "~") {
+		t.Errorf("a path outside HOME is not drawn as it is:\n%s", outside)
+	}
+
+	path := filepath.Join(home, ".config", "taskmgr-ui", "config.yaml")
+	m.services.ConfigPath = path
+	m = openConfigScreen(t, m)
+	testui.AssertContainsAll(t, plainShell(m), "written to ~/.config/taskmgr-ui/config.yaml as it changes")
+
+	m = press(t, m, "right")
+	loaded, err := config.LoadWithOptions(config.LoadOptions{Path: path, RequireExplicit: true})
+	if err != nil {
+		t.Fatalf("load the written config: %v", err)
+	}
+	if got := loaded.Config.UI.Theme; got != m.services.Config.UI.Theme || got == "catppuccin-mocha" {
+		t.Errorf("the file under HOME holds the theme %q, want the stepped %q", got, m.services.Config.UI.Theme)
+	}
+}
+
+// shortHome names a path under HOME from ~ also when HOME ends in a
+// separator, and leaves a path outside HOME, or a sibling that only starts
+// with its name, as it is. Not parallel: it sets HOME.
+func TestShortHomeNamesAPathUnderHomeFromTilde(t *testing.T) {
+	for _, tc := range []struct {
+		home, path, want string
+	}{
+		{home: "/home/op", path: "/home/op/.config/taskmgr-ui/config.yaml", want: "~/.config/taskmgr-ui/config.yaml"},
+		{home: "/home/op/", path: "/home/op/.config/taskmgr-ui/config.yaml", want: "~/.config/taskmgr-ui/config.yaml"},
+		{home: "/home/op", path: "/home/operator/config.yaml", want: "/home/operator/config.yaml"},
+		{home: "/home/op", path: "/etc/taskmgr-ui/config.yaml", want: "/etc/taskmgr-ui/config.yaml"},
+	} {
+		t.Setenv("HOME", tc.home)
+		if got := shortHome(tc.path); got != tc.want {
+			t.Errorf("HOME %q: shortHome(%q) = %q, want %q", tc.home, tc.path, got, tc.want)
+		}
+	}
+}
+
 // A change is applied on the colour profile the app was started with: on a
 // 256-colour terminal the hover is a grey of the ramp, not the true-colour
 // surface (docs/DESIGN-GUIDE.md). Not parallel: it changes the styles.

@@ -66,6 +66,9 @@ type Column struct {
 	// In Progress: a row with that status leaves its status token out, and
 	// only a row with another status shows one. "" shows every status.
 	Status string
+	// Empty is what the column says when it has no row and no error; "" says
+	// No issues, or No matches when a query emptied it.
+	Empty string
 }
 
 // State is the full board renderer input.
@@ -129,7 +132,7 @@ func Render(state State) string {
 		}
 
 		above, below := view.extent(state, col)
-		note := extentNote(above, below, view.noteRoom)
+		note := styles.ExtentNote(above, below, view.noteRoom)
 
 		renderedCols = append(renderedCols, styles.FormSection(styles.FormSectionConfig{
 			Width:              columnWidths[idx],
@@ -362,27 +365,6 @@ func (v columnView) extent(state State, col Column) (above, below int) {
 	return v.first, max(0, remaining-v.last-1)
 }
 
-// extentNote is the bottom border's note of the issues outside the window:
-// "3 earlier · 18 more", then the more alone, then "+18", in room cells, or
-// "" when there are none or nothing fits.
-func extentNote(above, below int, room int) string {
-	var forms []string
-	switch {
-	case above > 0 && below > 0:
-		forms = []string{fmt.Sprintf("%d earlier · %d more", above, below), fmt.Sprintf("%d more", below), fmt.Sprintf("+%d", below)}
-	case below > 0:
-		forms = []string{fmt.Sprintf("%d more", below), fmt.Sprintf("+%d", below)}
-	case above > 0:
-		forms = []string{fmt.Sprintf("%d earlier", above)}
-	}
-	for _, form := range forms {
-		if lipgloss.Width(form) <= room {
-			return form
-		}
-	}
-	return ""
-}
-
 // issueAt is the index of the issue col draws on content line line, or -1 when
 // that line holds a divider, the error row, or nothing. It reads the layout
 // viewColumn windows its rows with and renders none of them: the pointer asks
@@ -584,6 +566,14 @@ const (
 	noIssuesRow  = "No issues"
 )
 
+// emptyRow is what col says with no row to draw: its own Empty, or fallback.
+func emptyRow(col Column, fallback string) string {
+	if col.Empty != "" {
+		return col.Empty
+	}
+	return fallback
+}
+
 // quietRow draws text as a line of a column: after the selection gutter, so
 // it starts with the titles of the rows, in style, cut to width.
 func quietRow(text string, width int, style lipgloss.Style) string {
@@ -611,7 +601,7 @@ func renderColumnRows(col Column, maxWidth, skeletonPhase, colIndex int, now tim
 			if query != "" && !search && col.Loaded > 0 {
 				// The filter left none of the loaded rows, and they reload
 				// behind it: a skeleton here would pulse on every refresh.
-				out.rows = append(out.rows, quietRow(noMatchesRow, maxWidth, muted))
+				out.rows = append(out.rows, quietRow(emptyRow(col, noMatchesRow), maxWidth, muted))
 				return out
 			}
 			// Cold-start: no data yet — show skeleton rows.
@@ -641,10 +631,10 @@ func renderColumnRows(col Column, maxWidth, skeletonPhase, colIndex int, now tim
 	// Not loading — render normally.
 	if out.prefix == 0 && len(col.Rows) == 0 {
 		if query != "" && (search || col.Loaded > 0) {
-			out.rows = append(out.rows, quietRow(noMatchesRow, maxWidth, muted))
+			out.rows = append(out.rows, quietRow(emptyRow(col, noMatchesRow), maxWidth, muted))
 			return out
 		}
-		out.rows = append(out.rows, quietRow(noIssuesRow, maxWidth, muted))
+		out.rows = append(out.rows, quietRow(emptyRow(col, noIssuesRow), maxWidth, muted))
 		return out
 	}
 

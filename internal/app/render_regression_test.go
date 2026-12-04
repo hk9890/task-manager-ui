@@ -260,7 +260,7 @@ func TestModelDetailModeRendersConfigurableFooterHelp(t *testing.T) {
 	m = applyMessages(t, m, runBatch(cmd))
 
 	view := testui.View(m)
-	if !strings.Contains(view, "↑↓ scroll") || !strings.Contains(view, "home/end bounds") {
+	if !strings.Contains(view, "↑↓ scroll") || !strings.Contains(view, "pgup/pgdown page") {
 		t.Fatalf("expected detail footer help to include configurable detail bindings, got:\n%s", view)
 	}
 }

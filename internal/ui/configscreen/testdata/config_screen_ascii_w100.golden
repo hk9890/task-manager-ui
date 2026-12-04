@@ -3,9 +3,9 @@
  written to /home/hans/.config/taskmgr-ui/config.yaml as it changes
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-Appearance ─────────────────────────────────────────────────────────────────────────────────────────
-> theme         < catppuccin-mocha >
-  glyphs        < unicode >
+ Appearance ───────────────────────────────────────────────────────────────────────────────────────
+ > theme         < catppuccin-mocha >
+   glyphs        < unicode >
 
 
 

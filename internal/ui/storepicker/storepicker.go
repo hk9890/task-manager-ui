@@ -7,6 +7,7 @@ package storepicker
 
 import (
 	"fmt"
+	"image/color"
 	"time"
 
 	"charm.land/lipgloss/v2"
@@ -33,8 +34,8 @@ const (
 // Row is one list entry: a registry entry, or an action when Action is set.
 type Row struct {
 	// Action is the label of a row that does something rather than naming a
-	// store — "Create a local store in …". An action row carries no other
-	// field.
+	// store — "Create a local store". An action row carries ProjectPath, the
+	// directory it acts on, and no other field.
 	Action string
 
 	Name        string
@@ -179,12 +180,13 @@ func Render(state State) string {
 		Width:              width,
 		Height:             height - helpLines,
 		TopLeft:            title(state),
-		TopRight:           countLabel(state, capacity),
+		TopRight:           countLabel(state),
+		BottomRight:        extentNote(state, capacity, innerWidth),
 		Focused:            true,
 		FocusedBorderColor: styles.BorderHighlightFocusColor,
 	})
 
-	help := textutil.TruncateString(state.Help, width)
+	help := " " + textutil.TruncateString(state.Help, styles.ScreenTextWidth(width))
 
 	return lipgloss.JoinVertical(lipgloss.Left, box, help)
 }
@@ -196,21 +198,26 @@ func title(state State) string {
 	return "Task Stores"
 }
 
-// countLabel follows the header-count rule: a plain N only when the whole list
-// is loaded and fits, "N of M" for a clipped window, and the skeleton glyph
-// while a cold listing is in flight. It counts stores; the create rows are not
-// stores.
-func countLabel(state State, capacity int) string {
+// countLabel reads the number of stores, or the skeleton glyph while a cold
+// listing is in flight. The create rows are not stores.
+func countLabel(state State) string {
 	total := storeRows(state.Rows)
 	if state.Loading && total == 0 {
 		return issuerow.SkeletonGlyph
 	}
-	if len(state.Rows) <= capacity {
-		return fmt.Sprintf("%d", total)
-	}
-	offset := max(0, min(state.ScrollOffset, len(state.Rows)))
-	visible := storeRows(state.Rows[offset:min(offset+capacity, len(state.Rows))])
-	return fmt.Sprintf("%d of %d", visible, total)
+	return fmt.Sprint(total)
+}
+
+// extentNote counts the stores above and below the window for the bottom
+// border. The create rows count in neither.
+func extentNote(state State, capacity, innerWidth int) string {
+	offset := clampOffset(state)
+	end := min(offset+capacity, len(state.Rows))
+	return styles.ExtentNote(storeRows(state.Rows[:offset]), storeRows(state.Rows[end:]), innerWidth-4)
+}
+
+func clampOffset(state State) int {
+	return max(0, min(state.ScrollOffset, len(state.Rows)))
 }
 
 func storeRows(rows []Row) int {
@@ -238,13 +245,7 @@ func renderRows(state State, innerWidth, capacity, lines int) []string {
 		return emptyState(innerWidth, lines)
 	}
 
-	offset := state.ScrollOffset
-	if offset < 0 {
-		offset = 0
-	}
-	if offset > len(state.Rows) {
-		offset = len(state.Rows)
-	}
+	offset := clampOffset(state)
 	visible := state.Rows[offset:]
 	if len(visible) > capacity {
 		visible = visible[:capacity]
@@ -265,8 +266,8 @@ func renderRows(state State, innerWidth, capacity, lines int) []string {
 }
 
 // renderRow draws one row as rowLines lines: the name with its status token
-// flush right, then the project path. An action row has no second line to
-// fill; it keeps the height so every row is one size. Each text names a
+// flush right, or the action, then the project path. A path too long for its
+// line loses its front, so the directory's own name stays. Each text names a
 // directory, so each goes through displaytext.OneLine.
 func renderRow(row Row, selected bool, innerWidth int) []string {
 	row.Name = displaytext.OneLine(row.Name)
@@ -275,12 +276,17 @@ func renderRow(row Row, selected bool, innerWidth int) []string {
 
 	plainPrefix, renderedPrefix := styles.SelectionPrefix(selected, true)
 	textWidth := max(innerWidth-lipgloss.Width(plainPrefix), 0)
+	pathColor := styles.TextMutedColor
+	if selected {
+		pathColor = styles.TextSecondaryColor
+	}
+	path := renderedPrefix + lipgloss.NewStyle().Foreground(pathColor).Render(textutil.TruncateStringFront(row.ProjectPath, textWidth))
 
 	if row.Action != "" {
 		label := textutil.TruncateString(row.Action, textWidth)
 		return []string{
 			renderedPrefix + lipgloss.NewStyle().Foreground(styles.TextSecondaryColor).Bold(true).Render(label),
-			renderedPrefix,
+			path,
 		}
 	}
 
@@ -300,9 +306,8 @@ func renderRow(row Row, selected bool, innerWidth int) []string {
 	if token != "" {
 		first += " " + tokenStyle.Render(token)
 	}
-	path := lipgloss.NewStyle().Foreground(styles.TextMutedColor).Render(textutil.TruncateString(row.ProjectPath, textWidth))
 
-	return []string{textutil.TruncateString(first, innerWidth), renderedPrefix + path}
+	return []string{textutil.TruncateString(first, innerWidth), path}
 }
 
 // statusToken returns the one token a row may carry on its right.
@@ -339,9 +344,7 @@ func skeletonRows(innerWidth, capacity int) []string {
 		out = append(out, "")
 	}
 	if capacity > 0 {
-		out[0] = lipgloss.NewStyle().
-			Foreground(styles.TextMutedColor).
-			Render(textutil.TruncateString("Reading the central store registry…", innerWidth))
+		out[0] = quietRow("Reading the central store registry…", styles.TextMutedColor, innerWidth)
 	}
 	return out
 }
@@ -357,7 +360,6 @@ func emptyState(innerWidth, capacity int) []string {
 	}
 
 	out := make([]string, 0, capacity)
-	style := lipgloss.NewStyle().Foreground(styles.TextMutedColor)
 	for _, line := range lines {
 		if len(out) >= capacity {
 			break
@@ -366,7 +368,7 @@ func emptyState(innerWidth, capacity int) []string {
 			out = append(out, "")
 			continue
 		}
-		out = append(out, style.Render(textutil.TruncateString(line, innerWidth)))
+		out = append(out, quietRow(line, styles.TextMutedColor, innerWidth))
 	}
 	for len(out) < capacity {
 		out = append(out, "")
@@ -377,8 +379,15 @@ func emptyState(innerWidth, capacity int) []string {
 // renderError draws the failure on one line. The message is the SDK's own:
 // yaml.v3 reports a type error in the registry file on a line for each value.
 func renderError(message string, innerWidth int) string {
-	text := textutil.TruncateString("Store listing failed: "+displaytext.OneLine(message), innerWidth)
-	return lipgloss.NewStyle().Foreground(styles.ToastBorderErrorColor).Render(text)
+	return quietRow("Store listing failed: "+displaytext.OneLine(message), styles.ErrorTextColor, innerWidth)
+}
+
+// quietRow draws a line that names no store, such as the loading line or the
+// listing error. Its text starts after the selection gutter, in the column of
+// the row text.
+func quietRow(text string, colour color.Color, innerWidth int) string {
+	gutter, _ := styles.SelectionPrefix(false, false)
+	return lipgloss.NewStyle().Foreground(colour).Render(textutil.TruncateString(gutter+text, innerWidth))
 }
 
 // renderSync draws this machine's sync state, after a gutter as wide as the

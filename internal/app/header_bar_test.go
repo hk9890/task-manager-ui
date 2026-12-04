@@ -413,6 +413,34 @@ func TestHoveredButtonTakesTheHoverBackgroundOverItsWholeCell(t *testing.T) {
 	}
 }
 
+// TestTheSearchButtonIsLitWhileTheSearchIsUp: the store search lights no tab,
+// so its button on the menu bar is drawn as an active tab is, and the pointer
+// does not change it. On the Board it rests as every other button does.
+func TestTheSearchButtonIsLitWhileTheSearchIsUp(t *testing.T) {
+	testui.ForceTrueColor(t)
+
+	m := newHeaderShell(t, config.Default())
+	m.width = 120
+	key := m.keys.DisplayPrimary(config.ShellContext, config.ShellActionOpenSearch)
+	lit := lipgloss.NewStyle().Foreground(styles.ShellTabActiveTextColor).Background(styles.ShellTabActiveBgColor).Bold(true).Render(" search ") +
+		lipgloss.NewStyle().Foreground(styles.ShellFooterHelpColor).Background(styles.ShellTabActiveBgColor).Render(key+" ")
+
+	if bar := m.renderMenuBar(); strings.Contains(bar, lit) {
+		t.Errorf("on the Board the search button is lit:\n%q", bar)
+	}
+
+	m.active = mode.Search
+	bar := m.renderMenuBar()
+	if !strings.Contains(bar, lit) {
+		t.Fatalf("while the search is up the button is not drawn as %q:\n%q", lit, bar)
+	}
+	x, _ := testui.FindCell(t, testui.AnsiEscapePattern.ReplaceAllString(bar, ""), "search")
+	m.barPointer = &x
+	if hovered := m.renderMenuBar(); hovered != bar {
+		t.Errorf("the pointer changed the lit search button:\nlit     %q\nhovered %q", bar, hovered)
+	}
+}
+
 // TestHoveredTabTakesTheHoverBackgroundTheButtonsTake: tabs and buttons are
 // one pair, so the pointer lights both with the same background, over the
 // tab's padding too.

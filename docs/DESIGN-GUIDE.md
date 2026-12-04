@@ -20,7 +20,7 @@ shell. Every other package is pure.
   flavour of the theme. That function is the only place a colour is chosen, so a new role is one
   declaration in `colors.go` and one line there, and it then holds in every theme.
 - A new theme is one entry in `flavors`, and in `lightThemes` when it draws on a light background —
-  `styles.Dark` is what markdown takes its glamour style from.
+  `styles.Dark` picks the glamour style that `markdownStyle` starts from.
 - `styles.Apply` runs from `cmd/taskmgr-ui` before the first frame, and again on each change made
   on the configuration screen (`Model.applyConfigChange`, `internal/app/config_screen.go`). The
   roles are package variables with no guard, so call it under a running program from `Update`
@@ -36,7 +36,9 @@ shell. Every other package is pure.
   `ShellRuleColor`, `ShellFooterHelpColor`), the query line and its matches (`QueryAccentColor`,
   `MatchTextColor`), the full screens (`ScreenSubtitleColor`, `SectionHeadingColor`,
   `SettingLabelColor` on the configuration screen and the issue editor, and `ErrorTextColor` for
-  the refusal of a save on the issue editor and the error row of a board column),
+  the refusal of a save on the issue editor, the error row of a board column, a failed read in the
+  Docs Preview and the Agent pane, the load error of Detail, the listing error of the store picker
+  and the title of the startup-error screen),
   borders and overlays (`BorderDefaultColor`, `OverlayBorderColor`, `BorderHighlightFocusColor`),
   buttons (primary / secondary / danger, each with a `Focus` variant), toasts
   (`ToastBorder{Success,Error,Info,Warn}Color`), the status of a live revier agent
@@ -45,11 +47,19 @@ shell. Every other package is pure.
 - One accent marks the screen: the focus colour, Mauve. Chrome sits below the content: the
   menu-bar labels and the legend descriptions are `TextSecondaryColor`-grade, the keys and counts
   `TextMutedColor`-grade, and the store's name is the one bright word of the bar.
+- A full screen draws no hue of its own: its subtitle (`ScreenSubtitleColor`), a section heading
+  (`SectionHeadingColor`, bold) and a setting label (`SettingLabelColor`) are
+  `TextSecondaryColor`-grade.
 - A priority that asks for no action takes `TextSecondaryColor` on the selection band: its own
   grey is too faint on `RowSelectedBgColor`.
 - Focus on a pane or a column is `BorderHighlightFocusColor` on the border. Only the tabs, the
-  modal buttons and the Save and Cancel buttons of the issue editor carry focus on a background
-  instead, each with its own `Focus` role. A row's
+  `search` button while the search is up, the modal buttons and the Save and Cancel buttons of the
+  issue editor carry a state on a background instead: the tabs and that button in the
+  `ShellTabActive*` roles, each other button in its own `Focus` role. A button at rest is its label
+  on the selection surface, Surface1 (`Button*BgColor`): the primary in `TextPrimaryColor`, the secondary in
+  `TextSecondaryColor`, a danger button in `ErrorTextColor`. The focused one is `ButtonTextColor` on
+  the focus colour, or on Red for a danger button: the one solid block of colour on the screen marks
+  what Enter acts on. A row's
   background is not focus: it is the selection or the pointer (`RowSelectedBgColor`,
   `RowHoverBgColor`).
 - The pointer lights what is under it one surface below the selection: on a true-colour terminal
@@ -90,9 +100,13 @@ The `nerd` set draws each of the three as a one-cell icon instead (`glyphSets` i
 - A list whose every row has one status says it once: a board column sets `Column.Status`
   (`columnStatus`, `internal/mode/board/model.go`), and a card with that status leaves its token
   out (`RenderConfig.ImpliedStatus`). Only a status that differs is drawn, such as `BLK` in Not
-  Ready. Docs, the store search and Detail set none and draw every status.
+  Ready. The Docs column implies open, so only a closed doc draws its status; the store search and
+  Detail set none and draw every status.
 - Priority takes a hue only where it asks for action: P0 and P1. P2 to P4 are the quiet grey of
   `IssuePriorityP3Color`.
+- Status takes a hue only where it asks for attention. `OPN`, where every issue starts, is the grey
+  of `TextSecondaryColor` (`IssueStatusOpenColor`). `IP`, `BLK`, `RDY` and `DFR` keep their hue, and
+  `CLS` is the dimmer grey of a closed row.
 
 Adding an issue type or status takes a token in every glyph set **and** a colour: one with a
 distinct glyph but no distinct colour reads as unrecognised on the board.
@@ -119,7 +133,7 @@ column below shows the `unicode` set:
 | `❯` | the prompt in front of a query line | `Prompt` |
 | `‹ ›` | either side of a value the operator steps through, on the configuration screen and the issue editor; and the columns a narrow board hides, on that side | `StepPrev`, `StepNext` |
 | `← → ↑ ↓` | an arrow key in a key legend, through `styles.LegendKey`; two of them side by side, `←→`, through `styles.LegendPair` | `KeyLeft`, `KeyRight`, `KeyUp`, `KeyDown` |
-| `✅ ❌ ℹ ⚠` | toast severity | `ToastSuccess` and its siblings |
+| `✓ ✗ ℹ ⚠` | toast severity, in a toast only, in the colour of the toast's border | `ToastSuccess` and its siblings |
 | `●` | a live revier agent works on the issue, in the colour of the agent's status; after the status token, or the priority where the column implies the status, of a card whose link label names the agent, in any column, and of an In Progress card the agent commented on; drawn only with an agent | `Agent` |
 | the issue tokens above | type, priority, status | `IssueType`, `Priority`, `Status` |
 
@@ -133,7 +147,7 @@ The rest is the same in every set, and each has one definition:
 | Glyph | Means | Defined in |
 |---|---|---|
 | `…` | truncated content — one cell, so it keeps more text than `...` | `textutil.TruncateString`, `textutil.TruncateStringFront`; `legendCut` (`internal/ui/styles/legend.go`) where the legend drops hints; `capLines` (`internal/ui/toaster/toaster.go`) where a toast drops lines; `errorLines` (`internal/ui/issueedit/issueedit.go`) where the refusal of a save drops lines |
-| `╭ ╮ ╰ ╯ ─ │` | a section border (a modal or toast frames itself with `lipgloss.RoundedBorder()`) | `styles.FormSection` |
+| `╭ ╮ ╰ ╯ ─ │` | a section border (a modal and the selection menu frame themselves with `styles.OverlayFrame`: the title in the top border, bold in `OverlayTitleColor`, the border in `OverlayBorderColor`, a note on the bottom border in `TextMutedColor`, each cut with `…` so that one dash stays on each side; a toast frames itself with `lipgloss.RoundedBorder()`) | `styles.FormSection` |
 | `░` | skeleton loading bar, in every slot of a skeleton row | `issuerow.SkeletonGlyph` |
 | `├─ └─ │` | comment output tree | `internal/ui/detail/comments.go` |
 | `─` in `BorderDefaultColor` | the rule under the Content header, between two comments, and under the head of the Agent pane | `styles.ContentRule` in `internal/ui/styles/format.go` |
@@ -175,6 +189,19 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
 - Open a section of such a screen with `styles.SectionHeading`: the title bold in
   `SectionHeadingColor`, a space, and a `styles.Rule` to the width passed. Put a blank line between
   two sections.
+- A full screen has two left edges: the title, the subtitle, every section heading and the legend
+  one cell in; the text under them in the fourth cell, after a selection gutter in the second.
+- A divider inside a list is `styles.ListDivider`: after the selection gutter, the text in
+  `TextMutedColor`, a space, and a `styles.Rule` that ends one cell short of the edge. The age
+  divider of a board column is one, and so is a group head of the Dependencies pane and of the
+  Details pane of Detail, a group of the Agents tab, and a heading of the agent dialog. A heading
+  inside a pane of text is `styles.GroupHeading`: bold, `TextMutedColor`, no rule. `Last message`
+  in the Agent pane is one.
+- Inside a pane every line of text starts after the 2-cell selection gutter, in the column of the
+  pane's title and of a list's row text (`styles.AfterGutter`). Only a rule runs from border to
+  border. The Content pane of Detail, the Docs Preview and the Agent pane follow this rule. The
+  issue title in the Content pane and the Preview is bold in `TextPrimaryColor`. Their headings
+  (Description, Notes, the Comments heading) are `styles.GroupHeading`.
 - A closed issue recedes in every row: its title is `TextSecondaryColor` and its priority
   `TextMutedColor`, except while it is selected (`RenderCompact`, `RenderReferenceCompact`). The
   type letter keeps its hue.
@@ -182,9 +209,9 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
   stays there.
 - A row in a list is two lines: what it is, then its details, dimmer. `issuerow.RenderCompact`
   draws the type and the title over the priority, the status unless the list implies it, and the
-  ID; `ui/storepicker` draws a
-  store's name and status over its project path. A list that scrolls, counts or hit-tests its rows
-  reads `issuerow.Height` (the picker its own `rowLines`) rather than assuming a line. A relation
+  ID; `ui/storepicker` draws a store's name and status, or what a create row does, over its
+  project path, muted, and `TextSecondaryColor` on the selection band. A list that scrolls, counts or hit-tests its rows reads `issuerow.Height` (the
+  picker its own `rowLines`) rather than assuming a line. A relation
   in a detail pane is the exception, `issuerow.RenderReferenceCompact`: those panes are a few rows
   tall.
 - `ui/board` is the one list container. The docs tab and the store search are each a board column
@@ -192,8 +219,8 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
   renderer of their own. Each takes the content lines its column holds from `board.ContentRows`,
   which subtracts the list head and the two borders; none repeats that arithmetic. Both hold a
   `rowlist.List` (`internal/mode/rowlist`) for the selection, the scroll offset, the move keys and
-  the mouse. The Agents tab is the exception: its rows are agents in two groups with
-  headings, not issues, so `ui/agents` draws its own box and counts its own `RowLines`.
+  the mouse. The Agents tab is the exception: its rows are agents in two groups under list
+  dividers, not issues, so `ui/agents` draws its own box and counts its own `RowLines`.
 - A pane beside a list is `board.State.Aside`, drawn `AsideWidth` cells wide right of the columns,
   under the list head, at `board.ColumnHeight`; the columns share what it leaves, and `HitTest`
   reports no column on it. Size the two with `styles.SplitWidths`: the list a third of the screen,
@@ -226,6 +253,12 @@ one clickable row today is the row of an agent
 - `HitTest` reads the cells `placeButtons` returned, through `renderContentPaneLines`, so a click
   lands on the button that is drawn.
 - A pane border holds no button.
+- The ID line, the title and the rule under them stay at the top of the Content pane while its
+  body scrolls, so the issue and its `agent` and `edit` buttons stay on screen. The Docs Preview
+  pins the same three lines. A pane under `pinMinRows` inner rows scrolls them with the body.
+- A page key moves the Content pane by the rows of its body under the pinned lines, less one
+  (`ScrollOffsets.ContentInnerHeight`), as the Preview does (`detail.PreviewPageRows`). It moves
+  the Dependencies pane by its inner rows less one. A page skips no line.
 - A pane in skeleton state draws no button and reports none.
 
 ### A clickable row in the Details pane
@@ -245,7 +278,7 @@ click runs the row, no first click selects it.
   across the inner width of the pane, as a reference row of the Dependencies pane does.
 - `HitTest` reports `FocusPaneDetails` and the session in `Hit.Agent` on such a row only, read
   through `detailsPaneLines`, the lines `RenderDetailsPane` draws. Every other line of the pane,
-  its border, the `… (N more)` row and the pane in skeleton state report nothing.
+  its border and the pane in skeleton state report nothing.
 - The wheel over the pane scrolls nothing.
 
 ## The screen margin
@@ -307,6 +340,9 @@ and the key legend below (`Model.renderFooter`).
   (`barCell.covers`); a separator cell runs nothing.
 - Under the pointer the whole cell takes `ShellHoverBgColor` and the label turns bold
   (`Model.renderMenuBar`). No foreground changes.
+- A button that opens a surface names it in `barAction.surface`. While that surface is up the
+  button is drawn as an active tab is, and the pointer does not change it: only `search` does
+  this, because the store search lights no tab.
 - The rule under the bar is `styles.InsetRule`: it starts one cell in, under the first button's
   label, and ends at the screen's edge.
 - The first button opens the store picker, and its label is the active store's name
@@ -334,9 +370,17 @@ and the key legend below (`Model.renderFooter`).
   the separator `ShellRuleColor`: the key is the dim run. An arrow key is its glyph and a pair of
   them stands side by side, `←→ columns`, through `styles.LegendPair`; any other key, a rebound
   one included, is its name. The legends of the picker, the configuration screen, the issue
-  editor and help draw their keys the same way; the help screen's own table names them. `KeyLegend` drops the hints that do not
-  fit from the end and marks the drop with ` …` where that fits. Order a surface's hints in
-  `footerHints` by how much an operator needs them. A shell action with no button, such as creating an issue, is named there.
+  editor and help draw their keys the same way, one cell in; the help screen's own table names
+  them. `KeyLegend` drops the hints that do not fit from the end and marks the drop with ` …`
+  where that fits. Order a surface's hints in
+  `footerHints` by how much an operator needs them. The tab keys come last: the tab strip names the
+  tabs. A shell action with no button, such as creating an issue, is named there.
+  Detail's legend follows the focused pane: `←→ panes`, then what ↑↓ and Enter do there, then
+  Escape, the comment key, help and quit. A Dependencies pane with no relation names no ↑↓ and no
+  Enter: the keys do nothing there (`footerState.detailRelations`). The edit and agent keys stand
+  on their buttons on the ID line, so the legend leaves them out. Where the width drops a button
+  (`placeIDLineButtons`), or a pane under `pinMinRows` scrolls the ID line away, help names its
+  key: a narrow legend has no room for more hints.
   The workspace height is measured from the rendered chrome (`Model.workspaceSize`), so none of
   the four lines may wrap. `Model.renderSurface` cuts the body to that height: a renderer keeps a
   floor of rows, and a frame taller than the screen loses its top lines and puts every click a
@@ -345,8 +389,9 @@ and the key legend below (`Model.renderFooter`).
 ### The tabs
 
 - The tabs are the three views in `mode.BrowseModes` order — Board, Docs, Agents. Detail never appears
-  there: it is a drill-in, not a tab. Nor does [the store search](#the-store-search), and no
-  tab is drawn active while it is up.
+  there: it is a drill-in, not a tab. Nor does [the store search](#the-store-search): no
+  tab is drawn active while it is up, and the `search` button of the menu bar is drawn as an active
+  tab is, `ShellTabActiveTextColor` on `ShellTabActiveBgColor`, bold.
 - The active tab is `ShellTabActiveTextColor`, the focus accent, on `ShellTabActiveBgColor`, the
   selection surface, and bold: no solid block of colour in the chrome. The rest are
   `ShellTabInactiveColor`. The tab under the pointer is `ShellTabHoverColor` on `ShellHoverBgColor`,
@@ -382,8 +427,8 @@ opens Detail.
   Detail both call `ensureDetailForCurrentSelectionCmd`. A new way back must too, or the pane
   waits on a read nobody started.
 - Until the read lands the pane draws the row's header over skeleton rows, and skeleton rows alone
-  while the first list loads; a failed read draws the error in place of the body until the next
-  read lands.
+  while the first list loads; a failed read draws `load failed: <error>` in `ErrorTextColor` after
+  the gutter, wrapped, in place of the body, until the next read lands.
 - The page keys of the board context scroll the preview while it is drawn (`previewKey`): the tab
   reads every key from that context, so the reserved keys stay refused for it. Below
   `styles.SplitMinWidth` they page the list; above it no key pages the list, which `home`, `end`
@@ -391,10 +436,10 @@ opens Detail.
   (`footerHints`). Each doc opens at its top, a reload's included. The scroll is clamped only
   against a read of the selected doc (`clampPreview`), so a read of another issue, a resize
   meanwhile or a round trip through another surface leaves the doc where it was.
-- The wheel over the preview scrolls it `previewWheelLines` lines a notch, never more than a page
-  (`detail.PreviewPageRows`), and moves no selection; a click there does nothing, and ends a
-  double click begun on the list. `board.OverAside` says whether a cell is on the pane, from the
-  layout `Render` draws.
+- The wheel over the preview scrolls it `previewWheelLines` lines a notch, never more than a page,
+  the body rows less one (`detail.PreviewPageRows`), and moves no selection; a click there does
+  nothing, and ends a double click begun on the list. `board.OverAside` says whether a cell is on
+  the pane, from the layout `Render` draws.
 
 ### The Agents tab
 
@@ -406,9 +451,10 @@ store's project. It draws the list head of the board — the rule and the query 
 - The query filters the rows in memory (`Model.matching`): every word is in the agent's title, its
   label or what it does, or in the ID or the title of its issue (`Query.MatchesAny`). The selection
   follows the [query-line rules](#keys-and-the-query-line). The rows mark each query word
-  (`issuerow.MarkMatches`). A query that matches nothing says `No agent matches the filter`.
+  (`issuerow.MarkMatches`). A query that matches nothing says `No matches`, as a board column does.
 
-- Two groups, each under a muted bold heading with its count: `Linked`, the agents linked to an
+- Two groups, each under a `styles.ListDivider` that names the group and its count, `Linked · 3`;
+  the divider parts them. `Linked` is the agents linked to an
   issue, then `Not linked`, the live agents linked to none. A group with no agent is left out.
   Within a group the agent that needs the operator most comes first (`agent.Rank`), then by title.
 - An agent is linked by a link label on any issue, closed ones included, or by a comment on an In
@@ -424,13 +470,18 @@ store's project. It draws the list head of the board — the rule and the query 
   unlink of its label.
 - A row is two lines. The first is the agent's title (`agent.Agent.Title`: the harness's name, or
   the label without one), bold, its status word in the colour of `styles.AgentStatusStyle` (`gone`
-  muted), and ` · ` and what it does, muted; all three cleaned with `displaytext.OneLine`. A long title is cut before the status, never the
-  status (`agentLine`, `internal/ui/agents/agents.go`). The second, muted, is the label when the title is a
-  name, and the ID and the title of the linked issue. The selection gutter and the band stand on
-  both lines.
-- Without a row the box says `No agents` and, wrapped under it, why: no agent host, no project
-  path, the path not accessible, no project of the host, the error of the last poll, or that the
-  host has not answered yet (`Model.agentsAbsent`).
+  muted), and ` · ` and what it does; all three cleaned with `displaytext.OneLine`. A long title is cut before the status, never the
+  status (`agentLine`, `internal/ui/agents/agents.go`). The second, in `TextSecondaryColor` as the ID of an issue
+  row, is the label when the title is a name, and the ID and the title of the linked issue. What
+  the agent does is `TextMutedColor`, and `TextSecondaryColor` on the selection band, where
+  `TextMutedColor` is too faint. The selection gutter and the band stand on both lines.
+- Without a row the box says `No agents` after the selection gutter in `TextMutedColor`, as an
+  empty board column does, and, wrapped under it at the same edge and muted, why: no agent host,
+  no project path, the path not accessible, no project of the host, or the error of the last poll
+  (`Model.agentsAbsent`). Until the first poll answers, the box draws skeleton rows and its count
+  is `issuerow.SkeletonGlyph`, as a board column on its first load.
+- The agents outside the window are counted on the bottom border, as on a board column
+  (`styles.ExtentNote`). A row counts as outside while its first line is.
 - The Agent pane (`RenderPane`, `internal/ui/agents/pane.go`) is a `FormSection` that never takes
   the focus. It shows the selected agent: the title and the status as the row draws them, what it
   does wrapped and muted, a rule in `BorderDefaultColor`, the linked issue as the Content pane of
@@ -447,9 +498,9 @@ store's project. It draws the list head of the board — the rule and the query 
   comes. A failed read is tried again on the next poll, never at once. The tab's reload forgets
   every message.
 - While the pane is drawn the `page_up` and `page_down` keys of the board context scroll it by its
-  height less the two scroll-marker lines, and the wheel over it scrolls it (`OnPane`); below
-  `styles.SplitMinWidth` they page the list; above it no key pages the list, which `home`, `end`
-  and the wheel still cross (`Model.page`). A new selection starts the pane at its top.
+  rows less one, and the wheel over it scrolls it (`OnPane`); below `styles.SplitMinWidth` they
+  page the list; above it no key pages the list, which `home`, `end` and the wheel still cross
+  (`Model.page`). A new selection starts the pane at its top.
 - `agents.Model.Select` clears the query, which could hide the agent asked for.
 - The move keys of the board context move the selection. `open_detail` (Enter) brings the agent to
   the front and resumes a gone one first (`ActionOpenAgent`). A resume raises an info toast,
@@ -509,6 +560,8 @@ focuses it.
   (`internal/mode/search/model_test.go`) fails while that list and the surfaces disagree.
 - The startup-error screen (`internal/ui/fatalerror`) is the one exception: it quits on `q` as well
   as on the quit key. It has no query line and no other action, so the key can type into nothing.
+  It draws its title bold in `ErrorTextColor`, the body wrapped to at most 72 cells and centred on
+  the screen, and `q quit` as a key legend under it.
 - **A full screen that takes typed text** — the issue editor is the one — takes every key before
   the shell switch and gives back only quit, help and Escape (`HandleKey`,
   `internal/mode/issueedit/model.go`):
@@ -586,6 +639,8 @@ it.
 - `ctrl+t` toggles the scope between open issues and all of them (`isScopeKey` in
   `internal/mode/search/model.go`). It is built in, as the query keys are, and the column title
   names the scope.
+- The legend names the scope key `scope`, because the column title names the scope, and Escape
+  `clear` while the query holds text and `back` without it (`footerHints`).
 - Escape clears a non-empty query, and with an empty one returns to `searchFrom`
   (`Model.closeSearch`).
 - Only the first search draws the column as loading. A search runs after every edit, and drawing
@@ -614,16 +669,19 @@ opened from — the previous store's Detail and selection are gone.
 
 The picker is also the start screen when no store resolves. With no store open there is nothing
 below it, so the operator is held there: Escape quits, quit and help work, and every other shell
-key is inert until a store is opened.
+key is inert until a store is opened. Its legend names Escape as `quit` and leaves the quit key
+out.
 
 The configuration screen opens from a tab, the store search and Detail (`Model.openConfig`), and
 not from the picker: with no store open the picker has nothing below it.
 
 - Its title is `Configuration`. It has one section, Appearance, under a `styles.SectionHeading`
-  that starts in the screen's first cell and runs to the edge, with a row for the theme and one
-  for the glyph set. Each row is the selection gutter, the label in `SettingLabelColor` padded to
-  `labelWidth`, and the value between `Glyphs.StepPrev` and `Glyphs.StepNext`, all three one run
-  in `TextPrimaryColor`: the markers say the value is stepped, not typed.
+  that starts one cell in and stops one cell short of the edge, as a section of help does, with a
+  row for the theme and one for the glyph set. Each row is one blank cell, the selection gutter,
+  the label in `SettingLabelColor` padded to `labelWidth`, and the value between
+  `Glyphs.StepPrev` and `Glyphs.StepNext` (`styles.SteppedValue`): the value in
+  `TextPrimaryColor`, the markers in `TextMutedColor`, or `TextSecondaryColor` on the band. The
+  markers say the value is stepped, not typed. The band ends where the heading's rule ends.
 - `move_up` and `move_down` of the board context move the cursor, clamped. `left`, `right` and
   `enter` step the value through `styles.Themes()` or `styles.GlyphSets()` and wrap at both ends.
   The three are matched as the keys themselves, without Alt, so an `alt+` chord stays a shell key.
@@ -634,7 +692,8 @@ not from the picker: with no store open the picker has nothing below it.
   the shell validates, writes the config file, applies and then calls the screen's `SetValues`,
   so a write that fails leaves the screen showing what is drawn
   ([CONFIGURATION.md](CONFIGURATION.md#the-configuration-screen-writes-the-file)).
-- The subtitle names the file a change is written to. A path too long for the line loses its
+- The subtitle names the file a change is written to, with the home directory as `~`
+  (`shortHome`, `internal/app/config_screen.go`). A path too long for the line loses its
   front, so the file name stays.
 - A screen too short for the body loses the body's first lines, as far as it takes to draw the
   selected row (`Render`, `internal/ui/configscreen/configscreen.go`).
@@ -646,12 +705,14 @@ The issue editor opens from a tab, the store search and Detail, through the open
 `internal/app/issue_editor.go` ([CODING.md](CODING.md)'s rule 7 lists them), and Escape returns to
 the surface it was opened from (`Model.closeEditor`).
 
-- Its title names what it writes — `New issue`, `Edit issue <id>`, `New comment on <id>`,
-  `Edit comment on <id>` — over the issue's title as the subtitle. An issue has a row for each
-  one-line field and the description under a `styles.SectionHeading`; a comment has the text
-  alone.
-- A row is the selection gutter, the label in `SettingLabelColor` padded to `labelWidth`, and the
-  value. Status, type and priority are stepped between `Glyphs.StepPrev` and `Glyphs.StepNext`
+- Its title names what it writes — `New issue`, `Edit issue <id>`, `Close issue <id>` when the
+  close key opened it, `New comment on <id>`, `Edit comment on <id>` — over the issue's title as
+  the subtitle, or, on a new issue, `in <store>`. An issue has a row for each one-line field and
+  the description under a `styles.SectionHeading`; a comment has the text alone.
+- A row is one blank cell, the selection gutter, the label in `SettingLabelColor` padded to
+  `labelWidth`, and the value; the label and the text start in the fourth cell, and the heading of
+  the text one cell in, as a section of help. The markers of a stepped value are `TextMutedColor`.
+  Status, type and priority are stepped between `Glyphs.StepPrev` and `Glyphs.StepNext`
   through the store's catalog, so a save can send only a value the store has; `left` and `right`
   step and wrap. The other rows are text inputs. A stepped value and a read-only one are cut
   with `…` at the cells an input has (`renderRow`).
@@ -666,16 +727,17 @@ the surface it was opened from (`Model.closeEditor`).
   past that row: `textDown` leaves from the last line of the text only, and reaches the line
   under a full one from the end of that line. A comment has no field above its text, so `up` on
   its first line does nothing. The page keys and the wheel stay in the text.
-- Save and Cancel stand under the text, each with the key that does the same (`save_edit`,
-  Escape), and the focused one takes its `Focus` role. The focused row has the selection bar and
-  no band.
+- Save and Cancel stand under the text, with a blank line on each side, each with the key that
+  does the same (`save_edit`, Escape), and the focused one takes its `Focus` role. Their block
+  starts one cell in, their labels in the fourth cell. On a short screen the blank line under them
+  is the first line to go. The focused row has the selection bar and no band.
 - The text takes the rows the form leaves, and never fewer than `minTextRows`
   (`TextRows`, `internal/ui/issueedit/issueedit.go`). At 80x24 every field and both buttons are
   drawn at all times. A screen too short for the form shows a window of it that ends on the
   focused field (`window`), with no earlier or more mark, as on the configuration screen.
 - A refused save stays on the screen: the editor keeps the typed values and draws the refusal in
-  `ErrorTextColor` above the form, wrapped, `maxErrorLines` lines at most with `…` on the last.
-  It does not scroll with the form. A short screen gives it fewer lines, as many as leave the
+  `ErrorTextColor` above the form, in the fourth cell, wrapped, `maxErrorLines` lines at most
+  with `…` on the last. It does not scroll with the form. A short screen gives it fewer lines, as many as leave the
   text its heading and `minTextRows`, or one, so the focused field is still drawn (`errorLines`).
 - Escape discards the typed text without a question. A save is in flight from the key or the
   click that asks for it (`submit`, `internal/mode/issueedit/model.go`), not from the moment the
@@ -701,35 +763,42 @@ picker, the configuration screen and the issue editor included, and `Model.activ
   when no binding names it — the query's keys, the scope key of the store search, the pane keys
   and `enter` in Detail, `y` and `n` in a dialog, the keys that step a value on the configuration
   screen, the keys that move in the issue editor, the mouse. An entry names a key
-  and what it does, nothing else.
+  and what it does, nothing else. A key with several bindings names them joined by `, `; ` / `
+  joins only the two keys of a pair of directions.
 - A new action in `internal/config/keybindings.go` takes an entry in `helpSections`:
   `TestHelpNamesEveryBoundAction` (`internal/app/help_screen_test.go`) fails without one. No test
   finds a key a surface matches as the key itself, so add its entry with the key.
 - `helpscreen.Render` draws each section under a `styles.SectionHeading` that starts one cell in
   and stops one cell short of the edge. An entry is three spaces, the key in
-  `ShellFooterHelpColor`, two spaces, and the description in `TextPrimaryColor`. Every section
-  pads its keys to one column, the widest key on the screen, so the screen reads as one table.
+  `TextSecondaryColor`, two spaces, and the description in `TextPrimaryColor`: in the table the
+  key is what is looked up. Every section pads its keys to one column, the widest key on the
+  screen, so the screen reads as one table.
 - A description wider than its column goes on in that column on the next lines, broken at spaces
   with `textutil.WrapAtSpaces`, and stops one cell short of the edge. A column under
   `wrapMinWidth` cells keeps the entry on one line, cut at the edge.
 - A body that does not start at the first line draws `scroll.Earlier` on its first row, and one
-  that does not end at the last line `scroll.More` on its last row: the words of a clipped detail
-  pane, uncoloured as there. Each counts the lines beyond the window, as there: not the one it stands on. A
-  body under `clipMinRows` rows draws lines alone (`window`, `internal/ui/helpscreen/helpscreen.go`).
+  that does not end at the last line `scroll.More` on its last row, in `TextMutedColor`, at the
+  key column: help has no border to count them on. Each counts the lines beyond the window, not
+  the one it stands on. A body under `clipMinRows` rows draws lines alone (`window`, `internal/ui/helpscreen/helpscreen.go`).
 - The screen is drawn from the resolved bindings and the applied theme on every frame
   (`Model.renderHelp`), and the model holds only `helpOffset`. It therefore shows a rebound key
   and follows a theme change with no rebuild.
 - `Model.helpKey` takes every key while help is up: `toggle_help` and the shell's Escape close it,
   the detail scroll keys scroll it, and every other key does nothing, quit included. It opens at
   the top (`Model.openHelp`); `scrollHelpBy` clamps the offset to `helpscreen.MaxOffset`, also
-  after a resize. `MaxOffset` counts the wrapped lines at the screen's width, and a page key moves
-  `helpscreen.PageRows`, the body less the two indicator rows.
+  after a resize. `MaxOffset` counts the wrapped lines at the screen's width, and a page key
+  moves up to `helpscreen.PageRows`, the body less the two indicator rows, then to where the
+  row under the indicator starts an entry, a heading or a gap (`helpscreen.PageOffset`). A page
+  down moves back to it; a page up moves forward to it, so the page still draws the line under
+  the old Earlier indicator and skips no line.
 
 When nothing resolved for the working directory, the picker offers to create a store there as two
 action rows above the registry — `Row.Action` in `internal/ui/storepicker`. An action is a row, not
 a key: it costs no binding and no config surface, and it disappears once the directory has a
-store. The header count counts stores only. The form rides the shell's action-modal slot and stays
-open until the store is created, so a rejected name or prefix is corrected in place.
+store. The header count counts stores only. Each is two lines like a store row: what it creates,
+then the directory, muted. A path on either kind of row that is too long loses its front, so the
+directory's own name stays. The form rides the shell's action-modal slot and stays open until the
+store is created, so a rejected name or prefix is corrected in place.
 
 When this machine has sync set up, the picker draws its sync state on the last line inside the
 box: `storecatalog.Catalog.SyncStatus`, drawn by `renderSync` in `internal/ui/storepicker`. The
@@ -756,29 +825,39 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
   while the comments have the focus (`FocusPaneComments`).
 - The Details pane of Detail is no focus stop (`focusStops`, `internal/mode/detail/model.go`), so
   its border never takes the focus colour; it has no cursor and no scroll offset. A pane too short
-  for its lines ends on `… (N more)` (`RenderDetailsPane`). Its `Agents` group is drawn only with
-  a linked agent, right after `Core` so a short pane keeps it, and its rows take a click
+  for its lines counts the rest on its bottom border (`RenderDetailsPane`). Its `Agents` group is
+  drawn only with a linked agent, right after `Core` so a short pane keeps it, and its rows take a
+  click
   ([A clickable row in the Details pane](#a-clickable-row-in-the-details-pane)). Every action on
   the issue itself is a key and a button of the Content pane
-  ([A button in a pane](#a-button-in-a-pane)).
+  ([A button in a pane](#a-button-in-a-pane)). Its groups stand under `styles.ListDivider`, and its
+  fields are one table: the label in `TextMutedColor` padded to the widest label of the pane, two
+  spaces, the value in `TextPrimaryColor`. It repeats no count another pane draws.
 - A move of the comment cursor scrolls the Content pane with two calls, the last line of the
   comment and then its first: a comment that fits is drawn whole and a taller one starts at its
   header line (`scrollToComment`, `internal/mode/detail/model.go`).
-- A move that changes the selection calls `scroll.EnsureVisible(offset, sel, window)` — or
-  `scroll.EnsureVisibleClipped(offset, sel, window, total)` when the pane spends its first and last
-  rows on `… (N earlier)` / `… (N more)` indicators, as `ui/detail` does. The selection bar staying
-  on a row that actually renders is a contract; `EnsureVisible` in a clipped pane satisfies the
-  window check and hides the bar. Both count rows of one line; a list of two-line rows passes its
-  capacity in rows, as `mode/storepicker` does with `RowCapacity`. The Agents tab is the
-  exception: its group headings and gaps are lines `scroll.EnsureVisible` does not count, so it
-  scrolls with `agents.EnsureVisible` (`internal/ui/agents`).
+- A move that changes the selection calls `scroll.EnsureVisible(offset, sel, window)`: no pane
+  spends a row on an indicator, so the window is the rows it draws. It counts rows of one line;
+  a list of two-line rows passes its capacity in rows, as `mode/storepicker` does with
+  `RowCapacity`. The Agents tab is the exception: its group dividers are lines
+  `scroll.EnsureVisible` does not count, so it scrolls with `agents.EnsureVisible`
+  (`internal/ui/agents`).
 - An empty column says `No issues`, or `No matches` when a query emptied it, after the selection
   gutter in `TextMutedColor`. A failed column pins `load failed: <error>` there in
-  `ErrorTextColor`.
+  `ErrorTextColor`. The store picker draws its loading line, its empty state and its listing error
+  the same way: after the gutter, the error in `ErrorTextColor`.
+  A list that names its rows says it in their noun through `Column.Empty`: `No docs` on the Docs
+  tab, and `No open issue matches` in the open scope of the store search, where closed issues were
+  not searched.
+- The Dependencies pane of Detail draws only the groups that hold a relation, each under a
+  `styles.ListDivider` that names it and its count, `Blocked by · 1`, and says `No dependencies`
+  after the gutter in `TextMutedColor` when none does. The skeleton draws every group. Its cursor,
+  like a board column's selection, is drawn only while the pane has the focus.
 - A board column ordered by last change (`Column.AgeMarkers`) draws a muted divider before the first
   issue older than a day and another before the first older than a week: after the selection
   gutter, the label and the count of issues below it, muted, `older than 1 day · 12`, then a rule
-  in `ShellRuleColor` to one cell short of the edge (`internal/ui/board/agemarker.go`). A divider
+  in `ShellRuleColor` to one cell short of the edge (`internal/ui/board/agemarker.go`, drawn with
+  `styles.ListDivider`). A divider
   is a row, not an issue:
   `ScrollOffset` and `SelectedRow` stay issue indices. A mode model that draws through `ui/board`
   takes its offset from `board.EnsureVisible`, bounded by `board.MaxOffset`, not from
@@ -793,10 +872,17 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
 - The issues outside the window are counted on the bottom border, `3 earlier · 18 more`, then
   `18 more`, then `+18` as the width shrinks. The pages a load-more can still fetch count as
   more; under a filter and in the search only the rows held count. A refresh keeps the note; a
-  load-more in flight has none (`extentNote`, `internal/ui/board/board.go`, which the docs tab and
-  the store search share).
-- A detail pane's header reads a plain `N` only when its whole list fits, and `N of M` when its
-  window clips; a skeleton pane reads `issuerow.SkeletonGlyph` (`internal/ui/detail/details.go`).
+  load-more in flight has none (`styles.ExtentNote`, which every list and pane shares, the store
+  picker included).
+- The store picker's header reads its number of stores, never `N of M`, and its bottom border the
+  stores outside the window. The create rows count in neither (`countLabel`,
+  `internal/ui/storepicker`).
+- A detail pane's header reads the total of what it lists — the Content pane its comments, the
+  Dependencies pane every relation it draws, the Parent included — and `issuerow.SkeletonGlyph`
+  while it is a skeleton. It never counts lines (`dependenciesBox`,
+  `internal/ui/detail/details.go`). The lines or relations outside a pane's window are counted on
+  its bottom border, `5 earlier · 28 more`, as on a board column: the Content, Dependencies and
+  Details panes, the Docs Preview and the Agent pane.
 
 ## The mouse
 
@@ -862,8 +948,10 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   is drawn.
 - The release opens the selection menu (`internal/app/selectmenu.go`, drawn by
   `internal/ui/selectmenu`) beside the release cell, over the frozen screen with the box still on
-  it. `selectmenu.Place` puts it on the side of the cell away from the press, so it leaves the box
-  clear, and on the other side where it would leave the screen.
+  it. `selectmenu.Place` puts it one cell clear of the release cell, on the side away from the
+  press, so it leaves the box clear, and on the other side where it would leave the screen.
+  - Its hint, `shift+drag if not copied`, is the note on its bottom border, cut with `…` on a
+    narrow screen.
   - Its title says sent, not copied: OSC 52 has no reply.
   - It offers a quote of the text in a new comment on the selected issue, an agent asked about the
     text, a store search for the text on one line, and close. The quote and the ask go to the issue
@@ -896,14 +984,18 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 - Place an overlay with `overlay.Place` — it is ANSI-aware, splicing the foreground into the
   background line by line while preserving the escapes on both sides. Lip Gloss's own placement
   helpers corrupt already-rendered colour, so they are not an alternative here.
-- A modal is centred (`overlay.Center`); a toast is bottom-centred with `PadY: 1`
-  (`overlay.Bottom`). Both are placed on the screen, so the margin stays blank around them.
+- A modal is centred (`overlay.Center`); a toast is bottom-centred with `PadY: 2`
+  (`overlay.Bottom`), so it closes above the bottom border of a column, and stands one blank cell
+  clear of the text on each side. Both are placed on the screen, so the margin stays blank around
+  them.
+- A modal, the selection menu and the agent dialog stand in a ring of one blank cell
+  (`overlay.Config.Halo`), so their border never touches a line of the screen under it.
 - The action modal, the toast, the selection menu and the agent dialog are the only overlays. Help
   is a full screen ([Surfaces above the shell](#surfaces-above-the-shell)).
 - The agent dialog is the selection menu's overlay (`selectionMenu`, drawn by
   `internal/ui/selectmenu`) with other entries: `launch_agent` and the `agent` button open it in
   Detail (`Model.openAgentDialog`, `internal/app/agents.go`). It is centred over the screen as it
-  was when it opened, titled `Agents on <id>`, and takes keys and the mouse as the selection menu
+  was when it opened, titled `Agents on <id>` in its top border, and takes keys and the mouse as the selection menu
   does. The issue and its agents are taken when it opens. Its entries, in order:
   - `Focus <title>` and `Close <title>` for each live linked agent, `Resume <title>` and
     `Unlink <title>` for each gone one. Unlink removes the link label from every open issue
@@ -917,12 +1009,12 @@ The selection menu is the one exception: no key selects text, so no key reaches 
     issue keeps the label, because the store refuses the change. A removal that fails raises an
     error toast that names the issue. An agent that ends by itself keeps its label, is `gone` and
     can be resumed or unlinked. A resume reopens the conversation and brings it to the front.
-  - The heading `Start new`, then one entry per configured intent. A heading is a muted bold line
-    without the gutter that takes no cursor and no click (`selectmenu.Entry.Heading`). On a closed
+  - The heading `Start new`, then one entry per configured intent. A heading is a
+    `styles.ListDivider` and takes no cursor and no click (`selectmenu.Entry.Heading`). On a closed
     issue the store refuses the link label: the heading reads `Start new: off, the issue is closed`
     and the intents are off. Without an intent the part is left out.
   - Cancel, which closes the dialog. It is not named Close, so it does not read as the close of
-    an agent. The dialog has no hint line.
+    an agent. The dialog has no hint, so its bottom border is plain.
 
   The cursor opens on the first entry that is on. An intent starts the agent through the agent
   host without the focus, so the operator stays in taskmgr-ui, and raises an info toast at once, because a start takes as long as the agent takes to
@@ -1007,7 +1099,8 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 - Long work renders the spinner: advance the frame with `loading.NextFrame`, draw it with
   `loading.Glyph`, drive it with `loading.SpinnerTickCmd`.
 - The shell says work is in flight with the spinner cell in front of the tabs
-  (`Model.headerSpinnerCell`), drawn while `Model.workInFlight` reports a surface loading, or an
+  (`Model.headerSpinnerCell`), drawn while `Model.workInFlight` reports a surface loading, the
+  Agents tab waiting for the first answer of the agent host (`agents.Model.WaitsForHost`), or an
   agent start or resume in flight: each waits for the agent's harness, which takes seconds; idle
   draws nothing.
   In Detail, which has no tab line, the glyph stands in the menu bar's first cell
@@ -1015,9 +1108,9 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 - A cold start draws skeleton rows (`issuerow.RenderCompactSkeleton`) rather than an empty frame.
   Their shade cycles through `styles.SkeletonShades` on the phase from `loading.SkeletonPhase`, which
   advances every 4 spinner frames for a ~1.2 s pulse.
-- A list's refresh draws the stale rows as they are, at full contrast, and keeps the counts on
-  its bottom border: the spinner already says a reload is in flight, and a tint on every refresh
-  read as flicker. Detail still tints its panes while it reloads.
+- A refresh of a list or of Detail draws the stale rows as they are, at full contrast, and keeps
+  the counts on its bottom border: the spinner already says a reload is in flight, and a tint on
+  every refresh read as flicker. Detail draws its stale panes the same way.
 - Launch success and failure both reach the operator as a toast; a launcher never fails silently.
 
 ## Text and markdown
@@ -1039,12 +1132,19 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   every width. A body is shortened in two places, each with a mark on its last line:
   a comment (`applyCommentElision`) and the description of the compact view
   (`renderMarkdownPreviewLines`).
-- glamour styles a body and wraps none of it (`renderMarkdownANSIMemoized`,
+- glamour styles a body in `markdownStyle`, built from glamour's dark or light style and the
+  roles: a heading is bold `TextPrimaryColor` with its `#` marks and no background, and the text is
+  `TextPrimaryColor`. The renderer and its memo are keyed by the applied theme (`styles.Theme`).
+  glamour wraps none of a body (`renderMarkdownANSIMemoized`,
   `internal/ui/shared/markdown/renderer.go`). `wrapRenderedLine` wraps each line at spaces, breaks
   a word only when it is wider than the line, and starts a continuation line under the text of its
   first line, with the quote bars. Only a table wider than the pane comes from a glamour render
   at the width (`spliceTables`), because glamour sizes the columns. Where glamour cut a cell to
   make the table fit, the rows wrap as text instead.
+- A body is drawn flush: `markdownStyle` sets no document margin and no blank line before the first
+  block, and a plain body wraps at the same measure, `rightMargin` cells short of the width it is
+  given. The pane puts each line after its gutter, so a plain body and a markdown body start in one
+  column.
 - Text that is not markdown wraps through `markdown.RenderPlain`, which keeps the line breaks and
   the indent of the source. A log-like comment body is drawn with it. A line that starts with `>`
   is a Markdown quote, not a log line, so a comment that quotes a selection is drawn as markdown

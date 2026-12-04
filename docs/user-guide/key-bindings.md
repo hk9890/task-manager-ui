@@ -115,8 +115,8 @@ issue, and `Not linked`, the live agents linked to none. Each agent is two lines
 its name, its status and what it does, then its tab and the ID and title of its
 issue. A long name is cut; the status stays. A labelled agent that no longer runs is `gone`; it is listed only on an
 open issue. Without an agent the tab says why: no agent host, no project path,
-the path not accessible, the path is no revier project, the error revier gave, or that
-revier has not answered yet.
+the path not accessible, the path is no revier project, or the error revier gave.
+Until revier first answers, the list shows placeholder rows.
 
 Type to filter the agents: every word must be in the agent's name, its tab or
 what it does, or in the ID or title of its issue. `esc` clears the filter.
@@ -147,8 +147,9 @@ comment and close act on the issue of the selected agent.
 ## Store Search
 
 `alt+f`, or the `search` button on the menu bar, opens the store search from a
-tab or from detail. It is not a tab: no tab is marked while it is up. It asks
-the store when you stop typing, and it also finds an issue through its description;
+tab or from detail. It is not a tab: no tab is marked while it is up, and the
+`search` button on the menu bar is lit instead. It asks the store when you stop
+typing, and it also finds an issue through its description;
 the filter of a tab reads only the titles and IDs of the rows already loaded.
 
 - type, `backspace`, `ctrl+w`, `ctrl+u` — edit the query, as in the filter; the search runs a moment after the last key
@@ -187,8 +188,8 @@ spinner stands in the first cell of the menu bar.
 - `enter` (Dependencies focused) — open the highlighted related issue
 
 The Details pane shows the issue's fields and the agents linked to it. It takes
-no focus and no key, and does not scroll: on a short screen it ends on
-`… (N more)`. Change a field in the issue editor (`alt+u`). A click on the row
+no focus and no key, and does not scroll: on a short screen it counts the rest
+on its bottom border. Change a field in the issue editor (`alt+u`). A click on the row
 of an agent switches to the Agents tab with that agent selected.
 
 The comments stand at the end of the Content pane, newest first, each under a
@@ -333,11 +334,11 @@ them. The keys of a dialog, of the issue editor and of the configuration screen
 each have a section.
 A description too long for the screen goes on in its column on the next line.
 When help is taller than the screen, its first row reads `… (N earlier)` and
-its last `… (N more)`: the lines above and below the screen, counted as the
-detail panes count them, without the line under the mark.
+its last `… (N more)`: the lines above and below the screen, counted in lines,
+without the line under the mark.
 
 - `up` / `down` — scroll one line
-- `pgup` / `pgdown` — scroll one page; the next page starts on the line after the last one shown
+- `pgup` / `pgdown` — scroll one page; a page opens at the start of an entry
 - `home` / `end` — jump to the top or the bottom
 - `alt+h`, `esc` — close it and return to the screen it opened over; it opens at the top again
 

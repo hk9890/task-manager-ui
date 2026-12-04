@@ -1,18 +1,14 @@
-╭─ Dependencies ───────────── 3 ─╮  ╭─ Content ───────────────────────────────────────────── 0 comments ─╮  ╭─ Details ────────────────────╮
-│Blocked by (1)                  │  │F P1 IP tm-wide                                  agent i  ·  edit e │  │  Core                        │
-│  T P1 B tm-1 Auth migration    │  │Wide layout sample                                                  │  │  Type    : feature           │
-│                                │  │────────────────────────────────────────────────────────────────────│  │  Status  : in_progress       │
-│Blocks (1)                      │  │Description                                                         │  │  Priority: P1                │
-│  D P2 O tm-2 Docs update       │  │Three column layout should render related rail on wide terminals.   │  │  ----------------------------│
-│                                │  │                                                                    │  │  Counts                      │
-│Related (1)                     │  │Notes                                                               │  │  Comments  : 0               │
-│  C P3 O tm-3 Renderer cleanup  │  │Inline related work section should be suppressed when rail is       │  │  Blocked by: 1               │
-│                                │  │active.                                                             │  │  Blocks    : 1               │
-│Children (0)                    │  │                                                                    │  │  Related   : 1               │
-│(none)                          │  │                                                                    │  │  Children  : 0               │
-│                                │  │                                                                    │  │                              │
-│Parent (1)                      │  │                                                                    │  │                              │
-│▌ ? P0 - …parent Parent epic    │  │                                                                    │  │                              │
+╭─ Dependencies ───────────── 4 ─╮  ╭─ Content ───────────────────────────────────────────── 0 comments ─╮  ╭─ Details ────────────────────╮
+│  Blocked by · 1 ────────────── │  │  F P1 IP tm-wide                                agent i  ·  edit e │  │  Core ────────────────────── │
+│  T P1 B tm-1 Auth migration    │  │  Wide layout sample                                                │  │  Type      feature           │
+│  Blocks · 1 ────────────────── │  │────────────────────────────────────────────────────────────────────│  │  Status    in_progress       │
+│  D P2 O tm-2 Docs update       │  │  Description                                                       │  │  Priority  P1                │
+│  Related · 1 ───────────────── │  │  Three column layout should render related rail on wide            │  │                              │
+│  C P3 O tm-3 Renderer cleanup  │  │  terminals.                                                        │  │                              │
+│  Parent · 1 ────────────────── │  │                                                                    │  │                              │
+│  ? P0 - …parent Parent epic    │  │  Notes                                                             │  │                              │
+│                                │  │  Inline related work section should be suppressed when rail is     │  │                              │
+│                                │  │  active.                                                           │  │                              │
 │                                │  │                                                                    │  │                              │
 │                                │  │                                                                    │  │                              │
 │                                │  │                                                                    │  │                              │
@@ -20,5 +16,9 @@
 │                                │  │                                                                    │  │                              │
 │                                │  │                                                                    │  │                              │
 │                                │  │                                                                    │  │                              │
-│                                │  │Comments (0)                                                  add a │  │                              │
+│                                │  │                                                                    │  │                              │
+│                                │  │                                                                    │  │                              │
+│                                │  │                                                                    │  │                              │
+│                                │  │                                                                    │  │                              │
+│                                │  │  Comments (0)                                                add a │  │                              │
 ╰────────────────────────────────╯  ╰────────────────────────────────────────────────────────────────────╯  ╰──────────────────────────────╯

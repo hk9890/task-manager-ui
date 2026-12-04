@@ -1,12 +1,14 @@
 package storepicker
 
 import (
+	"image/color"
 	"strings"
 	"testing"
 
 	"charm.land/lipgloss/v2"
 
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	"github.com/hk9890/task-manager-ui/internal/ui/shared/issuerow"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
@@ -84,9 +86,9 @@ func TestRenderGoldens(t *testing.T) {
 		testui.AssertMatchesGoldenNormalized(t, []byte(view), "store_picker_loading_w100.golden")
 	})
 
-	// The window is smaller than the list, so the count reads "N of M" rather
-	// than a plain total (docs/DESIGN-GUIDE.md, Selection and scrolling).
-	// At this width a project path is longer than its line and is cut.
+	// The window is smaller than the list, so the bottom border counts the
+	// stores below it (docs/DESIGN-GUIDE.md, Selection and scrolling). At this
+	// width a project path is longer than its line and loses its front.
 	t.Run("narrow_w40", func(t *testing.T) {
 		view := Render(State{
 			Rows: []Row{
@@ -122,13 +124,13 @@ func TestRenderGoldens(t *testing.T) {
 	// above the stores already registered.
 	t.Run("create_rows_w100", func(t *testing.T) {
 		rows := []Row{
-			{Action: "Create a local store in /home/hans/dev/widget"},
-			{Action: "Create a central store for /home/hans/dev/widget"},
+			{Action: "Create a local store", ProjectPath: "/home/hans/dev/widget"},
+			{Action: "Create a central store", ProjectPath: "/home/hans/dev/widget"},
 		}
 		rows = append(rows, sampleRows()[1:]...)
 		view := Render(State{
 			Rows:   rows,
-			Help:   "Stores: j/k move · enter open · r reload · esc quit · ctrl+q quit",
+			Help:   "Stores: j/k move · enter open · r reload · esc quit",
 			Width:  100,
 			Height: 12,
 		})
@@ -479,15 +481,105 @@ func cellIndex(line, want string) int {
 	return lipgloss.Width(line[:idx])
 }
 
-// The header counts stores. A create row is not a store, so two of them above
-// two stores still read "2".
+// The header reads the number of stores, whatever the window shows. A create
+// row is not a store, so two of them above two stores still read "2".
 func TestTheCountIgnoresCreateRows(t *testing.T) {
 	t.Parallel()
 
-	rows := []Row{{Action: "Create a local store in /x"}, {Action: "Create a central store for /x"}}
+	rows := []Row{{Action: "Create a local store", ProjectPath: "/x"}, {Action: "Create a central store", ProjectPath: "/x"}}
 	rows = append(rows, sampleRows()[:2]...)
 
-	if got := countLabel(State{Rows: rows}, 20); got != "2" {
+	if got := countLabel(State{Rows: rows}); got != "2" {
 		t.Errorf("count: got %q, want 2", got)
+	}
+	if got := countLabel(State{Loading: true}); got != issuerow.SkeletonGlyph {
+		t.Errorf("count of a cold listing: got %q, want the skeleton glyph", got)
+	}
+}
+
+// The stores outside the window are counted on the bottom border, and the
+// create rows count in neither direction.
+func TestTheBottomBorderCountsTheStoresOutsideTheWindow(t *testing.T) {
+	t.Parallel()
+
+	rows := []Row{{Action: "Create a local store", ProjectPath: "/x"}, {Action: "Create a central store", ProjectPath: "/x"}}
+	for _, name := range []string{"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliett"} {
+		rows = append(rows, Row{Name: name, ProjectPath: "/home/hans/dev/" + name, Health: "ok", Usable: true})
+	}
+
+	// Height 10 is three rows in the window.
+	for _, tc := range []struct {
+		offset     int
+		top, notes string
+	}{
+		{offset: 0, top: " 10 ─╮", notes: "─ 9 more ─╯"},
+		{offset: 4, top: " 10 ─╮", notes: "─ 2 earlier · 5 more ─╯"},
+		{offset: 9, top: " 10 ─╮", notes: "─ 7 earlier ─╯"},
+	} {
+		view := testui.AnsiEscapePattern.ReplaceAllString(Render(State{Rows: rows, ScrollOffset: tc.offset, Width: 100, Height: 10, Help: "help"}), "")
+		lines := strings.Split(view, "\n")
+		if !strings.HasSuffix(strings.TrimRight(lines[0], " "), tc.top) {
+			t.Errorf("offset %d: header %q, want it to end in %q", tc.offset, lines[0], tc.top)
+		}
+		if bottom := strings.TrimRight(lines[len(lines)-2], " "); !strings.HasSuffix(bottom, tc.notes) {
+			t.Errorf("offset %d: bottom border %q, want it to end in %q", tc.offset, bottom, tc.notes)
+		}
+	}
+}
+
+// The listing error is a quiet row after the gutter, in the error text colour.
+func TestTheListingErrorIsDrawnInTheErrorTextColour(t *testing.T) {
+	testui.ForceTrueColor(t)
+	// ErrorTextColor shares its hue with ToastBorderErrorColor in every
+	// theme, so the role takes a colour of its own here.
+	previous := styles.ErrorTextColor
+	styles.ErrorTextColor = styles.StoreActiveColor
+	t.Cleanup(func() { styles.ErrorTextColor = previous })
+
+	view := Render(State{Rows: sampleRows(), Error: "registry unreadable", Width: 100, Height: 12, Help: "help"})
+
+	on, _, _ := strings.Cut(lipgloss.NewStyle().Foreground(styles.ErrorTextColor).Render("x"), "x")
+	if want := on + "  Store listing failed: "; !strings.Contains(view, want) {
+		t.Errorf("expected %q in the view: %q", want, view)
+	}
+}
+
+// The path line of the selected row is secondary text: muted text on the
+// selection band falls below a readable contrast, as on the Agents tab.
+func TestTheSelectedPathIsSecondaryText(t *testing.T) {
+	testui.ForceTrueColor(t)
+	rows := []Row{{Name: "alpha", ProjectPath: "/work/alpha", Usable: true}, {Name: "beta", ProjectPath: "/work/beta", Usable: true}}
+	view := Render(State{Rows: rows, SelectedRow: 0, Width: 80, Height: 12, Help: "help"})
+
+	inColour := func(c color.Color, text string) string {
+		on, _, _ := strings.Cut(lipgloss.NewStyle().Foreground(c).Render("x"), "x")
+		return on + text
+	}
+	if !strings.Contains(view, inColour(styles.TextSecondaryColor, "/work/alpha")) {
+		t.Errorf("the selected path is not in TextSecondaryColor: %q", view)
+	}
+	if !strings.Contains(view, inColour(styles.TextMutedColor, "/work/beta")) {
+		t.Errorf("an unselected path is not in TextMutedColor: %q", view)
+	}
+}
+
+// A create row is two lines like a store row: what it creates, then the
+// directory. A directory too long for the line loses its front, so its own
+// name stays.
+func TestACreateRowKeepsTheLastPartOfALongDirectory(t *testing.T) {
+	t.Parallel()
+
+	dir := "/tmp/claude-1000/s/800953169027/scratchpad/a/rather/deep/tree/of/folders/picker/empty"
+	view := testui.AnsiEscapePattern.ReplaceAllString(Render(State{
+		Rows:  []Row{{Action: "Create a local store", ProjectPath: dir}},
+		Width: 80, Height: 12, Help: "help",
+	}), "")
+	lines := strings.Split(view, "\n")
+
+	if !strings.HasPrefix(lines[1], "│▌ Create a local store ") {
+		t.Errorf("first line %q, want the label alone", lines[1])
+	}
+	if path := strings.TrimRight(lines[2], " │"); !strings.HasPrefix(path, "│▌ …") || !strings.HasSuffix(path, "/picker/empty") {
+		t.Errorf("second line %q, want the directory with its front cut", lines[2])
 	}
 }

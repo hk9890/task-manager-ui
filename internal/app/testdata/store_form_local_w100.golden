@@ -1,16 +1,16 @@
 ╭─ Task Stores ──────────────────────────────────────────────────────────────────────────────── 1 ─╮
-│▌ Create a local store in /home/hans/dev/widget                                                   │
-│▌                                                                                                 │
-│  Create a central store for /home/hans/dev/widget                                                │
-│                                                                                                  │
-│  bravo    ╭──────────────────────────────────────────────────────────────────────────╮           │
-│  /home/han│ Create Local Store                                                       │           │
-│           │──────────────────────────────────────────────────────────────────────────│           │
+│▌ Create a local store                                                                            │
+│▌ /home/hans/dev/widget                                                                           │
+│  Create a central store                                                                          │
+│  /home/hans/dev/widget                                                                           │
+│  bravo                                                                                           │
+│  /home/ha ╭─ Create Local Store ─────────────────────────────────────────────────────╮           │
 │           │                                                                          │           │
-│           │ Creates a .tasks store in /home/hans/dev/widget                          │           │
+│           │ Creates a .tasks store in                                                │           │
+│           │ /home/hans/dev/widget                                                    │           │
 │           │                                                                          │           │
 │           │ ╭─ ID prefix ──────────────────────────────────────────────────────────╮ │           │
-│           │ │pfx                                                                   │ │           │
+│           │ │ pfx                                                                  │ │           │
 │           │ ╰──────────────────────────────────────────────────────────────────────╯ │           │
 │           │                                                                          │           │
 │           │   Create      Cancel                                                     │           │
@@ -21,4 +21,4 @@
 │                                                                                                  │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-↑↓ move · enter open · alt+r reload · esc quit · ctrl+c quit
+ ↑↓ move · enter open · alt+r reload · esc quit
