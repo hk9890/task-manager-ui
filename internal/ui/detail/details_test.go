@@ -1287,9 +1287,11 @@ func TestRenderLongDepsWindowGolden(t *testing.T) {
 
 	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
 
-	// Header must show "N of M" since the window clips.
-	if !strings.Contains(plain, "of") {
-		t.Fatalf("expected 'N of M' in Dependencies header when window clips, got:\n%s", plain)
+	// The header reads every relation; the bottom border counts the ones
+	// outside the window, never lines.
+	lines := strings.Split(plain, "\n")
+	if !strings.Contains(lines[0], "─ 30 ─╮") || !strings.Contains(lines[len(lines)-1], " 9 earlier · 10 more ─╯") {
+		t.Fatalf("the Dependencies pane does not count its relations:\n%s", plain)
 	}
 
 	testui.AssertMatchesGolden(t, []byte(view), "long_deps_window_w3col.golden")
@@ -1613,8 +1615,8 @@ func TestMaxScrollOffsetsReportsPaneInnerHeights(t *testing.T) {
 		wantContent, bottom := splitResponsiveLayoutHeights(height)
 		got := MaxScrollOffsets(stateAt(width, height))
 
-		if got.ContentInnerHeight != wantContent-2 {
-			t.Errorf("ContentInnerHeight = %d, want %d (content height minus 2 borders)", got.ContentInnerHeight, wantContent-2)
+		if got.ContentInnerHeight != wantContent-2-headerRows {
+			t.Errorf("ContentInnerHeight = %d, want %d (content height minus 2 borders and the pinned header)", got.ContentInnerHeight, wantContent-2-headerRows)
 		}
 		if got.DependenciesInnerHeight != bottom-2 {
 			t.Errorf("DependenciesInnerHeight = %d, want %d (bottom height minus 2 borders)", got.DependenciesInnerHeight, bottom-2)
@@ -1630,13 +1632,11 @@ func TestMaxScrollOffsetsReportsPaneInnerHeights(t *testing.T) {
 		}
 
 		got := MaxScrollOffsets(stateAt(width, height))
-		for name, inner := range map[string]int{
-			"Dependencies": got.DependenciesInnerHeight,
-			"Content":      got.ContentInnerHeight,
-		} {
-			if inner != height-2 {
-				t.Errorf("%sInnerHeight = %d, want %d (viewport height minus 2 borders)", name, inner, height-2)
-			}
+		if got.DependenciesInnerHeight != height-2 {
+			t.Errorf("DependenciesInnerHeight = %d, want %d (viewport height minus 2 borders)", got.DependenciesInnerHeight, height-2)
+		}
+		if got.ContentInnerHeight != height-2-headerRows {
+			t.Errorf("ContentInnerHeight = %d, want %d (viewport height minus 2 borders and the pinned header)", got.ContentInnerHeight, height-2-headerRows)
 		}
 	})
 
@@ -1652,53 +1652,59 @@ func TestMaxScrollOffsetsReportsPaneInnerHeights(t *testing.T) {
 	})
 }
 
-// TestSliceWithOffsetDrawsTheScrolledOffIndicatorFromTheFirstStep pins the
-// first scroll step of every detail and search pane. Offset 1 is the most
-// common scroll position, and it is the case commit 286a3d8 ("keep the
-// selection off a pane's scroll-indicator rows") exists to protect: without the
-// indicator at offset 1 the scrolled-off affordance silently disappears and the
-// selection can land on a row the viewer reads as content.
-func TestSliceWithOffsetDrawsTheScrolledOffIndicatorFromTheFirstStep(t *testing.T) {
+// A scrolled Content pane keeps the ID line and the title at its top and
+// counts the body lines outside the window on its bottom border; no row of
+// the pane is an indicator.
+func TestTheScrolledContentPaneKeepsItsHeaderAndCountsOnTheBorder(t *testing.T) {
 	t.Parallel()
 
-	lines := []string{"one", "two", "three", "four", "five", "six"}
-	const height, width = 3, 40
-
-	cases := []struct {
-		name          string
-		offset        int
-		wantFirstRow  string
-		wantRemaining string
-	}{
-		{"unscrolled pane shows real content on its first row", 0, "one", "… (3 more)"},
-		{"first scroll step shows the one-earlier indicator", 1, "… (1 earlier)", "… (2 more)"},
-		{"second scroll step counts two earlier", 2, "… (2 earlier)", "… (1 more)"},
-		{"last window shows no more-indicator", 3, "… (3 earlier)", ""},
+	var paragraphs []string
+	for i := 1; i <= 40; i++ {
+		paragraphs = append(paragraphs, fmt.Sprintf("Line %02d.", i))
 	}
+	view := testui.Downsample(Render(State{
+		SelectionID: "tm-1",
+		Detail: domain.IssueDetail{
+			Summary:     domain.IssueSummary{ID: "tm-1", Title: "Expose the ledger", Status: "open", Type: "feature", Priority: 1},
+			Description: strings.Join(paragraphs, "\n\n"),
+		},
+		ContentScrollOffset: 5,
+		Width:               80,
+		Height:              24,
+	}))
+	lines := strings.Split(view, "\n")
+	if !strings.Contains(lines[1], "tm-1") || !strings.Contains(lines[2], "Expose the ledger") {
+		t.Errorf("the ID and the title are not on content lines 0 and 1:\n%s", view)
+	}
+	contentHeight, _ := splitResponsiveLayoutHeights(24)
+	if border := lines[contentHeight-1]; !strings.Contains(border, " 5 earlier · ") || !strings.HasSuffix(strings.TrimRight(border, " "), " more ─╯") {
+		t.Errorf("the bottom border is %q, want it to count 5 earlier and the rest", border)
+	}
+	testui.AssertNotContainsAny(t, view, "earlier)", "more)")
+}
 
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
+// The Dependencies header reads every relation it draws, the Parent included,
+// at both layouts.
+func TestTheDependenciesHeaderCountsEveryRelation(t *testing.T) {
+	t.Parallel()
 
-			window, gotOffset := sliceWithOffset(lines, tc.offset, height, width)
-			if gotOffset != tc.offset {
-				t.Fatalf("offset = %d, want %d", gotOffset, tc.offset)
+	detail := domain.IssueDetail{
+		Summary:            domain.IssueSummary{ID: "tm-1", Title: "One", Status: "open", Type: "task"},
+		BlockedBy:          []domain.IssueReference{{ID: "tm-2", Title: "Two"}},
+		Blocks:             []domain.IssueReference{{ID: "tm-3", Title: "Three"}},
+		ParentGroupBrowser: domain.ParentGroupBrowserContext{Parent: domain.IssueReference{ID: "tm-4", Title: "Four"}},
+	}
+	for _, width := range []int{80, 140} {
+		view := testui.Downsample(Render(State{SelectionID: "tm-1", Detail: detail, Width: width, Height: 24}))
+		var header string
+		for _, line := range strings.Split(view, "\n") {
+			if strings.Contains(line, "Dependencies") {
+				header = line
 			}
-			if len(window) != height {
-				t.Fatalf("window height = %d, want %d", len(window), height)
-			}
-			if window[0] != tc.wantFirstRow {
-				t.Errorf("first row = %q, want %q", window[0], tc.wantFirstRow)
-			}
-			last := window[len(window)-1]
-			if tc.wantRemaining == "" {
-				if strings.Contains(last, "more)") {
-					t.Errorf("last row = %q, want no more-indicator", last)
-				}
-			} else if last != tc.wantRemaining {
-				t.Errorf("last row = %q, want %q", last, tc.wantRemaining)
-			}
-		})
+		}
+		if !strings.Contains(header, "─ Dependencies ─") || !strings.Contains(header, "─ 3 ─╮") {
+			t.Errorf("at width %d the Dependencies header is %q, want it to read 3", width, header)
+		}
 	}
 }
 

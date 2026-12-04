@@ -188,8 +188,8 @@ spinner stands in the first cell of the menu bar.
 - `enter` (Dependencies focused) — open the highlighted related issue
 
 The Details pane shows the issue's fields and the agents linked to it. It takes
-no focus and no key, and does not scroll: on a short screen it ends on
-`… (N more)`. Change a field in the issue editor (`alt+u`). A click on the row
+no focus and no key, and does not scroll: on a short screen it counts the rest
+on its bottom border. Change a field in the issue editor (`alt+u`). A click on the row
 of an agent switches to the Agents tab with that agent selected.
 
 The comments stand at the end of the Content pane, newest first, each under a
@@ -334,8 +334,8 @@ them. The keys of a dialog, of the issue editor and of the configuration screen
 each have a section.
 A description too long for the screen goes on in its column on the next line.
 When help is taller than the screen, its first row reads `… (N earlier)` and
-its last `… (N more)`: the lines above and below the screen, counted as the
-detail panes count them, without the line under the mark.
+its last `… (N more)`: the lines above and below the screen, counted in lines,
+without the line under the mark.
 
 - `up` / `down` — scroll one line
 - `pgup` / `pgdown` — scroll one page; the next page starts on the line after the last one shown

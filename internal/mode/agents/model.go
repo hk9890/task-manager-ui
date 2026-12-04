@@ -323,8 +323,8 @@ func (m *Model) matching(rows []uiagents.Row) []uiagents.Row {
 // without it.
 func (m *Model) page(direction int) tea.Cmd {
 	if m.split() {
-		// A page step keeps the lines the two scroll markers cover on screen.
-		m.scrollPane(direction * max(1, uiagents.InnerHeight(m.height)-2))
+		// A page keeps one line of the last one on screen.
+		m.scrollPane(direction * max(1, uiagents.InnerHeight(m.height)-1))
 		return nil
 	}
 	return m.move(direction * max(1, uiagents.InnerHeight(m.height)/uiagents.RowLines))

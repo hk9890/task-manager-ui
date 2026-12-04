@@ -1405,18 +1405,10 @@ func TestDrillFromDepsFocusClearDrillFocusCancels(t *testing.T) {
 }
 
 // TestModelDetailDependencySelectionStaysVisibleInResponsiveLayout pins the
-// chevron to a row the viewer can actually see while the Dependencies pane is
-// clipped, in the responsive (narrow) layout.
-//
-// A clipped pane spends rows on affordances: scrolled off the top it replaces
-// its first row with "… (N earlier)", and with content below it replaces its
-// last row with "… (N more)". EnsureVisible alone only kept the selection
-// inside [offset, offset+height), which is satisfied by exactly those two
-// overwritten rows — so holding "down" slid the window correctly while the
-// chevron marking the selection rendered on no visible row at all.
-//
-// The existing detail tests drive the wide three-pane branch, where the taller
-// pane hides the boundary; this one pins the narrow branch that shipped broken.
+// chevron to a drawn row while the Dependencies pane is clipped, in the
+// responsive (narrow) layout: the selected relation is drawn at every step.
+// The pane counts what it does not show on its bottom border, so every row of
+// its window is a line and scroll.EnsureVisible keeps the selection on one.
 func TestModelDetailDependencySelectionStaysVisibleInResponsiveLayout(t *testing.T) {
 	t.Parallel()
 

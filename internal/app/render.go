@@ -690,7 +690,7 @@ func footerHints(active mode.ID, keys config.ResolvedKeyBindings, state footerSt
 			if state.agentRow.Issue != nil {
 				hints = append(hints, styles.KeyHint{Key: primary(config.BoardContext, config.BoardActionOpenIssue), Desc: "issue"})
 			}
-			// Only the scroll marker would otherwise say the pane scrolls.
+			// Only the count on the pane's bottom border would otherwise say it scrolls.
 			if state.paneScrolls {
 				hints = append(hints, paneScroll)
 			}

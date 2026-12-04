@@ -3,6 +3,7 @@ package detail
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -29,6 +30,13 @@ const (
 
 	// minDetailWidth is the narrowest terminal the panes are drawn at.
 	minDetailWidth = 30
+
+	// pinMinRows is the least inner height that keeps the header of the
+	// Content pane and of the Preview on screen while the body scrolls. A
+	// shorter pane scrolls the header with the body.
+	pinMinRows = 6
+	// headerRows is the ID line, the title and the rule under them.
+	headerRows = 3
 
 	detailColumnGap   = 2
 	metadataRailWidth = 32
@@ -202,13 +210,13 @@ func MaxScrollOffsets(state State) ScrollOffsets {
 		contentInnerHeight := max(1, contentHeight-2)
 		bottomInnerHeight := max(1, bottomHeight-2)
 		deps := renderDependenciesPaneLines(state.Detail, state.BrowserItems, "", dependenciesWidth-2, state.Skeleton, state.SkeletonPhase)
-		content := renderContentPaneLines(state.contentPane(width, contentHeight), width-2, contentInnerHeight).lines
+		content := renderContentPaneLines(state.contentPane(width, contentHeight), width-2, contentInnerHeight)
 
 		return ScrollOffsets{
 			Dependencies:            max(0, len(deps)-bottomInnerHeight),
-			Content:                 max(0, len(content)-contentInnerHeight),
+			Content:                 max(0, len(content.lines)-contentInnerHeight),
 			DependenciesInnerHeight: bottomInnerHeight,
-			ContentInnerHeight:      contentInnerHeight,
+			ContentInnerHeight:      contentInnerHeight - content.header,
 		}
 	}
 
@@ -216,13 +224,13 @@ func MaxScrollOffsets(state State) ScrollOffsets {
 	innerHeight := max(1, height-2)
 
 	deps := renderDependenciesPaneLines(state.Detail, state.BrowserItems, "", leftWidth-2, state.Skeleton, state.SkeletonPhase)
-	content := renderContentPaneLines(state.contentPane(contentWidth, height), contentWidth-2, innerHeight).lines
+	content := renderContentPaneLines(state.contentPane(contentWidth, height), contentWidth-2, innerHeight)
 
 	return ScrollOffsets{
 		Dependencies:            max(0, len(deps)-innerHeight),
-		Content:                 max(0, len(content)-innerHeight),
+		Content:                 max(0, len(content.lines)-innerHeight),
 		DependenciesInnerHeight: innerHeight,
-		ContentInnerHeight:      innerHeight,
+		ContentInnerHeight:      innerHeight - content.header,
 	}
 }
 
@@ -235,7 +243,7 @@ func renderResponsiveLayout(detail domain.IssueDetail, state State, width, heigh
 	dependenciesWidth, metadataWidth := splitResponsiveBottomWidths(width)
 
 	contentBox := RenderContentPane(state.contentPane(width, contentHeight))
-	dependenciesBox := renderDependenciesPane(detail, state, dependenciesWidth, bottomHeight)
+	dependenciesBox := dependenciesBox(detail, state, dependenciesWidth, bottomHeight)
 	metadataBox := RenderDetailsPane(state.detailsPane(metadataWidth, bottomHeight))
 
 	contentLines := strings.Split(contentBox, "\n")
@@ -260,29 +268,36 @@ func renderResponsiveLayout(detail domain.IssueDetail, state State, width, heigh
 	return strings.Join(append(contentLines, bottomLines...), "\n")
 }
 
-func renderDependenciesPane(detail domain.IssueDetail, state State, width, height int) string {
+// dependenciesBox is the Dependencies pane. Its header reads every relation
+// it draws, the Parent included, and its bottom border the relations outside
+// the window.
+func dependenciesBox(detail domain.IssueDetail, state State, width, height int) string {
 	innerHeight := max(1, height-2)
-	dependencies := renderRelationshipGroups(dependencyGroups(detail, state.BrowserItems), state.marks(), width-2, state.Skeleton, state.SkeletonPhase)
-	dependenciesView, _ := sliceWithOffset(dependencies, state.DependenciesScrollOffset, innerHeight, width-2)
-	totalRefs := countDependencyReferences(detail)
-	var topRight string
-	switch {
-	case state.Skeleton:
-		topRight = issuerow.SkeletonGlyph
-	case len(dependenciesView) < len(dependencies):
-		topRight = fmt.Sprintf("%d of %d", len(dependenciesView), len(dependencies))
-	default:
-		topRight = fmt.Sprintf("%d", totalRefs)
+	groups := dependencyGroups(detail, state.BrowserItems)
+	view, earlier, _ := scroll.Slice(renderRelationshipGroups(groups, state.marks(), width-2, state.Skeleton, state.SkeletonPhase), state.DependenciesScrollOffset, innerHeight)
+	topRight, note := issuerow.SkeletonGlyph, ""
+	if !state.Skeleton {
+		refs := dependencyLineRefs(groups)
+		end := min(len(refs), earlier+innerHeight)
+		topRight = strconv.Itoa(relationCount(refs))
+		note = styles.ExtentNote(relationCount(refs[:earlier]), relationCount(refs[end:]), noteRoom(width))
 	}
 	return styles.FormSection(styles.FormSectionConfig{
 		Width:              width,
 		Height:             height,
 		TopLeft:            "Dependencies",
 		TopRight:           topRight,
-		Content:            dependenciesView,
+		BottomRight:        note,
+		Content:            view,
 		Focused:            state.FocusPane == FocusPaneDependencies,
 		FocusedBorderColor: styles.BorderHighlightFocusColor,
 	})
+}
+
+// noteRoom is the cells the bottom border of a pane width cells wide holds
+// for its note, as on a board column.
+func noteRoom(width int) int {
+	return width - 2 - 4
 }
 
 func splitResponsiveLayoutHeights(total int) (content, bottom int) {
@@ -330,29 +345,7 @@ func splitResponsiveBottomWidths(total int) (dependencies, metadata int) {
 func renderThreePane(detail domain.IssueDetail, state State, width, height int) string {
 	leftWidth, contentWidth, metadataWidth := splitThreePaneWidths(width)
 
-	depGroups := dependencyGroups(detail, state.BrowserItems)
-	deps := renderRelationshipGroups(depGroups, state.marks(), leftWidth-2, state.Skeleton, state.SkeletonPhase)
-	innerHeight := max(1, height-2)
-	depView, _ := sliceWithOffset(deps, state.DependenciesScrollOffset, innerHeight, leftWidth-2)
-	totalDepRefs := countDependencyReferences(detail)
-	var depTopRight string
-	switch {
-	case state.Skeleton:
-		depTopRight = issuerow.SkeletonGlyph
-	case len(depView) < len(deps):
-		depTopRight = fmt.Sprintf("%d of %d", len(depView), len(deps))
-	default:
-		depTopRight = fmt.Sprintf("%d", totalDepRefs)
-	}
-	leftBox := styles.FormSection(styles.FormSectionConfig{
-		Width:              leftWidth,
-		Height:             height,
-		TopLeft:            "Dependencies",
-		TopRight:           depTopRight,
-		Content:            depView,
-		Focused:            state.FocusPane == FocusPaneDependencies,
-		FocusedBorderColor: styles.BorderHighlightFocusColor,
-	})
+	leftBox := dependenciesBox(detail, state, leftWidth, height)
 
 	contentBox := RenderContentPane(state.contentPane(contentWidth, height))
 
@@ -457,7 +450,7 @@ func RenderContentPane(state ContentPaneState) string {
 
 	innerHeight := max(1, height-2)
 	content := renderContentPaneLines(state, width-2, innerHeight)
-	contentView, _ := sliceWithOffset(content.lines, state.ScrollOffset, innerHeight, width-2)
+	body, earlier, more := scroll.Slice(content.lines[content.header:], state.ScrollOffset, innerHeight-content.header)
 	topRight := fmt.Sprintf("%d comments", len(state.Detail.Comments))
 	if state.Skeleton {
 		topRight = issuerow.SkeletonGlyph + issuerow.SkeletonGlyph + " comments"
@@ -467,7 +460,8 @@ func RenderContentPane(state ContentPaneState) string {
 		Height:             height,
 		TopLeft:            "Content",
 		TopRight:           topRight,
-		Content:            contentView,
+		BottomRight:        styles.ExtentNote(earlier, more, noteRoom(width)),
+		Content:            append(content.lines[:content.header:content.header], body...),
 		Focused:            state.Focused,
 		FocusedBorderColor: styles.BorderHighlightFocusColor,
 	})
@@ -491,7 +485,7 @@ type DetailsPaneState struct {
 
 // RenderDetailsPane renders the Details pane of the issue: its fields and
 // the agents linked to it. It takes no focus and does not scroll, so a pane
-// too short for its lines ends on the "more" indicator. The row of an agent
+// too short for its lines counts the rest on its bottom border. The row of an agent
 // is clickable, and the one under the pointer draws the hover band.
 func RenderDetailsPane(state DetailsPaneState) string {
 	width, height := state.Width, state.Height
@@ -510,12 +504,13 @@ func RenderDetailsPane(state DetailsPaneState) string {
 			}
 		}
 	}
-	view, _ := sliceWithOffset(lines, 0, max(1, height-2), width-2)
+	view, _, more := scroll.Slice(lines, 0, max(1, height-2))
 	return styles.FormSection(styles.FormSectionConfig{
-		Width:   width,
-		Height:  height,
-		TopLeft: "Details",
-		Content: view,
+		Width:       width,
+		Height:      height,
+		TopLeft:     "Details",
+		BottomRight: styles.ExtentNote(0, more, noteRoom(width)),
+		Content:     view,
 	})
 }
 
@@ -636,6 +631,9 @@ func contentHeaderRule(width int) string {
 // what the mouse can press on them.
 type contentLines struct {
 	lines []string
+	// header is the lines at the top that stay on screen while the rest
+	// scrolls: the ID line, the title and the rule, or none on a short pane.
+	header int
 	// comment is the index of the comment each line belongs to, -1 for none.
 	comment []int
 	// heading is the line of the Comments heading, -1 in skeleton state.
@@ -683,7 +681,7 @@ func renderContentPaneLines(pane ContentPaneState, width, availableHeight int) c
 		// body rather than a list of board rows.
 		n := max(1, availableHeight-len(upper))
 		upper = append(upper, styles.AfterGutter(renderProseContentSkeleton(text, n, pane.SkeletonPhase))...)
-		return contentLines{lines: upper, comment: noComment(len(upper)), heading: -1}
+		return contentLines{lines: upper, header: pinnedRows(availableHeight), comment: noComment(len(upper)), heading: -1}
 	}
 
 	upper = append(upper, styles.AfterGutter(renderMarkdownMultiline(detail.Description, "(no description)", text))...)
@@ -712,7 +710,7 @@ func renderContentPaneLines(pane ContentPaneState, width, availableHeight int) c
 	// The comments stand at the bottom of the pane: a body shorter than the
 	// pane is followed by blank lines.
 	spacer := max(0, availableHeight-len(upper)-2-len(comments))
-	out := contentLines{heading: len(upper) + spacer + 1, idButtons: idButtons, commentButtons: commentButtons}
+	out := contentLines{header: pinnedRows(availableHeight), heading: len(upper) + spacer + 1, idButtons: idButtons, commentButtons: commentButtons}
 	if len(addCells) > 0 {
 		out.add = addCells[0]
 	}
@@ -772,6 +770,15 @@ func idLineButton(button Button, keys ButtonKeys, lit bool) string {
 	}
 }
 
+// pinnedRows is the header lines a pane of innerHeight rows keeps on screen
+// while its body scrolls.
+func pinnedRows(innerHeight int) int {
+	if innerHeight < pinMinRows {
+		return 0
+	}
+	return headerRows
+}
+
 // noComment marks count lines as lines of no comment.
 func noComment(count int) []int {
 	owner := make([]int, count)
@@ -782,7 +789,8 @@ func noComment(count int) []int {
 }
 
 // CommentLineRange is the first and the last line the Content pane draws the
-// comment at index on, counted before the scroll window.
+// comment at index on, counted from the first line that scrolls; -1 for a
+// comment it does not draw.
 func CommentLineRange(state State, index int) (first, last int) {
 	if state.Width <= 0 {
 		state.Width = defaultDetailWidth
@@ -793,11 +801,14 @@ func CommentLineRange(state State, index int) (first, last int) {
 	pane := layoutPanes(state.Width, state.Height).content
 	content := renderContentPaneLines(state.contentPane(pane.width, pane.height), pane.width-2, max(1, pane.height-2))
 	first = slices.Index(content.comment, index)
+	if first < 0 {
+		return -1, -1
+	}
 	last = first
 	for last+1 < len(content.comment) && content.comment[last+1] == index {
 		last++
 	}
-	return first, last
+	return first - content.header, last - content.header
 }
 
 func (k ButtonKeys) withDefaults() ButtonKeys {
@@ -817,10 +828,6 @@ func (k ButtonKeys) withDefaults() ButtonKeys {
 		k.LaunchAgent = "i"
 	}
 	return k
-}
-
-func sliceWithOffset(lines []string, offset, height, width int) ([]string, int) {
-	return scroll.Window(lines, offset, height, width)
 }
 
 func renderCompact(detail domain.IssueDetail, width int) string {

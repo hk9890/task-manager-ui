@@ -572,10 +572,9 @@ func (m *Model) scrollToComment(maxWidth, viewportHeight int) {
 		return
 	}
 	geometry := m.paneGeometry(maxWidth, viewportHeight)
-	inner := geometry.ContentInnerHeight
-	total := geometry.Content + inner
-	offset := scroll.EnsureVisibleClipped(m.ContentScrollOffset, last, inner, total)
-	m.ContentScrollOffset = scroll.EnsureVisibleClipped(offset, first, inner, total)
+	offset := scroll.EnsureVisible(m.ContentScrollOffset, last, geometry.ContentInnerHeight)
+	offset = scroll.EnsureVisible(offset, first, geometry.ContentInnerHeight)
+	m.ContentScrollOffset = textutil.Clamp(offset, 0, geometry.Content)
 }
 
 func (m *Model) moveRelatedSelection(delta, maxWidth, viewportHeight int) bool {
@@ -600,10 +599,8 @@ func (m *Model) moveRelatedSelection(delta, maxWidth, viewportHeight int) bool {
 		lineIdx := detail.DependencyRefLineIndex(m.BrowserSelectedIndex, m.BrowserItems, m.Detail)
 		if lineIdx >= 0 {
 			geometry := m.paneGeometry(maxWidth, viewportHeight)
-			// Bounds are max(0, lines-inner), so lines == bound+inner whenever the
-			// pane clips; when it does not, the sum is inner and nothing scrolls.
-			total := geometry.Dependencies + geometry.DependenciesInnerHeight
-			m.DependenciesScrollOffset = scroll.EnsureVisibleClipped(m.DependenciesScrollOffset, lineIdx, geometry.DependenciesInnerHeight, total)
+			offset := scroll.EnsureVisible(m.DependenciesScrollOffset, lineIdx, geometry.DependenciesInnerHeight)
+			m.DependenciesScrollOffset = textutil.Clamp(offset, 0, geometry.Dependencies)
 		}
 	}
 

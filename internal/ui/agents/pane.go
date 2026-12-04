@@ -40,12 +40,13 @@ type Pane struct {
 // session, then its last message. A nil row draws the pane empty.
 func RenderPane(pane Pane, row *Row, width, height int) string {
 	inner := max(1, width-2)
-	view, _ := scroll.Window(paneLines(pane, row, inner), pane.ScrollOffset, max(1, height-2), inner)
+	view, earlier, more := scroll.Slice(paneLines(pane, row, inner), pane.ScrollOffset, max(1, height-2))
 	return styles.FormSection(styles.FormSectionConfig{
-		Content: view,
-		Width:   width,
-		Height:  height,
-		TopLeft: paneTitle,
+		Content:     view,
+		Width:       width,
+		Height:      height,
+		TopLeft:     paneTitle,
+		BottomRight: styles.ExtentNote(earlier, more, inner-4),
 	})
 }
 

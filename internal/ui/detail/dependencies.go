@@ -133,8 +133,16 @@ func renderRelationshipGroups(groups []relationshipGroup, marks refMarks, width 
 	return out
 }
 
-func countDependencyReferences(detail domain.IssueDetail) int {
-	return len(detail.BlockedBy) + len(detail.Blocks) + len(detail.Related) + len(detail.Children)
+// relationCount is the relations among refs, the lines dependencyLineRefs
+// gives: a line with an ID.
+func relationCount(refs []string) int {
+	count := 0
+	for _, ref := range refs {
+		if ref != "" {
+			count++
+		}
+	}
+	return count
 }
 
 // DependencyRefLineIndex returns the zero-based line index of the

@@ -74,20 +74,29 @@ func TestThePaneSaysWhereTheMessageIs(t *testing.T) {
 	}
 }
 
-// A message longer than the pane scrolls: the window says how many lines are
-// above and below it, and PaneMaxOffset leaves no blank line at the bottom.
+// A message longer than the pane scrolls: the bottom border counts the lines
+// above and below the window, and PaneMaxOffset leaves no blank line at the
+// bottom.
 func TestTheMessageScrolls(t *testing.T) {
 	t.Parallel()
 	state := splitState()
 	state.Pane.Message = strings.Repeat("line\n\n", 40)
-	if view := testui.Downsample(Render(state)); !strings.Contains(view, "more)") {
-		t.Errorf("a long message does not say there is more:\n%s", view)
+	if border := lastLine(testui.Downsample(Render(state))); !strings.HasSuffix(border, " more ─╯") || strings.Contains(border, "earlier") {
+		t.Errorf("a long message does not count the lines below on the border: %q", border)
 	}
 	state.Pane.ScrollOffset = PaneMaxOffset(state)
 	view := testui.Downsample(Render(state))
-	if !strings.Contains(view, "earlier)") || strings.Contains(view, "more)") {
-		t.Errorf("at the last offset the window is wrong:\n%s", view)
+	if border := lastLine(view); !strings.HasSuffix(border, " earlier ─╯") || strings.Contains(border, "more") {
+		t.Errorf("at the last offset the border is %q, want the lines above alone", border)
 	}
+	if strings.Contains(view, "earlier)") || strings.Contains(view, "more)") {
+		t.Errorf("the pane spends a row on a scroll mark:\n%s", view)
+	}
+}
+
+func lastLine(view string) string {
+	lines := strings.Split(strings.TrimRight(view, " \n"), "\n")
+	return strings.TrimRight(lines[len(lines)-1], " ")
 }
 
 // The query line stands above the list, and a query that matches nothing
