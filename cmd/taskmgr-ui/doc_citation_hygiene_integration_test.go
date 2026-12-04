@@ -62,12 +62,14 @@ func assertDocCitationsResolve(t *testing.T) {
 	}
 	guardBase := filepath.Base(guardFile)
 
-	out, err := exec.Command("git", "-C", root, "ls-files", "-z", "--", "*.md").Output()
+	const pathspec = "*.md"
+	out, err := exec.Command("git", "-C", root, "ls-files", "-z", "--", pathspec).Output()
 	if err != nil {
 		t.Fatalf("listing tracked files via git failed: %v", err)
 	}
 
 	violations := make([]string, 0)
+	scanned := 0
 	for _, rel := range strings.Split(string(out), "\x00") {
 		if rel == "" || filepath.Base(rel) == guardBase {
 			continue
@@ -79,7 +81,11 @@ func assertDocCitationsResolve(t *testing.T) {
 			}
 			t.Fatalf("reading %s failed: %v", rel, readErr)
 		}
+		scanned++
 		violations = append(violations, citationViolations(t, root, rel, string(content))...)
+	}
+	if scanned == 0 {
+		t.Fatalf("git ls-files -- %s under %s listed no file to scan", pathspec, root)
 	}
 
 	if len(violations) == 0 {
@@ -185,7 +191,8 @@ func assertDocLinkAnchorsResolve(t *testing.T) {
 	}
 	guardBase := filepath.Base(guardFile)
 
-	out, err := exec.Command("git", "-C", root, "ls-files", "-z", "--", "*.md").Output()
+	const pathspec = "*.md"
+	out, err := exec.Command("git", "-C", root, "ls-files", "-z", "--", pathspec).Output()
 	if err != nil {
 		t.Fatalf("listing tracked files via git failed: %v", err)
 	}
@@ -193,6 +200,7 @@ func assertDocLinkAnchorsResolve(t *testing.T) {
 	headings := make(map[string]map[string]bool) // repo-relative path -> slug set
 	violations := make([]string, 0)
 
+	scanned := 0
 	for _, rel := range strings.Split(string(out), "\x00") {
 		if rel == "" || filepath.Base(rel) == guardBase {
 			continue
@@ -204,7 +212,11 @@ func assertDocLinkAnchorsResolve(t *testing.T) {
 			}
 			t.Fatalf("reading %s failed: %v", rel, readErr)
 		}
+		scanned++
 		violations = append(violations, linkAnchorViolations(root, rel, string(content), headings)...)
+	}
+	if scanned == 0 {
+		t.Fatalf("git ls-files -- %s under %s listed no file to scan", pathspec, root)
 	}
 
 	if len(violations) == 0 {

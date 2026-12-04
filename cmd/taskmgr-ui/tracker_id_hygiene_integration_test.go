@@ -79,12 +79,14 @@ func assertNoLeakedTrackerIDs(t *testing.T) {
 	}
 	guardBase := filepath.Base(guardFile)
 
-	out, err := exec.Command("git", "-C", root, "ls-files", "-z", "--", "*.go", "*.md").Output()
+	pathspecs := []string{"*.go", "*.md"}
+	out, err := exec.Command("git", append([]string{"-C", root, "ls-files", "-z", "--"}, pathspecs...)...).Output()
 	if err != nil {
 		t.Fatalf("listing tracked files via git failed: %v", err)
 	}
 
 	violations := make([]string, 0)
+	scanned := 0
 	for _, rel := range strings.Split(string(out), "\x00") {
 		if rel == "" || filepath.Base(rel) == guardBase {
 			continue
@@ -96,11 +98,15 @@ func assertNoLeakedTrackerIDs(t *testing.T) {
 			}
 			t.Fatalf("reading %s failed: %v", rel, readErr)
 		}
+		scanned++
 		for i, line := range strings.Split(string(content), "\n") {
 			if hit := leakedTrackerIDPattern.FindString(line); hit != "" {
 				violations = append(violations, fmt.Sprintf("%s:%d: leaked tracker ID %q", rel, i+1, hit))
 			}
 		}
+	}
+	if scanned == 0 {
+		t.Fatalf("git ls-files -- %s under %s listed no file to scan", strings.Join(pathspecs, " "), root)
 	}
 
 	if len(violations) == 0 {
