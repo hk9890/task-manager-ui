@@ -1,12 +1,12 @@
 ╭─ Task Stores ──────────────────────────────────────────────────────────────────────────────── 2 ─╮
 │▌ Create a local store                                                                            │
-│▌ /home/hans/dev/widget                                                                           │
+│▌ /home/user/dev/widget                                                                           │
 │  Create a central store                                                                          │
-│  /home/hans/dev/widget                                                                           │
+│  /home/user/dev/widget                                                                           │
 │  task-manager                                                                                    │
-│  /home/hans/dev/github/task-manager                                                              │
+│  /home/user/dev/github/task-manager                                                              │
 │  sandbox                                                                                         │
-│  /home/hans/dev/sandbox                                                                          │
+│  /home/user/dev/sandbox                                                                          │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
  Stores: j/k move · enter open · r reload · esc quit

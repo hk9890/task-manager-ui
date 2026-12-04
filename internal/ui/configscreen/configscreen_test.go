@@ -17,7 +17,7 @@ const sampleHelp = "down/up move • left/right change • esc back • ctrl+c q
 
 func sampleState(width, height int) State {
 	return State{
-		Path: "/home/hans/.config/taskmgr-ui/config.yaml",
+		Path: "/home/user/.config/taskmgr-ui/config.yaml",
 		Rows: []Row{
 			{Label: "theme", Value: "catppuccin-mocha"},
 			{Label: "glyphs", Value: "unicode"},
@@ -156,7 +156,7 @@ func TestRenderDrawsTheScreenChrome(t *testing.T) {
 	want := []string{
 		" Configuration" + strings.Repeat(" ", 80-len(" Configuration")-len("v1.2.3")) + "v1.2.3",
 		" " + strings.Repeat("─", 79),
-		" written to /home/hans/.config/taskmgr-ui/config.yaml as it changes",
+		" written to /home/user/.config/taskmgr-ui/config.yaml as it changes",
 		strings.Repeat("─", 80),
 		"",
 		" Appearance " + strings.Repeat("─", 80-len(" Appearance ")-1),

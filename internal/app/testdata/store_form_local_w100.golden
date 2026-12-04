@@ -1,13 +1,13 @@
 ╭─ Task Stores ──────────────────────────────────────────────────────────────────────────────── 1 ─╮
 │▌ Create a local store                                                                            │
-│▌ /home/hans/dev/widget                                                                           │
+│▌ /home/user/dev/widget                                                                           │
 │  Create a central store                                                                          │
-│  /home/hans/dev/widget                                                                           │
+│  /home/user/dev/widget                                                                           │
 │  bravo                                                                                           │
-│  /home/ha ╭─ Create Local Store ─────────────────────────────────────────────────────╮           │
+│  /home/us ╭─ Create Local Store ─────────────────────────────────────────────────────╮           │
 │           │                                                                          │           │
 │           │ Creates a .tasks store in                                                │           │
-│           │ /home/hans/dev/widget                                                    │           │
+│           │ /home/user/dev/widget                                                    │           │
 │           │                                                                          │           │
 │           │ ╭─ ID prefix ──────────────────────────────────────────────────────────╮ │           │
 │           │ │ pfx                                                                  │ │           │

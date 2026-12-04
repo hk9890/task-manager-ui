@@ -24,8 +24,8 @@ func entries(names ...string) []storecatalog.Entry {
 	for _, name := range names {
 		out = append(out, storecatalog.Entry{
 			Name:        name,
-			ProjectPath: "/home/hans/dev/" + name,
-			StorePath:   "/home/hans/.taskmgr/stores/" + name,
+			ProjectPath: "/home/user/dev/" + name,
+			StorePath:   "/home/user/.taskmgr/stores/" + name,
 			Health:      storecatalog.HealthOK,
 		})
 	}
@@ -243,7 +243,7 @@ func TestActiveStoreIsMarkedOnTheRowThatMatchesTheStorePath(t *testing.T) {
 
 	m := newModel(t, &fakes.FakeStoreCatalog{Entries: entries("alpha", "bravo", "charlie")})
 	m.SetSize(100, 24)
-	m.SetActiveStorePath("/home/hans/.taskmgr/stores/bravo")
+	m.SetActiveStorePath("/home/user/.taskmgr/stores/bravo")
 	run(t, m, m.Init())
 
 	// Line by line, so a marker on the wrong row fails rather than passing on a
@@ -260,7 +260,7 @@ func TestActiveStoreIsMarkedOnTheRowThatMatchesTheStorePath(t *testing.T) {
 			if !marked {
 				t.Errorf("the active store's row is not marked: %q", plain)
 			}
-			if !strings.Contains(lines[idx+1], "/home/hans/dev/bravo") {
+			if !strings.Contains(lines[idx+1], "/home/user/dev/bravo") {
 				t.Errorf("the line under the active store's name is not its path: %q", lines[idx+1])
 			}
 		case marked:
@@ -279,7 +279,7 @@ func TestActiveStoreIsNotMarkedFromTheProjectPath(t *testing.T) {
 
 	m := newModel(t, &fakes.FakeStoreCatalog{Entries: entries("alpha", "bravo")})
 	m.SetSize(100, 24)
-	m.SetActiveStorePath("/home/hans/dev/bravo") // the project path, not the store
+	m.SetActiveStorePath("/home/user/dev/bravo") // the project path, not the store
 	run(t, m, m.Init())
 
 	if strings.Contains(ansi.ReplaceAllString(m.View(0, "help"), ""), "active") {
@@ -293,7 +293,7 @@ func TestNoRowIsMarkedWithoutAnActiveStore(t *testing.T) {
 	t.Parallel()
 
 	m := newModel(t, &fakes.FakeStoreCatalog{Entries: []storecatalog.Entry{
-		{Name: "alpha", ProjectPath: "/home/hans/dev/alpha", Health: storecatalog.HealthOK},
+		{Name: "alpha", ProjectPath: "/home/user/dev/alpha", Health: storecatalog.HealthOK},
 	}})
 	m.SetSize(100, 24)
 	run(t, m, m.Init())
@@ -451,7 +451,7 @@ func TestSelectedRowIsDrawnWholeAtEvenAndOddHeights(t *testing.T) {
 				m.HandleKey(move)
 				view := ansi.ReplaceAllString(m.View(0, "help"), "")
 				name := names[m.selectedRow]
-				for _, want := range []string{"│" + gutter + name + " ", "│" + gutter + "/home/hans/dev/" + name + " "} {
+				for _, want := range []string{"│" + gutter + name + " ", "│" + gutter + "/home/user/dev/" + name + " "} {
 					if !strings.Contains(view, want) {
 						t.Fatalf("height %d, row %d after %q: %q is not drawn:\n%s", height, m.selectedRow, move.String(), want, view)
 					}
@@ -483,11 +483,11 @@ func TestCreateRowsAskToCreateAStore(t *testing.T) {
 
 	m := newModel(t, &fakes.FakeStoreCatalog{Entries: entries("alpha")})
 	m.SetSize(100, 24)
-	m.SetCreateTarget("/home/hans/dev/widget")
+	m.SetCreateTarget("/home/user/dev/widget")
 	run(t, m, m.Init())
 
 	view := ansi.ReplaceAllString(m.View(0, "help"), "")
-	for _, want := range []string{"▌ Create a local store ", "  Create a central store ", "  /home/hans/dev/widget "} {
+	for _, want := range []string{"▌ Create a local store ", "  Create a central store ", "  /home/user/dev/widget "} {
 		if !strings.Contains(view, want) {
 			t.Errorf("expected %q on the picker:\n%s", want, view)
 		}
@@ -503,7 +503,7 @@ func TestCreateRowsAskToCreateAStore(t *testing.T) {
 			t.Fatalf("row %d: Enter was not handled", row)
 		}
 		create, ok := cmd().(CreateMsg)
-		if !ok || create.Kind != want || create.Dir != "/home/hans/dev/widget" {
+		if !ok || create.Kind != want || create.Dir != "/home/user/dev/widget" {
 			t.Errorf("row %d: got %+v, want a %v create for the directory", row, cmd(), want)
 		}
 	}
@@ -523,7 +523,7 @@ func TestWithdrawingTheCreateOfferKeepsTheSelectionOnARow(t *testing.T) {
 
 	m := newModel(t, &fakes.FakeStoreCatalog{Entries: entries("alpha")})
 	m.SetSize(100, 24)
-	m.SetCreateTarget("/home/hans/dev/widget")
+	m.SetCreateTarget("/home/user/dev/widget")
 	run(t, m, m.Init())
 	m.HandleKey(testui.Press("down"))
 	m.HandleKey(testui.Press("down")) // on alpha, the third row

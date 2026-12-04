@@ -1,11 +1,11 @@
 ╭─ Task Stores ──────────────────────────────────────────────────────────────────────────────── 1 ─╮
 │  Create a local store                                                                            │
-│  /home/hans/dev/widget                                                                           │
+│  /home/user/dev/widget                                                                           │
 │▌ Create a                                                                                        │
-│▌ /home/ha ╭─ Create Central Store ───────────────────────────────────────────────────╮           │
+│▌ /home/us ╭─ Create Central Store ───────────────────────────────────────────────────╮           │
 │  bravo    │                                                                          │           │
-│  /home/ha │ Registers a central store for                                            │           │
-│           │ /home/hans/dev/widget                                                    │           │
+│  /home/us │ Registers a central store for                                            │           │
+│           │ /home/user/dev/widget                                                    │           │
 │           │                                                                          │           │
 │           │ ╭─ Name ───────────────────────────────────────────────────────────────╮ │           │
 │           │ │ widget                                                               │ │           │

@@ -34,9 +34,9 @@ func pickerServices(t *testing.T, catalog *fakes.FakeStoreCatalog, activeStorePa
 
 func registryEntries() []storecatalog.Entry {
 	return []storecatalog.Entry{
-		{Name: "task-manager-ui", ProjectPath: "/home/hans/dev/task-manager-ui", StorePath: "/stores/task-manager-ui", Health: storecatalog.HealthOK},
-		{Name: "task-manager", ProjectPath: "/home/hans/dev/task-manager", StorePath: "/stores/task-manager", Health: storecatalog.HealthOK},
-		{Name: "moved-away", ProjectPath: "/home/hans/dev/moved-away", StorePath: "/stores/moved-away", Health: storecatalog.HealthDangling},
+		{Name: "task-manager-ui", ProjectPath: "/home/user/dev/task-manager-ui", StorePath: "/stores/task-manager-ui", Health: storecatalog.HealthOK},
+		{Name: "task-manager", ProjectPath: "/home/user/dev/task-manager", StorePath: "/stores/task-manager", Health: storecatalog.HealthOK},
+		{Name: "moved-away", ProjectPath: "/home/user/dev/moved-away", StorePath: "/stores/moved-away", Health: storecatalog.HealthDangling},
 	}
 }
 
@@ -174,7 +174,7 @@ func TestStorePickerRelistsOnEveryOpen(t *testing.T) {
 
 	catalog.Entries = append(registryEntries(), storecatalog.Entry{
 		Name:        "registered-elsewhere",
-		ProjectPath: "/home/hans/dev/registered-elsewhere",
+		ProjectPath: "/home/user/dev/registered-elsewhere",
 		StorePath:   "/stores/registered-elsewhere",
 		Health:      storecatalog.HealthOK,
 	})

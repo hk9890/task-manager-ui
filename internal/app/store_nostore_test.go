@@ -30,7 +30,7 @@ func newNoStoreStart(t *testing.T) noStoreStart {
 	seedReady(bravoRepo, "brv-1", "Bravo store issue", "task", 1)
 	catalog := &fakes.FakeStoreCatalog{
 		Entries: []storecatalog.Entry{
-			{Name: "bravo", ProjectPath: "/home/hans/dev/bravo", StorePath: "/stores/bravo", Health: storecatalog.HealthOK},
+			{Name: "bravo", ProjectPath: "/home/user/dev/bravo", StorePath: "/stores/bravo", Health: storecatalog.HealthOK},
 		},
 		Opens: map[string]storecatalog.Opened{"bravo": {
 			Repo: bravoRepo, Name: "bravo", ProjectPath: t.TempDir(), StorePath: "/stores/bravo",
