@@ -51,7 +51,8 @@ var (
 // repository path that no longer exists, or pins a citation to a line number.
 // It scans the tracked set (via `git ls-files`) rather than walking the
 // filesystem, so it sees exactly the committed docs — the same view CI checks
-// out. This guard file is skipped, since it holds the pattern literals.
+// out. This guard file is skipped, since it holds the pattern literals. It
+// fails when it reads no file, so a green run means docs were checked.
 func assertDocCitationsResolve(t *testing.T) {
 	t.Helper()
 
@@ -85,7 +86,7 @@ func assertDocCitationsResolve(t *testing.T) {
 		violations = append(violations, citationViolations(t, root, rel, string(content))...)
 	}
 	if scanned == 0 {
-		t.Fatalf("git ls-files -- %s under %s listed no file to scan", pathspec, root)
+		t.Fatalf("no file listed by git ls-files -- %s under %s could be read", pathspec, root)
 	}
 
 	if len(violations) == 0 {
@@ -180,7 +181,8 @@ var (
 )
 
 // assertDocLinkAnchorsResolve fails if a tracked Markdown file links to a
-// `#fragment` that names no heading in the target document.
+// `#fragment` that names no heading in the target document. It fails when it
+// reads no file, so a green run means docs were checked.
 func assertDocLinkAnchorsResolve(t *testing.T) {
 	t.Helper()
 
@@ -216,7 +218,7 @@ func assertDocLinkAnchorsResolve(t *testing.T) {
 		violations = append(violations, linkAnchorViolations(root, rel, string(content), headings)...)
 	}
 	if scanned == 0 {
-		t.Fatalf("git ls-files -- %s under %s listed no file to scan", pathspec, root)
+		t.Fatalf("no file listed by git ls-files -- %s under %s could be read", pathspec, root)
 	}
 
 	if len(violations) == 0 {

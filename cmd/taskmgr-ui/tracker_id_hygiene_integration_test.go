@@ -68,7 +68,9 @@ var leakedTrackerIDPattern = regexp.MustCompile(
 // than walking the filesystem, so it sees exactly the committed source — the
 // same view CI checks out — and never trips over gitignored build output (e.g.
 // dist/ release notes) or local working dirs that may legitimately carry IDs.
-// This guard file is skipped, since it holds the denylist literal.
+// This guard file is skipped, since it holds the denylist literal. It also
+// fails when either pathspec yields no readable file, so a green run means
+// both file kinds were scanned.
 func assertNoLeakedTrackerIDs(t *testing.T) {
 	t.Helper()
 
@@ -79,34 +81,35 @@ func assertNoLeakedTrackerIDs(t *testing.T) {
 	}
 	guardBase := filepath.Base(guardFile)
 
-	pathspecs := []string{"*.go", "*.md"}
-	out, err := exec.Command("git", append([]string{"-C", root, "ls-files", "-z", "--"}, pathspecs...)...).Output()
-	if err != nil {
-		t.Fatalf("listing tracked files via git failed: %v", err)
-	}
-
 	violations := make([]string, 0)
-	scanned := 0
-	for _, rel := range strings.Split(string(out), "\x00") {
-		if rel == "" || filepath.Base(rel) == guardBase {
-			continue
+	for _, pathspec := range []string{"*.go", "*.md"} {
+		out, err := exec.Command("git", "-C", root, "ls-files", "-z", "--", pathspec).Output()
+		if err != nil {
+			t.Fatalf("listing tracked files via git failed: %v", err)
 		}
-		content, readErr := os.ReadFile(filepath.Join(root, rel))
-		if readErr != nil {
-			if os.IsNotExist(readErr) {
-				continue // tracked but absent in the working tree
+
+		scanned := 0
+		for _, rel := range strings.Split(string(out), "\x00") {
+			if rel == "" || filepath.Base(rel) == guardBase {
+				continue
 			}
-			t.Fatalf("reading %s failed: %v", rel, readErr)
-		}
-		scanned++
-		for i, line := range strings.Split(string(content), "\n") {
-			if hit := leakedTrackerIDPattern.FindString(line); hit != "" {
-				violations = append(violations, fmt.Sprintf("%s:%d: leaked tracker ID %q", rel, i+1, hit))
+			content, readErr := os.ReadFile(filepath.Join(root, rel))
+			if readErr != nil {
+				if os.IsNotExist(readErr) {
+					continue // tracked but absent in the working tree
+				}
+				t.Fatalf("reading %s failed: %v", rel, readErr)
+			}
+			scanned++
+			for i, line := range strings.Split(string(content), "\n") {
+				if hit := leakedTrackerIDPattern.FindString(line); hit != "" {
+					violations = append(violations, fmt.Sprintf("%s:%d: leaked tracker ID %q", rel, i+1, hit))
+				}
 			}
 		}
-	}
-	if scanned == 0 {
-		t.Fatalf("git ls-files -- %s under %s listed no file to scan", strings.Join(pathspecs, " "), root)
+		if scanned == 0 {
+			t.Fatalf("no file listed by git ls-files -- %s under %s could be read", pathspec, root)
+		}
 	}
 
 	if len(violations) == 0 {
