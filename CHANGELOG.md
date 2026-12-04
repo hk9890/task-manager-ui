@@ -6,6 +6,40 @@ history readable from a checkout with no network.
 Each [GitHub release](https://github.com/hk9890/task-manager-ui/releases)
 carries its `vX.Y.Z` section of this file as its notes.
 
+## v0.23.0
+
+- **Every screen has a calmer, consistent look.** The Board, Docs, the store
+  search, Detail, the Agents tab, the store picker, the configuration screen,
+  the help screen, the issue editor, the dialogs and the toasts now share one
+  left edge, one accent and one way to show what is out of view. Nothing moved
+  to a different key, and no config changes.
+- **The Board is easier to scan.** Column titles are easier to read, and their
+  counts are quieter. A row no longer repeats the status its column already
+  shows. Closed rows are dimmed. The active tab is marked in the accent colour
+  instead of a solid block. When a column has more rows than fit, the count of
+  the rows out of view is on its bottom border. A board too narrow for every
+  column names the columns it hides. The key legend shows arrow keys as arrows.
+- **Pane headers stay in view.** In Detail and the Docs Preview, the ID, the
+  title and the buttons stay at the top while the body scrolls. A pane that
+  scrolls shows its count on the bottom border, as a Board column does.
+- **Status colours mean attention.** An open issue's `OPN` status is grey. Only
+  a status that needs attention has a colour. The Docs list leaves `OPN` out.
+- **Empty lists say what is missing**, for example `No docs` and
+  `No open issue matches`. The Agents tab shows a pulsing placeholder until
+  the first list of agents arrives.
+- **Detail is easier to read.** The relations and the Details fields are in
+  groups under dividers, and the Details fields form one aligned table. The key
+  legend follows the pane that has the focus. A refresh no longer dims the
+  panes.
+- **The store picker counts the stores** in its header and the stores out of
+  view on its bottom border. A long path is shortened from the front, so its
+  end stays visible. The configuration screen shows your home directory as
+  `~`.
+- **Fixed: the Dependencies count in Detail was wrong.** It counted lines
+  instead of relations and left out the parent, so an issue with three
+  relations could show `7 of 14`. It now counts each relation once, the parent
+  included.
+
 ## v0.22.1
 
 - **Fixed: each idle taskmgr-ui used about a tenth of a CPU core.** With a
