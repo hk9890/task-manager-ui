@@ -378,8 +378,9 @@ func renderError(message string, innerWidth int) string {
 	return quietRow("Store listing failed: "+displaytext.OneLine(message), styles.ErrorTextColor, innerWidth)
 }
 
-// quietRow draws a line that is not a row after the selection gutter, in the
-// column of the row text.
+// quietRow draws a line that names no store, such as the loading line or the
+// listing error. Its text starts after the selection gutter, in the column of
+// the row text.
 func quietRow(text string, colour color.Color, innerWidth int) string {
 	gutter, _ := styles.SelectionPrefix(false, false)
 	return lipgloss.NewStyle().Foreground(colour).Render(textutil.TruncateString(gutter+text, innerWidth))

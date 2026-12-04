@@ -79,8 +79,9 @@ var (
 	// SettingLabelColor is the name of a setting, in front of its value,
 	// TextSecondaryColor-grade.
 	SettingLabelColor color.Color
-	// ErrorTextColor is the text of a refused save on the issue editor, and
-	// of the error row of a board column.
+	// ErrorTextColor is the text of an error the screen shows: a refused
+	// save, a failed load or read, the listing error of the store picker and
+	// the title of the startup-error screen.
 	ErrorTextColor color.Color
 	// AgentRunningColor, AgentIdleColor and AgentAttentionColor are the
 	// live-agent mark of an agent that works, waits for a prompt, and

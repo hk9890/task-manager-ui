@@ -207,9 +207,9 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
   stays there.
 - A row in a list is two lines: what it is, then its details, dimmer. `issuerow.RenderCompact`
   draws the type and the title over the priority, the status unless the list implies it, and the
-  ID; `ui/storepicker` draws a
-  store's name and status, or what a create row does, over its project path. A list that scrolls, counts or hit-tests its rows
-  reads `issuerow.Height` (the picker its own `rowLines`) rather than assuming a line. A relation
+  ID; `ui/storepicker` draws a store's name and status, or what a create row does, over its
+  project path. A list that scrolls, counts or hit-tests its rows reads `issuerow.Height` (the
+  picker its own `rowLines`) rather than assuming a line. A relation
   in a detail pane is the exception, `issuerow.RenderReferenceCompact`: those panes are a few rows
   tall.
 - `ui/board` is the one list container. The docs tab and the store search are each a board column
@@ -365,8 +365,9 @@ and the key legend below (`Model.renderFooter`).
   the separator `ShellRuleColor`: the key is the dim run. An arrow key is its glyph and a pair of
   them stands side by side, `←→ columns`, through `styles.LegendPair`; any other key, a rebound
   one included, is its name. The legends of the picker, the configuration screen, the issue
-  editor and help draw their keys the same way, one cell in; the help screen's own table names them. `KeyLegend` drops the hints that do not
-  fit from the end and marks the drop with ` …` where that fits. Order a surface's hints in
+  editor and help draw their keys the same way, one cell in; the help screen's own table names
+  them. `KeyLegend` drops the hints that do not fit from the end and marks the drop with ` …`
+  where that fits. Order a surface's hints in
   `footerHints` by how much an operator needs them. The tab keys come last: the tab strip names the
   tabs. A shell action with no button, such as creating an issue, is named there.
   Detail's legend follows the focused pane: `←→ panes`, then what ↑↓ and Enter do there, then
@@ -660,7 +661,8 @@ opened from — the previous store's Detail and selection are gone.
 
 The picker is also the start screen when no store resolves. With no store open there is nothing
 below it, so the operator is held there: Escape quits, quit and help work, and every other shell
-key is inert until a store is opened. Its legend names Escape as `quit` and leaves the quit key out.
+key is inert until a store is opened. Its legend names Escape as `quit` and leaves the quit key
+out.
 
 The configuration screen opens from a tab, the store search and Detail (`Model.openConfig`), and
 not from the picker: with no store open the picker has nothing below it.
@@ -774,10 +776,10 @@ picker, the configuration screen and the issue editor included, and `Model.activ
 When nothing resolved for the working directory, the picker offers to create a store there as two
 action rows above the registry — `Row.Action` in `internal/ui/storepicker`. An action is a row, not
 a key: it costs no binding and no config surface, and it disappears once the directory has a
-store. The header count counts stores only. Each is two lines like a store row: what it creates, then
-the directory, muted. A path on either kind of row that is too long loses its front, so the
-directory's own name stays. The form rides the shell's action-modal slot and stays
-open until the store is created, so a rejected name or prefix is corrected in place.
+store. The header count counts stores only. Each is two lines like a store row: what it creates,
+then the directory, muted. A path on either kind of row that is too long loses its front, so the
+directory's own name stays. The form rides the shell's action-modal slot and stays open until the
+store is created, so a rejected name or prefix is corrected in place.
 
 When this machine has sync set up, the picker draws its sync state on the last line inside the
 box: `storecatalog.Catalog.SyncStatus`, drawn by `renderSync` in `internal/ui/storepicker`. The
