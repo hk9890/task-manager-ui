@@ -448,6 +448,82 @@ func TestDownOnALineThatFillsTheWidthReachesTheLineBelow(t *testing.T) {
 	}
 }
 
+// The widget moves the cursor up from the line below into the empty row under
+// a full line. Up passes over the row, also under a line whose last word ends
+// at the width.
+func TestUpOnTheLineUnderAFullLineReachesTheTextOfIt(t *testing.T) {
+	t.Parallel()
+
+	values := issueValues()
+	width := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText).text.Width()
+	for _, full := range []string{strings.Repeat("x", width), "aaaa " + strings.Repeat("b", width-5)} {
+		values.Text = full + "\nbelow"
+		m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+
+		press(t, m, keyDown, keyRight, keyRight, keyUp)
+		if m.text.Line() != 0 || m.text.LineInfo().RowOffset != 0 || m.text.Column() != 2 {
+			t.Errorf("%q: up from the line below: line %d, row %d, column %d; want line 0, row 0 and column 2",
+				full, m.text.Line(), m.text.LineInfo().RowOffset, m.text.Column())
+		}
+		press(t, m, keyUp)
+		if m.focus != uiissueedit.FieldLabels {
+			t.Errorf("%q: up on the full first line lands on %d, want the labels", full, m.focus)
+		}
+	}
+}
+
+// Wide characters fill a row to the width too, and the widget moves the cursor
+// past the end of such a row into the empty row under it.
+func TestDownOntoARowOfWideCharactersStaysOnTheRow(t *testing.T) {
+	t.Parallel()
+
+	values := issueValues()
+	width := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText).text.Width()
+	wide := strings.Repeat("日", width/2)
+
+	values.Text = strings.Repeat("x", width-1) + "\n" + wide + "\nbelow"
+	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	press(t, m, testui.Press("end"), keyDown)
+	if m.text.Line() != 1 || m.text.LineInfo().RowOffset != 0 {
+		t.Fatalf("down from the end of a line onto a row of wide characters: line %d, row %d; want line 1 and row 0",
+			m.text.Line(), m.text.LineInfo().RowOffset)
+	}
+	press(t, m, keyDown)
+	if m.text.Line() != 2 {
+		t.Errorf("down from the row of wide characters lands on line %d, want line 2", m.text.Line())
+	}
+
+	values.Text = strings.Repeat("x", width) + wide
+	m = openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	press(t, m, slices.Repeat([]tea.Msg{keyRight}, width-1)...)
+	press(t, m, keyDown)
+	if m.focus != uiissueedit.FieldText || m.text.LineInfo().RowOffset != 1 {
+		t.Fatalf("down from the first row onto a last row of wide characters: focus %d, row %d; want the text and row 1",
+			m.focus, m.text.LineInfo().RowOffset)
+	}
+	press(t, m, keyDown)
+	if m.focus != uiissueedit.FieldSave {
+		t.Errorf("down on the last row of wide characters lands on %d, want Save", m.focus)
+	}
+}
+
+// Down out of the text leaves its window where it was.
+func TestDownOffAFullLastLineKeepsTheWindowOfTheText(t *testing.T) {
+	t.Parallel()
+
+	values := issueValues()
+	width := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText).text.Width()
+	values.Text = strings.Repeat("a line\n", 60) + strings.Repeat("x", width)
+	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+
+	press(t, m, slices.Repeat([]tea.Msg{keyDown}, 60)...)
+	offset := m.text.ScrollYOffset()
+	press(t, m, keyDown)
+	if m.focus != uiissueedit.FieldSave || m.text.ScrollYOffset() != offset {
+		t.Errorf("down on the full last line: focus %d, window at row %d; want Save and row %d", m.focus, m.text.ScrollYOffset(), offset)
+	}
+}
+
 func TestUpOnTheFirstLineOfACommentStaysInTheText(t *testing.T) {
 	t.Parallel()
 

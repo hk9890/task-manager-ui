@@ -723,10 +723,10 @@ the surface it was opened from (`Model.closeEditor`).
 - `up` on the first drawn line of the text moves the focus to the field above, and `down` on the
   last drawn line moves it to Save (`textCursorOnFirstLine`, `textDown`,
   `internal/mode/issueedit/model.go`). A wrapped line is several drawn lines. `LineInfo` counts
-  an empty row under a line that fills the width, and the widget moves the cursor down into it:
-  `textDown` passes over that row (`textCursorUnderFullLine`) to the line below, and leaves from
-  the last line of the text only. A comment has no field above its text, so `up` on
-  its first line does nothing. The page keys and the wheel stay in the text.
+  an empty row under a line that fills the width, and the widget moves the cursor up and down
+  into it: `textUp` and `textDown` pass over that row (`textCursorUnderFullLine`), and `down`
+  leaves the text from the last row with text in it. A comment has no field above its text, so
+  `up` on its first line does nothing. The page keys and the wheel stay in the text.
 - Save and Cancel stand under the text, with a blank line on each side, each with the key that
   does the same (`save_edit`, Escape), and the focused one takes its `Focus` role. Their block
   starts one cell in, their labels in the fourth cell. On a short screen the blank line under them
