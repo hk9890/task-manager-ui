@@ -115,10 +115,9 @@ func fixedFormLines(state State) int {
 }
 
 // errorLines is the refusal of the last save, wrapped, in the column of the
-// labels. It takes
-// maxErrorLines lines at most, and on a short screen only what leaves the
-// form a heading and minTextRows lines, or one line, so the focused field is
-// still drawn. A longer text ends in the cut mark.
+// labels. It takes maxErrorLines lines at most, and on a short screen only
+// what leaves the form a heading and minTextRows lines, or one line, so the
+// focused field is still drawn. A longer text ends in the cut mark.
 func errorLines(state State) []string {
 	body := styles.ScreenBodyRows(state.Height)
 	limit := min(maxErrorLines, max(body-minTextRows-1, 1), body-1)
@@ -214,9 +213,8 @@ func Render(state State) string {
 // renderRow draws one field one cell in: the selection gutter, the label
 // padded to the value column, and the value. A stepped value stands between
 // the two step markers, which say that the row is stepped rather than typed.
-// The focused row has the bar and no band. A value the
-// screen draws itself is cut to the cells a text input has; an input cuts its
-// own.
+// The focused row has the bar and no band. A value the screen draws itself is
+// cut to the cells a text input has; an input cuts its own.
 func renderRow(row Row, focused bool, width int) string {
 	cells := InputWidth(width) + 1
 	_, prefix := styles.SelectionPrefix(focused, true)

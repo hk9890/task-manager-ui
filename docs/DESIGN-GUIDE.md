@@ -701,9 +701,8 @@ the surface it was opened from (`Model.closeEditor`).
 
 - Its title names what it writes — `New issue`, `Edit issue <id>`, `Close issue <id>` when the
   close key opened it, `New comment on <id>`, `Edit comment on <id>` — over the issue's title as
-  the subtitle, or, on a new issue, `in <store>`. An issue has a row for each
-  one-line field and the description under a `styles.SectionHeading`; a comment has the text
-  alone.
+  the subtitle, or, on a new issue, `in <store>`. An issue has a row for each one-line field and
+  the description under a `styles.SectionHeading`; a comment has the text alone.
 - A row is one blank cell, the selection gutter, the label in `SettingLabelColor` padded to
   `labelWidth`, and the value; the label and the text start in the fourth cell, and the heading of
   the text one cell in, as a section of help. The markers of a stepped value are `TextMutedColor`.
@@ -725,15 +724,14 @@ the surface it was opened from (`Model.closeEditor`).
 - Save and Cancel stand under the text, with a blank line on each side, each with the key that
   does the same (`save_edit`, Escape), and the focused one takes its `Focus` role. Their block
   starts one cell in, their labels in the fourth cell. On a short screen the blank line under them
-  is the first line to go. The focused row has the selection bar and
-  no band.
+  is the first line to go. The focused row has the selection bar and no band.
 - The text takes the rows the form leaves, and never fewer than `minTextRows`
   (`TextRows`, `internal/ui/issueedit/issueedit.go`). At 80x24 every field and both buttons are
   drawn at all times. A screen too short for the form shows a window of it that ends on the
   focused field (`window`), with no earlier or more mark, as on the configuration screen.
 - A refused save stays on the screen: the editor keeps the typed values and draws the refusal in
-  `ErrorTextColor` above the form, in the fourth cell, wrapped, `maxErrorLines` lines at most with `…` on the last.
-  It does not scroll with the form. A short screen gives it fewer lines, as many as leave the
+  `ErrorTextColor` above the form, in the fourth cell, wrapped, `maxErrorLines` lines at most
+  with `…` on the last. It does not scroll with the form. A short screen gives it fewer lines, as many as leave the
   text its heading and `minTextRows`, or one, so the focused field is still drawn (`errorLines`).
 - Escape discards the typed text without a question. A save is in flight from the key or the
   click that asks for it (`submit`, `internal/mode/issueedit/model.go`), not from the moment the
@@ -767,24 +765,24 @@ picker, the configuration screen and the issue editor included, and `Model.activ
 - `helpscreen.Render` draws each section under a `styles.SectionHeading` that starts one cell in
   and stops one cell short of the edge. An entry is three spaces, the key in
   `TextSecondaryColor`, two spaces, and the description in `TextPrimaryColor`: in the table the
-  key is what is looked up. Every section
-  pads its keys to one column, the widest key on the screen, so the screen reads as one table.
+  key is what is looked up. Every section pads its keys to one column, the widest key on the
+  screen, so the screen reads as one table.
 - A description wider than its column goes on in that column on the next lines, broken at spaces
   with `textutil.WrapAtSpaces`, and stops one cell short of the edge. A column under
   `wrapMinWidth` cells keeps the entry on one line, cut at the edge.
 - A body that does not start at the first line draws `scroll.Earlier` on its first row, and one
   that does not end at the last line `scroll.More` on its last row, in `TextMutedColor`, at the
-  key column: help has no border to count them on. Each counts the lines beyond the window, not the one it stands on. A body under
-  `clipMinRows` rows draws lines alone (`window`, `internal/ui/helpscreen/helpscreen.go`).
+  key column: help has no border to count them on. Each counts the lines beyond the window, not
+  the one it stands on. A body under `clipMinRows` rows draws lines alone (`window`, `internal/ui/helpscreen/helpscreen.go`).
 - The screen is drawn from the resolved bindings and the applied theme on every frame
   (`Model.renderHelp`), and the model holds only `helpOffset`. It therefore shows a rebound key
   and follows a theme change with no rebuild.
 - `Model.helpKey` takes every key while help is up: `toggle_help` and the shell's Escape close it,
   the detail scroll keys scroll it, and every other key does nothing, quit included. It opens at
   the top (`Model.openHelp`); `scrollHelpBy` clamps the offset to `helpscreen.MaxOffset`, also
-  after a resize. `MaxOffset` counts the wrapped lines at the screen's width, and a page key moves up to
-  `helpscreen.PageRows`, the body less the two indicator rows, and back to where the row under the
-  indicator starts an entry, a heading or a gap (`helpscreen.PageOffset`).
+  after a resize. `MaxOffset` counts the wrapped lines at the screen's width, and a page key
+  moves up to `helpscreen.PageRows`, the body less the two indicator rows, and back to where the
+  row under the indicator starts an entry, a heading or a gap (`helpscreen.PageOffset`).
 
 When nothing resolved for the working directory, the picker offers to create a store there as two
 action rows above the registry — `Row.Action` in `internal/ui/storepicker`. An action is a row, not
