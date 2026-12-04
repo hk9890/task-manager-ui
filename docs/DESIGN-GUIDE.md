@@ -378,7 +378,9 @@ and the key legend below (`Model.renderFooter`).
   Detail's legend follows the focused pane: `←→ panes`, then what ↑↓ and Enter do there, then
   Escape, the comment key, help and quit. A Dependencies pane with no relation names no ↑↓ and no
   Enter: the keys do nothing there (`footerState.detailRelations`). The edit and agent keys stand
-  on their buttons on the ID line, so the legend leaves them out.
+  on their buttons on the ID line, so the legend leaves them out. Where the width drops a button
+  (`placeIDLineButtons`), or a pane under `pinMinRows` scrolls the ID line away, help names its
+  key: a narrow legend has no room for more hints.
   The workspace height is measured from the rendered chrome (`Model.workspaceSize`), so none of
   the four lines may wrap. `Model.renderSurface` cuts the body to that height: a renderer keeps a
   floor of rows, and a frame taller than the screen loses its top lines and puts every click a
