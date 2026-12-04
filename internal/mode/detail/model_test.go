@@ -48,7 +48,7 @@ func TestModelViewRendersRepresentativeStates(t *testing.T) {
 
 		m := Model{selectionID: "tm-2", errText: "boom"}
 		view := m.View(100, 20, false, 0)
-		if !strings.Contains(view, "Failed to load details for tm-2") || !strings.Contains(view, "boom") {
+		if !strings.Contains(view, "load failed: tm-2: boom") {
 			t.Fatalf("expected detail error state, got:\n%s", view)
 		}
 	})

@@ -62,31 +62,32 @@ func PreviewPageRows(state PreviewState) int {
 }
 
 func previewLines(state PreviewState, width, height int) []string {
+	gutter, _ := styles.SelectionPrefix(false, false)
+	text := width - lipgloss.Width(gutter)
 	if state.Empty {
-		return []string{lipgloss.NewStyle().Foreground(styles.TextMutedColor).Render(textutil.TruncateString("Nothing selected", width))}
+		return []string{gutter + lipgloss.NewStyle().Foreground(styles.TextMutedColor).Render(textutil.TruncateString("Nothing selected", text))}
 	}
 
 	summary := state.Detail.Summary
 	if state.Skeleton && summary.ID == "" {
-		return renderProseContentSkeleton(width, height, state.SkeletonPhase)
+		return afterGutter(gutter, renderProseContentSkeleton(text, height, state.SkeletonPhase))
 	}
 	lines := []string{
-		contentHeaderMetaRow(summary, width),
-		textutil.TruncateString(displaytext.OneLine(emptyFallback(summary.Title, "(untitled)")), width),
+		gutter + contentHeaderMetaRow(summary, text),
+		gutter + contentTitle(summary, text),
 		contentHeaderRule(width),
 	}
 
 	switch {
 	case strings.TrimSpace(state.Error) != "":
-		message := styles.Glyphs.ToastWarn + " load failed: " + displaytext.OneLine(state.Error)
-		lines = append(lines, textutil.WrapAtSpaces(message, width)...)
+		lines = append(lines, errorLines(gutter, "load failed: "+displaytext.OneLine(state.Error), text)...)
 	case state.Skeleton:
-		lines = append(lines, renderProseContentSkeleton(width, max(1, height-len(lines)), state.SkeletonPhase)...)
+		lines = append(lines, afterGutter(gutter, renderProseContentSkeleton(text, max(1, height-len(lines)), state.SkeletonPhase))...)
 	default:
-		lines = append(lines, renderMarkdownMultiline(state.Detail.Description, "(no description)", width)...)
+		lines = append(lines, afterGutter(gutter, renderMarkdownMultiline(state.Detail.Description, "(no description)", text))...)
 		if strings.TrimSpace(state.Detail.Notes) != "" {
-			lines = append(lines, "", "Notes")
-			lines = append(lines, renderMarkdownMultiline(state.Detail.Notes, "(no notes)", width)...)
+			lines = append(lines, "", gutter+styles.GroupHeading("Notes"))
+			lines = append(lines, afterGutter(gutter, renderMarkdownMultiline(state.Detail.Notes, "(no notes)", text))...)
 		}
 	}
 	return lines

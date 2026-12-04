@@ -57,7 +57,7 @@ func renderMarkdownANSIMemoized(content string, width int) (string, error) {
 		return "", err
 	}
 	if slices.ContainsFunc(tableBlocks(lines), func(table lineRange) bool { return !fits(lines[table.start:table.end], limit) }) {
-		fitted, err := renderLines(source, width, theme)
+		fitted, err := renderLines(source, limit, theme)
 		if err != nil {
 			return "", err
 		}
@@ -74,12 +74,13 @@ func renderMarkdownANSIMemoized(content string, width int) (string, error) {
 	return rendered, nil
 }
 
-// rightMargin is the blank cells a rendered line keeps before the pane edge:
-// the margin glamour's document style has on the left.
+// rightMargin is the blank cells a rendered line keeps before the pane edge.
 const rightMargin = 2
 
 // renderLines returns the lines glamour renders source as, wrapped at wrap
-// cells, or not wrapped when wrap is 0.
+// cells, or not wrapped when wrap is 0. A list, a quote, a code block and a
+// table open with a blank line of their own; the body starts at its first
+// drawn line.
 func renderLines(source string, wrap int, theme string) ([]string, error) {
 	renderer, err := termRendererFor(wrap, theme)
 	if err != nil {
@@ -91,7 +92,9 @@ func renderLines(source string, wrap int, theme string) ([]string, error) {
 		return nil, err
 	}
 	rendered = hyperlinkPattern.ReplaceAllString(rendered, "")
-	return strings.Split(strings.TrimRight(rendered, "\n"), "\n"), nil
+	lines := strings.Split(strings.TrimRight(rendered, "\n"), "\n")
+	first := slices.IndexFunc(lines, func(line string) bool { return strings.TrimSpace(ansi.Strip(line)) != "" })
+	return lines[max(first, 0):], nil
 }
 
 // hyperlinkPattern is an OSC 8 sequence, which glamour opens and closes every
@@ -196,7 +199,9 @@ func termRendererFor(width int, theme string) (*lockedRenderer, error) {
 
 // markdownStyle is glamour's dark or light style in the roles of the applied
 // theme: the text and every heading in TextPrimaryColor, a heading bold with
-// its # marks and no background. The copy shares its pointers with glamour's
+// its # marks and no background. The document is flush: no margin and no blank
+// line above the first block, so the pane puts every line after its gutter.
+// The copy shares its pointers with glamour's
 // package value, so a field is set to a new pointer and never written through.
 func markdownStyle() glamouransi.StyleConfig {
 	style := glamourstyles.LightStyleConfig
@@ -205,6 +210,10 @@ func markdownStyle() glamouransi.StyleConfig {
 	}
 	text := styles.Hex(styles.TextPrimaryColor)
 	style.Document.Color = &text
+	flush := uint(0)
+	style.Document.Margin = &flush
+	style.Document.BlockPrefix = ""
+	style.Document.BlockSuffix = ""
 	style.Heading.Color = &text
 	style.H1 = glamouransi.StyleBlock{StylePrimitive: glamouransi.StylePrimitive{Prefix: "# "}}
 	style.H6 = glamouransi.StyleBlock{StylePrimitive: glamouransi.StylePrimitive{Prefix: "###### "}}
@@ -250,8 +259,9 @@ func (r Renderer) render(input string, width int, guessPlain bool) string {
 	}
 
 	width = normalizeWidth(width)
+	measure := max(1, width-rightMargin)
 	if guessPlain && isEffectivelyPlainText(content) {
-		return renderPlain(content, width)
+		return renderPlain(content, measure)
 	}
 
 	renderANSI := r.renderANSI
@@ -261,11 +271,11 @@ func (r Renderer) render(input string, width int, guessPlain bool) string {
 
 	rendered, err := renderANSI(content, width)
 	if err != nil {
-		return renderPlain(content, width)
+		return renderPlain(content, measure)
 	}
 
 	if strings.TrimSpace(textutil.StripANSI(rendered)) == "" {
-		return renderPlain(content, width)
+		return renderPlain(content, measure)
 	}
 
 	return strings.TrimRight(rendered, "\n")

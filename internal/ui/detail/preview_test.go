@@ -9,6 +9,8 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
+	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
 func previewOf(description string) PreviewState {
@@ -35,6 +37,36 @@ func TestThePreviewDrawsTheHeaderAndTheBodyInItsBox(t *testing.T) {
 		if got := lipgloss.Width(line); got != 60 {
 			t.Fatalf("line %d is %d cells, want 60:\n%s", idx, got, view)
 		}
+	}
+}
+
+// Every line of text in the Preview starts after the 2-cell gutter, in the
+// column of the pane title; only the rule runs from border to border.
+func TestThePreviewDrawsItsTextAfterTheGutter(t *testing.T) {
+	testui.ForceTrueColor(t)
+
+	state := previewOf("Session notes, plain.")
+	state.Detail.Notes = "## Part"
+	lines := previewLines(state, 58, 10)
+	for idx, want := range []string{"  D P0 OPN tm-7", "  Auth redesign", "──────", "  Session notes, plain.", "", "  Notes", "  ## Part"} {
+		if got := textutil.StripANSI(lines[idx]); !strings.HasPrefix(got, want) || (want == "" && got != "") {
+			t.Errorf("line %d is %q, want it to start with %q", idx, got, want)
+		}
+	}
+	if want := "  " + boldIn(styles.TextPrimaryColor, "Auth redesign"); !strings.HasPrefix(lines[1], want) {
+		t.Errorf("the title is %q, want it to open with %q", lines[1], want)
+	}
+	if want := "  " + boldIn(styles.TextMutedColor, "Notes"); !strings.HasPrefix(lines[5], want) {
+		t.Errorf("the notes heading is %q, want it to open with %q", lines[5], want)
+	}
+
+	state.Error = "the store gave no reason"
+	failed := previewLines(state, 58, 10)
+	if want := "  " + drawnIn(styles.ErrorTextColor, "load failed: the store gave no reason"); !strings.HasPrefix(failed[3], want) {
+		t.Errorf("the error is %q, want it to open with %q", failed[3], want)
+	}
+	if strings.Contains(strings.Join(failed, "\n"), styles.Glyphs.ToastWarn) {
+		t.Errorf("the error holds the toast glyph: %q", failed)
 	}
 }
 

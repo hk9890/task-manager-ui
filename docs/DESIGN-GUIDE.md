@@ -36,7 +36,8 @@ shell. Every other package is pure.
   `ShellRuleColor`, `ShellFooterHelpColor`), the query line and its matches (`QueryAccentColor`,
   `MatchTextColor`), the full screens (`ScreenSubtitleColor`, `SectionHeadingColor`,
   `SettingLabelColor` on the configuration screen and the issue editor, and `ErrorTextColor` for
-  the refusal of a save on the issue editor and the error row of a board column),
+  the refusal of a save on the issue editor, the error row of a board column, a failed read in the
+  Docs Preview and the Agent pane, and the load error of Detail),
   borders and overlays (`BorderDefaultColor`, `OverlayBorderColor`, `BorderHighlightFocusColor`),
   buttons (primary / secondary / danger, each with a `Focus` variant), toasts
   (`ToastBorder{Success,Error,Info,Warn}Color`), the status of a live revier agent
@@ -130,7 +131,7 @@ column below shows the `unicode` set:
 | `❯` | the prompt in front of a query line | `Prompt` |
 | `‹ ›` | either side of a value the operator steps through, on the configuration screen and the issue editor; and the columns a narrow board hides, on that side | `StepPrev`, `StepNext` |
 | `← → ↑ ↓` | an arrow key in a key legend, through `styles.LegendKey`; two of them side by side, `←→`, through `styles.LegendPair` | `KeyLeft`, `KeyRight`, `KeyUp`, `KeyDown` |
-| `✅ ❌ ℹ ⚠` | toast severity | `ToastSuccess` and its siblings |
+| `✅ ❌ ℹ ⚠` | toast severity, in a toast only | `ToastSuccess` and its siblings |
 | `●` | a live revier agent works on the issue, in the colour of the agent's status; after the status token, or the priority where the column implies the status, of a card whose link label names the agent, in any column, and of an In Progress card the agent commented on; drawn only with an agent | `Agent` |
 | the issue tokens above | type, priority, status | `IssueType`, `Priority`, `Status` |
 
@@ -190,6 +191,11 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
   `TextMutedColor`, a space, and a `styles.Rule` that ends one cell short of the edge. The age
   divider of a board column is one. A heading inside a pane of text is `styles.GroupHeading`: bold,
   `TextMutedColor`, no rule. `Last message` in the Agent pane is one.
+- Inside a pane every line of text starts after the 2-cell selection gutter, in the column of the
+  pane's title and of a list's row text. Only a rule runs from border to border. The Content pane
+  of Detail, the Docs Preview and the Agent pane follow this rule. The issue title in the Content
+  pane and the Preview is bold in `TextPrimaryColor`. Their headings (Description, Notes, the
+  Comments heading) are `styles.GroupHeading`.
 - A closed issue recedes in every row: its title is `TextSecondaryColor` and its priority
   `TextMutedColor`, except while it is selected (`RenderCompact`, `RenderReferenceCompact`). The
   type letter keeps its hue.
@@ -402,8 +408,8 @@ opens Detail.
   Detail both call `ensureDetailForCurrentSelectionCmd`. A new way back must too, or the pane
   waits on a read nobody started.
 - Until the read lands the pane draws the row's header over skeleton rows, and skeleton rows alone
-  while the first list loads; a failed read draws the error in place of the body until the next
-  read lands.
+  while the first list loads; a failed read draws `load failed: <error>` in `ErrorTextColor` after
+  the gutter, wrapped, in place of the body, until the next read lands.
 - The page keys of the board context scroll the preview while it is drawn (`previewKey`): the tab
   reads every key from that context, so the reserved keys stay refused for it. Below
   `styles.SplitMinWidth` they page the list; above it no key pages the list, which `home`, `end`
@@ -1071,6 +1077,10 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   first line, with the quote bars. Only a table wider than the pane comes from a glamour render
   at the width (`spliceTables`), because glamour sizes the columns. Where glamour cut a cell to
   make the table fit, the rows wrap as text instead.
+- A body is drawn flush: `markdownStyle` sets no document margin and no blank line before the first
+  block, and a plain body wraps at the same measure, `rightMargin` cells short of the width it is
+  given. The pane puts each line after its gutter, so a plain body and a markdown body start in one
+  column.
 - Text that is not markdown wraps through `markdown.RenderPlain`, which keeps the line breaks and
   the indent of the source. A log-like comment body is drawn with it. A line that starts with `>`
   is a Markdown quote, not a log line, so a comment that quotes a selection is drawn as markdown

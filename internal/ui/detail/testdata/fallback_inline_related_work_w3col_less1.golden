@@ -1,9 +1,9 @@
 ╭─ Dependencies ──────────── 3 ─╮  ╭─ Content ───────────────────────────────────────────── 0 comments ─╮  ╭─ Details ────────────────────╮
-│Blocked by (1)                 │  │T P2 OPN tm-fallback                             agent i  ·  edit e │  │  Core                        │
-│  ? P0 - tm-11 Dependency A    │  │Fallback inline related work                                        │  │  Type    : task              │
+│Blocked by (1)                 │  │  T P2 OPN tm-fallback                           agent i  ·  edit e │  │  Core                        │
+│  ? P0 - tm-11 Dependency A    │  │  Fallback inline related work                                      │  │  Type    : task              │
 │                               │  │────────────────────────────────────────────────────────────────────│  │  Status  : open              │
-│Blocks (1)                     │  │Description                                                         │  │  Priority: P2                │
-│  ? P0 - tm-12 Dependency B    │  │Below wide breakpoint should keep inline related work section.      │  │  ----------------------------│
+│Blocks (1)                     │  │  Description                                                       │  │  Priority: P2                │
+│  ? P0 - tm-12 Dependency B    │  │  Below wide breakpoint should keep inline related work section.    │  │  ----------------------------│
 │                               │  │                                                                    │  │  Counts                      │
 │Related (1)                    │  │                                                                    │  │  Comments  : 0               │
 │  ? P0 - tm-13 Dependency C    │  │                                                                    │  │  Blocked by: 1               │
@@ -20,5 +20,5 @@
 │                               │  │                                                                    │  │                              │
 │                               │  │                                                                    │  │                              │
 │                               │  │                                                                    │  │                              │
-│                               │  │Comments (0)                                                  add a │  │                              │
+│                               │  │  Comments (0)                                                add a │  │                              │
 ╰───────────────────────────────╯  ╰────────────────────────────────────────────────────────────────────╯  ╰──────────────────────────────╯

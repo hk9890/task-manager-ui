@@ -139,8 +139,9 @@ func Render(state State) string {
 
 	if strings.TrimSpace(state.Error) != "" {
 		// The error is the store's own text and can be longer than the view.
-		message := fmt.Sprintf("Failed to load details for %s.\nError: %s", selected, displaytext.OneLine(state.Error))
-		return strings.Join(textutil.WrapAtSpaces(message, width), "\n")
+		gutter, _ := styles.SelectionPrefix(false, false)
+		message := "load failed: " + selected + ": " + displaytext.OneLine(state.Error)
+		return strings.Join(errorLines(gutter, message, width-lipgloss.Width(gutter)), "\n")
 	}
 
 	detail := state.Detail
@@ -606,6 +607,37 @@ func contentHeaderMetaRow(summary domain.IssueSummary, width int) string {
 	return meta
 }
 
+// contentTitle is the title of the issue under the meta row, bold in
+// TextPrimaryColor, cut to width.
+func contentTitle(summary domain.IssueSummary, width int) string {
+	title := textutil.TruncateString(displaytext.OneLine(emptyFallback(summary.Title, "(untitled)")), width)
+	return lipgloss.NewStyle().Bold(true).Foreground(styles.TextPrimaryColor).Render(title)
+}
+
+// afterGutter puts each line after the gutter; a line that draws nothing
+// stays empty.
+func afterGutter(gutter string, lines []string) []string {
+	out := make([]string, len(lines))
+	for idx, line := range lines {
+		if strings.TrimSpace(textutil.StripANSI(line)) != "" {
+			out[idx] = gutter + line
+		}
+	}
+	return out
+}
+
+// errorLines is message wrapped at width, each line after the gutter in
+// ErrorTextColor.
+func errorLines(gutter, message string, width int) []string {
+	errorText := lipgloss.NewStyle().Foreground(styles.ErrorTextColor)
+	wrapped := textutil.WrapAtSpaces(message, max(1, width))
+	out := make([]string, len(wrapped))
+	for idx, line := range wrapped {
+		out[idx] = gutter + errorText.Render(line)
+	}
+	return out
+}
+
 // contentHeaderRule is styles.ContentRule: the divider under the Content pane
 // header and between two comments.
 func contentHeaderRule(width int) string {
@@ -640,17 +672,20 @@ func renderContentPaneLines(pane ContentPaneState, width, availableHeight int) c
 	keys := pane.ButtonKeys.withDefaults()
 	upper := make([]string, 0, 48)
 
+	gutter, _ := styles.SelectionPrefix(false, false)
+	text := width - lipgloss.Width(gutter)
+
 	// Header: dashboard-styled meta row (type · priority · status · muted id), then the
 	// title, then a thin rule that visually separates the header from the body below.
-	idLine := contentHeaderMetaRow(detail.Summary, width)
+	idLine := gutter + contentHeaderMetaRow(detail.Summary, text)
 	var idButtons []placedButton
 	if !pane.Skeleton {
 		idLine, idButtons = placeIDLineButtons(idLine, width, pane, keys)
 	}
 	upper = append(upper, idLine)
-	upper = append(upper, textutil.TruncateString(displaytext.OneLine(emptyFallback(detail.Summary.Title, "(untitled)")), width))
+	upper = append(upper, gutter+contentTitle(detail.Summary, text))
 	upper = append(upper, contentHeaderRule(width))
-	upper = append(upper, "Description")
+	upper = append(upper, gutter+styles.GroupHeading("Description"))
 
 	if pane.Skeleton {
 		// Skeleton mode: render prose-style placeholder lines instead of the
@@ -659,23 +694,23 @@ func renderContentPaneLines(pane ContentPaneState, width, availableHeight int) c
 		// of varying-width ░ lines with blank-line gaps reads as a document
 		// body rather than a list of board rows.
 		n := max(1, availableHeight-len(upper))
-		upper = append(upper, renderProseContentSkeleton(width, n, pane.SkeletonPhase)...)
+		upper = append(upper, afterGutter(gutter, renderProseContentSkeleton(text, n, pane.SkeletonPhase))...)
 		return contentLines{lines: upper, comment: noComment(len(upper)), heading: -1}
 	}
 
-	upper = append(upper, renderMarkdownMultiline(detail.Description, "(no description)", width)...)
+	upper = append(upper, afterGutter(gutter, renderMarkdownMultiline(detail.Description, "(no description)", text))...)
 
 	if strings.TrimSpace(detail.Notes) != "" {
 		upper = append(upper, "")
-		upper = append(upper, "Notes")
-		upper = append(upper, renderMarkdownMultiline(detail.Notes, "(no notes)", width)...)
+		upper = append(upper, gutter+styles.GroupHeading("Notes"))
+		upper = append(upper, afterGutter(gutter, renderMarkdownMultiline(detail.Notes, "(no notes)", text))...)
 	}
 
 	heading := "Comments (0)"
 	if len(detail.Comments) > 0 {
 		heading = fmt.Sprintf("Comments (%d · newest first)", len(detail.Comments))
 	}
-	heading, addCells := placeButtons(heading, width, paneButton("add", keys.AddComment, pane.Hover == ButtonAddComment))
+	heading, addCells := placeButtons(gutter+styles.GroupHeading(heading), width, paneButton("add", keys.AddComment, pane.Hover == ButtonAddComment))
 
 	selected := -1
 	if pane.CommentsFocused {

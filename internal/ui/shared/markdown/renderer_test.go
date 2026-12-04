@@ -14,6 +14,25 @@ import (
 
 var ansiStripPattern = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 
+// A body is drawn flush, so the pane puts every line after its gutter and a
+// markdown body starts in the column of a plain one.
+func TestABodyStartsFlushWithNoBlankLineAbove(t *testing.T) {
+	t.Parallel()
+
+	r := NewRenderer()
+	for _, tc := range []struct{ body, first string }{
+		{"## Part\n\ntext", "## Part"},
+		{"plain text", "plain text"},
+		{"- one\n- two", "• one"},
+		{"text with **bold**\n\n## Part", "text with bold"},
+	} {
+		first, _, _ := strings.Cut(ansiStripPattern.ReplaceAllString(r.RenderReadOnly(tc.body, 40), ""), "\n")
+		if first != tc.first {
+			t.Errorf("%q: first line %q, want %q", tc.body, first, tc.first)
+		}
+	}
+}
+
 // A heading is drawn as the text is, bold, with its # marks: glamour's H1 was
 // yellow on an indigo block and the other levels a bright blue that no role
 // of the theme names.
@@ -70,7 +89,7 @@ func TestRenderReadOnlyUsesPlainFallbackForEffectivelyPlainText(t *testing.T) {
 	t.Parallel()
 
 	r := NewRenderer()
-	got := r.RenderReadOnly("alpha beta gamma delta", 6)
+	got := r.RenderReadOnly("alpha beta gamma delta", 5+rightMargin)
 	if strings.Contains(got, "\x1b[") {
 		t.Fatalf("expected plain fallback without ANSI, got %q", got)
 	}
@@ -148,8 +167,8 @@ func TestRenderReadOnlyNormalizesInvalidWidthToDefault(t *testing.T) {
 	if len(lines) != 2 {
 		t.Fatalf("expected wrapped output to two lines at default width, got %d (%q)", len(lines), got)
 	}
-	if len(lines[0]) != defaultWidth {
-		t.Fatalf("expected first line width %d, got %d", defaultWidth, len(lines[0]))
+	if len(lines[0]) != defaultWidth-rightMargin {
+		t.Fatalf("expected first line width %d, got %d", defaultWidth-rightMargin, len(lines[0]))
 	}
 }
 

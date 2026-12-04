@@ -18,8 +18,6 @@ const (
 	paneTitle = "Agent"
 	// paneKeyWidth is the column the field names of the pane take.
 	paneKeyWidth = 9
-	// panePad is the blank cell on each side of the pane's text.
-	panePad = 1
 
 	messageHeading = "Last message"
 )
@@ -41,13 +39,8 @@ type Pane struct {
 // high: the agent's title and status, what it does, its issue, label and
 // session, then its last message. A nil row draws the pane empty.
 func RenderPane(pane Pane, row *Row, width, height int) string {
-	inner := max(1, height-2)
-	text := max(1, width-2-2*panePad)
-	view, _ := scroll.Window(paneLines(pane, row, text), pane.ScrollOffset, inner, text)
-	pad := strings.Repeat(" ", panePad)
-	for i, line := range view {
-		view[i] = pad + line
-	}
+	inner := max(1, width-2)
+	view, _ := scroll.Window(paneLines(pane, row, inner), pane.ScrollOffset, max(1, height-2), inner)
 	return styles.FormSection(styles.FormSectionConfig{
 		Content: view,
 		Width:   width,
@@ -65,34 +58,53 @@ func PaneMaxOffset(state State) int {
 		return 0
 	}
 	inner := InnerHeight(state.Height)
-	lines := paneLines(state.Pane, selectedRow(state), max(1, width-2-2*panePad))
+	lines := paneLines(state.Pane, selectedRow(state), max(1, width-2))
 	return max(0, len(lines)-inner)
 }
 
-func paneLines(pane Pane, row *Row, width int) []string {
+// paneLines is the lines of the pane, inner cells wide. Every line of text
+// starts after the selection gutter; only the rule runs from border to border.
+func paneLines(pane Pane, row *Row, inner int) []string {
+	gutter, _ := styles.SelectionPrefix(false, false)
+	width := max(1, inner-lipgloss.Width(gutter))
 	if row == nil {
-		return []string{muted(textutil.TruncateString("No agent selected", width))}
+		return []string{gutter + muted(textutil.TruncateString("No agent selected", width))}
 	}
 	a := row.Agent
 	// The activity gets lines of its own under the title, wrapped, not cut.
 	titleOnly := a
 	titleOnly.Activity = ""
-	lines := []string{agentLine(titleOnly, width, nil)}
+	head := []string{agentLine(titleOnly, width, nil)}
 	if activity := strings.TrimSpace(displaytext.OneLine(a.Activity)); activity != "" {
 		for _, line := range textutil.WrapAtSpaces(activity, width) {
-			lines = append(lines, muted(line))
+			head = append(head, muted(line))
 		}
 	}
-	lines = append(lines, styles.ContentRule(width))
-	lines = append(lines, issueLines(row, width)...)
+	body := issueLines(row, width)
 	if a.Title() != a.Label {
-		lines = append(lines, field("Label", displaytext.OneLine(a.Label), width))
+		body = append(body, field("Label", displaytext.OneLine(a.Label), width))
 	}
 	if a.Session != "" {
-		lines = append(lines, field("Session", displaytext.OneLine(a.Session), width))
+		body = append(body, field("Session", displaytext.OneLine(a.Session), width))
 	}
-	lines = append(lines, "", styles.GroupHeading(messageHeading))
-	return append(lines, messageLines(pane, a.Status, width)...)
+	body = append(body, "", styles.GroupHeading(messageHeading))
+	body = append(body, messageLines(pane, a.Status, width)...)
+
+	lines := afterGutter(gutter, head)
+	lines = append(lines, styles.ContentRule(inner))
+	return append(lines, afterGutter(gutter, body)...)
+}
+
+// afterGutter puts each line after the gutter; a line that draws nothing
+// stays empty.
+func afterGutter(gutter string, lines []string) []string {
+	out := make([]string, len(lines))
+	for idx, line := range lines {
+		if strings.TrimSpace(textutil.StripANSI(line)) != "" {
+			out[idx] = gutter + line
+		}
+	}
+	return out
 }
 
 // issueLines is the issue the agent is linked to as Detail's Content pane
@@ -125,7 +137,7 @@ func messageLines(pane Pane, status agent.Status, width int) []string {
 	case status == agent.Gone:
 		return wrapMuted("The host no longer runs this agent. Resume it to read what it said.", width)
 	case pane.Error != "":
-		message := styles.Glyphs.ToastWarn + " read failed: " + displaytext.OneLine(pane.Error)
+		message := "read failed: " + displaytext.OneLine(pane.Error)
 		var lines []string
 		for _, line := range textutil.WrapAtSpaces(message, width) {
 			lines = append(lines, lipgloss.NewStyle().Foreground(styles.ErrorTextColor).Render(line))

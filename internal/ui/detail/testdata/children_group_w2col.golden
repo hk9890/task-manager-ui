@@ -1,9 +1,9 @@
 ╭─ Dependencies ───── 3 ─╮  ╭─ Content ─────────────────────── 0 comments ─╮  ╭─ Details ────────────────────╮
-│Blocked by (1)          │  │E P1 IP tm-epic            agent i  ·  edit e │  │  Core                        │
-│  ? P0 - …locker Upstre…│  │Epic with children                            │  │  Type    : epic              │
+│Blocked by (1)          │  │  E P1 IP tm-epic          agent i  ·  edit e │  │  Core                        │
+│  ? P0 - …locker Upstre…│  │  Epic with children                          │  │  Type    : epic              │
 │                        │  │──────────────────────────────────────────────│  │  Status  : in_progress       │
-│Blocks (0)              │  │Description                                   │  │  Priority: P1                │
-│(none)                  │  │An epic that has child tasks.                 │  │  ----------------------------│
+│Blocks (0)              │  │  Description                                 │  │  Priority: P1                │
+│(none)                  │  │  An epic that has child tasks.               │  │  ----------------------------│
 │                        │  │                                              │  │  Counts                      │
 │Related (0)             │  │                                              │  │  Comments  : 0               │
 │(none)                  │  │                                              │  │  Blocked by: 1               │
@@ -20,5 +20,5 @@
 │                        │  │                                              │  │                              │
 │                        │  │                                              │  │                              │
 │                        │  │                                              │  │                              │
-│                        │  │Comments (0)                            add a │  │                              │
+│                        │  │  Comments (0)                          add a │  │                              │
 ╰────────────────────────╯  ╰──────────────────────────────────────────────╯  ╰──────────────────────────────╯
