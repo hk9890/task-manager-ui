@@ -11,7 +11,14 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
-const sampleHelp = "tab/shift+tab field • ctrl+s save • esc cancel • left/right change"
+// sampleHelp is the legend the shell gives an issue (editorHints).
+var sampleHelp = styles.KeyLegend([]styles.KeyHint{
+	{Key: "tab/shift+tab", Desc: "field"},
+	{Key: "ctrl+s", Desc: "save"},
+	{Key: "esc", Desc: "cancel"},
+	{Key: styles.LegendPair("left", "right"), Desc: "change"},
+	{Key: "ctrl+c", Desc: "quit"},
+}, styles.ScreenTextWidth(80))
 
 // refusal is an error longer than the four lines the screen gives one.
 var refusal = strings.Repeat("the store refused the write because the body has no Context section. ", 6)
@@ -290,7 +297,7 @@ func TestHitTestReportsNothingWhereNothingIsPressed(t *testing.T) {
 	state.Rows[2].ReadOnly = true
 	view := Render(state)
 
-	for _, text := range []string{"Edit issue tm-1", "because…", "Reason", "tab/shift+tab"} {
+	for _, text := range []string{"Edit issue tm-1", "the…", "Reason", "tab/shift+tab"} {
 		x, y := testui.FindCell(t, view, text)
 		if hit, ok := HitTest(state, x, y); ok {
 			t.Errorf("%q at (%d,%d) reports field %d, want nothing", text, x, y, hit.Field)
@@ -336,5 +343,62 @@ func TestErrorAndFocusedButtonAreDrawnInTheirRoles(t *testing.T) {
 	}
 	if !strings.Contains(buttons, styles.SecondaryButtonStyle.Render("Cancel esc")) {
 		t.Errorf("the Cancel button without the focus is not drawn at rest: %q", buttons)
+	}
+}
+
+// The form has two left edges, as help has: the heading of the text one cell
+// in, under the title; the labels, the text, the button labels and the
+// refusal in the fourth cell, after the gutter in the second. A blank line
+// stands between the buttons and the legend where the screen has the row.
+func TestTheFormStandsOnTwoLeftEdges(t *testing.T) {
+	t.Parallel()
+
+	if line := plain(errorLines(closedWithError())[0]); !strings.HasPrefix(line, "   the store refused") {
+		t.Errorf("the refusal does not start in column 3: %q", line)
+	}
+
+	state := sampleState("Edit issue tm-1", editRows(&Row{Field: FieldReason, Label: "Reason", Value: "done"}), 80, 24)
+	view := Render(state)
+	for text, want := range map[string]int{
+		"Title": 3, "Status": 3, "Reason": 3, "Description": 1,
+		"text line 1": 3, "Save ctrl+s": 3,
+	} {
+		if x, _ := testui.FindCell(t, view, text); x != want {
+			t.Errorf("%q starts in column %d, want %d", text, x, want)
+		}
+	}
+	if x, _ := testui.FindCell(t, view, styles.Glyphs.Cursor); x != 1 {
+		t.Errorf("the gutter is in column %d, want 1", x)
+	}
+
+	lines := strings.Split(plain(view), "\n")
+	if !strings.Contains(lines[len(lines)-3], "Save ctrl+s") || strings.TrimSpace(lines[len(lines)-2]) != "" {
+		t.Errorf("no blank line between the buttons and the legend:\n%s", plain(view))
+	}
+
+	state.Saving = true
+	if x, _ := testui.FindCell(t, Render(state), "Saving…"); x != 3 {
+		t.Errorf("Saving… starts in column %d, want 3", x)
+	}
+}
+
+// The step markers are quiet chrome; the value is text. Not parallel: it
+// renders in true colour.
+func TestTheStepMarkersAreMuted(t *testing.T) {
+	testui.ForceTrueColor(t)
+
+	state := sampleState("Edit issue tm-1", editRows(nil), 80, 24)
+	state.Focus = FieldStatus
+	_, y := testui.FindCell(t, Render(state), "Status")
+	line := strings.Split(Render(state), "\n")[y]
+
+	muted := styleOn(lipgloss.NewStyle().Foreground(styles.TextMutedColor))
+	for _, marker := range []string{styles.Glyphs.StepPrev, styles.Glyphs.StepNext} {
+		if !strings.Contains(line, muted+marker) {
+			t.Errorf("the marker %q is not drawn in TextMutedColor: %q", marker, line)
+		}
+	}
+	if primary := styleOn(lipgloss.NewStyle().Foreground(styles.TextPrimaryColor)); !strings.Contains(line, primary+"open") {
+		t.Errorf("the value is not drawn in TextPrimaryColor: %q", line)
 	}
 }

@@ -2,6 +2,8 @@ package app
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -51,6 +53,20 @@ func (m *Model) applyConfigChange(change configscreenmode.ChangeMsg) tea.Cmd {
 	m.applyWorkspaceSizeToBrowseModes()
 	m.detail.ClampScroll(m.detailViewportWidth(), m.detailViewportHeight())
 	return nil
+}
+
+// shortHome is path as the configuration screen names it: with the home
+// directory as ~, so the line keeps the part of the path that differs. The
+// file is written through the raw path.
+func shortHome(path string) string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return path
+	}
+	if rest, ok := strings.CutPrefix(path, home+string(filepath.Separator)); ok {
+		return "~" + string(filepath.Separator) + rest
+	}
+	return path
 }
 
 // writeUIConfig writes each value that differs from the one in use to the

@@ -62,7 +62,7 @@ type State struct {
 
 // Render draws the help screen.
 func Render(state State) string {
-	lines := sectionLines(state.Sections, state.Width)
+	lines, _ := sectionLines(state.Sections, state.Width)
 	rows := styles.ScreenBodyRows(state.Height)
 	return styles.Screen(styles.ScreenConfig{
 		Title:    title,
@@ -80,7 +80,8 @@ func Render(state State) string {
 // A description is wrapped to the width, so the width decides how many lines
 // there are.
 func MaxOffset(sections []Section, width, height int) int {
-	return max(len(sectionLines(sections, width))-styles.ScreenBodyRows(height), 0)
+	lines, _ := sectionLines(sections, width)
+	return max(len(lines)-styles.ScreenBodyRows(height), 0)
 }
 
 // PageRows is how far a page key scrolls a screen of height: the body rows
@@ -88,6 +89,25 @@ func MaxOffset(sections []Section, width, height int) int {
 // skips none.
 func PageRows(height int) int {
 	return max(styles.ScreenBodyRows(height)-2, 1)
+}
+
+// PageOffset is the offset a page key moves a screen to from offset: up for a
+// direction of -1, down for 1. It moves PageRows, then back to where the row
+// under the Earlier indicator starts an entry, a heading or a gap, so a page
+// does not open in the middle of a description. A page down that would move
+// back to offset or above it keeps the full page.
+func PageOffset(sections []Section, width, height, offset, direction int) int {
+	lines, cont := sectionLines(sections, width)
+	last := max(len(lines)-styles.ScreenBodyRows(height), 0)
+	paged := textutil.Clamp(offset+direction*PageRows(height), 0, last)
+	target := paged
+	for target > 0 && target+1 < len(cont) && cont[target+1] {
+		target--
+	}
+	if direction > 0 && target <= offset {
+		return paged
+	}
+	return target
 }
 
 // window is the rows of lines a body of that many rows draws from offset. A
@@ -103,11 +123,12 @@ func window(lines []string, offset, rows int) []string {
 	if rows < clipMinRows {
 		return shown
 	}
+	muted := lipgloss.NewStyle().Foreground(styles.TextMutedColor)
 	if offset > 0 {
-		shown[0] = " " + scroll.Earlier(offset)
+		shown[0] = keyIndent + muted.Render(scroll.Earlier(offset))
 	}
 	if end < len(lines) {
-		shown[len(shown)-1] = " " + scroll.More(len(lines)-end)
+		shown[len(shown)-1] = keyIndent + muted.Render(scroll.More(len(lines)-end))
 	}
 	return shown
 }
@@ -117,37 +138,40 @@ func window(lines []string, offset, rows int) []string {
 // section, so the descriptions line up down the whole screen and it reads as
 // one table. A description wider than its column goes on at the column's first
 // cell on the next line, broken at a space, and stops a cell short of the edge
-// as the rule of a heading does.
-func sectionLines(sections []Section, width int) []string {
+// as the rule of a heading does. cont is true on those continuation lines.
+func sectionLines(sections []Section, width int) (lines []string, cont []bool) {
 	keyWidth := 0
 	for _, section := range sections {
 		for _, entry := range section.Entries {
 			keyWidth = max(keyWidth, lipgloss.Width(entry.Key))
 		}
 	}
-	key := lipgloss.NewStyle().Foreground(styles.ShellFooterHelpColor)
+	key := lipgloss.NewStyle().Foreground(styles.TextSecondaryColor)
 	desc := lipgloss.NewStyle().Foreground(styles.TextPrimaryColor)
 	descColumn := lipgloss.Width(keyIndent) + keyWidth + lipgloss.Width(keyGap)
 	descWidth := width - descColumn - 1
 
-	var lines []string
+	add := func(line string, continued bool) {
+		lines = append(lines, line)
+		cont = append(cont, continued)
+	}
 	for idx, section := range sections {
 		if idx > 0 {
-			lines = append(lines, "")
+			add("", false)
 		}
 		// The heading starts under the screen's title and its rule stops a
 		// cell short of the edge.
-		lines = append(lines, " "+styles.SectionHeading(section.Title, width-2))
+		add(" "+styles.SectionHeading(section.Title, width-2), false)
 		for _, entry := range section.Entries {
 			wrapped := []string{entry.Desc}
 			if descWidth >= wrapMinWidth {
 				wrapped = textutil.WrapAtSpaces(entry.Desc, descWidth)
 			}
-			lines = append(lines, keyIndent+key.Render(textutil.PadToWidth(entry.Key, keyWidth))+keyGap+desc.Render(wrapped[0]))
+			add(keyIndent+key.Render(textutil.PadToWidth(entry.Key, keyWidth))+keyGap+desc.Render(wrapped[0]), false)
 			for _, more := range wrapped[1:] {
-				lines = append(lines, strings.Repeat(" ", descColumn)+desc.Render(more))
+				add(strings.Repeat(" ", descColumn)+desc.Render(more), true)
 			}
 		}
 	}
-	return lines
+	return lines, cont
 }

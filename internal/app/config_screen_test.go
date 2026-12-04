@@ -398,6 +398,38 @@ func TestAChangeIsWrittenAppliedAndKept(t *testing.T) {
 	testui.AssertContainsAll(t, plainShell(m), "> filter issues", "> T Fix login prompt")
 }
 
+// The screen names a path under the home directory from ~, and a path outside
+// it as it is; the change is still written to the raw path. Not parallel: it
+// sets HOME and changes the styles.
+func TestTheConfigScreenNamesTheHomeDirectoryAsTilde(t *testing.T) {
+	restoreStyles(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	m, _ := configShell(t)
+	if strings.HasPrefix(m.services.ConfigPath, home) {
+		t.Fatalf("fixture: the outside path %q is under HOME", m.services.ConfigPath)
+	}
+	outside := plainShell(openConfigScreen(t, m))
+	if !strings.Contains(outside, "taskmgr-ui/config.yaml as it changes") || strings.Contains(outside, "~") {
+		t.Errorf("a path outside HOME is not drawn as it is:\n%s", outside)
+	}
+
+	path := filepath.Join(home, ".config", "taskmgr-ui", "config.yaml")
+	m.services.ConfigPath = path
+	m = openConfigScreen(t, m)
+	testui.AssertContainsAll(t, plainShell(m), "written to ~/.config/taskmgr-ui/config.yaml as it changes")
+
+	m = press(t, m, "right")
+	loaded, err := config.LoadWithOptions(config.LoadOptions{Path: path, RequireExplicit: true})
+	if err != nil {
+		t.Fatalf("load the written config: %v", err)
+	}
+	if got := loaded.Config.UI.Theme; got != m.services.Config.UI.Theme || got == "catppuccin-mocha" {
+		t.Errorf("the file under HOME holds the theme %q, want the stepped %q", got, m.services.Config.UI.Theme)
+	}
+}
+
 // A change is applied on the colour profile the app was started with: on a
 // 256-colour terminal the hover is a grey of the ramp, not the true-colour
 // surface (docs/DESIGN-GUIDE.md). Not parallel: it changes the styles.

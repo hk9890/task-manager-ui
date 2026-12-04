@@ -189,6 +189,8 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
 - Open a section of such a screen with `styles.SectionHeading`: the title bold in
   `SectionHeadingColor`, a space, and a `styles.Rule` to the width passed. Put a blank line between
   two sections.
+- A full screen has two left edges: the title, the subtitle, every section heading and the legend
+  one cell in; the text under them in the fourth cell, after a selection gutter in the second.
 - A divider inside a list is `styles.ListDivider`: after the selection gutter, the text in
   `TextMutedColor`, a space, and a `styles.Rule` that ends one cell short of the edge. The age
   divider of a board column is one, and so is a group head of the Dependencies pane and of the
@@ -668,10 +670,12 @@ The configuration screen opens from a tab, the store search and Detail (`Model.o
 not from the picker: with no store open the picker has nothing below it.
 
 - Its title is `Configuration`. It has one section, Appearance, under a `styles.SectionHeading`
-  that starts in the screen's first cell and runs to the edge, with a row for the theme and one
-  for the glyph set. Each row is the selection gutter, the label in `SettingLabelColor` padded to
-  `labelWidth`, and the value between `Glyphs.StepPrev` and `Glyphs.StepNext`, all three one run
-  in `TextPrimaryColor`: the markers say the value is stepped, not typed.
+  that starts one cell in and stops one cell short of the edge, as a section of help does, with a
+  row for the theme and one for the glyph set. Each row is one blank cell, the selection gutter,
+  the label in `SettingLabelColor` padded to `labelWidth`, and the value between
+  `Glyphs.StepPrev` and `Glyphs.StepNext` (`styles.SteppedValue`): the value in
+  `TextPrimaryColor`, the markers in `TextMutedColor`, or `TextSecondaryColor` on the band. The
+  markers say the value is stepped, not typed. The band ends where the heading's rule ends.
 - `move_up` and `move_down` of the board context move the cursor, clamped. `left`, `right` and
   `enter` step the value through `styles.Themes()` or `styles.GlyphSets()` and wrap at both ends.
   The three are matched as the keys themselves, without Alt, so an `alt+` chord stays a shell key.
@@ -682,7 +686,8 @@ not from the picker: with no store open the picker has nothing below it.
   the shell validates, writes the config file, applies and then calls the screen's `SetValues`,
   so a write that fails leaves the screen showing what is drawn
   ([CONFIGURATION.md](CONFIGURATION.md#the-configuration-screen-writes-the-file)).
-- The subtitle names the file a change is written to. A path too long for the line loses its
+- The subtitle names the file a change is written to, with the home directory as `~`
+  (`shortHome`, `internal/app/config_screen.go`). A path too long for the line loses its
   front, so the file name stays.
 - A screen too short for the body loses the body's first lines, as far as it takes to draw the
   selected row (`Render`, `internal/ui/configscreen/configscreen.go`).
@@ -694,12 +699,15 @@ The issue editor opens from a tab, the store search and Detail, through the open
 `internal/app/issue_editor.go` ([CODING.md](CODING.md)'s rule 7 lists them), and Escape returns to
 the surface it was opened from (`Model.closeEditor`).
 
-- Its title names what it writes — `New issue`, `Edit issue <id>`, `New comment on <id>`,
-  `Edit comment on <id>` — over the issue's title as the subtitle. An issue has a row for each
+- Its title names what it writes — `New issue`, `Edit issue <id>`, `Close issue <id>` when the
+  close key opened it, `New comment on <id>`, `Edit comment on <id>` — over the issue's title as
+  the subtitle, or, on a new issue, `in <store>`. An issue has a row for each
   one-line field and the description under a `styles.SectionHeading`; a comment has the text
   alone.
-- A row is the selection gutter, the label in `SettingLabelColor` padded to `labelWidth`, and the
-  value. Status, type and priority are stepped between `Glyphs.StepPrev` and `Glyphs.StepNext`
+- A row is one blank cell, the selection gutter, the label in `SettingLabelColor` padded to
+  `labelWidth`, and the value; the label and the text start in the fourth cell, and the heading of
+  the text one cell in, as a section of help. The markers of a stepped value are `TextMutedColor`.
+  Status, type and priority are stepped between `Glyphs.StepPrev` and `Glyphs.StepNext`
   through the store's catalog, so a save can send only a value the store has; `left` and `right`
   step and wrap. The other rows are text inputs. A stepped value and a read-only one are cut
   with `…` at the cells an input has (`renderRow`).
@@ -714,15 +722,17 @@ the surface it was opened from (`Model.closeEditor`).
   past that row: `textDown` leaves from the last line of the text only, and reaches the line
   under a full one from the end of that line. A comment has no field above its text, so `up` on
   its first line does nothing. The page keys and the wheel stay in the text.
-- Save and Cancel stand under the text, each with the key that does the same (`save_edit`,
-  Escape), and the focused one takes its `Focus` role. The focused row has the selection bar and
+- Save and Cancel stand under the text, with a blank line on each side, each with the key that
+  does the same (`save_edit`, Escape), and the focused one takes its `Focus` role. Their block
+  starts one cell in, their labels in the fourth cell. On a short screen the blank line under them
+  is the first line to go. The focused row has the selection bar and
   no band.
 - The text takes the rows the form leaves, and never fewer than `minTextRows`
   (`TextRows`, `internal/ui/issueedit/issueedit.go`). At 80x24 every field and both buttons are
   drawn at all times. A screen too short for the form shows a window of it that ends on the
   focused field (`window`), with no earlier or more mark, as on the configuration screen.
 - A refused save stays on the screen: the editor keeps the typed values and draws the refusal in
-  `ErrorTextColor` above the form, wrapped, `maxErrorLines` lines at most with `…` on the last.
+  `ErrorTextColor` above the form, in the fourth cell, wrapped, `maxErrorLines` lines at most with `…` on the last.
   It does not scroll with the form. A short screen gives it fewer lines, as many as leave the
   text its heading and `minTextRows`, or one, so the focused field is still drawn (`errorLines`).
 - Escape discards the typed text without a question. A save is in flight from the key or the
@@ -749,20 +759,22 @@ picker, the configuration screen and the issue editor included, and `Model.activ
   when no binding names it — the query's keys, the scope key of the store search, the pane keys
   and `enter` in Detail, `y` and `n` in a dialog, the keys that step a value on the configuration
   screen, the keys that move in the issue editor, the mouse. An entry names a key
-  and what it does, nothing else.
+  and what it does, nothing else. A key with several bindings names them joined by `, `; ` / `
+  joins only the two keys of a pair of directions.
 - A new action in `internal/config/keybindings.go` takes an entry in `helpSections`:
   `TestHelpNamesEveryBoundAction` (`internal/app/help_screen_test.go`) fails without one. No test
   finds a key a surface matches as the key itself, so add its entry with the key.
 - `helpscreen.Render` draws each section under a `styles.SectionHeading` that starts one cell in
   and stops one cell short of the edge. An entry is three spaces, the key in
-  `ShellFooterHelpColor`, two spaces, and the description in `TextPrimaryColor`. Every section
+  `TextSecondaryColor`, two spaces, and the description in `TextPrimaryColor`: in the table the
+  key is what is looked up. Every section
   pads its keys to one column, the widest key on the screen, so the screen reads as one table.
 - A description wider than its column goes on in that column on the next lines, broken at spaces
   with `textutil.WrapAtSpaces`, and stops one cell short of the edge. A column under
   `wrapMinWidth` cells keeps the entry on one line, cut at the edge.
 - A body that does not start at the first line draws `scroll.Earlier` on its first row, and one
-  that does not end at the last line `scroll.More` on its last row: help has no border to count
-  them on. Each counts the lines beyond the window, not the one it stands on. A body under
+  that does not end at the last line `scroll.More` on its last row, in `TextMutedColor`, at the
+  key column: help has no border to count them on. Each counts the lines beyond the window, not the one it stands on. A body under
   `clipMinRows` rows draws lines alone (`window`, `internal/ui/helpscreen/helpscreen.go`).
 - The screen is drawn from the resolved bindings and the applied theme on every frame
   (`Model.renderHelp`), and the model holds only `helpOffset`. It therefore shows a rebound key
@@ -770,8 +782,9 @@ picker, the configuration screen and the issue editor included, and `Model.activ
 - `Model.helpKey` takes every key while help is up: `toggle_help` and the shell's Escape close it,
   the detail scroll keys scroll it, and every other key does nothing, quit included. It opens at
   the top (`Model.openHelp`); `scrollHelpBy` clamps the offset to `helpscreen.MaxOffset`, also
-  after a resize. `MaxOffset` counts the wrapped lines at the screen's width, and a page key moves
-  `helpscreen.PageRows`, the body less the two indicator rows.
+  after a resize. `MaxOffset` counts the wrapped lines at the screen's width, and a page key moves up to
+  `helpscreen.PageRows`, the body less the two indicator rows, and back to where the row under the
+  indicator starts an entry, a heading or a gap (`helpscreen.PageOffset`).
 
 When nothing resolved for the working directory, the picker offers to create a store there as two
 action rows above the registry — `Row.Action` in `internal/ui/storepicker`. An action is a row, not

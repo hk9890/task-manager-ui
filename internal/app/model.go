@@ -1106,7 +1106,7 @@ func (m *Model) openConfig() tea.Cmd {
 	m.active = mode.Config
 	m.configScreen.SetSize(m.width, m.height)
 	ui := m.services.Config.UI
-	m.configScreen.Open(m.services.ConfigPath, ui.Theme, ui.Glyphs)
+	m.configScreen.Open(shortHome(m.services.ConfigPath), ui.Theme, ui.Glyphs)
 	return nil
 }
 

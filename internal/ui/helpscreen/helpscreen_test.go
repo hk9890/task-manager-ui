@@ -52,6 +52,12 @@ func plainLines(view string) []string {
 	return strings.Split(textutil.StripANSI(view), "\n")
 }
 
+// allLines is every line of the sections at width, without colour.
+func allLines(sections []Section, width int) []string {
+	lines, _ := sectionLines(sections, width)
+	return plainLines(strings.Join(lines, "\n"))
+}
+
 func TestRenderGoldens(t *testing.T) {
 	t.Parallel()
 
@@ -205,11 +211,11 @@ func TestRenderCutsALongLineWithNoMarkOnAScreenTooNarrowToWrap(t *testing.T) {
 func TestRenderMarksAClippedBodyAndReachesEveryLine(t *testing.T) {
 	t.Parallel()
 
-	indicator := regexp.MustCompile(`^ … \((\d+) (earlier|more)\)$`)
+	indicator := regexp.MustCompile(`^   … \((\d+) (earlier|more)\)$`)
 	for _, size := range [][2]int{{120, 8}, {120, 10}, {60, 8}, {60, 12}, {44, 9}, {30, 8}} {
 		width, height := size[0], size[1]
 		state := sampleState(width, height)
-		all := plainLines(strings.Join(sectionLines(state.Sections, width), "\n"))
+		all := allLines(state.Sections, width)
 		rows := styles.ScreenBodyRows(height)
 		limit := MaxOffset(state.Sections, width, height)
 		if limit != len(all)-rows || limit < 2 {
@@ -273,7 +279,7 @@ func TestRenderDrawsNoIndicatorOnABodyOfTwoRows(t *testing.T) {
 	state := sampleState(120, 7)
 	state.Offset = 3
 	lines := plainLines(Render(state))
-	all := plainLines(strings.Join(sectionLines(state.Sections, 120), "\n"))
+	all := allLines(state.Sections, 120)
 	if lines[4] != all[3] || lines[5] != all[4] {
 		t.Errorf("the body is %q and %q, want lines 3 and 4 of the sections", lines[4], lines[5])
 	}
@@ -383,8 +389,9 @@ func TestRenderColoursTheTitleTheHeadingsTheRulesAndTheKeys(t *testing.T) {
 	muted := foreground(styles.ShellFooterHelpColor)
 	heading := foreground(styles.SectionHeadingColor)
 	text := foreground(styles.TextPrimaryColor)
-	if rule == muted || rule == heading || muted == heading || muted == text {
-		t.Fatalf("fixture: the roles share a colour: rule %q, muted %q, heading %q, text %q", rule, muted, heading, text)
+	key := foreground(styles.TextSecondaryColor)
+	if rule == muted || rule == heading || key == muted || key == text {
+		t.Fatalf("fixture: the roles share a colour: rule %q, muted %q, heading %q, text %q, key %q", rule, muted, heading, text, key)
 	}
 
 	if got := sgrBefore(lineOf(t, view, "Keyboard Help"), "Keyboard Help"); got != "1;"+text {
@@ -413,8 +420,8 @@ func TestRenderColoursTheTitleTheHeadingsTheRulesAndTheKeys(t *testing.T) {
 
 		for _, entry := range section.Entries {
 			line := lineOf(t, view, entry.Desc)
-			if got := sgrBefore(line, entry.Key); got != muted {
-				t.Errorf("the key %q is drawn with %q, want the muted colour %q", entry.Key, got, muted)
+			if got := sgrBefore(line, entry.Key); got != key {
+				t.Errorf("the key %q is drawn with %q, want the secondary colour %q", entry.Key, got, key)
 			}
 			if got := sgrBefore(line, entry.Desc); got != text {
 				t.Errorf("the description %q is drawn with %q, want the text colour %q", entry.Desc, got, text)
@@ -424,9 +431,9 @@ func TestRenderColoursTheTitleTheHeadingsTheRulesAndTheKeys(t *testing.T) {
 }
 
 // A wrapped line of a description is in the text colour as its first line is,
-// and an indicator carries no colour, as it does in a detail pane. Not
-// parallel: the colour profile is process-wide.
-func TestRenderColoursAWrappedLineAndLeavesTheIndicatorPlain(t *testing.T) {
+// and an indicator is muted chrome at the key column. Not parallel: the colour
+// profile is process-wide.
+func TestRenderColoursAWrappedLineAndMutesTheIndicator(t *testing.T) {
 	testui.ForceTrueColor(t)
 
 	state := sampleState(60, 9)
@@ -441,9 +448,59 @@ func TestRenderColoursAWrappedLineAndLeavesTheIndicatorPlain(t *testing.T) {
 	if got := sgrBefore(line, "opened from; hide a toast"); got != text {
 		t.Errorf("the wrapped line is drawn with %q, want the text colour %q", got, text)
 	}
+	muted := lipgloss.NewStyle().Foreground(styles.TextMutedColor).Render("…")
+	muted, _, _ = strings.Cut(muted, "…")
 	for _, mark := range []string{"… (2 earlier)", "more)"} {
-		if line := lineOf(t, view, mark); strings.Contains(line, "\x1b") {
-			t.Errorf("the indicator %q carries a colour: %q", mark, line)
+		if line := lineOf(t, view, mark); !strings.HasPrefix(line, keyIndent+muted+"…") {
+			t.Errorf("the indicator %q is not muted at the key column: %q", mark, line)
 		}
+	}
+}
+
+// A page key opens a page on an entry, a heading or a gap: never on the
+// wrapped rest of a description under the Earlier indicator. Each page down
+// moves on, to the last offset.
+func TestPageOffsetOpensAPageOnAnEntry(t *testing.T) {
+	t.Parallel()
+
+	sections := sampleSections()
+	for _, width := range []int{60, 80, 120} {
+		for _, height := range []int{10, 24} {
+			_, cont := sectionLines(sections, width)
+			last := MaxOffset(sections, width, height)
+			for offset := 0; offset < last; {
+				next := PageOffset(sections, width, height, offset, 1)
+				if next <= offset || next > offset+PageRows(height) {
+					t.Fatalf("%dx%d: a page down from %d moved to %d", width, height, offset, next)
+				}
+				if next < last && cont[next+1] {
+					t.Errorf("%dx%d: the page at %d opens on a continuation line", width, height, next)
+				}
+				offset = next
+			}
+		}
+	}
+}
+
+// At 60 columns a page of the sample lands on a wrapped line and moves back
+// to the entry; a page up lands on the entry too.
+func TestPageOffsetMovesBackToTheEntry(t *testing.T) {
+	t.Parallel()
+
+	sections := sampleSections()
+	_, cont := sectionLines(sections, 60)
+	snapped := false
+	for offset := range len(cont) {
+		for _, direction := range []int{-1, 1} {
+			next := PageOffset(sections, 60, 9, offset, direction)
+			paged := textutil.Clamp(offset+direction*PageRows(9), 0, MaxOffset(sections, 60, 9))
+			snapped = snapped || next != paged
+			if next > 0 && next < paged && cont[next+1] {
+				t.Errorf("from %d, direction %d: moved back to %d, still a continuation", offset, direction, next)
+			}
+		}
+	}
+	if !snapped {
+		t.Fatal("fixture: no page of the sample lands on a wrapped line")
 	}
 }

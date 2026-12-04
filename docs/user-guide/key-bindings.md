@@ -338,7 +338,7 @@ its last `… (N more)`: the lines above and below the screen, counted in lines,
 without the line under the mark.
 
 - `up` / `down` — scroll one line
-- `pgup` / `pgdown` — scroll one page; the next page starts on the line after the last one shown
+- `pgup` / `pgdown` — scroll one page; a page opens at the start of an entry
 - `home` / `end` — jump to the top or the bottom
 - `alt+h`, `esc` — close it and return to the screen it opened over; it opens at the top again
 

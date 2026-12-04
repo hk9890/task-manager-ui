@@ -81,6 +81,19 @@ func Screen(cfg ScreenConfig) string {
 	return strings.Join(append(lines, " "+textutil.TruncateString(cfg.Legend, text)), "\n")
 }
 
+// SteppedValue draws a value the operator steps through between
+// Glyphs.StepPrev and Glyphs.StepNext. The markers are chrome and stay quiet:
+// muted, or TextSecondaryColor on the selection band, where muted is too faint.
+func SteppedValue(value string, onBand bool) string {
+	marker := lipgloss.NewStyle().Foreground(TextMutedColor)
+	if onBand {
+		marker = marker.Foreground(TextSecondaryColor)
+	}
+	return marker.Render(Glyphs.StepPrev) + " " +
+		lipgloss.NewStyle().Foreground(TextPrimaryColor).Render(value) + " " +
+		marker.Render(Glyphs.StepNext)
+}
+
 // SectionHeading opens a section of a full screen: the title, bold, and a rule
 // to width, so a section reads as a block and not as one more line.
 func SectionHeading(title string, width int) string {

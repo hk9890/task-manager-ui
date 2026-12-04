@@ -141,22 +141,23 @@ func TestHelpSectionsReadTheResolvedBindings(t *testing.T) {
 		"Moving and opening: the row above / below":                             "up / down",
 		"Moving and opening: open the selected issue in Detail":                 "enter",
 		"Filter and search: search the store: titles, IDs and descriptions":     "alt+f",
-		"Tabs: next tab: Board, Docs, Agents":                                   "tab/ctrl+pgdown",
+		"Tabs: next tab: Board, Docs, Agents":                                   "tab, ctrl+pgdown",
 		"Issue: close the selected issue: opens the editor on the close reason": "delete",
 		"Issue editor: save": "ctrl+s",
-		"Issue editor: the next / previous field or button":                                                                             "tab / shift+tab",
-		"Issue editor: leave without a save":                                                                                            "esc",
-		"Detail and launchers: launch nvim on the issue, in the background":                                                             "alt+v",
-		"Menu bar and stores: open the configuration screen: the theme and the glyph set":                                               "alt+c",
-		"Menu bar and stores: show and hide this screen":                                                                                "alt+h",
-		"Mouse: select a box of text; letting go sends it to the terminal clipboard and opens a menu":                                   "drag",
-		"Filter and search: in the search, switch between open issues and all of them":                                                  "ctrl+t",
-		"Filter and search: filter the rows of a tab by title or ID, on the Agents tab also by tab and activity; every word must match": "type",
-		"Dialogs: the next field or button":                                                                                             "tab/down",
-		"Dialogs: confirm, while a button has the focus":                                                                                "y",
-		"Dialogs: cancel the dialog":                                                                                                    "esc",
-		"Configuration screen: the setting above / below":                                                                               "up / down",
-		"Configuration screen: the value before / after the one shown":                                                                  "left / right",
+		"Issue editor: the next / previous field or button":                                           "tab / shift+tab",
+		"Issue editor: leave without a save":                                                          "esc",
+		"Detail and launchers: launch nvim on the issue, in the background":                           "alt+v",
+		"Menu bar and stores: open the configuration screen: the theme and the glyph set":             "alt+c",
+		"Menu bar and stores: show and hide this screen":                                              "alt+h",
+		"Mouse: select a box of text; letting go sends it to the terminal clipboard and opens a menu": "drag",
+		"Filter and search: in the search, switch between open issues and all of them":                "ctrl+t",
+		"Filter and search: filter the rows of a tab by title or ID; on the Agents tab also by the agent's name, its tab and what it does; every word must match": "type",
+		"Dialogs: the next field or button":                            "tab, down",
+		"Selection menu and agent dialog: the entry above / below":     "up / down",
+		"Dialogs: confirm, while a button has the focus":               "y",
+		"Dialogs: cancel the dialog":                                   "esc",
+		"Configuration screen: the setting above / below":              "up / down",
+		"Configuration screen: the value before / after the one shown": "left / right",
 	} {
 		if entries[entry] != key {
 			t.Errorf("%q has the key %q, want %q", entry, entries[entry], key)
@@ -291,14 +292,14 @@ func TestTheDetailScrollKeysScrollAClippedHelpScreen(t *testing.T) {
 	}
 
 	// The first and the last row count the lines beyond the window.
-	if last := topBody[rows-1]; last != fmt.Sprintf(" … (%d more)", len(all)-rows) {
+	if last := topBody[rows-1]; last != fmt.Sprintf("   … (%d more)", len(all)-rows) {
 		t.Fatalf("the last row of the clipped help is %q, want the count of the lines below", last)
 	}
 	down := pressKey(t, pressKey(t, pressKey(t, m, "down"), "down"), "down")
-	if body := helpBody(down); !down.showHelp || body[0] != " … (3 earlier)" || body[1] != all[4] {
+	if body := helpBody(down); !down.showHelp || body[0] != "   … (3 earlier)" || body[1] != all[4] {
 		t.Fatalf("three presses of down drew %q and %q first, want the indicator of 3 lines and %q", body[0], body[1], all[4])
 	}
-	if up := send(t, down, testui.Press("up")); helpBody(up)[0] != " … (2 earlier)" || helpBody(up)[1] != all[3] {
+	if up := send(t, down, testui.Press("up")); helpBody(up)[0] != "   … (2 earlier)" || helpBody(up)[1] != all[3] {
 		t.Fatal("up did not scroll the help screen back one line")
 	}
 	// The chrome stays where it is.
@@ -308,11 +309,16 @@ func TestTheDetailScrollKeysScrollAClippedHelpScreen(t *testing.T) {
 		}
 	}
 
+	// A page moves at most the rows the page before drew between its
+	// indicators, and back to where the row under the indicator starts an
+	// entry, a heading or a gap.
 	page := send(t, m, testui.Press("pgdown"))
-	// A page starts on the line after the last one the page before drew:
-	// the indicators took the first and the last row.
-	if topBody[rows-2] != all[rows-2] || helpBody(page)[1] != all[rows-1] {
-		t.Fatalf("pgdown drew %q first, want the line after %q, %q", helpBody(page)[1], topBody[rows-2], all[rows-1])
+	want := helpscreen.PageOffset(helpSections(m.keys), m.width, m.height, 0, 1)
+	if page.helpOffset != want || want <= 0 || want > helpscreen.PageRows(m.height) {
+		t.Fatalf("pgdown moved the help screen to %d, want %d, past 0 and at most a page of %d", page.helpOffset, want, helpscreen.PageRows(m.height))
+	}
+	if helpBody(page)[1] != all[want+1] {
+		t.Fatalf("pgdown drew %q first, want %q", helpBody(page)[1], all[want+1])
 	}
 	if back := send(t, page, testui.Press("pgup")); testui.View(back) != top {
 		t.Fatal("pgup did not move the help screen back one page")

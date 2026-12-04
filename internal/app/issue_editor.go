@@ -250,6 +250,9 @@ func (m *Model) handleEditorLoaded(msg editorLoadedMsg) tea.Cmd {
 		Values:   issueeditmode.Values{Priority: newIssuePriority},
 		Close:    msg.closing,
 	}
+	if store := strings.TrimSpace(m.services.StoreName); store != "" {
+		opts.Subtitle = "in " + store
+	}
 	for _, status := range msg.catalogs.Statuses {
 		opts.Statuses = append(opts.Statuses, status.Name)
 	}

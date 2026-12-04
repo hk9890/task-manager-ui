@@ -3,22 +3,22 @@
  Ready first
 ────────────────────────────────────────────────────────────────────────────────
 
-▌ Title     Ready first
-  Status    ‹ open ›
-  Type      ‹ task ›
-  Priority  ‹ P1 ›
-  Assignee  hans
-  Labels    ui
+ ▌ Title     Ready first
+   Status    ‹ open ›
+   Type      ‹ task ›
+   Priority  ‹ P1 ›
+   Assignee  hans
+   Labels    ui
 
-  Description ──────────────────────────────────────────────────────────────────
-  The stored description.
-
-
+ Description ──────────────────────────────────────────────────────────────────
+   The stored description.
 
 
 
 
 
 
-    Save ctrl+s      Cancel esc
+
+   Save ctrl+s      Cancel esc
+
  tab/shift+tab field · ctrl+s save · esc cancel · ←→ change · ctrl+c quit

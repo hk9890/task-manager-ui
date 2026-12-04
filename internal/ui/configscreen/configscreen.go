@@ -56,7 +56,7 @@ func Render(state State) string {
 		target = "no config file: a change is not kept"
 	}
 
-	body := []string{"", styles.SectionHeading(sectionTitle, state.Width)}
+	body := []string{"", " " + styles.SectionHeading(sectionTitle, state.Width-2)}
 	for idx, row := range state.Rows {
 		body = append(body, renderRow(row, idx == state.SelectedRow, state.Width))
 	}
@@ -79,16 +79,15 @@ func Render(state State) string {
 	})
 }
 
-// renderRow draws one setting: the selection gutter, the label padded to the
-// value column, and the value between the two step markers, which say that
-// the row is stepped rather than typed and are drawn as the value is.
+// renderRow draws one setting one cell in, as the section heading: the
+// selection gutter, the label padded to the value column, and the stepped
+// value. The band ends where the heading's rule ends.
 func renderRow(row Row, selected bool, width int) string {
 	_, prefix := styles.SelectionPrefix(selected, true)
 	label := lipgloss.NewStyle().Foreground(styles.SettingLabelColor)
-	value := lipgloss.NewStyle().Foreground(styles.TextPrimaryColor)
 
 	line := prefix +
 		label.Render(textutil.PadToWidth(row.Label, labelWidth)) +
-		value.Render(styles.Glyphs.StepPrev+" "+row.Value+" "+styles.Glyphs.StepNext)
-	return styles.RowHighlight(textutil.TruncateString(line, width), width, selected, false)
+		styles.SteppedValue(row.Value, selected)
+	return " " + styles.RowHighlight(textutil.TruncateString(line, width-2), width-2, selected, false)
 }
