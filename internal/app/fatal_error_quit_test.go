@@ -16,9 +16,8 @@ import (
 )
 
 // These tests pin the fatal-error screen quit affordances. The fatal screen
-// renders the no-task-store message and tells
-// the user "Press q or ctrl+c to quit." — the shell-level keybinding for
-// ctrl+q (the documented global quit) is NOT honored on this screen today.
+// renders the no-task-store message and names "q quit" in its legend; the
+// shell quit key quits too.
 //
 // The screen is the path taken when taskmgr's startup health check fails with
 // ErrorCodeNoDatabaseFound; see internal/app/model.go around the
@@ -61,7 +60,7 @@ func isQuitCmd(cmd tea.Cmd) bool {
 }
 
 // TestFatalErrorScreen_QKeyQuits documents that 'q' DOES quit the fatal
-// screen today (the docs' "Press q or ctrl+c to quit" hint holds for 'q').
+// screen today (the legend's "q quit" holds).
 // Regression guard against future changes accidentally removing this.
 func TestFatalErrorScreen_QKeyQuits(t *testing.T) {
 	m := enterFatalErrorState(t)
@@ -135,7 +134,7 @@ func TestModelFatalErrViewRendersFatalErrorScreen(t *testing.T) {
 	m = applyMessages(t, m, msgs)
 
 	view := testui.View(m)
-	if !strings.Contains(view, "no task-manager store here") {
+	if !strings.Contains(view, "No task-manager store here") {
 		t.Fatalf("expected fatal error title in View(), got %q", view)
 	}
 	if !strings.Contains(view, "taskmgr") {
@@ -221,7 +220,7 @@ func TestModelStartupHealthCheckSetsFatalErrOnNoDatabaseFound(t *testing.T) {
 		t.Fatal("expected fatalErrTitle to be set after NoDatabaseFound health check")
 	}
 	view := testui.View(m)
-	if !strings.Contains(view, "no task-manager store here") {
+	if !strings.Contains(view, "No task-manager store here") {
 		t.Fatalf("expected no-database title in View(), got %q", view)
 	}
 	if !strings.Contains(view, "taskmgr") {

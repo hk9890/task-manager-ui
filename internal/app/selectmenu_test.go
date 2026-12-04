@@ -99,8 +99,8 @@ func TestTheQuoteGoesToTheIssueItsLabelNames(t *testing.T) {
 // takes no key and no click but quit, so a menu over it could not be closed.
 func TestTheStartupErrorIsDrawnOverTheMenu(t *testing.T) {
 	m, _ := selectTwoTitles(t)
-	m.fatalErrTitle = "no task-manager store here"
-	if view := testui.View(m); !strings.Contains(view, "no task-manager store here") {
+	m.fatalErrTitle = "No task-manager store here"
+	if view := testui.View(m); !strings.Contains(view, "No task-manager store here") {
 		t.Fatalf("the menu hides the startup error:\n%s", view)
 	}
 }
@@ -240,8 +240,8 @@ func TestTheStartupErrorIsDrawnOverADrag(t *testing.T) {
 	if !m.sel.active {
 		t.Fatal("the drag did not begin")
 	}
-	m.fatalErrTitle = "no task-manager store here"
-	if view := testui.View(m); !strings.Contains(view, "no task-manager store here") {
+	m.fatalErrTitle = "No task-manager store here"
+	if view := testui.View(m); !strings.Contains(view, "No task-manager store here") {
 		t.Fatalf("the drag hides the startup error:\n%s", view)
 	}
 }

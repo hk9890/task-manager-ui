@@ -684,7 +684,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 			var gwErr domain.RepositoryError
 			if errors.As(check.err, &gwErr) && gwErr.Code == domain.ErrorCodeNoDatabaseFound {
-				m.fatalErrTitle = "no task-manager store here"
+				m.fatalErrTitle = "No task-manager store here"
 				m.fatalErrBody = "No task-manager store resolved for this directory: no local .tasks store, and no central store registered for it.\n\nRun 'taskmgr init' to create one, use --cwd to point at a directory that has one, or use --store-name to open a central store by name ('taskmgr store list' shows them)."
 				return m, nil
 			}

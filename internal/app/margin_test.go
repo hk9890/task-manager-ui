@@ -27,7 +27,7 @@ var marginSurfaces = map[string]func(*testing.T, Model) Model{
 	"issue editor": func(t *testing.T, m Model) Model { return pressKey(t, m, "alt+u") },
 	"help":         func(t *testing.T, m Model) Model { return pressKey(t, m, "alt+h") },
 	"startup error": func(_ *testing.T, m Model) Model {
-		m.fatalErrTitle = "no task-manager store here"
+		m.fatalErrTitle = "No task-manager store here"
 		m.fatalErrBody = strings.Repeat("No task-manager store resolved for this directory. ", 8)
 		return m
 	},

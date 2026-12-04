@@ -90,7 +90,7 @@ func TestStorelessStartOffersToCreateAStoreThere(t *testing.T) {
 	s := newStorelessStart(t)
 
 	view := pickerView(s.m)
-	for _, want := range []string{"Create a local store in " + storelessDir, "Create a central store for " + storelessDir, "bravo"} {
+	for _, want := range []string{"Create a local store", "Create a central store", storelessDir, "bravo"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("expected %q on the picker:\n%s", want, view)
 		}

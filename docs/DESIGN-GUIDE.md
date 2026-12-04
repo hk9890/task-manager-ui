@@ -37,7 +37,8 @@ shell. Every other package is pure.
   `MatchTextColor`), the full screens (`ScreenSubtitleColor`, `SectionHeadingColor`,
   `SettingLabelColor` on the configuration screen and the issue editor, and `ErrorTextColor` for
   the refusal of a save on the issue editor, the error row of a board column, a failed read in the
-  Docs Preview and the Agent pane, and the load error of Detail),
+  Docs Preview and the Agent pane, the load error of Detail, the listing error of the store picker
+  and the title of the startup-error screen),
   borders and overlays (`BorderDefaultColor`, `OverlayBorderColor`, `BorderHighlightFocusColor`),
   buttons (primary / secondary / danger, each with a `Focus` variant), toasts
   (`ToastBorder{Success,Error,Info,Warn}Color`), the status of a live revier agent
@@ -207,7 +208,7 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
 - A row in a list is two lines: what it is, then its details, dimmer. `issuerow.RenderCompact`
   draws the type and the title over the priority, the status unless the list implies it, and the
   ID; `ui/storepicker` draws a
-  store's name and status over its project path. A list that scrolls, counts or hit-tests its rows
+  store's name and status, or what a create row does, over its project path. A list that scrolls, counts or hit-tests its rows
   reads `issuerow.Height` (the picker its own `rowLines`) rather than assuming a line. A relation
   in a detail pane is the exception, `issuerow.RenderReferenceCompact`: those panes are a few rows
   tall.
@@ -364,7 +365,7 @@ and the key legend below (`Model.renderFooter`).
   the separator `ShellRuleColor`: the key is the dim run. An arrow key is its glyph and a pair of
   them stands side by side, `←→ columns`, through `styles.LegendPair`; any other key, a rebound
   one included, is its name. The legends of the picker, the configuration screen, the issue
-  editor and help draw their keys the same way; the help screen's own table names them. `KeyLegend` drops the hints that do not
+  editor and help draw their keys the same way, one cell in; the help screen's own table names them. `KeyLegend` drops the hints that do not
   fit from the end and marks the drop with ` …` where that fits. Order a surface's hints in
   `footerHints` by how much an operator needs them. The tab keys come last: the tab strip names the
   tabs. A shell action with no button, such as creating an issue, is named there.
@@ -550,6 +551,8 @@ focuses it.
   (`internal/mode/search/model_test.go`) fails while that list and the surfaces disagree.
 - The startup-error screen (`internal/ui/fatalerror`) is the one exception: it quits on `q` as well
   as on the quit key. It has no query line and no other action, so the key can type into nothing.
+  It draws its title bold in `ErrorTextColor`, the body wrapped to at most 72 cells and centred on
+  the screen, and `q quit` as a key legend under it.
 - **A full screen that takes typed text** — the issue editor is the one — takes every key before
   the shell switch and gives back only quit, help and Escape (`HandleKey`,
   `internal/mode/issueedit/model.go`):
@@ -657,7 +660,7 @@ opened from — the previous store's Detail and selection are gone.
 
 The picker is also the start screen when no store resolves. With no store open there is nothing
 below it, so the operator is held there: Escape quits, quit and help work, and every other shell
-key is inert until a store is opened.
+key is inert until a store is opened. Its legend names Escape as `quit` and leaves the quit key out.
 
 The configuration screen opens from a tab, the store search and Detail (`Model.openConfig`), and
 not from the picker: with no store open the picker has nothing below it.
@@ -771,7 +774,9 @@ picker, the configuration screen and the issue editor included, and `Model.activ
 When nothing resolved for the working directory, the picker offers to create a store there as two
 action rows above the registry — `Row.Action` in `internal/ui/storepicker`. An action is a row, not
 a key: it costs no binding and no config surface, and it disappears once the directory has a
-store. The header count counts stores only. The form rides the shell's action-modal slot and stays
+store. The header count counts stores only. Each is two lines like a store row: what it creates, then
+the directory, muted. A path on either kind of row that is too long loses its front, so the
+directory's own name stays. The form rides the shell's action-modal slot and stays
 open until the store is created, so a rejected name or prefix is corrected in place.
 
 When this machine has sync set up, the picker draws its sync state on the last line inside the
@@ -818,7 +823,8 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
   (`internal/ui/agents`).
 - An empty column says `No issues`, or `No matches` when a query emptied it, after the selection
   gutter in `TextMutedColor`. A failed column pins `load failed: <error>` there in
-  `ErrorTextColor`.
+  `ErrorTextColor`. The store picker draws its loading line, its empty state and its listing error
+  the same way: after the gutter, the error in `ErrorTextColor`.
   A list that names its rows says it in their noun through `Column.Empty`: `No docs` on the Docs
   tab, and `No open issue matches` in the open scope of the store search, where closed issues were
   not searched.
@@ -845,7 +851,11 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
 - The issues outside the window are counted on the bottom border, `3 earlier · 18 more`, then
   `18 more`, then `+18` as the width shrinks. The pages a load-more can still fetch count as
   more; under a filter and in the search only the rows held count. A refresh keeps the note; a
-  load-more in flight has none (`styles.ExtentNote`, which every list and pane shares).
+  load-more in flight has none (`styles.ExtentNote`, which every list and pane shares, the store
+  picker included).
+- The store picker's header reads its number of stores, never `N of M`, and its bottom border the
+  stores outside the window. The create rows count in neither (`countLabel`,
+  `internal/ui/storepicker`).
 - A detail pane's header reads the total of what it lists — the Content pane its comments, the
   Dependencies pane every relation it draws, the Parent included — and `issuerow.SkeletonGlyph`
   while it is a skeleton. It never counts lines (`dependenciesBox`,

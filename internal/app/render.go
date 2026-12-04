@@ -165,7 +165,7 @@ func (m Model) renderSurface() string {
 
 	switch m.active {
 	case mode.StorePicker:
-		return firstLines(m.storePicker.View(m.spinnerFrame, styles.KeyLegend(storePickerHints(m.keys, m.storeOpen), m.width)), m.height)
+		return firstLines(m.storePicker.View(m.spinnerFrame, styles.KeyLegend(storePickerHints(m.keys, m.storeOpen), styles.ScreenTextWidth(m.width))), m.height)
 	case mode.Config:
 		return firstLines(m.configScreen.View(version.Version, styles.KeyLegend(configScreenHints(m.keys), styles.ScreenTextWidth(m.width))), m.height)
 	case mode.IssueEdit:
@@ -593,20 +593,22 @@ func (m Model) workInFlight() bool {
 
 // storePickerHints is the picker's own legend. The shell footer is not
 // rendered while the picker is up, so this line is the only place its keys are
-// named on screen. With no store open, Escape quits rather than going back.
+// named on screen. With no store open, Escape quits rather than going back, so
+// the quit key is not named a second time.
 func storePickerHints(keys config.ResolvedKeyBindings, storeOpen bool) []styles.KeyHint {
-	escape := "back"
-	if !storeOpen {
-		escape = "quit"
-	}
 	primary := keys.DisplayPrimary
-	return []styles.KeyHint{
+	hints := []styles.KeyHint{
 		{Key: styles.LegendPair(primary(config.BoardContext, config.BoardActionMoveUp), primary(config.BoardContext, config.BoardActionMoveDown)), Desc: "move"},
 		{Key: primary(config.BoardContext, config.BoardActionOpenDetail), Desc: "open"},
 		{Key: primary(config.BoardContext, config.BoardActionReload), Desc: "reload"},
-		{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: escape},
-		{Key: primary(config.ShellContext, config.ShellActionQuit), Desc: "quit"},
 	}
+	if !storeOpen {
+		return append(hints, styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "quit"})
+	}
+	return append(hints,
+		styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "back"},
+		styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionQuit), Desc: "quit"},
+	)
 }
 
 // configScreenHints is the configuration screen's own legend, for the reason

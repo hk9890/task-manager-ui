@@ -751,7 +751,7 @@ func TestASurfaceLeftByAKeyForgetsThePointer(t *testing.T) {
 
 func TestTheFatalErrorScreenIgnoresTheMouse(t *testing.T) {
 	m := newMouseShell(t)
-	m.fatalErrTitle = "no task-manager store here"
+	m.fatalErrTitle = "No task-manager store here"
 
 	next, cmd := m.Update(testui.Click(40, 5, tea.MouseLeft))
 	if cmd != nil || firstSelectionID(next.(Model), mode.Board) != "tm-1" {
