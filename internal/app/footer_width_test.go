@@ -42,8 +42,8 @@ func TestFooterLegendDropsTrailingHintsRatherThanOverflow(t *testing.T) {
 		t.Fatalf("ResolveKeyBindings returned error: %v", err)
 	}
 
-	for _, active := range []mode.ID{mode.Board, mode.Docs, mode.Detail} {
-		hints := footerHints(active, keys, nil, false)
+	for _, active := range []mode.ID{mode.Board, mode.Docs, mode.Agents, mode.Search, mode.Detail} {
+		hints := footerHints(active, keys, footerState{})
 		full := testui.Downsample(styles.KeyLegend(hints, 0))
 		fullWidth := lipgloss.Width(full)
 		if got := strings.Count(full, footerSeparator); got != len(hints)-1 {
@@ -114,7 +114,7 @@ func TestFooterIsOneLineNoWiderThanTheTerminal(t *testing.T) {
 	}
 	m := mustNewModel(t, services)
 
-	for _, active := range []mode.ID{mode.Board, mode.Docs, mode.Detail} {
+	for _, active := range []mode.ID{mode.Board, mode.Docs, mode.Agents, mode.Search, mode.Detail} {
 		m.active = active
 		for _, missing := range []bool{false, true} {
 			m.projectRootMissing = missing
@@ -156,7 +156,7 @@ func TestFooterKeepsTheLaunchersOffNoticeAtANarrowWidth(t *testing.T) {
 	if !strings.HasPrefix(wide, " "+notice+footerSeparator) {
 		t.Fatalf("the notice does not lead the legend: %q", wide)
 	}
-	hints := footerHints(mode.Detail, m.keys, nil, false)
+	hints := footerHints(mode.Detail, m.keys, footerState{})
 	if got := strings.Count(wide, footerSeparator); got != len(hints) {
 		t.Fatalf("at width 200 the legend holds %d hints behind the notice, want all %d: %q", got, len(hints), wide)
 	}
@@ -185,5 +185,67 @@ func TestFooterKeepsTheLaunchersOffNoticeAtANarrowWidth(t *testing.T) {
 	m.width = 200
 	if got := testui.Downsample(m.renderFooter()); strings.Contains(got, notice) {
 		t.Fatalf("the board's legend carries the notice: %q", got)
+	}
+}
+
+// TestTheSearchLegendFollowsTheQueryAndTheTabKeysComeLast: Escape is named for
+// what it does now, clear with a query and back without one; the scope key is
+// named scope, because the column title names the scope; and the tab keys come
+// last, because the tab strip names the tabs.
+func TestTheSearchLegendFollowsTheQueryAndTheTabKeysComeLast(t *testing.T) {
+	t.Parallel()
+
+	keys, err := config.ResolveKeyBindings(config.DefaultKeyBindings())
+	if err != nil {
+		t.Fatalf("ResolveKeyBindings returned error: %v", err)
+	}
+
+	for _, tc := range []struct {
+		query bool
+		want  string
+	}{
+		{query: true, want: "esc clear"},
+		{query: false, want: "esc back"},
+	} {
+		legend := testui.Downsample(styles.KeyLegend(footerHints(mode.Search, keys, footerState{searchQuery: tc.query}), 0))
+		if !strings.Contains(legend, tc.want) || !strings.Contains(legend, "ctrl+t scope") {
+			t.Errorf("query %v: legend = %q, want %q and %q", tc.query, legend, tc.want, "ctrl+t scope")
+		}
+	}
+
+	for _, active := range []mode.ID{mode.Docs, mode.Agents, mode.Search} {
+		hints := footerHints(active, keys, footerState{})
+		if last := hints[len(hints)-1]; last.Desc != "tabs" {
+			t.Errorf("%s: the legend ends on %q, want the tab keys", active, last.Desc)
+		}
+	}
+
+	docs := testui.Downsample(styles.KeyLegend(footerHints(mode.Docs, keys, footerState{}), styles.ScreenTextWidth(80)))
+	if !strings.Contains(docs, "help") {
+		t.Errorf("at 80 columns the Docs legend drops help: %q", docs)
+	}
+}
+
+// TestTheSearchFooterReadsTheQueryOfTheSearch: the shell tells the legend
+// whether the store search holds a query.
+func TestTheSearchFooterReadsTheQueryOfTheSearch(t *testing.T) {
+	t.Parallel()
+
+	gw := fakes.NewTracked()
+	seedReady(gw, "tm-1", "Ready", "task", 1)
+	services, err := NewServices(gw, config.Default(), t.TempDir())
+	if err != nil {
+		t.Fatalf("NewServices returned error: %v", err)
+	}
+	m := mustNewModel(t, services)
+	m.active = mode.Search
+	m.width = 200
+
+	if got := testui.Downsample(m.renderFooter()); !strings.Contains(got, "esc back") {
+		t.Errorf("without a query the legend is %q, want esc back", got)
+	}
+	m.search.SetQuery("login")
+	if got := testui.Downsample(m.renderFooter()); !strings.Contains(got, "esc clear") {
+		t.Errorf("with a query the legend is %q, want esc clear", got)
 	}
 }

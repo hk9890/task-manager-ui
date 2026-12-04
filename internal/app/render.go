@@ -237,6 +237,9 @@ type barAction struct {
 	// something about the session. It is drawn bold, and cut to the room the
 	// bar has.
 	name bool
+	// surface is the surface the button opens. While that surface is up the
+	// button is drawn as an active tab is.
+	surface mode.ID
 }
 
 func barLabel(label string) func(Model) string {
@@ -251,7 +254,7 @@ func shellKey(action string) func(Model) string {
 // the header must say, and the first button is the last one a narrow bar drops.
 var barActions = []barAction{
 	{label: Model.storeLabel, key: shellKey(config.ShellActionStorePicker), run: (*Model).openStorePicker, name: true},
-	{label: barLabel("search"), key: shellKey(config.ShellActionOpenSearch), run: (*Model).openSearch},
+	{label: barLabel("search"), key: shellKey(config.ShellActionOpenSearch), run: (*Model).openSearch, surface: mode.Search},
 	{label: barLabel("reload"), key: Model.reloadKey, run: (*Model).reloadActiveSurface},
 	{label: barLabel("config"), key: shellKey(config.ShellActionOpenConfig), run: (*Model).openConfig},
 	{label: barLabel("help"), key: shellKey(config.ShellActionHelp), run: (*Model).openHelp},
@@ -414,10 +417,15 @@ func (m Model) renderMenuBar() string {
 		// The store's name is the one bright word of the bar: the header names
 		// the store nowhere else.
 		labelStyle, keyStyle := label, muted
-		if cell.action.name {
+		surfaceUp := cell.action.surface != "" && cell.action.surface == m.active
+		switch {
+		case cell.action.name:
 			labelStyle = label.Foreground(styles.TextPrimaryColor).Bold(true)
+		case surfaceUp:
+			labelStyle = label.Foreground(styles.ShellTabActiveTextColor).Background(styles.ShellTabActiveBgColor).Bold(true)
+			keyStyle = muted.Background(styles.ShellTabActiveBgColor)
 		}
-		if m.barPointer != nil && cell.covers(*m.barPointer) {
+		if !surfaceUp && m.barPointer != nil && cell.covers(*m.barPointer) {
 			labelStyle = labelStyle.Background(styles.ShellHoverBgColor).Bold(true)
 			keyStyle = muted.Background(styles.ShellHoverBgColor)
 		}
@@ -528,11 +536,14 @@ func (m Model) renderFooter() string {
 		return ""
 	}
 
-	var agentRow *uiagents.Row
-	if row, ok := m.agents.SelectedRow(); ok && m.active == mode.Agents {
-		agentRow = &row
+	state := footerState{
+		paneScrolls: m.paneScrolls(),
+		searchQuery: m.active == mode.Search && m.search.HasQuery(),
 	}
-	hints := footerHints(m.active, m.keys, agentRow, m.paneScrolls())
+	if row, ok := m.agents.SelectedRow(); ok && m.active == mode.Agents {
+		state.agentRow = &row
+	}
+	hints := footerHints(m.active, m.keys, state)
 	// Detail is where the launch keys work, so it is where their being off is
 	// said, before the operator presses one. It leads the legend so that it is
 	// the last hint a narrow terminal drops.
@@ -617,12 +628,24 @@ func (m Model) paneScrolls() bool {
 	return false
 }
 
+// footerState is what the legend of the active surface depends on beyond its
+// keys.
+type footerState struct {
+	// agentRow is the row selected on the Agents tab, nil without one: the keys
+	// that act on a row are named only with one, and the issue key only with a
+	// linked issue.
+	agentRow *uiagents.Row
+	// paneScrolls says the Docs or Agents tab draws the pane beside its list,
+	// which the page keys then scroll.
+	paneScrolls bool
+	// searchQuery says the store search holds a query, which Escape clears.
+	searchQuery bool
+}
+
 // footerHints is the legend of the active surface, the keys an operator needs
-// first leading: KeyLegend drops from the end. agentRow is the row selected on
-// the Agents tab, nil without one: the keys that act on a row are named only
-// with one, and the issue key only with a linked issue. paneScrolls says the
-// active tab draws the pane beside its list, which the page keys then scroll.
-func footerHints(active mode.ID, keys config.ResolvedKeyBindings, agentRow *uiagents.Row, paneScrolls bool) []styles.KeyHint {
+// first leading: KeyLegend drops from the end. The tab keys come last: the tab
+// strip names the tabs.
+func footerHints(active mode.ID, keys config.ResolvedKeyBindings, state footerState) []styles.KeyHint {
 	primary := func(context, action string) string {
 		return styles.LegendKey(keys.DisplayPrimary(context, action))
 	}
@@ -638,6 +661,7 @@ func footerHints(active mode.ID, keys config.ResolvedKeyBindings, agentRow *uiag
 	clear := styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "clear"}
 	// The page keys scroll the pane beside a list, on the Docs and Agents tabs alike.
 	paneScroll := styles.KeyHint{Key: pair(config.BoardContext, config.BoardActionPageUp, config.BoardActionPageDown), Desc: "scroll"}
+	tabs := styles.KeyHint{Key: pair(config.ShellContext, config.ShellActionModeCycleNext, config.ShellActionModeCyclePrev), Desc: "tabs"}
 
 	switch active {
 	case mode.Docs:
@@ -646,50 +670,46 @@ func footerHints(active mode.ID, keys config.ResolvedKeyBindings, agentRow *uiag
 			{Key: primary(config.BoardContext, config.BoardActionOpenDetail), Desc: "detail"},
 		}
 		// Without the preview the page keys page the list, as the move keys say.
-		if paneScrolls {
+		if state.paneScrolls {
 			hints = append(hints, paneScroll)
 		}
-		return append(hints,
-			filter, clear,
-			create,
-			styles.KeyHint{Key: pair(config.ShellContext, config.ShellActionModeCycleNext, config.ShellActionModeCyclePrev), Desc: "tabs"},
-			help, quit,
-		)
+		return append(hints, filter, clear, create, help, quit, tabs)
 	case mode.Agents:
 		hints := []styles.KeyHint{{Key: pair(config.BoardContext, config.BoardActionMoveUp, config.BoardActionMoveDown), Desc: "agents"}}
-		if agentRow != nil {
+		if state.agentRow != nil {
 			// A gone agent is resumed, not focused, and unlinked, not closed.
 			openDesc, closeDesc := "focus", "close"
-			if agentRow.Agent.Status == agent.Gone {
+			if state.agentRow.Agent.Status == agent.Gone {
 				openDesc, closeDesc = "resume", "unlink"
 			}
 			hints = append(hints,
 				styles.KeyHint{Key: primary(config.BoardContext, config.BoardActionOpenDetail), Desc: openDesc},
 				styles.KeyHint{Key: primary(config.BoardContext, config.BoardActionCloseAgent), Desc: closeDesc},
 			)
-			if agentRow.Issue != nil {
+			if state.agentRow.Issue != nil {
 				hints = append(hints, styles.KeyHint{Key: primary(config.BoardContext, config.BoardActionOpenIssue), Desc: "issue"})
 			}
 			// Only the scroll marker would otherwise say the pane scrolls.
-			if paneScrolls {
+			if state.paneScrolls {
 				hints = append(hints, paneScroll)
 			}
 		}
-		return append(hints,
-			filter, clear,
-			styles.KeyHint{Key: pair(config.ShellContext, config.ShellActionModeCycleNext, config.ShellActionModeCyclePrev), Desc: "tabs"},
-			help, quit,
-		)
+		return append(hints, filter, clear, help, quit, tabs)
 	case mode.Search:
+		// Escape clears a query, and leaves the search without one.
+		escape := styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "back"}
+		if state.searchQuery {
+			escape = clear
+		}
 		return []styles.KeyHint{
 			{Key: pair(config.BoardContext, config.BoardActionMoveUp, config.BoardActionMoveDown), Desc: "results"},
 			{Key: primary(config.BoardContext, config.BoardActionOpenDetail), Desc: "detail"},
 			{Key: "type", Desc: "search"},
-			{Key: "ctrl+t", Desc: "open/all"},
-			{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "clear, back"},
+			// The column title names the scope.
+			{Key: "ctrl+t", Desc: "scope"},
+			escape,
 			create,
-			{Key: pair(config.ShellContext, config.ShellActionModeCycleNext, config.ShellActionModeCyclePrev), Desc: "tabs"},
-			help, quit,
+			help, quit, tabs,
 		}
 	case mode.Detail:
 		return []styles.KeyHint{

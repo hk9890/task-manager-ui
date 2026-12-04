@@ -288,7 +288,7 @@ func TestTheAgentPaneKeysInTheLegendAndTheHelpAreTheBoardKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	legend := testui.Downsample(styles.KeyLegend(footerHints(mode.Agents, keys, &uiagents.Row{}, true), 0))
+	legend := testui.Downsample(styles.KeyLegend(footerHints(mode.Agents, keys, footerState{agentRow: &uiagents.Row{}, paneScrolls: true}), 0))
 	if !strings.Contains(legend, "alt+u/alt+j scroll") {
 		t.Errorf("legend = %q, want the board page keys alt+u/alt+j", legend)
 	}

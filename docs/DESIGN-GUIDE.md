@@ -51,8 +51,8 @@ shell. Every other package is pure.
 - A priority that asks for no action takes `TextSecondaryColor` on the selection band: its own
   grey is too faint on `RowSelectedBgColor`.
 - Focus on a pane or a column is `BorderHighlightFocusColor` on the border. Only the tabs, the
-  modal buttons and the Save and Cancel buttons of the issue editor carry focus on a background
-  instead, each with its own `Focus` role. A button at rest is its label on the selection surface,
+  `search` button while the search is up, the modal buttons and the Save and Cancel buttons of the
+  issue editor carry a state on a background instead, each with its own `Focus` role. A button at rest is its label on the selection surface,
   Surface1 (`Button*BgColor`): the primary in `TextPrimaryColor`, the secondary in
   `TextSecondaryColor`, a danger button in `ErrorTextColor`. The focused one is `ButtonTextColor` on
   the focus colour, or on Red for a danger button: the one solid block of colour on the screen marks
@@ -350,7 +350,8 @@ and the key legend below (`Model.renderFooter`).
   one included, is its name. The legends of the picker, the configuration screen, the issue
   editor and help draw their keys the same way; the help screen's own table names them. `KeyLegend` drops the hints that do not
   fit from the end and marks the drop with ` …` where that fits. Order a surface's hints in
-  `footerHints` by how much an operator needs them. A shell action with no button, such as creating an issue, is named there.
+  `footerHints` by how much an operator needs them. The tab keys come last: the tab strip names the
+  tabs. A shell action with no button, such as creating an issue, is named there.
   The workspace height is measured from the rendered chrome (`Model.workspaceSize`), so none of
   the four lines may wrap. `Model.renderSurface` cuts the body to that height: a renderer keeps a
   floor of rows, and a frame taller than the screen loses its top lines and puts every click a
@@ -359,8 +360,9 @@ and the key legend below (`Model.renderFooter`).
 ### The tabs
 
 - The tabs are the three views in `mode.BrowseModes` order — Board, Docs, Agents. Detail never appears
-  there: it is a drill-in, not a tab. Nor does [the store search](#the-store-search), and no
-  tab is drawn active while it is up.
+  there: it is a drill-in, not a tab. Nor does [the store search](#the-store-search): no
+  tab is drawn active while it is up, and the `search` button of the menu bar is drawn as an active
+  tab is, `ShellTabActiveTextColor` on `ShellTabActiveBgColor`, bold.
 - The active tab is `ShellTabActiveTextColor`, the focus accent, on `ShellTabActiveBgColor`, the
   selection surface, and bold: no solid block of colour in the chrome. The rest are
   `ShellTabInactiveColor`. The tab under the pointer is `ShellTabHoverColor` on `ShellHoverBgColor`,
@@ -600,6 +602,8 @@ it.
 - `ctrl+t` toggles the scope between open issues and all of them (`isScopeKey` in
   `internal/mode/search/model.go`). It is built in, as the query keys are, and the column title
   names the scope.
+- The legend names the scope key `scope`, because the column title names the scope, and Escape
+  `clear` while the query holds text and `back` without it (`footerHints`).
 - Escape clears a non-empty query, and with an empty one returns to `searchFrom`
   (`Model.closeSearch`).
 - Only the first search draws the column as loading. A search runs after every edit, and drawing
