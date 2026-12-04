@@ -115,8 +115,8 @@ issue, and `Not linked`, the live agents linked to none. Each agent is two lines
 its name, its status and what it does, then its tab and the ID and title of its
 issue. A long name is cut; the status stays. A labelled agent that no longer runs is `gone`; it is listed only on an
 open issue. Without an agent the tab says why: no agent host, no project path,
-the path not accessible, the path is no revier project, the error revier gave, or that
-revier has not answered yet.
+the path not accessible, the path is no revier project, or the error revier gave.
+Until revier first answers, the list shows placeholder rows.
 
 Type to filter the agents: every word must be in the agent's name, its tab or
 what it does, or in the ID or title of its issue. `esc` clears the filter.

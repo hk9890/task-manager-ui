@@ -7,6 +7,8 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	"github.com/hk9890/task-manager-ui/internal/ui/shared/issuerow"
+	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
 func sampleRows() []Row {
@@ -24,7 +26,7 @@ func sampleState() State {
 	return State{Rows: sampleRows(), SelectedRow: 1, Width: 80, Height: 18, Hover: -1}
 }
 
-// The list draws the linked agents under one heading and the others under
+// The list draws the linked agents under one divider and the others under
 // a second: each agent its name, status and activity over where it is and
 // the issue it is linked to.
 func TestTheListGroupsTheAgentsByTheirLink(t *testing.T) {
@@ -33,7 +35,7 @@ func TestTheListGroupsTheAgentsByTheirLink(t *testing.T) {
 
 	view := testui.Downsample(Render(sampleState()))
 	for _, want := range []string{
-		"Linked (3)", "Not linked (1)",
+		"  Linked · 3 ─", "  Not linked · 1 ─",
 		"fix-board  needs you", "Tab 3 · tm-1  Fix the board",
 		"Tab 4  running · Editing model.go", "tm-2  Write the docs",
 		"Session s-gone-0  gone",
@@ -68,7 +70,7 @@ func TestAnEmptyListSaysWhy(t *testing.T) {
 }
 
 // HitTest reports the row Render drew at a cell, on both of its lines, and
-// none on the rule, a border, a heading or a gap.
+// none on the rule, a border or a divider.
 func TestHitTestReportsTheRowDrawnThere(t *testing.T) {
 	t.Parallel()
 	state := sampleState()
@@ -79,7 +81,7 @@ func TestHitTestReportsTheRowDrawnThere(t *testing.T) {
 			t.Errorf("HitTest on %q = %d, %v; want row %d", text, got, ok, row)
 		}
 	}
-	for _, text := range []string{"Linked (3)", "Not linked (1)", "Agents"} {
+	for _, text := range []string{"  Linked · 3 ─", "  Not linked · 1 ─", "Agents"} {
 		x, y := testui.FindCell(t, view, text)
 		if got, ok := HitTest(state, x, y); ok {
 			t.Errorf("HitTest on %q = row %d, want none", text, got)
@@ -111,7 +113,7 @@ func TestTheSelectedAndTheHoveredRowCarryABand(t *testing.T) {
 }
 
 // EnsureVisible scrolls the whole selected row into a short window, with its
-// heading when that fits, and the window starts no later than it must.
+// divider when that fits, and the window starts no later than it must.
 func TestEnsureVisibleShowsTheWholeSelectedRow(t *testing.T) {
 	t.Parallel()
 	rows := sampleRows()
@@ -121,7 +123,7 @@ func TestEnsureVisibleShowsTheWholeSelectedRow(t *testing.T) {
 	}{
 		{0, 0, 0},
 		{1, 0, 1},
-		{3, 0, 7},
+		{3, 0, 6},
 		{0, 6, 0},
 	} {
 		got := EnsureVisible(rows, tc.selected, tc.offset, height)
@@ -147,5 +149,70 @@ func TestALongNameKeepsTheStatus(t *testing.T) {
 	view := testui.Downsample(Render(State{Rows: []Row{{Agent: long}}, Width: 60, Height: 10, Hover: -1}))
 	if !strings.Contains(view, "…  needs you") {
 		t.Errorf("the row of a long name is not cut before its status:\n%s", view)
+	}
+}
+
+// The divider of the second group follows the last row of the first: no
+// blank line parts them.
+func TestNoBlankLineStandsBetweenTheGroups(t *testing.T) {
+	t.Parallel()
+	lines := strings.Split(testui.Downsample(Render(sampleState())), "\n")
+	for i, line := range lines {
+		if strings.Contains(line, "Not linked · 1") && !strings.Contains(lines[i-1], "tm-1  Fix the board") {
+			t.Errorf("the line above the second divider is %q, want the last row of the first group", lines[i-1])
+		}
+	}
+}
+
+// The details of a row are drawn as the ID of an issue row; what an agent
+// does is muted, and a step brighter on the selection band.
+func TestTheRowDetailsAreReadableOnTheSelectionBand(t *testing.T) {
+	testui.ForceTrueColor(t)
+	selected := Render(sampleState())
+	for _, want := range []string{
+		drawnIn(styles.TextSecondaryColor, "tm-2  Write the docs"),
+		drawnIn(styles.TextSecondaryColor, " · Editing model.go"),
+	} {
+		if !strings.Contains(selected, want) {
+			t.Errorf("the selected row does not draw %q:\n%q", want, selected)
+		}
+	}
+	state := sampleState()
+	state.SelectedRow = 0
+	if want := drawnIn(styles.TextMutedColor, " · Editing model.go"); !strings.Contains(Render(state), want) {
+		t.Errorf("the activity of a row that is not selected is not muted")
+	}
+}
+
+// Without a row the list says so after the selection gutter, muted.
+func TestAnEmptyListIsAQuietRow(t *testing.T) {
+	testui.ForceTrueColor(t)
+	view := Render(State{Width: 60, Height: 10, Hover: -1})
+	if want := drawnIn(styles.TextMutedColor, "  No agents"); !strings.Contains(view, want) {
+		t.Errorf("the empty list does not draw %q:\n%q", want, view)
+	}
+}
+
+// The agents outside the window are counted on the bottom border.
+func TestTheBottomBorderCountsTheAgentsOutsideTheWindow(t *testing.T) {
+	t.Parallel()
+	state := State{Rows: sampleRows(), SelectedRow: 1, ScrollOffset: 4, Width: 60, Height: 8, Hover: -1}
+	lines := strings.Split(testui.Downsample(Render(state)), "\n")
+	if last := lines[len(lines)-1]; !strings.Contains(last, " 2 earlier · 1 more ") {
+		t.Errorf("the bottom border is %q, want it to count 2 earlier and 1 more", last)
+	}
+}
+
+// Until the first poll answers the list draws skeleton rows and the skeleton
+// glyph as its count, and says nothing about agents.
+func TestTheListDrawsSkeletonRowsUntilTheFirstPoll(t *testing.T) {
+	t.Parallel()
+	lines := strings.Split(testui.Downsample(Render(State{Width: 60, Height: 10, Hover: -1, Loading: true})), "\n")
+	if top := lines[headLines]; !strings.Contains(top, " "+issuerow.SkeletonGlyph+" ") {
+		t.Errorf("the top border is %q, want the skeleton glyph", top)
+	}
+	body := strings.Join(lines[headLines+1:], "\n")
+	if !strings.Contains(body, issuerow.SkeletonGlyph) || strings.Contains(body, emptyText) {
+		t.Errorf("the loading list is not a skeleton:\n%s", body)
 	}
 }

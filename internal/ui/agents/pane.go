@@ -33,6 +33,8 @@ type Pane struct {
 	// Error is why the read failed.
 	Error        string
 	ScrollOffset int
+	// Loading is true until the first poll answers: the pane draws nothing.
+	Loading bool
 }
 
 // RenderPane draws the Agent pane of row, width cells wide and height lines
@@ -68,6 +70,9 @@ func PaneMaxOffset(state State) int {
 func paneLines(pane Pane, row *Row, inner int) []string {
 	gutter, _ := styles.SelectionPrefix(false, false)
 	width := max(1, inner-lipgloss.Width(gutter))
+	if pane.Loading {
+		return nil
+	}
 	if row == nil {
 		return []string{gutter + muted(textutil.TruncateString("No agent selected", width))}
 	}
@@ -75,7 +80,7 @@ func paneLines(pane Pane, row *Row, inner int) []string {
 	// The activity gets lines of its own under the title, wrapped, not cut.
 	titleOnly := a
 	titleOnly.Activity = ""
-	head := []string{agentLine(titleOnly, width, nil)}
+	head := []string{agentLine(titleOnly, width, nil, false)}
 	if activity := strings.TrimSpace(displaytext.OneLine(a.Activity)); activity != "" {
 		for _, line := range textutil.WrapAtSpaces(activity, width) {
 			head = append(head, muted(line))

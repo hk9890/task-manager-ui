@@ -404,9 +404,10 @@ func (m *Model) mouse(msg mode.MouseMsg) tea.Cmd {
 	return nil
 }
 
-// View draws the tab.
-func (m *Model) View(int) string {
+// View draws the tab, its skeleton rows in skeletonPhase.
+func (m *Model) View(skeletonPhase int) string {
 	state := m.viewState()
+	state.SkeletonPhase = skeletonPhase
 	if m.pointer != nil {
 		if row, ok := uiagents.HitTest(state, m.pointer.X, m.pointer.Y); ok {
 			state.Hover = row
@@ -416,22 +417,24 @@ func (m *Model) View(int) string {
 }
 
 func (m *Model) viewState() uiagents.State {
-	empty := m.absent
-	if empty == "" && !m.liveKnown {
-		empty = "waiting for the agent host"
-	}
+	// Until the first poll answers the host has not said whether there is an
+	// agent; a failed poll says why in absent.
+	loading := !m.liveKnown && m.absent == "" && len(m.rows) == 0
+	pane := m.pane()
+	pane.Loading = loading
 	return uiagents.State{
 		Rows:         m.rows,
 		SelectedRow:  m.selected,
 		ScrollOffset: m.offset,
 		Width:        m.width,
 		Height:       m.height,
-		Empty:        empty,
+		Empty:        m.absent,
+		Loading:      loading,
 		Hover:        -1,
 		Query:        m.query.Text(),
 		Placeholder:  queryPlaceholder,
 		Loaded:       len(m.all),
-		Pane:         m.pane(),
+		Pane:         pane,
 	}
 }
 

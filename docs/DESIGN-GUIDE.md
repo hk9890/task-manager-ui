@@ -191,8 +191,8 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
 - A divider inside a list is `styles.ListDivider`: after the selection gutter, the text in
   `TextMutedColor`, a space, and a `styles.Rule` that ends one cell short of the edge. The age
   divider of a board column is one, and so is a group head of the Dependencies pane and of the
-  Details pane of Detail. A heading inside a pane of text is `styles.GroupHeading`: bold,
-  `TextMutedColor`, no rule. `Last message` in the Agent pane is one.
+  Details pane of Detail, and a group of the Agents tab. A heading inside a pane of text is
+  `styles.GroupHeading`: bold, `TextMutedColor`, no rule. `Last message` in the Agent pane is one.
 - Inside a pane every line of text starts after the 2-cell selection gutter, in the column of the
   pane's title and of a list's row text (`styles.AfterGutter`). Only a rule runs from border to
   border. The Content pane of Detail, the Docs Preview and the Agent pane follow this rule. The
@@ -215,8 +215,8 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
   renderer of their own. Each takes the content lines its column holds from `board.ContentRows`,
   which subtracts the list head and the two borders; none repeats that arithmetic. Both hold a
   `rowlist.List` (`internal/mode/rowlist`) for the selection, the scroll offset, the move keys and
-  the mouse. The Agents tab is the exception: its rows are agents in two groups with
-  headings, not issues, so `ui/agents` draws its own box and counts its own `RowLines`.
+  the mouse. The Agents tab is the exception: its rows are agents in two groups under list
+  dividers, not issues, so `ui/agents` draws its own box and counts its own `RowLines`.
 - A pane beside a list is `board.State.Aside`, drawn `AsideWidth` cells wide right of the columns,
   under the list head, at `board.ColumnHeight`; the columns share what it leaves, and `HitTest`
   reports no column on it. Size the two with `styles.SplitWidths`: the list a third of the screen,
@@ -440,9 +440,10 @@ store's project. It draws the list head of the board — the rule and the query 
 - The query filters the rows in memory (`Model.matching`): every word is in the agent's title, its
   label or what it does, or in the ID or the title of its issue (`Query.MatchesAny`). The selection
   follows the [query-line rules](#keys-and-the-query-line). The rows mark each query word
-  (`issuerow.MarkMatches`). A query that matches nothing says `No agent matches the filter`.
+  (`issuerow.MarkMatches`). A query that matches nothing says `No matches`, as a board column does.
 
-- Two groups, each under a muted bold heading with its count: `Linked`, the agents linked to an
+- Two groups, each under a `styles.ListDivider` that names the group and its count, `Linked · 3`;
+  the divider parts them. `Linked` is the agents linked to an
   issue, then `Not linked`, the live agents linked to none. A group with no agent is left out.
   Within a group the agent that needs the operator most comes first (`agent.Rank`), then by title.
 - An agent is linked by a link label on any issue, closed ones included, or by a comment on an In
@@ -458,13 +459,18 @@ store's project. It draws the list head of the board — the rule and the query 
   unlink of its label.
 - A row is two lines. The first is the agent's title (`agent.Agent.Title`: the harness's name, or
   the label without one), bold, its status word in the colour of `styles.AgentStatusStyle` (`gone`
-  muted), and ` · ` and what it does, muted; all three cleaned with `displaytext.OneLine`. A long title is cut before the status, never the
-  status (`agentLine`, `internal/ui/agents/agents.go`). The second, muted, is the label when the title is a
-  name, and the ID and the title of the linked issue. The selection gutter and the band stand on
-  both lines.
-- Without a row the box says `No agents` and, wrapped under it, why: no agent host, no project
-  path, the path not accessible, no project of the host, the error of the last poll, or that the
-  host has not answered yet (`Model.agentsAbsent`).
+  muted), and ` · ` and what it does; all three cleaned with `displaytext.OneLine`. A long title is cut before the status, never the
+  status (`agentLine`, `internal/ui/agents/agents.go`). The second, in `TextSecondaryColor` as the ID of an issue
+  row, is the label when the title is a name, and the ID and the title of the linked issue. What
+  the agent does is `TextMutedColor`, and `TextSecondaryColor` on the selection band, where
+  `TextMutedColor` is too faint. The selection gutter and the band stand on both lines.
+- Without a row the box says `No agents` after the selection gutter in `TextMutedColor`, as an
+  empty board column does, and, wrapped under it at the same edge and muted, why: no agent host,
+  no project path, the path not accessible, no project of the host, or the error of the last poll
+  (`Model.agentsAbsent`). Until the first poll answers, the box draws skeleton rows and its count
+  is `issuerow.SkeletonGlyph`, as a board column on its first load.
+- The agents outside the window are counted on the bottom border, as on a board column
+  (`styles.ExtentNote`). A row counts as outside while its first line is.
 - The Agent pane (`RenderPane`, `internal/ui/agents/pane.go`) is a `FormSection` that never takes
   the focus. It shows the selected agent: the title and the status as the row draws them, what it
   does wrapped and muted, a rule in `BorderDefaultColor`, the linked issue as the Content pane of
@@ -806,7 +812,7 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
 - A move that changes the selection calls `scroll.EnsureVisible(offset, sel, window)`: no pane
   spends a row on an indicator, so the window is the rows it draws. It counts rows of one line;
   a list of two-line rows passes its capacity in rows, as `mode/storepicker` does with
-  `RowCapacity`. The Agents tab is the exception: its group headings and gaps are lines
+  `RowCapacity`. The Agents tab is the exception: its group dividers are lines
   `scroll.EnsureVisible` does not count, so it scrolls with `agents.EnsureVisible`
   (`internal/ui/agents`).
 - An empty column says `No issues`, or `No matches` when a query emptied it, after the selection
