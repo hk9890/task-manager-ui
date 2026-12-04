@@ -112,6 +112,40 @@ func TestTheAgentsArePolledAtStartupWithNoAutoRefresh(t *testing.T) {
 	}
 }
 
+// Until the agent host first answers, the spinner turns, and with it the
+// skeleton rows of the Agents tab pulse; the answer stops it.
+func TestTheSpinnerTurnsUntilTheAgentHostFirstAnswers(t *testing.T) {
+	gw := fakes.NewTracked()
+	seedReady(gw, "tm-1", "Ready first", "task", 1)
+	services, err := NewServicesWithLauncher(gw, config.Default(), &fakes.FakeLauncher{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	services.Agents = &fakes.FakeAgentHost{Agents: []agent.Agent{idleOnTab4()}}
+	services.ProjectRoot = t.TempDir()
+	m := mustNewModel(t, services)
+	var answers []tea.Msg
+	for queue := runBatch(m.Init()); len(queue) > 0; queue = queue[1:] {
+		if _, ok := unscoped(queue[0]).(agentsListedMsg); ok {
+			answers = append(answers, queue[0])
+			continue
+		}
+		next, cmd := m.Update(queue[0])
+		m = next.(Model)
+		queue = append(queue, runBatch(cmd)...)
+	}
+	if len(answers) != 1 || m.board.IsLoading() {
+		t.Fatalf("fixture: %d poll answers held, board loading %v; want one answer and the board loaded", len(answers), m.board.IsLoading())
+	}
+	if !m.workInFlight() {
+		t.Error("the spinner does not turn while the agent host has not answered")
+	}
+	m = applyMessages(t, m, answers)
+	if m.workInFlight() {
+		t.Error("the spinner still turns after the agent host answered")
+	}
+}
+
 // contextHost is the fake host whose Resume and Close fail on a context
 // that ended, as the real host's calls do.
 type contextHost struct {

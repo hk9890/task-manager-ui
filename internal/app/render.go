@@ -561,9 +561,10 @@ func (m Model) renderFooter() string {
 }
 
 // workInFlight reports whether a browse surface or the detail is loading, on
-// screen or not, an agent start or resume is in flight, or the store picker
-// is loading while it is up: it is what draws the header spinner and arms its
-// tick.
+// screen or not, the Agents tab waits for the first answer of the agent host,
+// an agent start or resume is in flight, or the store picker is loading while
+// it is up: it is what draws the header spinner and arms its tick, which also
+// pulses the skeleton rows.
 //
 // With no store open the browse surfaces and the detail load nothing: the
 // board starts in its loading state and keeps it until a store is bound, and
@@ -576,7 +577,7 @@ func (m Model) workInFlight() bool {
 				return true
 			}
 		}
-		if m.detail.IsLoading() {
+		if m.detail.IsLoading() || m.agents.WaitsForHost() {
 			return true
 		}
 	}

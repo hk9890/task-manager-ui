@@ -187,6 +187,11 @@ func (m *Model) load() tea.Cmd {
 // IsLoading reports whether the read is in flight.
 func (m *Model) IsLoading() bool { return m.loading }
 
+// WaitsForHost reports whether the tab has no row because the agent host has
+// not answered its first poll: the tab draws skeleton rows. A failed poll
+// says why in absent instead.
+func (m *Model) WaitsForHost() bool { return !m.liveKnown && m.absent == "" && len(m.rows) == 0 }
+
 // SetSize gives the tab its workspace.
 func (m *Model) SetSize(width, height int) {
 	m.width, m.height = width, height
@@ -417,9 +422,7 @@ func (m *Model) View(skeletonPhase int) string {
 }
 
 func (m *Model) viewState() uiagents.State {
-	// Until the first poll answers the host has not said whether there is an
-	// agent; a failed poll says why in absent.
-	loading := !m.liveKnown && m.absent == "" && len(m.rows) == 0
+	loading := m.WaitsForHost()
 	pane := m.pane()
 	pane.Loading = loading
 	return uiagents.State{

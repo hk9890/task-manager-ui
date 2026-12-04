@@ -1061,7 +1061,8 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 - Long work renders the spinner: advance the frame with `loading.NextFrame`, draw it with
   `loading.Glyph`, drive it with `loading.SpinnerTickCmd`.
 - The shell says work is in flight with the spinner cell in front of the tabs
-  (`Model.headerSpinnerCell`), drawn while `Model.workInFlight` reports a surface loading, or an
+  (`Model.headerSpinnerCell`), drawn while `Model.workInFlight` reports a surface loading, the
+  Agents tab waiting for the first answer of the agent host (`agents.Model.WaitsForHost`), or an
   agent start or resume in flight: each waits for the agent's harness, which takes seconds; idle
   draws nothing.
   In Detail, which has no tab line, the glyph stands in the menu bar's first cell
