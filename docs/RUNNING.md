@@ -186,32 +186,34 @@ store large enough to page.
 the height less the two head lines and the two column borders, floored at 1, and `20` before the
 first `WindowSizeMsg`), and the reload key re-reads it. An auto refresh keeps the depth already loaded.
 
-Seed a store with more than 200 closed issues. The mode receives
-the terminal height minus the two rows of the screen margin and four rows of shell chrome, so at a terminal of `H` rows the Done
-column header reads `H-10 of M`, where `M` is the true closed total: `30 of M` at height 40,
-`20 of M` at height 30. Keep the app running, resize to 200 rows, press `alt+r`: the header must
-read `190 of M`, with `M` unchanged.
+Seed a store with more than 200 closed issues and launch with `--debug`. The mode receives the
+terminal height minus the two rows of the screen margin and four rows of shell chrome, so at a
+terminal of `H` rows Done loads `H-10` issues: 30 at height 40. The header reads `M`, the true
+closed total, whatever is loaded. Focus Done and press `down` until the log records the first
+`dispatching load-more for Done column`: it fires once fewer than `loadMoreThreshold` loaded rows
+remain from the selection, on the 27th issue at height 40. Keep the app running, resize to 200 rows, press `alt+r` and walk
+again: the first dispatch comes on the 187th issue, and the header still reads `M`.
 
-`N` unchanged after the resize means `loadDashboardCmd` is not passing `sectionItemCapacity()` into
+An early dispatch after the resize means `loadDashboardCmd` is not passing `sectionItemCapacity()` into
 `DashboardOptions.ClosedLimit` in `internal/mode/board/model.go`, or `applyWorkspaceSizeToBrowseModes`
-in `internal/app/render.go` never gave the board the new size. `M` equal to `N` means `ClosedTotal` is computed after the limit
-slice instead of before.
+in `internal/app/render.go` never gave the board the new size. A header equal to the loaded count
+means `ClosedTotal` is computed after the limit slice instead of before.
 
 ### The selection bar follows the selection
 
 **Proves:** the scroll window keeps the selected row on screen when it clips the list.
 
 Seed more than 22 ready issues, open at height 25, focus the Ready column and press `down` twenty times.
-The `▌` selection bar must still be on screen, on both lines of its row, and the header must read
-`N of M` with `N < M`. Repeat in the
+The `▌` selection bar must still be on screen, on both lines of its row, the header must read the
+column's total, and the bottom border `N earlier · K more`. Repeat in the
 detail Dependencies pane (press Left to focus it) on an issue with more than 12 relations.
 
 A lost bar means `scroll.EnsureVisible` is not called from `moveRow` in
 `internal/mode/board/model.go`, or `scroll.EnsureVisibleClipped` from `moveRelatedSelection` in
 `internal/mode/detail/model.go` — the detail panes spend their first and last rows on the
-`… (N earlier)` / `… (N more)` indicators, so they need the clipped form. A plain count where `N of M`
-belongs means the clipping branch in `internal/ui/board/board.go` or the pane header in
-`internal/ui/detail/details.go` never fired.
+`… (N earlier)` / `… (N more)` indicators, so they need the clipped form. A plain bottom border on a
+clipped column means `extentNote` in `internal/ui/board/board.go` never fired; a plain count where
+`N of M` belongs on the Dependencies pane means the pane header in `internal/ui/detail/details.go`.
 
 ### Done-column pagination
 
@@ -219,25 +221,22 @@ belongs means the clipping branch in `internal/ui/board/board.go` or the pane he
 
 Seed roughly 89 closed issues and open at 30 rows or fewer. Launch with `--debug` — the load-more
 records are DEBUG level and reach the persistent log only under that flag
-([MONITORING.md](MONITORING.md)). Focus Done and hold `down`: the header `N` grows monotonically toward
-`M`, the selection bar stays visible, and the run logs one `dispatching load-more for Done column` per
-threshold crossing — any `load-more suppressed` beside it is the double-load guard doing its job.
-Press `alt+r`: the header returns to the opening `N` and the selection returns to the top.
+([MONITORING.md](MONITORING.md)). Focus Done and hold `down`: the header stays `M`, the bottom
+border's `K more` falls by one a row (the pages not loaded yet count as more), the selection bar
+stays visible, and the run logs one `dispatching load-more for Done column` per threshold crossing
+— any `load-more suppressed` beside it is the double-load guard doing its job. Press `alt+r`: the
+selection returns to the top and the border reads `K more` alone again.
 
 An auto refresh reads Done to the depth already loaded. When the selected issue is not in those rows
 — closes by another process pushed it down — the refresh reads up to `anchorSearchPageLimit` further
 pages and puts the cursor back on it. To drive it: page Done down, stop on a row within a few rows
 of the loaded end without moving, and close that many issues or more with the `taskmgr` CLI. The
-header `N` grows by one page and the selected ID stays the same. An issue that is in none of those
-pages leaves the cursor on its row index.
+selected ID stays the same. An issue that is in none of those pages leaves the cursor on its row
+index.
 
-Walking to the end does **not** produce a plain count on a store this size. Once every closed issue
-is loaded the header switches from "loaded of total" to "visible of total"
-(`internal/ui/board/board.go`), so it reads `N of M` with `N` the rows the window shows. The plain
-`M` is the branch below that, and it needs the loaded list to fit the window as well — which 89 rows
-in a 30-row terminal never do.
+At the last issue the bottom border reads `N earlier` alone.
 
-`N` stuck means the `maybeLoadMoreClosed` threshold or the `loadMoreClosedCmd` offset wiring; `alt+r` not resetting means the
+No load-more record while the walk crosses the loaded end means the `maybeLoadMoreClosed` threshold or the `loadMoreClosedCmd` offset wiring; `alt+r` not resetting means the
 `doneLoadedCount` reset path, repeated loads per crossing mean the `doneLoadInFlight` guard, and a
 cursor on another issue after a refresh means `startAnchorSearch` or `continueAnchorSearch` — all in
 `internal/mode/board/model.go`.

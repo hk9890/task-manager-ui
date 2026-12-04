@@ -1047,8 +1047,8 @@ func TestBoardModeScrollWindowAdvancesWithSelection(t *testing.T) {
 }
 
 // TestBoardModeScrollWindowRendererSlicesRows verifies that the board renderer
-// slices the row list to the scroll window and shows "N of M" in the header
-// when the window is smaller than the total row count.
+// slices the row list to the scroll window: the header keeps the plain total
+// and the bottom border counts the issues above and below the window.
 func TestBoardModeScrollWindowRendererSlicesRows(t *testing.T) {
 	t.Parallel()
 
@@ -1074,10 +1074,12 @@ func TestBoardModeScrollWindowRendererSlicesRows(t *testing.T) {
 	m.SetSize(120, 26) // capacity = 22 lines, eleven two-line issues
 
 	view := m.View(0)
+	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
 
-	// Header must show "N of 80" since window clips.
-	if !strings.Contains(view, "11 of 80") {
-		t.Errorf("expected '11 of 80' in header when window clips, got:\n%s", view)
+	// The header counts all 80; the 20 above and the 49 below the window
+	// of rows 20..30 are on the bottom border.
+	if !strings.Contains(plain, "─ 80 ─╮") || !strings.Contains(plain, "─ 20 earlier · 49 more ─╯") {
+		t.Errorf("expected the total 80 in the header and '20 earlier · 49 more' on the bottom border, got:\n%s", plain)
 	}
 
 	// Row tm-r20 should be visible (start of window).
@@ -1086,7 +1088,6 @@ func TestBoardModeScrollWindowRendererSlicesRows(t *testing.T) {
 	}
 
 	// Row tm-r0 should NOT be visible (before window).
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
 	if strings.Contains(plain, "Ready issue 0") {
 		t.Errorf("expected row 0 to be hidden at scroll offset 20, got:\n%s", plain)
 	}

@@ -107,14 +107,14 @@ func applyFlavor(f catppuccin.Flavor, profile colorprofile.Profile) {
 	TextMutedColor = c(f.Overlay0())
 	TextSecondaryColor = c(f.Subtext0())
 
-	ShellTabActiveTextColor = c(f.Base())
-	ShellTabActiveBgColor = c(f.Mauve())
+	ShellTabActiveTextColor = c(f.Mauve())
+	ShellTabActiveBgColor = c(f.Surface1())
 	ShellTabInactiveColor = c(f.Overlay1())
 	ShellTabHoverColor = c(f.Text())
 	ShellHoverBgColor = hover
 	ShellFooterHelpColor = c(f.Overlay0())
 	ShellRuleColor = c(f.Surface1())
-	ShellActionColor = c(f.Text())
+	ShellActionColor = c(f.Subtext0())
 
 	QueryAccentColor = c(f.Mauve())
 	MatchTextColor = c(f.Yellow())
@@ -158,7 +158,7 @@ func applyFlavor(f catppuccin.Flavor, profile colorprofile.Profile) {
 
 	IssuePriorityP0Color = c(f.Red())
 	IssuePriorityP1Color = c(f.Peach())
-	IssuePriorityP2Color = c(f.Yellow())
+	IssuePriorityP2Color = c(f.Overlay1())
 	IssuePriorityP3Color = c(f.Overlay1())
 
 	IssueStatusOpenColor = c(f.Green())

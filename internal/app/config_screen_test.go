@@ -66,7 +66,7 @@ func TestConfigScreenOpensOnItsKeyAndShowsWhatIsInUse(t *testing.T) {
 	testui.AssertContainsAll(t, plainShell(m),
 		"Configuration", "taskmgr-ui/config.yaml as it changes",
 		"Appearance", "▌ theme         ‹ catppuccin-mocha ›", "  glyphs        ‹ unicode ›",
-		"down/up move • left/right change • esc back • ctrl+c quit",
+		"↑↓ move · ←→ change · esc back · ctrl+c quit",
 	)
 }
 

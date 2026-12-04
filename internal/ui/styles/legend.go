@@ -8,6 +8,34 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 )
 
+// LegendKey is how a legend draws a key: an arrow key as the glyph of the
+// applied set, any other key as its name.
+func LegendKey(name string) string {
+	switch name {
+	case "left":
+		return Glyphs.KeyLeft
+	case "right":
+		return Glyphs.KeyRight
+	case "up":
+		return Glyphs.KeyUp
+	case "down":
+		return Glyphs.KeyDown
+	}
+	return name
+}
+
+// LegendPair is how a legend draws two keys that do one thing in two
+// directions: two arrow glyphs side by side, "←→", and any other two with a
+// slash between them, "j/k".
+func LegendPair(first, second string) string {
+	firstGlyph, secondGlyph := LegendKey(first), LegendKey(second)
+	if firstGlyph != first && secondGlyph != second &&
+		lipgloss.Width(firstGlyph) == 1 && lipgloss.Width(secondGlyph) == 1 {
+		return firstGlyph + secondGlyph
+	}
+	return firstGlyph + "/" + secondGlyph
+}
+
 // KeyHint is one entry of a key legend: a key and what it does. A hint with no
 // key is a notice, drawn as its text alone.
 type KeyHint struct {
@@ -16,19 +44,20 @@ type KeyHint struct {
 }
 
 const (
-	legendSeparator = " • "
+	legendSeparator = " · "
 	// legendCut ends a legend that dropped hints.
 	legendCut = " …"
 )
 
-// KeyLegend draws the key legend of a surface on one line: "key what • key
-// what", the key muted and what it does in the text colour. A hint that does
+// KeyLegend draws the key legend of a surface on one line: "key what · key
+// what", the key muted and what it does a step brighter, below the text of
+// the surface. A hint that does
 // not fit in width is dropped with every hint after it, so the order of hints
 // is their priority, and legendCut marks the drop where it fits. The first
 // hint is cut instead, so a legend is never empty. width <= 0 draws them all.
 func KeyLegend(hints []KeyHint, width int) string {
 	key := lipgloss.NewStyle().Foreground(ShellFooterHelpColor)
-	desc := lipgloss.NewStyle().Foreground(TextPrimaryColor)
+	desc := lipgloss.NewStyle().Foreground(TextSecondaryColor)
 	separator := lipgloss.NewStyle().Foreground(ShellRuleColor)
 
 	var b strings.Builder

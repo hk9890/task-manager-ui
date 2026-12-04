@@ -89,7 +89,7 @@ func TestHelpIsAFullScreenOverEverySurface(t *testing.T) {
 			if !strings.HasPrefix(lines[4], " Moving and opening ─") {
 				t.Errorf("the fifth line is not the first section: %q", lines[4])
 			}
-			if got := lines[len(lines)-1]; got != " down/up scroll • esc back • pgup/pgdown page • home/end bounds" {
+			if got := lines[len(lines)-1]; got != " ↑↓ scroll · esc back · pgup/pgdown page · home/end bounds" {
 				t.Errorf("the last line is not the help legend: %q", got)
 			}
 			for _, absent := range []string{"╭", "╰", "│", "❯", "written to"} {
@@ -550,8 +550,14 @@ func TestTheHelpScreenFollowsAThemeChange(t *testing.T) {
 	if !strings.Contains(latte, heading) {
 		t.Errorf("a section heading is not in the heading colour of the new theme:\n%q", latte)
 	}
-	if plainShell(m) != testui.AnsiEscapePattern.ReplaceAllString(mocha, "") {
+	// The legend draws the arrow keys in the glyph set, so only it may change.
+	before := strings.Split(testui.AnsiEscapePattern.ReplaceAllString(mocha, ""), "\n")
+	after := strings.Split(plainShell(m), "\n")
+	if len(after) != len(before) || strings.Join(after[:len(after)-1], "\n") != strings.Join(before[:len(before)-1], "\n") {
 		t.Error("the theme change moved the text of the help screen")
+	}
+	if legend := after[len(after)-1]; !strings.HasPrefix(strings.TrimSpace(legend), "up/down scroll") {
+		t.Errorf("the legend does not follow the ascii glyph set: %q", legend)
 	}
 	if down := pressKey(t, m, "down"); helpBody(down)[1] != helpBody(m)[2] {
 		t.Error("down after the theme change did not scroll the help screen one line")

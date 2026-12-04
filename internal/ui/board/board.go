@@ -44,12 +44,11 @@ type Column struct {
 	// When Loading is true and Rows is non-empty, stale rows are shown as-is
 	// (the global header spinner signals the in-flight state).
 	Loading bool
-	// Total is the number of issues in this column as reported by the repository.
-	// TotalIsExact is false when the rendered row list is truncated to a height
-	// cap and not all issues are visible, in which case the renderer shows
-	// "N of M" (e.g. "50 of 75") to communicate that only N of the M total
-	// issues are shown. The exact total M is never rendered with a lower-bound
-	// "+" suffix to avoid misrepresenting an exact count.
+	// Total is the number of issues in this column as reported by the
+	// repository; the header reads it. TotalIsExact is false when Rows holds
+	// fewer of them than Total: the bottom border then counts the rest as
+	// more on a board column, and the store search, which loads no second
+	// page, reads "N of M" in the header.
 	Total        int
 	TotalIsExact bool
 	// Loaded is the number of rows in memory that the query chose Rows from.
@@ -63,6 +62,10 @@ type Column struct {
 	// Agents maps the ID of an issue that a live agent works on to that
 	// agent's status. The row of such an issue draws the agent mark.
 	Agents map[string]agent.Status
+	// Status is the status the column itself says, such as in_progress for
+	// In Progress: a row with that status leaves its status token out, and
+	// only a row with another status shows one. "" shows every status.
+	Status string
 }
 
 // State is the full board renderer input.
@@ -108,57 +111,33 @@ func Render(state State) string {
 	columnWidths, columnHeight := f.widths, f.columnHeight
 	renderedCols := make([]string, 0, len(visible))
 	for idx, col := range visible {
-		// isLoadMore is true when a background page fetch is in flight for an
-		// already-populated column that the user has scrolled into (offset > 0).
-		// This is distinct from a full refresh (col.Loading=true, offset=0).
-		isLoadMore := col.Loading && len(col.Rows) > 0 && col.ScrollOffset > 0
-
 		view := f.viewColumn(state, idx)
-		displayRows, visibleIssues := view.rows, view.visibleIssues
 
-		// Compute header badge.
-		//
-		// Three cases:
-		//
-		// (1) TotalIsExact=false (paginated column, e.g. Done with load-more):
-		//     show "loaded of total" — len(col.Rows) / col.Total — so the user
-		//     sees real pagination progress, not the window size. The selection
-		//     bar's visibility property implicitly communicates window clip.
-		//
-		// (2) TotalIsExact=true and window clips (visibleIssues < len(col.Rows)):
-		//     show "visible of total" — visibleIssues / col.Total — so the user
-		//     knows the rendered window is smaller than the loaded slice. This
-		//     is the honesty path for Ready / NotReady / InProgress.
-		//
-		// (3) TotalIsExact=true and everything fits: just col.Total.
-		//
-		// A query replaces all three: the header then counts the rows it chose
-		// against the rows it chose from.
-		var topRight string
+		// The header counts the column: its total, or, while a filter is up,
+		// the rows the filter chose of the rows it chose from. What the window
+		// does not show is on the bottom border.
+		topRight := fmt.Sprintf("%d", col.Total)
 		switch {
+		case col.Loading && len(col.Rows) == 0:
+			topRight = issuerow.SkeletonGlyph
 		case state.Query != "" && !state.Search:
 			topRight = fmt.Sprintf("%d of %d", len(col.Rows), col.Loaded)
-		case isLoadMore:
-			// Load-more in flight: show loaded count against the known total
-			// so the header reflects real progress rather than the window slice.
+		case state.Search && !col.TotalIsExact:
+			// The search returns one page and never loads another: the
+			// header says the store holds more than the list does.
 			topRight = fmt.Sprintf("%d of %d", len(col.Rows), col.Total)
-		case !col.TotalIsExact:
-			// Paginated column: show loaded vs. real DB total.
-			topRight = fmt.Sprintf("%d of %d", len(col.Rows), col.Total)
-		case !col.Loading && visibleIssues < len(col.Rows):
-			// Non-paginated but window clips: show visible vs. DB total.
-			topRight = fmt.Sprintf("%d of %d", visibleIssues, col.Total)
-		default:
-			// All loaded and all fit.
-			topRight = fmt.Sprintf("%d", col.Total)
 		}
+
+		above, below := view.extent(state, col)
+		note := extentNote(above, below, view.noteRoom)
 
 		renderedCols = append(renderedCols, styles.FormSection(styles.FormSectionConfig{
 			Width:              columnWidths[idx],
 			Height:             columnHeight,
 			TopLeft:            col.Title,
 			TopRight:           topRight,
-			Content:            displayRows,
+			BottomRight:        note,
+			Content:            view.rows,
 			Focused:            (start + idx) == state.FocusedColumn,
 			FocusedBorderColor: styles.BorderHighlightFocusColor,
 		}))
@@ -172,8 +151,8 @@ func Render(state State) string {
 }
 
 // renderHead is the lines above the columns: a rule that parts the list from
-// the tab line, then the query line, and which columns are drawn when the
-// width does not hold all of them.
+// the tab line, then the query line, and, when the width does not hold every
+// column, the hidden ones at the right end of that line.
 func renderHead(state State, f frame) string {
 	width := state.Width
 	if width <= 0 {
@@ -181,21 +160,79 @@ func renderHead(state State, f frame) string {
 	}
 	indent := strings.Repeat(" ", queryIndent)
 	room := width - queryIndent
-	if f.end-f.start == len(state.Columns) {
-		return styles.Rule(width) + "\n" + indent + RenderQueryLine(state.Query, state.Placeholder, room)
+	marker := hiddenColumns(state.Columns, f.start, f.end, room)
+	line := RenderQueryLine(state.Query, state.Placeholder, room-lipgloss.Width(marker))
+	if marker != "" {
+		gap := room - lipgloss.Width(line) - lipgloss.Width(marker)
+		line += strings.Repeat(" ", max(0, gap)) + lipgloss.NewStyle().Foreground(styles.TextMutedColor).Render(marker)
 	}
-	window := fmt.Sprintf(" · cols %d-%d/%d", f.start+1, f.end, len(state.Columns))
-	return styles.Rule(width) + "\n" + indent +
-		RenderQueryLine(state.Query, state.Placeholder, room-lipgloss.Width(window)) +
-		lipgloss.NewStyle().Foreground(styles.TextMutedColor).Render(window)
+	return styles.Rule(width) + "\n" + indent + line
+}
+
+// minQueryRoom is the room the query line keeps before the marker of the
+// hidden columns gives up words.
+const minQueryRoom = 16
+
+// hiddenColumns is the marker of the columns the window does not draw: the
+// ones on the left behind StepPrev, the ones on the right before StepNext. It
+// names them while the query line keeps minQueryRoom cells, then counts them,
+// then is the glyphs alone, and is empty where even those do not fit or every
+// column is drawn. The marker carries its own leading gap.
+func hiddenColumns(columns []Column, start, end, room int) string {
+	if start == 0 && end == len(columns) {
+		return ""
+	}
+	names := func(cols []Column) string {
+		titles := make([]string, len(cols))
+		for i, col := range cols {
+			titles[i] = col.Title
+		}
+		return strings.Join(titles, " · ")
+	}
+	left, right := columns[:start], columns[end:]
+	forms := []func([]Column, bool) string{
+		func(cols []Column, prev bool) string {
+			if prev {
+				return styles.Glyphs.StepPrev + " " + names(cols)
+			}
+			return names(cols) + " " + styles.Glyphs.StepNext
+		},
+		func(cols []Column, prev bool) string {
+			if prev {
+				return styles.Glyphs.StepPrev + " " + fmt.Sprint(len(cols))
+			}
+			return fmt.Sprint(len(cols)) + " " + styles.Glyphs.StepNext
+		},
+		func(_ []Column, prev bool) string {
+			if prev {
+				return styles.Glyphs.StepPrev
+			}
+			return styles.Glyphs.StepNext
+		},
+	}
+	for _, form := range forms {
+		parts := make([]string, 0, 2)
+		if len(left) > 0 {
+			parts = append(parts, form(left, true))
+		}
+		if len(right) > 0 {
+			parts = append(parts, form(right, false))
+		}
+		marker := "  " + strings.Join(parts, "   ")
+		if room-lipgloss.Width(marker) >= minQueryRoom {
+			return marker
+		}
+	}
+	return ""
 }
 
 const (
 	// headLines is the number of lines Render draws above the columns: the
 	// rule and the query line.
 	headLines = 2
-	// queryIndent puts the prompt under the first menu-bar button.
-	queryIndent = 1
+	// queryIndent puts the prompt over the column titles and the type
+	// letters of the rows: the left edge of the text under it.
+	queryIndent = 3
 )
 
 // ColumnHeight is the height of a column, borders included, in a frame of
@@ -258,14 +295,18 @@ func layoutFrame(state State) frame {
 type columnView struct {
 	rows          []string
 	visibleIssues int
+	// first and last are the first and the last issue drawn in full, -1
+	// when the column draws its rows outside the scroll window.
+	first, last int
+	// noteRoom is the cells the bottom border holds for a note.
+	noteRoom int
 }
 
-// windowed reports whether col draws its rows through the scroll window. A
-// loading column does not — the skeleton and stale-refresh paths manage their
-// own row counts — unless a load-more is in flight (offset > 0 indicates deep
-// navigation with a pending page fetch).
+// windowed reports whether col draws its rows through the scroll window: every
+// column with rows does, a refresh and a load-more included. The skeleton of a
+// cold start manages its own row count.
 func windowed(col Column) bool {
-	return len(col.Rows) > 0 && (!col.Loading || col.ScrollOffset > 0)
+	return len(col.Rows) > 0
 }
 
 // viewColumn builds the idx-th visible column of state.
@@ -278,7 +319,7 @@ func (f frame) viewColumn(state State, idx int) columnView {
 	}
 
 	rendered := renderColumnRows(col, innerWidth, state.SkeletonPhase, f.start+idx, state.Now, hover, state.Query, state.Search)
-	view := columnView{rows: rendered.rows, visibleIssues: len(col.Rows)}
+	view := columnView{rows: rendered.rows, visibleIssues: len(col.Rows), first: -1, last: -1, noteRoom: innerWidth - 4}
 	if !windowed(col) {
 		return view
 	}
@@ -293,12 +334,53 @@ func (f frame) viewColumn(state State, idx int) columnView {
 
 	// An issue counts as visible only with every one of its lines drawn.
 	view.visibleIssues = 0
-	for _, row := range rendered.layout.issueRow {
+	for idx, row := range rendered.layout.issueRow {
 		if row >= startRow && row+issuerow.Height <= endRow {
 			view.visibleIssues++
+			if view.first < 0 {
+				view.first = idx
+			}
+			view.last = idx
 		}
 	}
 	return view
+}
+
+// extent is how many issues of col lie above and below the drawn ones. Below
+// counts the issues a load-more can still fetch, on a board column whose
+// total is not loaded yet; a filter sees the loaded rows only, and the search
+// loads no second page. A column that draws no window, or loads a page, has
+// no extent; a refresh keeps it.
+func (v columnView) extent(state State, col Column) (above, below int) {
+	if v.first < 0 || (col.Loading && col.ScrollOffset > 0) {
+		return 0, 0
+	}
+	remaining := col.Total
+	if col.TotalIsExact || state.Search || state.Query != "" {
+		remaining = len(col.Rows)
+	}
+	return v.first, max(0, remaining-v.last-1)
+}
+
+// extentNote is the bottom border's note of the issues outside the window:
+// "3 earlier · 18 more", then the more alone, then "+18", in room cells, or
+// "" when there are none or nothing fits.
+func extentNote(above, below int, room int) string {
+	var forms []string
+	switch {
+	case above > 0 && below > 0:
+		forms = []string{fmt.Sprintf("%d earlier · %d more", above, below), fmt.Sprintf("%d more", below), fmt.Sprintf("+%d", below)}
+	case below > 0:
+		forms = []string{fmt.Sprintf("%d more", below), fmt.Sprintf("+%d", below)}
+	case above > 0:
+		forms = []string{fmt.Sprintf("%d earlier", above)}
+	}
+	for _, form := range forms {
+		if lipgloss.Width(form) <= room {
+			return form
+		}
+	}
+	return ""
 }
 
 // issueAt is the index of the issue col draws on content line line, or -1 when
@@ -460,16 +542,17 @@ var skeletonRowCounts = [...]int{3, 4, 2, 3}
 // skeletonRows returns skeleton placeholder rows for a loading column. colIndex
 // selects the row count from skeletonRowCounts so adjacent columns differ in
 // length rather than forming an identical block.
-func skeletonRows(maxWidth, phase, colIndex int) []string {
+func skeletonRows(maxWidth, phase, colIndex int, impliedStatus bool) []string {
 	n := len(skeletonRowCounts)
 	count := skeletonRowCounts[((colIndex%n)+n)%n]
 	rows := make([]string, 0, count)
 	for i := 0; i < count; i++ {
 		rows = append(rows, issuerow.RenderCompactSkeleton(issuerow.SkeletonOpts{
-			Width:  maxWidth,
-			Seed:   i,
-			Phase:  phase,
-			Styled: true,
+			Width:         maxWidth,
+			Seed:          i,
+			Phase:         phase,
+			Styled:        true,
+			ImpliedStatus: impliedStatus,
 		})...)
 	}
 	return rows
@@ -494,8 +577,19 @@ func errorRows(col Column) int {
 	return 0
 }
 
-// noMatchesRow is what a column draws when the query left it no row.
-const noMatchesRow = "(no matches)"
+// noMatchesRow is what a column draws when the query left it no row, and
+// noIssuesRow what it draws with none to show.
+const (
+	noMatchesRow = "No matches"
+	noIssuesRow  = "No issues"
+)
+
+// quietRow draws text as a line of a column: after the selection gutter, so
+// it starts with the titles of the rows, in style, cut to width.
+func quietRow(text string, width int, style lipgloss.Style) string {
+	gutter, _ := styles.SelectionPrefix(false, false)
+	return style.Render(textutil.TruncateString(gutter+text, width))
+}
 
 // renderColumnRows renders col. hover is the index of the issue under the
 // pointer, or -1, and query the filter text whose words the rows mark. search
@@ -503,10 +597,11 @@ const noMatchesRow = "(no matches)"
 func renderColumnRows(col Column, maxWidth, skeletonPhase, colIndex int, now time.Time, hover int, query string, search bool) columnRows {
 	var out columnRows
 	match := strings.Fields(query)
+	muted := lipgloss.NewStyle().Foreground(styles.TextMutedColor)
 
 	// Inline error row at the top (if any).
 	if errorRows(col) > 0 {
-		errRow := textutil.TruncateString(styles.Glyphs.ToastWarn+" load failed: "+displaytext.OneLine(col.Error), maxWidth)
+		errRow := quietRow("load failed: "+displaytext.OneLine(col.Error), maxWidth, lipgloss.NewStyle().Foreground(styles.ErrorTextColor))
 		out.rows = append(out.rows, errRow)
 		out.prefix = 1
 	}
@@ -516,49 +611,50 @@ func renderColumnRows(col Column, maxWidth, skeletonPhase, colIndex int, now tim
 			if query != "" && !search && col.Loaded > 0 {
 				// The filter left none of the loaded rows, and they reload
 				// behind it: a skeleton here would pulse on every refresh.
-				out.rows = append(out.rows, noMatchesRow)
+				out.rows = append(out.rows, quietRow(noMatchesRow, maxWidth, muted))
 				return out
 			}
 			// Cold-start: no data yet — show skeleton rows.
-			out.rows = append(out.rows, skeletonRows(maxWidth, skeletonPhase, colIndex)...)
+			out.rows = append(out.rows, skeletonRows(maxWidth, skeletonPhase, colIndex, col.Status != "")...)
 			return out
 		}
 		if col.ScrollOffset > 0 {
 			// Load-more in flight: the user has scrolled deep and a background page
 			// fetch is in progress. Render rows normally (not dimmed) and append a
 			// single skeleton row at the end as a load-in-flight affordance.
-			out.appendIssueRows(col, maxWidth, false, skeletonPhase, now, hover, match)
+			out.appendIssueRows(col, maxWidth, now, hover, match)
 			out.rows = append(out.rows, issuerow.RenderCompactSkeleton(issuerow.SkeletonOpts{
-				Width:  maxWidth,
-				Seed:   0,
-				Phase:  skeletonPhase,
-				Styled: true,
+				Width:         maxWidth,
+				Seed:          0,
+				Phase:         skeletonPhase,
+				Styled:        true,
+				ImpliedStatus: col.Status != "",
 			})...)
 			return out
 		}
-		// Refresh: stale rows on screen while new data is in flight.
-		// Dim the foreground with the current skeleton phase to signal motion.
-		out.appendIssueRows(col, maxWidth, true, skeletonPhase, now, hover, match)
+		// Refresh: the stale rows stay as they are; the header spinner says
+		// the reload is in flight.
+		out.appendIssueRows(col, maxWidth, now, hover, match)
 		return out
 	}
 
 	// Not loading — render normally.
 	if out.prefix == 0 && len(col.Rows) == 0 {
 		if query != "" && (search || col.Loaded > 0) {
-			out.rows = append(out.rows, noMatchesRow)
+			out.rows = append(out.rows, quietRow(noMatchesRow, maxWidth, muted))
 			return out
 		}
-		out.rows = append(out.rows, "(no issues)")
+		out.rows = append(out.rows, quietRow(noIssuesRow, maxWidth, muted))
 		return out
 	}
 
-	out.appendIssueRows(col, maxWidth, false, skeletonPhase, now, hover, match)
+	out.appendIssueRows(col, maxWidth, now, hover, match)
 	return out
 }
 
 // appendIssueRows renders every issue of col in the order layoutRows placed
 // them, drawing each age-marker divider ahead of the issue it precedes.
-func (out *columnRows) appendIssueRows(col Column, maxWidth int, dim bool, phase int, now time.Time, hover int, match []string) {
+func (out *columnRows) appendIssueRows(col Column, maxWidth int, now time.Time, hover int, match []string) {
 	out.layout = layoutRows(col, now)
 	markers := out.layout.markers
 	for idx, issue := range col.Rows {
@@ -567,15 +663,14 @@ func (out *columnRows) appendIssueRows(col Column, maxWidth int, dim bool, phase
 			markers = markers[1:]
 		}
 		out.rows = append(out.rows, issuerow.RenderCompact(issuerow.RenderConfig{
-			Issue:    issue,
-			Selected: idx == col.SelectedRow,
-			Hovered:  idx == hover,
-			Width:    maxWidth,
-			Styled:   true,
-			Match:    match,
-			Agent:    col.Agents[issue.ID],
-			Dim:      dim,
-			Phase:    phase,
+			Issue:         issue,
+			Selected:      idx == col.SelectedRow,
+			Hovered:       idx == hover,
+			Width:         maxWidth,
+			Styled:        true,
+			Match:         match,
+			Agent:         col.Agents[issue.ID],
+			ImpliedStatus: col.Status,
 		})...)
 	}
 }

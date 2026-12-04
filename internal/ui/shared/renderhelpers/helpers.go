@@ -113,12 +113,6 @@ func CompactIssueStateNarrowStyled(status string) string {
 	return styles.IssueStatusStyle(status).Render(token)
 }
 
-// CompactIssueIDMuted returns a muted compact display ID constrained by maxWidth.
-func CompactIssueIDMuted(id string, maxWidth int) string {
-	token := CompactIssueID(id, maxWidth)
-	return styles.IssueIDMutedStyle.Render(token)
-}
-
 // CompactIssueID returns a compact display ID constrained by maxWidth.
 func CompactIssueID(id string, maxWidth int) string {
 	trimmed := strings.TrimSpace(displaytext.OneLine(id))

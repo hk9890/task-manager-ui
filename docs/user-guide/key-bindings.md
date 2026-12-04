@@ -225,7 +225,7 @@ pane lists the linked agents in an `Agents` group, one line each: its status
 list — then its name. An issue changed since the last ask shows no `gone`
 agent until the next ask: a label written since may name an agent revier runs. A long name is cut; the status stays. The Agents tab lists every agent of the project. On the board, a card of any
 column that a live agent is linked to carries the agent mark after its status,
-green while the agent runs, grey while it is idle and orange while it needs you.
+or after its priority where the column already says the status, green while the agent runs, grey while it is idle and orange while it needs you.
 
 When revier is not on the `PATH`, or the project is no revier project, the live
 agents are not known: no labelled agent is listed, none is offered for resume,

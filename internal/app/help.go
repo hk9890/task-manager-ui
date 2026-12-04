@@ -140,10 +140,10 @@ func helpSections(keys config.ResolvedKeyBindings) []helpscreen.Section {
 func helpHints(keys config.ResolvedKeyBindings) []styles.KeyHint {
 	primary := keys.DisplayPrimary
 	pair := func(first, second string) string {
-		return primary(config.DetailContext, first) + "/" + primary(config.DetailContext, second)
+		return styles.LegendPair(primary(config.DetailContext, first), primary(config.DetailContext, second))
 	}
 	return []styles.KeyHint{
-		{Key: pair(config.DetailActionScrollDown, config.DetailActionScrollUp), Desc: "scroll"},
+		{Key: pair(config.DetailActionScrollUp, config.DetailActionScrollDown), Desc: "scroll"},
 		{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "back"},
 		{Key: pair(config.DetailActionPageUp, config.DetailActionPageDown), Desc: "page"},
 		{Key: pair(config.DetailActionHome, config.DetailActionEnd), Desc: "bounds"},

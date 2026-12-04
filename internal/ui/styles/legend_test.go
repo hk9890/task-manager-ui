@@ -10,9 +10,40 @@ import (
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
 
+// TestLegendKeyDrawsArrowKeysAsGlyphs: an arrow key is the glyph of the
+// applied set, a rebound key is kept as written, and a pair joins two one-cell
+// arrow glyphs and puts a slash between any other two, one-letter keys too.
+func TestLegendKeyDrawsArrowKeysAsGlyphs(t *testing.T) {
+	applied := Glyphs
+	t.Cleanup(func() { Glyphs = applied })
+
+	Glyphs = glyphSets["unicode"]
+	for name, want := range map[string]string{"left": "←", "right": "→", "up": "↑", "down": "↓", "j": "j", "pgup": "pgup"} {
+		if got := LegendKey(name); got != want {
+			t.Errorf("unicode: LegendKey(%q) = %q, want %q", name, got, want)
+		}
+	}
+	for _, tc := range []struct{ first, second, want string }{
+		{"left", "right", "←→"},
+		{"up", "down", "↑↓"},
+		{"pgup", "pgdown", "pgup/pgdown"},
+		{"up", "pgup", "↑/pgup"},
+		{"j", "k", "j/k"},
+	} {
+		if got := LegendPair(tc.first, tc.second); got != tc.want {
+			t.Errorf("unicode: LegendPair(%q, %q) = %q, want %q", tc.first, tc.second, got, tc.want)
+		}
+	}
+
+	Glyphs = glyphSets["ascii"]
+	if got := LegendPair("left", "right"); got != "left/right" {
+		t.Errorf("ascii: LegendPair(left, right) = %q, want %q", got, "left/right")
+	}
+}
+
 func TestKeyLegendDropsTrailingHintsThatDoNotFit(t *testing.T) {
 	hints := []KeyHint{{Key: "q", Desc: "quit"}, {Key: "?", Desc: "help"}, {Desc: "read only"}, {Key: "enter", Desc: "open"}}
-	const all = "q quit • ? help • read only • enter open"
+	const all = "q quit · ? help · read only · enter open"
 	legend := func(width int) string { return testui.Downsample(KeyLegend(hints, width)) }
 
 	if got := legend(0); got != all {
@@ -38,10 +69,10 @@ func TestKeyLegendDropsTrailingHintsThatDoNotFit(t *testing.T) {
 		}
 	}
 
-	if got := legend(lipgloss.Width("q quit • ? help")); got != "q quit • ? help" {
+	if got := legend(lipgloss.Width("q quit · ? help")); got != "q quit · ? help" {
 		t.Errorf("expected the two hints that fit and no room for the mark, got %q", got)
 	}
-	if got := legend(lipgloss.Width("q quit • ? help …")); got != "q quit • ? help …" {
+	if got := legend(lipgloss.Width("q quit · ? help …")); got != "q quit · ? help …" {
 		t.Errorf("expected the two hints that fit and the mark, got %q", got)
 	}
 	// The first hint is cut rather than dropped: a legend is never empty.
@@ -66,7 +97,7 @@ func TestKeyLegendStyledKeepsToTheWidth(t *testing.T) {
 }
 
 // TestKeyLegendMutesTheKeyAndNotWhatItDoes: the key is the muted run and the
-// description the bright one, the separator is the rule's colour, and the
+// description a step brighter, in the secondary text colour; the separator is the rule's colour, and the
 // mark of a drop is muted as a key is.
 func TestKeyLegendMutesTheKeyAndNotWhatItDoes(t *testing.T) {
 	testui.ForceTrueColor(t)
@@ -74,16 +105,16 @@ func TestKeyLegendMutesTheKeyAndNotWhatItDoes(t *testing.T) {
 	run := func(role color.Color, text string) string {
 		return lipgloss.NewStyle().Foreground(role).Render(text)
 	}
-	if ShellFooterHelpColor == TextPrimaryColor || ShellRuleColor == ShellFooterHelpColor {
+	if ShellFooterHelpColor == TextSecondaryColor || TextSecondaryColor == TextPrimaryColor || ShellRuleColor == ShellFooterHelpColor {
 		t.Fatal("fixture: the legend's roles share a colour")
 	}
 
 	hints := []KeyHint{{Key: "q", Desc: "quit"}, {Key: "?", Desc: "help"}, {Key: "enter", Desc: "open"}}
-	want := run(ShellFooterHelpColor, "q") + " " + run(TextPrimaryColor, "quit") +
-		run(ShellRuleColor, " • ") +
-		run(ShellFooterHelpColor, "?") + " " + run(TextPrimaryColor, "help") +
+	want := run(ShellFooterHelpColor, "q") + " " + run(TextSecondaryColor, "quit") +
+		run(ShellRuleColor, " · ") +
+		run(ShellFooterHelpColor, "?") + " " + run(TextSecondaryColor, "help") +
 		run(ShellFooterHelpColor, " …")
-	if got := KeyLegend(hints, lipgloss.Width("q quit • ? help …")); got != want {
+	if got := KeyLegend(hints, lipgloss.Width("q quit · ? help …")); got != want {
 		t.Errorf("legend:\n got %q\nwant %q", got, want)
 	}
 }

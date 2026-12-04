@@ -50,9 +50,9 @@ type State struct {
 const (
 	// headLines is the rule and the query line above the list box.
 	headLines = 2
-	// queryIndent puts the prompt under the first menu-bar button, as on
-	// the board.
-	queryIndent = 1
+	// queryIndent puts the prompt over the box title and the row text, as
+	// on the board.
+	queryIndent = 3
 	// RowLines is the lines of one row: the agent, then its details.
 	RowLines = 2
 	// gapLines is the blank line between the two groups.
