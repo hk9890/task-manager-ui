@@ -51,13 +51,7 @@ const gutterCells = 2
 // and no more than the screen leaves. The title and the hint stand in a
 // border, with a dash and a space on each side of them.
 func innerWidth(s State) int {
-	width := 0
-	if s.Title != "" {
-		width = lipgloss.Width(s.Title) + 4
-	}
-	if s.Hint != "" {
-		width = max(width, lipgloss.Width(s.Hint)+4)
-	}
+	width := max(lipgloss.Width(s.Title), lipgloss.Width(s.Hint)) + 4
 	for _, entry := range s.Entries {
 		if entry.Heading {
 			width = max(width, gutterCells+lipgloss.Width(entry.Label)+3)
