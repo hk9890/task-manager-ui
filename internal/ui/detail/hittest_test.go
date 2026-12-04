@@ -81,9 +81,9 @@ func TestHitTestFindsEveryReferenceWhereRenderDrewIt(t *testing.T) {
 func TestHitTestFollowsTheScrolledDependenciesWindow(t *testing.T) {
 	t.Parallel()
 
-	// The window of twelve rows from line 11 on is the twelve children.
+	// The window of twelve rows from line 6 on is the twelve children.
 	state := hitTestState(160, 14)
-	state.DependenciesScrollOffset = 11
+	state.DependenciesScrollOffset = 6
 	view := Render(state)
 
 	found := 0
@@ -125,7 +125,7 @@ func TestHitTestNamesThePaneUnderThePointer(t *testing.T) {
 		for text, want := range map[string]FocusPane{
 			"body-text":      FocusPaneContent,
 			"Dependencies ─": FocusPaneDependencies,
-			"Blocked by (2)": FocusPaneDependencies,
+			"Blocked by · 2": FocusPaneDependencies,
 		} {
 			x, y := testui.FindCell(t, view, text)
 			hit, ok := HitTest(state, x, y)
@@ -184,6 +184,7 @@ func TestRenderBandsTheCursorAndTheHoveredReference(t *testing.T) {
 
 	state := hitTestState(160, 70)
 	state.BrowserSelectedIssueID = "tm-ch01"
+	state.FocusPane = FocusPaneDependencies
 	state.Hover = &Hit{Pane: FocusPaneDependencies, RefID: "tm-ch04"}
 	view := Render(state)
 
@@ -243,9 +244,9 @@ func TestHitTestFindsEveryAgentRowWhereRenderDrewIt(t *testing.T) {
 func TestHitTestFindsTheAgentOnTheLastRowOfAClippedPane(t *testing.T) {
 	t.Parallel()
 
-	// Core takes four lines, the divider and the Agents title two more, so
-	// a pane of seven inner lines draws Tab 3 on its last row and not Tab 5.
-	state := agentsState(160, 9)
+	// Core takes four lines and the Agents divider one more, so a pane of
+	// six inner lines draws Tab 3 on its last row and not Tab 5.
+	state := agentsState(160, 8)
 	view := Render(state)
 	if strings.Contains(view, "Tab 5") {
 		t.Fatalf("fixture does not clip the pane after Tab 3:\n%s", view)

@@ -530,6 +530,9 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 	}
 }
 
+// FocusedPane is the pane the keys act on, which the legend follows.
+func (m *Model) FocusedPane() detail.FocusPane { return m.focusPane() }
+
 func (m *Model) focusPane() detail.FocusPane {
 	switch m.FocusPane {
 	case detail.FocusPaneDependencies, detail.FocusPaneContent:

@@ -170,26 +170,10 @@ func Render(state State) string {
 		return renderCompact(detail, width)
 	}
 
-	var rendered string
 	if usesResponsiveDetailLayout(width) {
-		rendered = renderResponsiveLayout(detail, state, width, height)
-	} else {
-		rendered = renderThreePane(detail, state, width, height)
+		return renderResponsiveLayout(detail, state, width, height)
 	}
-
-	// Refresh with stale content: tint the pane block so the user sees local
-	// motion while waiting for the new detail to arrive. The tint cycles with
-	// the skeleton phase so refresh matches the established animation language.
-	if state.Loading && strings.TrimSpace(state.Detail.Summary.ID) != "" {
-		n := len(styles.SkeletonShades)
-		idx := state.SkeletonPhase % n
-		if idx < 0 {
-			idx = 0
-		}
-		rendered = lipgloss.NewStyle().Faint(true).Foreground(styles.SkeletonShades[idx]).Render(rendered)
-	}
-
-	return rendered
+	return renderThreePane(detail, state, width, height)
 }
 
 // MaxScrollOffsets returns deterministic scroll bounds for pane interactions.
@@ -404,11 +388,10 @@ type ContentPaneState struct {
 // detailsPane is the Details pane of the state, width by height cells.
 func (state State) detailsPane(width, height int) DetailsPaneState {
 	pane := DetailsPaneState{
-		Detail:   state.Detail,
-		Width:    width,
-		Height:   height,
-		Skeleton: state.Skeleton,
-		Agents:   state.Agents,
+		Detail: state.Detail,
+		Width:  width,
+		Height: height,
+		Agents: state.Agents,
 	}
 	if state.Hover != nil {
 		pane.Hover = state.Hover.Agent
@@ -472,9 +455,6 @@ type DetailsPaneState struct {
 	Detail domain.IssueDetail
 	Width  int
 	Height int
-	// Skeleton renders the Counts group as placeholder glyphs instead of real
-	// numeric values, matching the Content pane's loading-state treatment.
-	Skeleton bool
 	// Agents is the agents linked to the issue, drawn as a group of
 	// their own right after Core, so a short pane keeps it. A click on the
 	// row of one acts on that agent.
@@ -517,7 +497,7 @@ func RenderDetailsPane(state DetailsPaneState) string {
 // detailsPaneLines is the lines of the Details pane before the window, and
 // the session of the agent each line stands for, "" for none.
 func detailsPaneLines(state DetailsPaneState, width int) (lines, sessions []string) {
-	groups := metadataGroups(state.Detail, state.Skeleton)
+	groups := metadataGroups(state.Detail)
 	if agents, ok := agentsGroup(state.Agents); ok {
 		groups = slices.Insert(groups, 1, agents)
 	}
@@ -836,7 +816,7 @@ func renderCompact(detail domain.IssueDetail, width int) string {
 		textutil.TruncateString(displaytext.OneLine(emptyFallback(detail.Summary.Title, "(untitled)")), width),
 		textutil.TruncateString(displaytext.OneLine(fmt.Sprintf("%s · %s", detail.Summary.ID, emptyFallback(detail.Summary.Status, "(unknown)"))), width),
 	)
-	metadata := renderMetadataRail(detail, width, false)
+	metadata := renderMetadataRail(detail, width)
 	if len(metadata) > 0 {
 		out = append(out, "")
 		out = append(out, "Details")

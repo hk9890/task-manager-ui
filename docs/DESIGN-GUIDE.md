@@ -189,7 +189,8 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
   two sections.
 - A divider inside a list is `styles.ListDivider`: after the selection gutter, the text in
   `TextMutedColor`, a space, and a `styles.Rule` that ends one cell short of the edge. The age
-  divider of a board column is one. A heading inside a pane of text is `styles.GroupHeading`: bold,
+  divider of a board column is one, and so is a group head of the Dependencies pane and of the
+  Details pane of Detail. A heading inside a pane of text is `styles.GroupHeading`: bold,
   `TextMutedColor`, no rule. `Last message` in the Agent pane is one.
 - Inside a pane every line of text starts after the 2-cell selection gutter, in the column of the
   pane's title and of a list's row text (`styles.AfterGutter`). Only a rule runs from border to
@@ -365,6 +366,9 @@ and the key legend below (`Model.renderFooter`).
   fit from the end and marks the drop with ` …` where that fits. Order a surface's hints in
   `footerHints` by how much an operator needs them. The tab keys come last: the tab strip names the
   tabs. A shell action with no button, such as creating an issue, is named there.
+  Detail's legend follows the focused pane: `←→ panes`, then what ↑↓ and Enter do there, then
+  Escape, the comment key, help and quit. The edit and agent keys stand on their buttons on the ID
+  line, so the legend leaves them out.
   The workspace height is measured from the rendered chrome (`Model.workspaceSize`), so none of
   the four lines may wrap. `Model.renderSurface` cuts the body to that height: a renderer keeps a
   floor of rows, and a frame taller than the screen loses its top lines and puts every click a
@@ -792,7 +796,9 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
   click
   ([A clickable row in the Details pane](#a-clickable-row-in-the-details-pane)). Every action on
   the issue itself is a key and a button of the Content pane
-  ([A button in a pane](#a-button-in-a-pane)).
+  ([A button in a pane](#a-button-in-a-pane)). Its groups stand under `styles.ListDivider`, and its
+  fields are one table: the label in `TextMutedColor` padded to the widest label of the pane, two
+  spaces, the value in `TextPrimaryColor`. It repeats no count another pane draws.
 - A move of the comment cursor scrolls the Content pane with two calls, the last line of the
   comment and then its first: a comment that fits is drawn whole and a taller one starts at its
   header line (`scrollToComment`, `internal/mode/detail/model.go`).
@@ -805,6 +811,10 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
 - An empty column says `No issues`, or `No matches` when a query emptied it, after the selection
   gutter in `TextMutedColor`. A failed column pins `load failed: <error>` there in
   `ErrorTextColor`.
+- The Dependencies pane of Detail draws only the groups that hold a relation, each under a
+  `styles.ListDivider` that names it and its count, `Blocked by · 1`, and says `No dependencies`
+  after the gutter in `TextMutedColor` when none does. The skeleton draws every group. Its cursor,
+  like a board column's selection, is drawn only while the pane has the focus.
 - A board column ordered by last change (`Column.AgeMarkers`) draws a muted divider before the first
   issue older than a day and another before the first older than a week: after the selection
   gutter, the label and the count of issues below it, muted, `older than 1 day · 12`, then a rule
@@ -1049,9 +1059,9 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 - A cold start draws skeleton rows (`issuerow.RenderCompactSkeleton`) rather than an empty frame.
   Their shade cycles through `styles.SkeletonShades` on the phase from `loading.SkeletonPhase`, which
   advances every 4 spinner frames for a ~1.2 s pulse.
-- A list's refresh draws the stale rows as they are, at full contrast, and keeps the counts on
-  its bottom border: the spinner already says a reload is in flight, and a tint on every refresh
-  read as flicker. Detail still tints its panes while it reloads.
+- A refresh of a list or of Detail draws the stale rows as they are, at full contrast, and keeps
+  the counts on its bottom border: the spinner already says a reload is in flight, and a tint on
+  every refresh read as flicker. Detail draws its stale panes the same way.
 - Launch success and failure both reach the operator as a toast; a launcher never fails silently.
 
 ## Text and markdown

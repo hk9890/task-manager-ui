@@ -74,3 +74,32 @@ func TestTheDetailLoadErrorIsAnErrorRowAfterTheGutter(t *testing.T) {
 		t.Errorf("the error is %q, want it to open with %q", view, want)
 	}
 }
+
+// An issue with no relation says so on a quiet row after the gutter.
+func TestNoDependenciesIsAQuietRow(t *testing.T) {
+	testui.ForceTrueColor(t)
+
+	lines := renderDependenciesPaneLines(domain.IssueDetail{}, nil, "", 40, false, 0)
+	if want := drawnIn(styles.TextMutedColor, "  "+noDependencies); len(lines) != 1 || !strings.HasPrefix(lines[0], want) {
+		t.Errorf("the pane draws %q, want one row that opens with %q", lines, want)
+	}
+}
+
+// A field of the Details pane is its label muted and its value in the text
+// colour.
+func TestADetailsFieldIsAMutedLabelAndAPrimaryValue(t *testing.T) {
+	testui.ForceTrueColor(t)
+
+	lines := renderMetadataRail(domain.IssueDetail{Summary: domain.IssueSummary{Type: "feature", Status: "open", Priority: 1}}, 40)
+	typeLine := ""
+	for _, line := range lines {
+		if strings.Contains(line, "Type") {
+			typeLine = line
+		}
+	}
+	for _, want := range []string{drawnIn(styles.TextMutedColor, "Type    "), drawnIn(styles.TextPrimaryColor, "feature")} {
+		if !strings.Contains(typeLine, want) {
+			t.Errorf("the Type field is %q, want it to hold %q", typeLine, want)
+		}
+	}
+}

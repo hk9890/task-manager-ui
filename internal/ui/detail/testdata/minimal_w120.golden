@@ -1,15 +1,15 @@
 ╭─ Dependencies ──────── 0 ─╮  ╭─ Content ────────────────────────────── 0 comments ─╮  ╭─ Details ────────────────────╮
-│Blocked by (0)             │  │  T P1 OPN tm-1                   agent i  ·  edit e │  │  Core                        │
-│(none)                     │  │  Minimal detail                                     │  │  Type    : task              │
-│                           │  │─────────────────────────────────────────────────────│  │  Status  : open              │
-│Blocks (0)                 │  │  Description                                        │  │  Priority: P1                │
-│(none)                     │  │  (no description)                                   │  │  ----------------------------│
-│                           │  │                                                     │  │  Counts                      │
-│Related (0)                │  │                                                     │  │  Comments  : 0               │
-│(none)                     │  │                                                     │  │  Blocked by: 0               │
-│                           │  │                                                     │  │  Blocks    : 0               │
-│Children (0)               │  │                                                     │  │  Related   : 0               │
-│(none)                     │  │                                                     │  │  Children  : 0               │
+│  No dependencies          │  │  T P1 OPN tm-1                   agent i  ·  edit e │  │  Core ────────────────────── │
+│                           │  │  Minimal detail                                     │  │  Type      task              │
+│                           │  │─────────────────────────────────────────────────────│  │  Status    open              │
+│                           │  │  Description                                        │  │  Priority  P1                │
+│                           │  │  (no description)                                   │  │                              │
+│                           │  │                                                     │  │                              │
+│                           │  │                                                     │  │                              │
+│                           │  │                                                     │  │                              │
+│                           │  │                                                     │  │                              │
+│                           │  │                                                     │  │                              │
+│                           │  │                                                     │  │                              │
 │                           │  │                                                     │  │                              │
 │                           │  │                                                     │  │                              │
 │                           │  │                                                     │  │                              │

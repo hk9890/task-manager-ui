@@ -17,6 +17,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	uidetail "github.com/hk9890/task-manager-ui/internal/ui/detail"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
@@ -223,6 +224,31 @@ func TestTheSearchLegendFollowsTheQueryAndTheTabKeysComeLast(t *testing.T) {
 	docs := testui.Downsample(styles.KeyLegend(footerHints(mode.Docs, keys, footerState{}), styles.ScreenTextWidth(80)))
 	if !strings.Contains(docs, "help") {
 		t.Errorf("at 80 columns the Docs legend drops help: %q", docs)
+	}
+}
+
+// TestTheDetailLegendFollowsTheFocusedPane: the legend says what the keys do
+// in the focused pane. The edit and agent keys stand on their buttons on the
+// ID line, so the legend leaves them out.
+func TestTheDetailLegendFollowsTheFocusedPane(t *testing.T) {
+	t.Parallel()
+
+	keys, err := config.ResolveKeyBindings(config.DefaultKeyBindings())
+	if err != nil {
+		t.Fatalf("ResolveKeyBindings returned error: %v", err)
+	}
+
+	for _, tc := range []struct {
+		focus uidetail.FocusPane
+		want  string
+	}{
+		{focus: uidetail.FocusPaneContent, want: "←→ panes · ↑↓ scroll · pgup/pgdown page · esc back · alt+a comment · alt+h help · ctrl+c quit"},
+		{focus: uidetail.FocusPaneDependencies, want: "←→ panes · ↑↓ issues · enter open · esc back · alt+a comment · alt+h help · ctrl+c quit"},
+		{focus: uidetail.FocusPaneComments, want: "←→ panes · ↑↓ comments · enter edit · alt+d delete · esc back · alt+a comment · alt+h help · ctrl+c quit"},
+	} {
+		if legend := testui.Downsample(styles.KeyLegend(footerHints(mode.Detail, keys, footerState{detailFocus: tc.focus}), 0)); legend != tc.want {
+			t.Errorf("focus %d: legend = %q, want %q", tc.focus, legend, tc.want)
+		}
 	}
 }
 

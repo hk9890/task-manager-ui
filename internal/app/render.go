@@ -10,6 +10,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	uiagents "github.com/hk9890/task-manager-ui/internal/ui/agents"
+	uidetail "github.com/hk9890/task-manager-ui/internal/ui/detail"
 	"github.com/hk9890/task-manager-ui/internal/ui/fatalerror"
 	"github.com/hk9890/task-manager-ui/internal/ui/loading"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
@@ -544,6 +545,9 @@ func (m Model) renderFooter() string {
 	if row, ok := m.agents.SelectedRow(); ok && m.active == mode.Agents {
 		state.agentRow = &row
 	}
+	if m.active == mode.Detail {
+		state.detailFocus = m.detail.FocusedPane()
+	}
 	hints := footerHints(m.active, m.keys, state)
 	// Detail is where the launch keys work, so it is where their being off is
 	// said, before the operator presses one. It leads the legend so that it is
@@ -641,6 +645,36 @@ type footerState struct {
 	paneScrolls bool
 	// searchQuery says the store search holds a query, which Escape clears.
 	searchQuery bool
+	// detailFocus is the pane of Detail the keys act on; its legend follows it.
+	detailFocus uidetail.FocusPane
+}
+
+// detailHints is the legend of Detail: what the keys do in the focused pane.
+// The edit and agent keys stand on their buttons on the ID line, which stays
+// on screen, so the legend leaves them out.
+func detailHints(focus uidetail.FocusPane, primary func(context, action string) string, pair func(context, first, second string) string, help, quit styles.KeyHint) []styles.KeyHint {
+	moves := pair(config.DetailContext, config.DetailActionScrollUp, config.DetailActionScrollDown)
+	hints := []styles.KeyHint{{Key: styles.LegendPair("left", "right"), Desc: "panes"}}
+	switch focus {
+	case uidetail.FocusPaneDependencies:
+		hints = append(hints, styles.KeyHint{Key: moves, Desc: "issues"}, styles.KeyHint{Key: "enter", Desc: "open"})
+	case uidetail.FocusPaneComments:
+		hints = append(hints,
+			styles.KeyHint{Key: moves, Desc: "comments"},
+			styles.KeyHint{Key: "enter", Desc: "edit"},
+			styles.KeyHint{Key: primary(config.DetailContext, config.DetailActionDeleteComment), Desc: "delete"},
+		)
+	default:
+		hints = append(hints,
+			styles.KeyHint{Key: moves, Desc: "scroll"},
+			styles.KeyHint{Key: pair(config.DetailContext, config.DetailActionPageUp, config.DetailActionPageDown), Desc: "page"},
+		)
+	}
+	return append(hints,
+		styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "back"},
+		styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionCommentIssue), Desc: "comment"},
+		help, quit,
+	)
 }
 
 // footerHints is the legend of the active surface, the keys an operator needs
@@ -713,15 +747,7 @@ func footerHints(active mode.ID, keys config.ResolvedKeyBindings, state footerSt
 			help, quit, tabs,
 		}
 	case mode.Detail:
-		return []styles.KeyHint{
-			{Key: pair(config.DetailContext, config.DetailActionScrollUp, config.DetailActionScrollDown), Desc: "scroll"},
-			{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "back"},
-			{Key: primary(config.ShellContext, config.ShellActionUpdateIssue), Desc: "edit"},
-			{Key: primary(config.ShellContext, config.ShellActionCommentIssue), Desc: "comment"},
-			{Key: primary(config.ShellContext, config.ShellActionLaunchAgent), Desc: "agent"},
-			{Key: pair(config.DetailContext, config.DetailActionPageUp, config.DetailActionPageDown), Desc: "page"},
-			{Key: pair(config.DetailContext, config.DetailActionHome, config.DetailActionEnd), Desc: "bounds"},
-		}
+		return detailHints(state.detailFocus, primary, pair, help, quit)
 	default:
 		return []styles.KeyHint{
 			{Key: pair(config.BoardContext, config.BoardActionMoveLeft, config.BoardActionMoveRight), Desc: "columns"},

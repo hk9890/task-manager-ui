@@ -1,15 +1,15 @@
 ╭─ Dependencies ──────────── 30 ─╮  ╭─ Content ───────────────────────────────────────────── 0 comments ─╮  ╭─ Details ────────────────────╮
-│  ? P0 - tm-bb09 bb issue 9     │  │  T P1 OPN tm-main                               agent i  ·  edit e │  │  Core                        │
-│                                │  │  Main issue                                                        │  │  Type    : task              │
-│Blocks (10)                     │  │────────────────────────────────────────────────────────────────────│  │  Status  : open              │
-│  ? P0 - tm-bl00 bl issue 0     │  │  Description                                                       │  │  Priority: P1                │
-│  ? P0 - tm-bl01 bl issue 1     │  │  (no description)                                                  │  │  ----------------------------│
-│  ? P0 - tm-bl02 bl issue 2     │  │                                                                    │  │  Counts                      │
-│  ? P0 - tm-bl03 bl issue 3     │  │                                                                    │  │  Comments  : 0               │
-│  ? P0 - tm-bl04 bl issue 4     │  │                                                                    │  │  Blocked by: 10              │
-│  ? P0 - tm-bl05 bl issue 5     │  │                                                                    │  │  Blocks    : 10              │
-│  ? P0 - tm-bl06 bl issue 6     │  │                                                                    │  │  Related   : 10              │
-│  ? P0 - tm-bl07 bl issue 7     │  │                                                                    │  │  Children  : 0               │
+│  ? P0 - tm-bb09 bb issue 9     │  │  T P1 OPN tm-main                               agent i  ·  edit e │  │  Core ────────────────────── │
+│  Blocks · 10 ───────────────── │  │  Main issue                                                        │  │  Type      task              │
+│  ? P0 - tm-bl00 bl issue 0     │  │────────────────────────────────────────────────────────────────────│  │  Status    open              │
+│  ? P0 - tm-bl01 bl issue 1     │  │  Description                                                       │  │  Priority  P1                │
+│  ? P0 - tm-bl02 bl issue 2     │  │  (no description)                                                  │  │                              │
+│  ? P0 - tm-bl03 bl issue 3     │  │                                                                    │  │                              │
+│  ? P0 - tm-bl04 bl issue 4     │  │                                                                    │  │                              │
+│  ? P0 - tm-bl05 bl issue 5     │  │                                                                    │  │                              │
+│  ? P0 - tm-bl06 bl issue 6     │  │                                                                    │  │                              │
+│  ? P0 - tm-bl07 bl issue 7     │  │                                                                    │  │                              │
 │  ? P0 - tm-bl08 bl issue 8     │  │                                                                    │  │                              │
-│  ? P0 - tm-bl09 bl issue 9     │  │  Comments (0)                                                add a │  │                              │
+│  ? P0 - tm-bl09 bl issue 9     │  │                                                                    │  │                              │
+│  Related · 10 ──────────────── │  │  Comments (0)                                                add a │  │                              │
 ╰────────── 9 earlier · 10 more ─╯  ╰────────────────────────────────────────────────────────────────────╯  ╰──────────────────────────────╯

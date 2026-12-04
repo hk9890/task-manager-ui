@@ -44,12 +44,13 @@ func TestTheAskReportNamesTheAgentByItsTitle(t *testing.T) {
 	}
 }
 
-// The Detail legend names the agent dialog key as the agent button does.
-func TestTheDetailLegendNamesTheAgentKeyAsTheButtonDoes(t *testing.T) {
+// The Detail legend leaves the agent dialog key to the agent button, which
+// stands on the ID line.
+func TestTheDetailLegendLeavesTheAgentKeyToItsButton(t *testing.T) {
 	m, _, _, _ := agentShell(t)
 	footer := testui.Downsample(m.renderFooter())
-	if !strings.Contains(footer, "alt+i agent ") || strings.Contains(footer, "alt+i agents") {
-		t.Errorf("legend = %q, want alt+i agent", footer)
+	if !strings.Contains(footer, "panes") || strings.Contains(footer, "alt+i") {
+		t.Errorf("legend = %q, want the Detail legend without alt+i", footer)
 	}
 }
 

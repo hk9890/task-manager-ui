@@ -22,7 +22,7 @@ func TestModelViewRendersRepresentativeStates(t *testing.T) {
 		t.Parallel()
 
 		m := Model{}
-		view := m.View(100, 20, false, 0)
+		view := testui.Downsample(m.View(100, 20, false, 0))
 		if !strings.Contains(view, "No selected issue.") {
 			t.Fatalf("expected no-selection state, got:\n%s", view)
 		}
@@ -34,7 +34,7 @@ func TestModelViewRendersRepresentativeStates(t *testing.T) {
 		// Cold-start: Loading=true, no prior detail (Detail.Summary.ID == "").
 		// Expect skeleton placeholder, NOT a full-screen loading takeover.
 		m := Model{selectionID: "tm-2", targetID: "tm-2", loading: true}
-		view := m.View(100, 20, false, 0)
+		view := testui.Downsample(m.View(100, 20, false, 0))
 		if strings.Contains(view, "Loading details for") {
 			t.Fatalf("cold-start loading should NOT show full-screen takeover, got:\n%s", view)
 		}
@@ -47,7 +47,7 @@ func TestModelViewRendersRepresentativeStates(t *testing.T) {
 		t.Parallel()
 
 		m := Model{selectionID: "tm-2", errText: "boom"}
-		view := m.View(100, 20, false, 0)
+		view := testui.Downsample(m.View(100, 20, false, 0))
 		if !strings.Contains(view, "load failed: tm-2: boom") {
 			t.Fatalf("expected detail error state, got:\n%s", view)
 		}
@@ -67,8 +67,8 @@ func TestModelViewSelectionChangeRendersSelectedIssueDetail(t *testing.T) {
 		},
 	}
 
-	view := m.View(100, 20, false, 0)
-	if !strings.Contains(view, "Second issue") || !strings.Contains(view, "tm-2") || !strings.Contains(view, "Type    : task") {
+	view := testui.Downsample(m.View(100, 20, false, 0))
+	if !strings.Contains(view, "Second issue") || !strings.Contains(view, "tm-2") || !strings.Contains(view, "Type      task") {
 		t.Fatalf("expected tm-2 detail rendering, got:\n%s", view)
 	}
 
@@ -80,8 +80,8 @@ func TestModelViewSelectionChangeRendersSelectedIssueDetail(t *testing.T) {
 		Summary: domain.IssueSummary{ID: "tm-4", Title: "Fourth issue", Status: "open", Type: "bug", Priority: 1},
 	}
 
-	view = m.View(100, 20, false, 0)
-	if !strings.Contains(view, "Fourth issue") || !strings.Contains(view, "tm-4") || !strings.Contains(view, "Type    : bug") {
+	view = testui.Downsample(m.View(100, 20, false, 0))
+	if !strings.Contains(view, "Fourth issue") || !strings.Contains(view, "tm-4") || !strings.Contains(view, "Type      bug") {
 		t.Fatalf("expected tm-4 detail rendering after selection change, got:\n%s", view)
 	}
 	if strings.Contains(view, "tm-2\n") {
@@ -368,7 +368,7 @@ func TestModelRenderDetailUsesLoadingPreviewStubUntilPreviewDetailArrives(t *tes
 	// PlaceholderDetail now stores Description="" and relies on State.Skeleton=true
 	// (set by View()) to render ▓ rows via the Skeleton seam.  Verify that the
 	// rendered view (which goes through the Skeleton seam) contains the glyph.
-	view := m.View(100, 20, false, 0)
+	view := testui.Downsample(m.View(100, 20, false, 0))
 	if !strings.Contains(view, issuerow.SkeletonGlyph) {
 		t.Fatalf("expected placeholder view to contain skeleton glyph, got:\n%s", view)
 	}
@@ -710,7 +710,7 @@ func TestColdStartViewRendersSkeleton(t *testing.T) {
 		// Detail.Summary.ID is "", simulating cold-start.
 	}
 
-	view := m.View(100, 20, false, 0)
+	view := testui.Downsample(m.View(100, 20, false, 0))
 
 	// Must NOT be a full-screen loading takeover.
 	if strings.Contains(view, "Loading details for") {
@@ -739,7 +739,7 @@ func TestRefreshSameIssueKeepsStaleContent(t *testing.T) {
 		},
 	}
 
-	view := m.View(100, 20, false, 0)
+	view := testui.Downsample(m.View(100, 20, false, 0))
 	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
 
 	// Must NOT be a full-screen loading takeover.
@@ -773,7 +773,7 @@ func TestRefreshDifferentPreviouslyLoadedIssueKeepsStaleContent(t *testing.T) {
 		},
 	}
 
-	view := m.View(100, 20, false, 0)
+	view := testui.Downsample(m.View(100, 20, false, 0))
 	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
 
 	// Must NOT be a full-screen loading takeover.
@@ -828,7 +828,7 @@ func TestScrollResetOnIssueSwitchViaApplyLoadedDetail(t *testing.T) {
 
 	// The view while loading with the placeholder must NOT be a full-screen
 	// loading takeover (Summary.ID is "tm-2" from the placeholder).
-	view := m.View(100, 20, false, 0)
+	view := testui.Downsample(m.View(100, 20, false, 0))
 	if strings.Contains(view, "Loading details for") {
 		t.Errorf("placeholder-loaded detail should NOT show full-screen loading takeover, got:\n%s", view)
 	}
@@ -864,7 +864,7 @@ func TestPlaceholderDetailHasEmptyDescriptionAndSkeletonSeamRendersGlyph(t *test
 			Summary: domain.IssueSummary{ID: "tm-1"},
 		},
 	}
-	view := m.View(100, 20, false, 0)
+	view := testui.Downsample(m.View(100, 20, false, 0))
 	if !strings.Contains(view, issuerow.SkeletonGlyph) {
 		t.Errorf("expected rendered view to contain skeleton glyph %q via Skeleton seam, got:\n%s", issuerow.SkeletonGlyph, view)
 	}
@@ -1236,8 +1236,8 @@ func TestRenderDetailChildrenAnchoredToBaseDetail(t *testing.T) {
 	// Use a wide terminal for layout stability.
 	view := m.View(detail.InspectorThreeColumnMinWidth, 24, false, 0)
 	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
-	if !strings.Contains(plain, "Children (2)") {
-		t.Errorf("expected 'Children (2)' in rendered deps pane, got:\n%s", plain)
+	if !strings.Contains(plain, "Children · 2") {
+		t.Errorf("expected 'Children · 2' in rendered deps pane, got:\n%s", plain)
 	}
 	// The preview target's child must NOT appear — only anchor's children are shown.
 	if strings.Contains(plain, "other-child") {
