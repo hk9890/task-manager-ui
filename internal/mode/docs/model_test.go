@@ -246,6 +246,11 @@ func TestDocsModeEmptyStateHasNoSelection(t *testing.T) {
 	view := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
 	testui.AssertContainsAll(t, view, "│  No docs ")
 	testui.AssertNotContainsAny(t, view, "No issues")
+
+	typeText(m, "auth")
+	view = testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	testui.AssertContainsAll(t, view, "│  No docs ")
+	testui.AssertNotContainsAny(t, view, "No issues", "No matches")
 }
 
 func TestDocsModeIsLazyUntilInit(t *testing.T) {

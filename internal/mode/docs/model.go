@@ -30,7 +30,8 @@ const (
 	// status token.
 	openStatus = "open"
 
-	// noDocsRow is what the column says with no doc and no query.
+	// noDocsRow is what the column says when it is empty and no query emptied
+	// it.
 	noDocsRow = "No docs"
 )
 
@@ -187,7 +188,7 @@ func (m *Model) uiColumn() uiboard.Column {
 		errText = m.err.Error()
 	}
 	empty := ""
-	if m.query.Empty() {
+	if m.query.Empty() || len(m.issues) == 0 {
 		empty = noDocsRow
 	}
 	return uiboard.Column{
