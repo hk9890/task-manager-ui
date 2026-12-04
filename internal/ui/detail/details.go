@@ -52,7 +52,7 @@ type State struct {
 	TargetID               string
 	Detail                 domain.IssueDetail
 	BrowserItems           []domain.IssueReference
-	BrowserSelectedIssueID string // cursor row (movable by ↑/↓); marked with the app-wide selection gutter
+	BrowserSelectedIssueID string // cursor row (movable by ↑/↓); marked with the app-wide selection gutter while the Dependencies pane has the focus
 	ButtonKeys             ButtonKeys
 	Loading                bool
 	Skeleton               bool // when true, Content pane renders skeleton rows instead of description body
