@@ -243,6 +243,58 @@ func TestModelDetailPageDownSkipsNoLineUnderThePinnedHeader(t *testing.T) {
 	}
 }
 
+// drawnRelations is the numbers of the relations "dep-N" the view draws, in
+// order.
+func drawnRelations(view string) []int {
+	var numbers []int
+	for _, line := range strings.Split(textutil.StripANSI(view), "\n") {
+		_, rest, ok := strings.Cut(line, "dep-")
+		if !ok {
+			continue
+		}
+		if number, err := strconv.Atoi(strings.Fields(rest)[0]); err == nil {
+			numbers = append(numbers, number)
+		}
+	}
+	return numbers
+}
+
+// A page key in the Dependencies pane pages by its inner rows less one, so
+// the page after a page down starts on the last relation drawn before it.
+func TestModelDetailPageDownInTheDependenciesPaneSkipsNoRelation(t *testing.T) {
+	t.Parallel()
+
+	blocks := make([]domain.IssueReference, 0, 60)
+	for i := 10; i < 70; i++ {
+		blocks = append(blocks, domain.IssueReference{ID: "dep-" + strconv.Itoa(i), Title: "Blocked work", Status: "open", Type: "task", Priority: 2})
+	}
+	issue := domain.IssueDetail{
+		Summary: domain.IssueSummary{ID: "tm-2", Title: "Blocking issue", Status: "open", Type: "task", Priority: 1},
+		Blocks:  blocks,
+	}
+	m := Model{
+		selectionID:  "tm-2",
+		targetID:     "tm-2",
+		FocusPane:    detail.FocusPaneDependencies,
+		Detail:       issue,
+		BrowserItems: browserItemsFromDependencies(issue),
+	}
+	for _, size := range []struct{ width, height int }{{80, 30}, {160, 30}} {
+		m.DependenciesScrollOffset = 0
+		before := drawnRelations(m.View(size.width, size.height, false, 0))
+		if len(before) < 2 {
+			t.Fatalf("%dx%d fixture: the view draws relations %v", size.width, size.height, before)
+		}
+		if consumed, _ := m.HandleKey(testui.Press("pgdown"), size.width, size.height); !consumed {
+			t.Fatalf("%dx%d: page down not consumed", size.width, size.height)
+		}
+		after := drawnRelations(m.View(size.width, size.height, false, 0))
+		if last := before[len(before)-1]; len(after) == 0 || after[0] != last {
+			t.Errorf("%dx%d: page down drew relations %v after %v, want them to start on %d", size.width, size.height, after, before, last)
+		}
+	}
+}
+
 func TestModelDetailScrollRecomputesLineCountWhenWidthChanges(t *testing.T) {
 	t.Parallel()
 
