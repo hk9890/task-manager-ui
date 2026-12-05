@@ -813,7 +813,10 @@ a key: it costs no binding and no config surface, and it disappears once the dir
 store. The header count counts stores only. Each is two lines like a store row: what it creates,
 then the directory, muted. A path on either kind of row that is too long loses its front, so the
 directory's own name stays. The form rides the shell's action-modal slot and stays open until the
-store is created, so a rejected name or prefix is corrected in place.
+store is created, so a rejected name or prefix is corrected in place. The store's refusal is drawn
+in the form, under the directory, in `ErrorTextColor` and wrapped (`modal.Model.SetRefusal`), and
+raises no toast: a toast is cut to one line, so the reason would not show. The refusal does not
+name the directory, as the form already does.
 
 When this machine has sync set up, the picker draws its sync state on the last line inside the
 box: `storecatalog.Catalog.SyncStatus`, drawn by `renderSync` in `internal/ui/storepicker`. The
@@ -1100,8 +1103,8 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   - `Model.openStoreForm`, the configuration screen's `Model.Open` and the store picker's
     `renderRow`, each of which draws a value that is also a key; the author in the comment
     delete question (`Model.confirmCommentDelete`);
-  - the error row of a board column, the error text of the detail view and the store picker's
-    `renderError`;
+  - the error row of a board column, the error text of the detail view, the store picker's
+    `renderError` and the refusal in the store form (`Model.handleStoreCreated`);
   - every field of an issue, where it is drawn: `issuerow`, `renderhelpers.CompactIssueID` and
     the default branch of `renderhelpers.CompactIssueState` for a title, an ID and a status in a
     row; `Render`, `contentHeaderMetaRow`, `renderContentPaneLines`, `renderCompact`,

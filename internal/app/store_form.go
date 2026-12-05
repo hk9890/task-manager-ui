@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -108,7 +107,8 @@ func (m *Model) handleStoreCreated(msg storeCreatedMsg) tea.Cmd {
 	m.storeForm.creating = false
 	if msg.err != nil {
 		m.logger().Error("failed to create task-manager store", "dir", msg.dir, "error", msg.err.Error())
-		return m.showToast(fmt.Sprintf("Failed to create store: %v", msg.err), toaster.StyleError)
+		m.actionModal.SetRefusal(displaytext.Lines(msg.err.Error()))
+		return nil
 	}
 
 	m.showActionModal = false

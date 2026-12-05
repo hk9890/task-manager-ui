@@ -106,6 +106,7 @@ type Model struct {
 	hasInputs    bool
 	focusedInput int
 	focusedField Field
+	refusal      string
 	width        int
 	height       int
 }
@@ -334,6 +335,13 @@ func (m Model) render() (string, int) {
 		content.WriteString(msg)
 		content.WriteString("\n\n")
 	}
+	if m.refusal != "" {
+		content.WriteString(lipgloss.NewStyle().
+			Foreground(styles.ErrorTextColor).
+			Width(contentWidth).
+			Render(m.refusal))
+		content.WriteString("\n\n")
+	}
 
 	for i, inputCfg := range m.config.Inputs {
 		content.WriteString(m.renderInputSection(i, inputCfg.Label, contentWidth))
@@ -459,6 +467,11 @@ func (m *Model) SetSize(width, height int) {
 	m.width = width
 	m.height = height
 }
+
+// SetRefusal draws why the last submit was refused, wrapped, between the
+// message and the inputs, so the field it names is corrected in place. The
+// caller cleans a text from outside with displaytext first.
+func (m *Model) SetRefusal(text string) { m.refusal = text }
 
 // FocusedInput returns the focused input index; -1 means buttons.
 func (m Model) FocusedInput() int { return m.focusedInput }

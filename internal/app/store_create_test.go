@@ -209,8 +209,8 @@ func TestAFailedCreateKeepsTheFormOpen(t *testing.T) {
 	if m.storeForm.creating {
 		t.Error("the form is stuck in its creating state after the failure arrived")
 	}
-	if !m.toast.Visible() || !strings.Contains(m.toast.View(), "already exists") {
-		t.Errorf("expected a toast naming the collision, got %q", m.toast.View())
+	if !strings.Contains(pickerView(m), "already exists") {
+		t.Errorf("expected the form to name the collision:\n%s", pickerView(m))
 	}
 	if m.active != mode.StorePicker {
 		t.Errorf("active mode: got %q, want the picker", m.active)
@@ -218,6 +218,28 @@ func TestAFailedCreateKeepsTheFormOpen(t *testing.T) {
 	// The same form, with what it held, not a fresh one.
 	if form := pickerView(m); !strings.Contains(form, "Create Central Store") || !strings.Contains(form, "widget") {
 		t.Errorf("the form lost its inputs after the failure:\n%s", form)
+	}
+}
+
+// A refusal is drawn in the form, wrapped, so its reason is read in full at
+// 80 columns. Cut on one toast line, the reason was lost after the prefix.
+func TestARefusedCreateShowsTheWholeReasonInTheForm(t *testing.T) {
+	s := newStorelessStart(t)
+	s.catalog.CreateErr = errors.New(`failed to create a local store: invalid prefix "BAD PREFIX!!": must match ^[a-z][a-z0-9]*$`)
+	next, _ := s.m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+
+	m := openForm(t, next.(Model), 0)
+	m.toast = m.toast.Hide() // the start's "no store" toast, not the refusal under test
+	m = submit(t, m, map[string]string{"prefix": "BAD PREFIX!!"})
+
+	if m.toast.Visible() {
+		t.Errorf("the refusal raised a toast, which cuts it at the box: %q", m.toast.View())
+	}
+	view := pickerView(m)
+	for _, want := range []string{`invalid prefix "BAD PREFIX!!":`, "^[a-z][a-z0-9]*$"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("expected %q in the form:\n%s", want, view)
+		}
 	}
 }
 
