@@ -213,7 +213,7 @@ Required checks:
 2. Include at least one realistic full-board capture using seeded `memory` fixture data when practical.
 3. Include a board → detail → board runtime round-trip test that verifies rendered layout/focus behavior after returning.
 4. Add at least one density/chrome assertion to prevent regressions that technically pass state checks but degrade visible issue density.
-5. Drive the built app against a seeded board in a real terminal session ([RUNNING.md](RUNNING.md)).
+5. Drive the built app against a seeded board ([RUNNING.md](RUNNING.md)).
 
 Example focused runs:
 
