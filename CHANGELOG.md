@@ -42,10 +42,14 @@ carries its `vX.Y.Z` section of this file as its notes.
   of a new issue. Started outside a store, the app shows the title
   `No task-manager store here` and the key `q` to quit. In the legends of Docs,
   the Agents tab and the store search, the tab keys come last.
-- **Fixed: the Dependencies count in Detail was wrong.** It counted lines
-  instead of relations and left out the parent, so an issue with three
+- **Fixed: the Dependencies count in Detail was wrong.** An issue with three
   relations could show `7 of 14`. It now counts each relation once, the parent
   included.
+- **Fixed: the cursor in the issue editor's text stopped on an empty row** under
+  a line that fills the width. Up, the page keys and the mouse wheel no longer
+  leave the cursor on that row. `ctrl+n` and `ctrl+p` now move as Down and Up
+  do, also from the last line to Save and from the first line to the field
+  above.
 
 ## v0.22.1
 
