@@ -54,11 +54,14 @@ Seeding 240 closed issues takes a couple of minutes. The runbooks below say whic
 `tui-dev:tui-drive` skill names.
 
 - **Build:** `go build -buildvcs=false -o <scratch>/bin/taskmgr-ui ./cmd/taskmgr-ui`.
-- **Store:** seed it at `repoPath=<scratch>/store`, not `mktemp -d` — the sandbox hides `/tmp` and
-  makes every path outside a `--writable` directory read-only.
-- **Fake `revier`:** write it to `<scratch>/fakebin/revier` (Live agents, under
+- **Store:** `repoPath=<scratch>/store; mkdir -p "$repoPath"`, then seed it as above — not in
+  `mktemp -d`: the sandbox hides `/tmp` and makes every path outside a `--writable` directory
+  read-only.
+- **Fake `revier`:** `mkdir -p <scratch>/fakebin`, write it to `<scratch>/fakebin/revier` and
+  `chmod +x` it, or the app runs the real one from `PATH` (Live agents, under
   [What to check in a manual run](#what-to-check-in-a-manual-run)); for a run with no agent its
-  `list` prints `[]`.
+  `list` prints `[]`. The app sees only the variables passed with `--env`: a fake that reads one, as
+  `fakeRevier` reads `REVIER_PROJECT_PATH` and `REVIER_LOG`, needs it there.
 - **Start:**
 
   ```bash
@@ -68,11 +71,13 @@ Seeding 240 closed issues takes a couple of minutes. The runbooks below say whic
   ```
 
   Add `--debug` after the binary for a runbook that reads DEBUG records.
-- **Ready text:** `Ready` — the Ready column's title, drawn on an empty store too.
+- **Ready text:** `Ready`, then wait for `░` to be gone — the loading skeleton draws the column
+  titles before the store has loaded, with rows of `░`.
 - **Size:** 120x40; `--cols 200` for any flow that touches Done ([Gotchas](#gotchas)).
 - **Network and sandbox:** no network; the default sandbox.
-- **Home:** the sandbox gives the app a home of its own. The config screen writes there, not to your
-  `~/.config/taskmgr-ui/config.yaml`, and the store picker lists no central stores. The log lands
+- **Home:** the sandbox gives the app its own home and config directory, under
+  `~/.cache/tui-dev/<session id>/`. The config screen writes `config/taskmgr-ui/config.yaml` there,
+  not your `~/.config/taskmgr-ui/config.yaml`, and the store picker lists no central stores. The log lands
   under `<scratch>/state/taskmgr-ui/` ([MONITORING.md](MONITORING.md)).
 
 ## Drive it without a terminal
@@ -206,9 +211,9 @@ must report `changed: false`. The `--cwd` store persists between the capture run
 
 ## Behaviours that need a real terminal
 
-These three cannot be driven under the PTY harness: two need a live resize, and all three need a
-store large enough to page. Drive them with tui-drive, where `resize <cols> <rows>` is the live
-resize.
+These three cannot be driven under the PTY harness: the first needs a live resize, and all three
+need a store large enough to page. Drive them with tui-drive, where `resize <cols> <rows>` is the
+live resize.
 
 ### Closed-limit scales with terminal height
 
