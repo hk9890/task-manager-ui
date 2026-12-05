@@ -6,6 +6,51 @@ history readable from a checkout with no network.
 Each [GitHub release](https://github.com/hk9890/task-manager-ui/releases)
 carries its `vX.Y.Z` section of this file as its notes.
 
+## v0.23.0
+
+- **Every screen has a calmer, consistent look.** The Board, Docs, the store
+  search, Detail, the Agents tab, the store picker, the configuration screen,
+  the help screen, the issue editor, the startup-error screen, the dialogs and
+  the toasts now share one left edge, one accent and one way to show what is
+  out of view. A refresh no longer dims the rows and panes on screen. Nothing
+  moved to a different key, and no config changes.
+- **The Board is easier to scan.** Column titles and their counts are
+  quieter. A row no longer repeats the status its column already
+  shows. Closed rows are dimmed. The active tab is marked in the accent colour
+  instead of a solid block. When a column has more rows than fit, the count of
+  the rows out of view is on its bottom border. A board too narrow for every
+  column names the columns it hides. The key legend shows arrow keys as arrows.
+- **Pane headers stay in view.** In Detail and the Docs Preview, the ID, the
+  title and the buttons stay at the top while the body scrolls. A pane that
+  scrolls shows its count on the bottom border, as a Board column does.
+- **Colours mean attention.** An open issue's `OPN` status is grey. Only a
+  status that needs attention has a colour. A `P2` priority is grey too: only
+  `P0` and `P1` keep a colour. The Docs list leaves `OPN` out.
+- **Empty lists say what is missing**, for example `No docs` and
+  `No open issue matches`. The Agents tab shows a pulsing placeholder until
+  the first list of agents arrives.
+- **Detail is easier to read.** The relations and the Details fields are in
+  groups under dividers, and the Details fields form one aligned table. The
+  Details pane no longer has its Counts group. The key legend follows the pane
+  that has the focus, and it leaves the edit and agent keys to the buttons that
+  show them.
+- **The store picker counts the stores** in its header and the stores out of
+  view on its bottom border. A long path is shortened from the front, so its
+  end stays visible.
+- **Other screens.** The configuration screen shows your home directory as
+  `~`. The issue editor titles a close `Close issue <id>` and names the store
+  of a new issue. Started outside a store, the app shows the title
+  `No task-manager store here` and the key `q` to quit. In the legends of Docs,
+  the Agents tab and the store search, the tab keys come last.
+- **Fixed: the Dependencies count in Detail was wrong.** An issue with three
+  relations could show `7 of 14`. It now counts each relation once, the parent
+  included.
+- **Fixed: the cursor in the issue editor's text stopped on an empty row** under
+  a line that fills the width. Up, the page keys and the mouse wheel no longer
+  leave the cursor on that row. `ctrl+n` and `ctrl+p` now move as Down and Up
+  do, also from the last line to Save and from the first line to the field
+  above.
+
 ## v0.22.1
 
 - **Fixed: each idle taskmgr-ui used about a tenth of a CPU core.** With a
