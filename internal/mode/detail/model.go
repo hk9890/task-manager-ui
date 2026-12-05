@@ -545,17 +545,51 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 
 // followCommentWindow moves the comment cursor onto a comment the Content
 // pane draws after a page key or the wheel scrolled it, so Enter and the
-// delete key act on a comment the operator sees. A window that draws no
-// comment draws the description, which belongs to the Content pane: the focus
-// moves there and the scroll stays, so the next page key scrolls on.
+// delete key act on a comment the operator sees. A window that ends above the
+// first comment draws only the description, which belongs to the Content
+// pane: the focus moves there and the scroll stays, so the next page key
+// scrolls on. A window on the gap between two comments selects the nearest
+// comment in the direction of the move, and the pane scrolls on to its first
+// line drawn.
 func (m *Model) followCommentWindow(down bool, maxWidth, viewportHeight int) {
 	owner := detail.CommentLines(m.viewState(maxWidth, viewportHeight, 0))
-	rows := m.paneGeometry(maxWidth, viewportHeight).ContentInnerHeight
+	geometry := m.paneGeometry(maxWidth, viewportHeight)
+	rows := geometry.ContentInnerHeight
 	if row := rowInWindow(owner, m.ContentScrollOffset, rows, m.commentIndex, down); row >= 0 {
 		m.commentIndex = row
 		return
 	}
-	m.FocusPane = detail.FocusPaneContent
+	first := slices.IndexFunc(owner, func(row int) bool { return row >= 0 })
+	if first < 0 || m.ContentScrollOffset+rows <= first {
+		m.FocusPane = detail.FocusPaneContent
+		return
+	}
+	line := nearestCommentLine(owner, m.ContentScrollOffset, down)
+	m.commentIndex = owner[line]
+	offset := scroll.EnsureVisible(m.ContentScrollOffset, line, rows)
+	m.ContentScrollOffset = textutil.Clamp(offset, 0, geometry.Content)
+}
+
+// nearestCommentLine is the line of a comment nearest to a window at offset
+// that draws none: the first comment line below it on a move down, the last
+// above it on a move up, and the other way when there is none that way.
+func nearestCommentLine(owner []int, offset int, down bool) int {
+	below := -1
+	for line := offset; line < len(owner) && below < 0; line++ {
+		if owner[line] >= 0 {
+			below = line
+		}
+	}
+	above := -1
+	for line := min(offset, len(owner)) - 1; line >= 0 && above < 0; line-- {
+		if owner[line] >= 0 {
+			above = line
+		}
+	}
+	if (down && below >= 0) || above < 0 {
+		return below
+	}
+	return above
 }
 
 // followDependenciesWindow moves the relation cursor onto a row the
@@ -576,19 +610,7 @@ func (m *Model) followDependenciesWindow(action string, down bool, rows int) boo
 		m.BrowserSelectedIndex = len(refs) - 1
 		return true
 	}
-	var owner []int
-	for idx := range refs {
-		line := detail.DependencyRefLineIndex(idx, m.BrowserItems, m.Detail)
-		if line < 0 {
-			continue
-		}
-		for len(owner) <= line {
-			owner = append(owner, -1)
-		}
-		if owner[line] < 0 {
-			owner[line] = idx
-		}
-	}
+	owner := detail.DependencyLineRelations(m.BrowserItems, m.Detail)
 	row := rowInWindow(owner, m.DependenciesScrollOffset, rows, m.BrowserSelectedIndex, down)
 	if row < 0 {
 		return false

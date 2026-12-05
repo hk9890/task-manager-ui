@@ -117,12 +117,15 @@ func (m Model) screen() string {
 	// Every overlay is applied in one place, for whatever surface is underneath.
 	// An overlay that renders for the shell and not for the picker is still live
 	// and still holds the keyboard — invisible, and with no way out.
-	view = m.withToast(view)
-	if m.showActionModal {
-		view = m.actionModal.Overlay(view)
+	// The toast stands under the modal, except where it carries the refusal
+	// a screen too short has no room for in the modal (refuseStoreForm).
+	if !m.showActionModal {
+		return m.withToast(view)
 	}
-
-	return view
+	if !m.actionModal.RefusalDrawn() {
+		return m.withToast(m.actionModal.Overlay(view))
+	}
+	return m.actionModal.Overlay(m.withToast(view))
 }
 
 // frozenScreen is the screen a drag freezes: the screen without the toast,

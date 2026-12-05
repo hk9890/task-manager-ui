@@ -173,6 +173,7 @@ type Model struct {
 	actionModal     modal.Model
 	showActionModal bool
 	storeForm       storeForm
+	storeSubmits    int // the store form submits so far; numbers each one
 	commentDelete   commentDelete
 	agentClose      *agent.Agent
 	agentAsk        *agentAsk

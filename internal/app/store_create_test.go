@@ -207,7 +207,7 @@ func TestAFailedCreateKeepsTheFormOpen(t *testing.T) {
 	if !m.showActionModal || m.storeForm.kind != storepickermode.CentralStore {
 		t.Fatal("the form closed after a failed create")
 	}
-	if m.storeForm.creating {
+	if m.storeForm.submit != 0 {
 		t.Error("the form is stuck in its creating state after the failure arrived")
 	}
 	if !strings.Contains(pickerView(m), "already exists") {
@@ -219,6 +219,49 @@ func TestAFailedCreateKeepsTheFormOpen(t *testing.T) {
 	// The same form, with what it held, not a fresh one.
 	if form := pickerView(m); !strings.Contains(form, "Create Central Store") || !strings.Contains(form, "widget") {
 		t.Errorf("the form lost its inputs after the failure:\n%s", form)
+	}
+}
+
+// A failed create that lands after its form was cancelled is a toast. It
+// draws no refusal in a form opened since, and it does not end the submit of
+// that form, which is still in flight.
+func TestAFailedCreateAfterACancelIsAToast(t *testing.T) {
+	for _, reopen := range []bool{false, true} {
+		s := newStorelessStart(t)
+		s.catalog.CreateErr = errors.New(`central store "widget" already exists`)
+
+		m := openForm(t, s.m, 1)
+		m.toast = m.toast.Hide() // the start's "no store" toast, not the one under test
+		next, cmd := m.Update(modal.SubmitMsg{Values: map[string]string{"name": "widget", "prefix": "wdg"}})
+		late := runBatch(cmd) // the create ran; its result has not landed yet
+		next, _ = next.(Model).Update(modal.CancelMsg{})
+		m = next.(Model)
+		if reopen {
+			m = openForm(t, m, 0)
+			next, _ = m.Update(modal.SubmitMsg{Values: map[string]string{"name": "gadget", "prefix": "gdg"}}) // left in flight
+			m = next.(Model)
+		}
+
+		m = applyMessages(t, m, late)
+
+		if !m.toast.Visible() || !strings.Contains(m.toast.View(), "already exists") {
+			t.Errorf("reopen=%v: the late failure is not a toast: %q", reopen, m.toast.View())
+		}
+		if !reopen {
+			if m.showActionModal {
+				t.Errorf("the late failure opened the action modal")
+			}
+			continue
+		}
+		if !m.showActionModal || m.storeForm.kind == 0 {
+			t.Fatal("the late failure closed the form opened after the cancel")
+		}
+		if strings.Contains(m.actionModal.View(), "already exists") {
+			t.Errorf("the late failure is drawn as a refusal of the form opened after the cancel:\n%s", m.actionModal.View())
+		}
+		if m.storeForm.submit == 0 {
+			t.Error("the late failure ended the submit of the form opened after the cancel")
+		}
 	}
 }
 
@@ -267,19 +310,22 @@ func TestStoreFormGoldens(t *testing.T) {
 
 // A long refusal takes at most a few lines, and on a short screen only the
 // lines the form leaves free: the Create and Cancel row stays drawn, and the
-// form is not clipped.
+// form is not clipped. The refusal keeps a line down to the height where the
+// form gives up its blank line and then its message for it. Below that the
+// form cannot draw its buttons and the refusal beside them, and the refusal
+// is a toast over the form.
 func TestARefusalLeavesTheButtonsDrawn(t *testing.T) {
 	long := errors.New(strings.Repeat("refused ", 80))
 	for _, tc := range []struct {
 		name      string
 		rows      int
 		values    map[string]string
-		minHeight int
+		minInForm int
 	}{
-		{"local", 0, map[string]string{"prefix": "wdg"}, 16},
-		{"central", 1, map[string]string{"name": "widget", "prefix": "wdg"}, 18},
+		{"local", 0, map[string]string{"prefix": "wdg"}, 13},
+		{"central", 1, map[string]string{"name": "widget", "prefix": "wdg"}, 17},
 	} {
-		for height := tc.minHeight; height <= 24; height++ {
+		for height := 8; height <= 24; height++ {
 			s := newStorelessStart(t)
 			s.catalog.CreateErr = long
 			next, _ := s.m.Update(tea.WindowSizeMsg{Width: 80, Height: height})
@@ -288,14 +334,27 @@ func TestARefusalLeavesTheButtonsDrawn(t *testing.T) {
 			m = submit(t, m, tc.values)
 
 			view := pickerView(m)
+			refused := len(regexp.MustCompile(`(?m)^.*refused.*$`).FindAllString(view, -1))
+			if height < tc.minInForm {
+				if !m.toast.Visible() || refused == 0 {
+					t.Errorf("%s form at 80x%d: too short for the refusal and the buttons, and the refusal is not a toast on the screen:\n%s", tc.name, height, view)
+				}
+				continue
+			}
+			if m.toast.Visible() {
+				t.Errorf("%s form at 80x%d: the refusal raised a toast: %q", tc.name, height, m.toast.View())
+			}
+			if refused == 0 {
+				t.Errorf("%s form at 80x%d: the refusal is not drawn:\n%s", tc.name, height, view)
+			}
 			if !regexp.MustCompile(`Create +Cancel`).MatchString(view) {
 				t.Errorf("%s form at 80x%d: the buttons are not drawn:\n%s", tc.name, height, view)
 			}
 			if strings.Contains(view, "more lines") {
 				t.Errorf("%s form at 80x%d: the form is clipped:\n%s", tc.name, height, view)
 			}
-			if lines := len(regexp.MustCompile(`(?m)^.*refused.*$`).FindAllString(view, -1)); lines > 4 {
-				t.Errorf("%s form at 80x%d: the refusal takes %d lines, want 4 at most", tc.name, height, lines)
+			if refused > 4 {
+				t.Errorf("%s form at 80x%d: the refusal takes %d lines, want 4 at most", tc.name, height, refused)
 			}
 		}
 	}

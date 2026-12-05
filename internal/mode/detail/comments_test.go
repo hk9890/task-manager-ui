@@ -216,6 +216,49 @@ func TestTheWheelKeepsTheSelectedCommentDrawn(t *testing.T) {
 	}
 }
 
+// On a short pane a page key or a wheel notch can stop the window on the gap
+// between two comments, which draws no comment and no description. The
+// comments keep the focus there, and the cursor moves to a comment the pane
+// draws in the direction of the move.
+func TestAWindowOnTheGapBetweenTwoCommentsKeepsTheCommentsFocused(t *testing.T) {
+	t.Parallel()
+
+	sizes := []struct{ width, height int }{{130, 8}, {100, 10}, {100, 11}, {100, 12}, {100, 13}, {100, 14}}
+	for _, size := range sizes {
+		for _, wheel := range []bool{false, true} {
+			m := commentsDetail(t, 6)
+			if consumed, _ := m.HandleKey(testui.Press("right"), size.width, size.height); !consumed || m.FocusPane != uidetail.FocusPaneComments {
+				t.Fatalf("%dx%d: fixture did not reach the comments, focus %d", size.width, size.height, m.FocusPane)
+			}
+			x, y := testui.FindCell(t, m.View(size.width, size.height, false, 0), "author-1")
+			for step := 0; step < 40; step++ {
+				before := m.ContentScrollOffset
+				if wheel {
+					m.HandleMouse(mode.MouseMsg{Kind: mode.MouseWheelDown, X: x, Y: y, At: mouseStart}, size.width, size.height)
+				} else {
+					m.HandleKey(testui.Press("pgdown"), size.width, size.height)
+				}
+				if m.FocusPane != uidetail.FocusPaneComments {
+					t.Fatalf("%dx%d wheel=%v step %d: offset %d to %d moved the focus to %d, want the comments",
+						size.width, size.height, wheel, step, before, m.ContentScrollOffset, m.FocusPane)
+				}
+				first, last := uidetail.CommentLineRange(m.viewState(size.width, size.height, 0), m.commentIndex)
+				rows := m.paneGeometry(size.width, size.height).ContentInnerHeight
+				if last < m.ContentScrollOffset || first >= m.ContentScrollOffset+rows {
+					t.Fatalf("%dx%d wheel=%v step %d: comment %d (lines %d to %d) is not in the window at %d of %d rows",
+						size.width, size.height, wheel, step, m.commentIndex, first, last, m.ContentScrollOffset, rows)
+				}
+				if m.ContentScrollOffset == before {
+					break
+				}
+			}
+			if m.commentIndex != 5 {
+				t.Fatalf("%dx%d wheel=%v: at the end the cursor is on comment %d, want the last", size.width, size.height, wheel, m.commentIndex)
+			}
+		}
+	}
+}
+
 // The pane scrolls with the cursor: the selected comment is drawn whole, with
 // its bar on each line, wherever the cursor goes.
 func TestThePaneScrollsToTheSelectedComment(t *testing.T) {

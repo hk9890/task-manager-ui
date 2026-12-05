@@ -198,7 +198,7 @@ comments focused, the selected comment carries the selection bar:
 
 - `up`, `down` — the comment above or below
 - `home`, `end` — the first or the last comment
-- `pgup`, `pgdown` — scroll the pane; the cursor moves to a comment the page draws when its comment leaves it. A page that draws only the description moves the focus to Content, so `pgup` scrolls on to the top
+- `pgup`, `pgdown` — scroll the pane; the cursor moves to a comment the page draws when its comment leaves it. A page that draws only the space between two comments moves the cursor to the next comment that way. A page that draws only the description moves the focus to Content, so `pgup` scrolls on to the top
 - `enter` — edit the selected comment, in the issue editor
 - `alt+d` — delete the selected comment, after a yes in a dialog
 

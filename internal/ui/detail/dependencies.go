@@ -183,6 +183,31 @@ func DependencyRefLineIndex(refIndex int, browserItems []domain.IssueReference, 
 	return -1
 }
 
+// DependencyLineRelations is the index in browserItems of the relation the
+// Dependencies pane draws on each line, -1 for a group divider and for a line
+// that draws again a relation drawn above it. It is DependencyRefLineIndex
+// for every relation at once, from one build of the groups.
+func DependencyLineRelations(browserItems []domain.IssueReference, detail domain.IssueDetail) []int {
+	firstIndex := make(map[string]int, len(browserItems))
+	for idx, ref := range browserItems {
+		id := strings.TrimSpace(ref.ID)
+		if _, seen := firstIndex[id]; id != "" && !seen {
+			firstIndex[id] = idx
+		}
+	}
+	lines := dependencyLineRefs(dependencyGroups(detail, browserItems))
+	owner := make([]int, len(lines))
+	for line, refID := range lines {
+		owner[line] = -1
+		id := strings.TrimSpace(refID)
+		if idx, ok := firstIndex[id]; ok {
+			owner[line] = idx
+			delete(firstIndex, id)
+		}
+	}
+	return owner
+}
+
 // renderReferenceRow renders a single dependency reference row.
 //
 // isCursor marks the movable selection row (↑/↓ moves it; Enter commits the load).

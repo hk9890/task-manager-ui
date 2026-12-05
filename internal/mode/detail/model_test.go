@@ -2,6 +2,7 @@ package detail
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -337,6 +338,41 @@ func TestModelDetailPageKeysInTheDependenciesPaneKeepTheCursorDrawn(t *testing.T
 	}
 	if ref, _ := m.selectedRelatedIssue(); ref.ID != "dep-10" {
 		t.Fatalf("home: the cursor is on %s, want dep-10", ref.ID)
+	}
+}
+
+// A page key in the Dependencies pane builds the groups once and maps every
+// line to its relation in one pass. A build per relation made the key cost
+// the square of the relations, and its allocations grow with them.
+func TestAPageKeyInTheDependenciesPaneMapsTheLinesInOnePass(t *testing.T) {
+	model := func(count int) *Model {
+		blocks := make([]domain.IssueReference, 0, count)
+		for i := range count {
+			blocks = append(blocks, domain.IssueReference{ID: "dep-" + strconv.Itoa(i), Title: "Blocked work", Status: "open", Type: "task", Priority: 2})
+		}
+		issue := domain.IssueDetail{
+			Summary: domain.IssueSummary{ID: "tm-2", Title: "Blocking issue", Status: "open", Type: "task", Priority: 1},
+			Blocks:  blocks,
+		}
+		return &Model{Detail: issue, BrowserItems: browserItemsFromDependencies(issue)}
+	}
+	allocs := func(count int) float64 {
+		m := model(count)
+		return testing.AllocsPerRun(5, func() {
+			m.followDependenciesWindow(config.DetailActionPageDown, true, 10)
+		})
+	}
+	small, large := allocs(100), allocs(400)
+	if large > 2*small {
+		t.Fatalf("a page key allocates %.0f times over 100 relations and %.0f over 400: it builds the groups once per relation", small, large)
+	}
+
+	m := model(30)
+	owner := detail.DependencyLineRelations(m.BrowserItems, m.Detail)
+	for idx := range m.BrowserItems {
+		if got, want := slices.Index(owner, idx), detail.DependencyRefLineIndex(idx, m.BrowserItems, m.Detail); got != want {
+			t.Fatalf("relation %d: DependencyLineRelations puts it on line %d, DependencyRefLineIndex on %d", idx, got, want)
+		}
 	}
 }
 

@@ -819,8 +819,13 @@ in `ErrorTextColor` and wrapped (`modal.Model.SetRefusal`), and raises no toast:
 one line, and the form hides one on a short screen. A submit clears the last refusal first
 (`Model.submitStoreForm`), so a stale reason never stands beside the next. The refusal takes four
 lines at most, and on a short screen only the lines the inputs and the buttons leave free, so the
-Create and Cancel row stays drawn; a longer text ends in `…`. The store's refusal does not name the
-directory, as the form already does.
+Create and Cancel row stays drawn; a longer text ends in `…`. It keeps one line at least: where no
+line is free it gives up the blank line under it, then takes the place of the message. A screen too
+short for the refusal and the buttons both, where the form cannot draw its buttons anyway, shows the
+refusal as a toast over the form (`modal.Model.RefusalDrawn`). A failed create that lands after
+its form was cancelled is a toast too, and leaves alone any form opened since
+(`Model.handleStoreCreated`). The store's refusal does not name the directory, as the form already
+does.
 
 When this machine has sync set up, the picker draws its sync state on the last line inside the
 box: `storecatalog.Catalog.SyncStatus`, drawn by `renderSync` in `internal/ui/storepicker`. The
@@ -863,9 +868,11 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
   the window draws on a page down and the last on a page up (`rowInWindow`,
   `internal/mode/detail/model.go`). `home` and `end` select the first and the last row. Enter and
   the delete key act on a row that is drawn. No page key is dead:
-  - A window of the Content pane that draws no comment draws the description, which belongs to
-    Content: the scroll stays and the focus moves to Content (`followCommentWindow`). The wheel
-    over the Content pane with the comments focused follows the same rule.
+  - A window of the Content pane that ends above the first comment draws only the description,
+    which belongs to Content: the scroll stays and the focus moves to Content
+    (`followCommentWindow`). A window on the gap between two comments selects the nearest comment
+    in the direction of the page, and the pane scrolls on to it. The wheel over the Content pane
+    with the comments focused follows the same rules.
   - A window of the Dependencies pane that draws a group divider and no relation moves the cursor
     one relation in the direction of the page, and the pane scrolls to it.
 - A move that changes the selection calls `scroll.EnsureVisible(offset, sel, window)`: no pane

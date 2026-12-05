@@ -402,7 +402,7 @@ func (f frame) issueAt(col Column, now time.Time, line int) int {
 
 // Hit is the board cell under a point: the column, and the issue drawn there.
 // Row is -1 where the column draws no issue — its border, a divider, the error
-// row, or the space below the last row.
+// row, the space below the last row, or a column too narrow for a frame.
 type Hit struct {
 	Column int
 	Row    int
@@ -431,7 +431,7 @@ func HitTest(state State, x, y int) (hit Hit, ok bool) {
 		}
 		hit = Hit{Column: f.start + idx, Row: -1}
 		content := line - 1
-		if x == left || x == left+width-1 || content < 0 || content >= f.innerHeight {
+		if width < styles.MinFormSectionWidth || x == left || x == left+width-1 || content < 0 || content >= f.innerHeight {
 			return hit, true
 		}
 		hit.Row = f.issueAt(state.Columns[hit.Column], state.Now, content)

@@ -343,30 +343,9 @@ func (m Model) View() string {
 // render draws the whole modal, however tall, and reports its content width.
 // The blocks of the body stand one blank line apart.
 func (m Model) render() (string, int) {
-	// The title stands in the top border with a dash and a space on each
-	// side, and the body's padding gives the border two cells more.
-	contentWidth := max(40, m.config.MinWidth, lipgloss.Width(m.config.Title)+2)
+	contentWidth := m.contentWidth()
 
-	var blocks []string
-	if m.config.Message != "" {
-		blocks = append(blocks, lipgloss.NewStyle().
-			Foreground(styles.TextPrimaryColor).
-			Width(contentWidth).
-			Render(m.config.Message))
-	}
-	for i, inputCfg := range m.config.Inputs {
-		blocks = append(blocks, m.renderInputSection(i, inputCfg.Label, contentWidth))
-	}
-	blocks = append(blocks, m.renderButtons())
-
-	if refusal := m.refusalLines(contentWidth, blocks); len(refusal) > 0 {
-		under := 0
-		if m.config.Message != "" {
-			under = 1
-		}
-		blocks = slices.Insert(blocks, under, strings.Join(refusal, "\n"))
-	}
-
+	blocks, _ := m.bodyBlocks(contentWidth)
 	body := lipgloss.NewStyle().Padding(1, 1).Render(strings.Join(blocks, "\n\n"))
 	rendered := styles.OverlayFrame(styles.OverlayFrameConfig{
 		Title:   m.config.Title,
@@ -377,19 +356,63 @@ func (m Model) render() (string, int) {
 	return rendered, contentWidth
 }
 
-// refusalLines is the refusal of the last submit, wrapped at width. It takes
-// maxRefusalLines lines at most, and in a short viewport only the lines the
-// other blocks leave free, so the buttons are still drawn. A longer text ends
-// in the cut mark.
-func (m Model) refusalLines(width int, blocks []string) []string {
-	limit := maxRefusalLines
-	if m.height > 0 {
-		used := frameLines + lipgloss.Height(strings.Join(blocks, "\n\n"))
-		limit = min(limit, m.height-verticalMargin-used-1) // less the blank line under it
+// contentWidth is the width of the body. The title stands in the top border
+// with a dash and a space on each side, and the body's padding gives the
+// border two cells more.
+func (m Model) contentWidth() int {
+	return max(40, m.config.MinWidth, lipgloss.Width(m.config.Title)+2)
+}
+
+// bodyBlocks is the blocks of the body, in order, with the refusal of the
+// last submit under the message. The refusal takes maxRefusalLines lines at
+// most, and in a short viewport only the lines the other blocks leave free, so
+// the buttons are still drawn. Where no line is free it first gives up the
+// blank line under it, then takes the place of the message. drawn is false
+// when the viewport is too short for the refusal and the buttons both.
+func (m Model) bodyBlocks(width int) (blocks []string, drawn bool) {
+	message := 0
+	if m.config.Message != "" {
+		message = 1
+		blocks = append(blocks, lipgloss.NewStyle().
+			Foreground(styles.TextPrimaryColor).
+			Width(width).
+			Render(m.config.Message))
 	}
-	if m.refusal == "" || limit <= 0 {
-		return nil
+	for i, inputCfg := range m.config.Inputs {
+		blocks = append(blocks, m.renderInputSection(i, inputCfg.Label, width))
 	}
+	blocks = append(blocks, m.renderButtons())
+	if m.refusal == "" {
+		return blocks, true
+	}
+
+	free := func(blocks []string) int {
+		if m.height <= 0 {
+			return maxRefusalLines + 1
+		}
+		return m.height - verticalMargin - frameLines - lipgloss.Height(strings.Join(blocks, "\n\n"))
+	}
+	if limit := free(blocks) - 1; limit > 0 { // less the blank line under it
+		return slices.Insert(blocks, message, m.refusalLines(width, limit)), true
+	}
+	if free(blocks) > 0 {
+		blocks[message] = m.refusalLines(width, free(blocks)) + "\n" + blocks[message]
+		return blocks, true
+	}
+	if message > 0 {
+		if limit := free(blocks[1:]) - 1; limit > 0 {
+			blocks[0] = m.refusalLines(width, limit)
+			return blocks, true
+		}
+	}
+	return blocks, false
+}
+
+// refusalLines is the refusal of the last submit, wrapped at width, in limit
+// lines at most and no more than maxRefusalLines. A longer text ends in the
+// cut mark.
+func (m Model) refusalLines(width, limit int) string {
+	limit = min(limit, maxRefusalLines)
 	lines := textutil.WrapAtSpaces(m.refusal, width)
 	if len(lines) > limit {
 		lines = lines[:limit]
@@ -399,7 +422,7 @@ func (m Model) refusalLines(width int, blocks []string) []string {
 	for i, line := range lines {
 		lines[i] = style.Render(line)
 	}
-	return lines
+	return strings.Join(lines, "\n")
 }
 
 // clipModalToViewport clips a rendered modal to fit within viewportHeight rows,
@@ -514,6 +537,13 @@ func (m *Model) SetSize(width, height int) {
 // empty text clears it. The caller cleans a text from outside with
 // displaytext first.
 func (m *Model) SetRefusal(text string) { m.refusal = text }
+
+// RefusalDrawn reports whether the viewport has room for the refusal beside
+// the buttons. Where it has none the caller shows the refusal another way.
+func (m Model) RefusalDrawn() bool {
+	_, drawn := m.bodyBlocks(m.contentWidth())
+	return drawn
+}
 
 // FocusedInput returns the focused input index; -1 means buttons.
 func (m Model) FocusedInput() int { return m.focusedInput }

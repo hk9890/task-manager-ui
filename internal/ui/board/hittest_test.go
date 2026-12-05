@@ -2,11 +2,14 @@ package board
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
+	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
 // hitTestState is a board whose every issue has a title and an ID that appear
@@ -187,5 +190,25 @@ func TestRenderBandsTheSelectedAndTheHoveredRow(t *testing.T) {
 	state.Hover = &Hit{Column: 1, Row: 0}
 	if both := testui.RowBand(t, Render(state), "bb-issue-00"); both != selected {
 		t.Fatalf("a selected row under the pointer carries %q, want the selection's %q", both, selected)
+	}
+}
+
+// A board narrower than styles.MinFormSectionWidth draws "too narrow" and no
+// issue, so a click on it selects none.
+func TestHitTestReportsNoIssueOnATooNarrowBoard(t *testing.T) {
+	t.Parallel()
+
+	for width := 1; width < styles.MinFormSectionWidth; width++ {
+		state := hitTestState(width, 24)
+		if view := Render(state); !strings.Contains(view, textutil.TruncateString("too narrow", width)) {
+			t.Fatalf("width %d: the board does not say too narrow:\n%s", width, view)
+		}
+		for y := range 24 {
+			for x := range width {
+				if hit, ok := HitTest(state, x, y); ok && hit.Row != -1 {
+					t.Fatalf("width %d: HitTest at (%d,%d) = %+v; want no issue on a board too narrow to draw one", width, x, y, hit)
+				}
+			}
+		}
 	}
 }
