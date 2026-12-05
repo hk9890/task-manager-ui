@@ -1,8 +1,10 @@
 # Running
 
-How an agent launches and drives `taskmgr-ui` by hand to reproduce a bug or verify a change. Use the
-`run` skill for the generic launch-and-drive flow; everything here is this repository's delta and
-wins where the two disagree.
+How an agent launches and drives `taskmgr-ui` by hand to reproduce a bug or verify a change. Call the
+Skill tool with `tui-dev:tui-drive` to start, drive, read, screenshot and record it; it takes the
+app's facts from [Launch contract for tui-drive](#launch-contract-for-tui-drive). The PTY harness in
+[Drive it without a terminal](#drive-it-without-a-terminal) is the scripted capture, with JSON
+output.
 
 For the automated suites and the gates see [TESTING.md](TESTING.md); for reading what a run already
 did see [MONITORING.md](MONITORING.md).
@@ -45,6 +47,38 @@ done
 ```
 
 Seeding 240 closed issues takes a couple of minutes. The runbooks below say which counts they need.
+
+## Launch contract for tui-drive
+
+`<tt>`, `<session>` and `<scratch>` are the wrapper, session and scratch directory the
+`tui-dev:tui-drive` skill names.
+
+- **Build:** `go build -buildvcs=false -o <scratch>/bin/taskmgr-ui ./cmd/taskmgr-ui`.
+- **Store:** `repoPath=<scratch>/store; mkdir -p "$repoPath"`, then seed it as above — not in
+  `mktemp -d`: the sandbox hides `/tmp` and makes every path outside a `--writable` directory
+  read-only.
+- **Fake `revier`:** `mkdir -p <scratch>/fakebin`, write it to `<scratch>/fakebin/revier` and
+  `chmod +x` it, or the app runs the real one from `PATH` (Live agents, under
+  [What to check in a manual run](#what-to-check-in-a-manual-run)); for a run with no agent its
+  `list` prints `[]`. The app sees only the variables passed with `--env`: a fake that reads one, as
+  `fakeRevier` reads `REVIER_PROJECT_PATH` and `REVIER_LOG`, needs it there.
+- **Start:**
+
+  ```bash
+  <tt> --writable <scratch> --session <session> run --cols 120 --rows 40 --cwd <scratch>/store \
+    --env PATH=<scratch>/fakebin:$PATH --env XDG_STATE_HOME=<scratch>/state \
+    -- <scratch>/bin/taskmgr-ui
+  ```
+
+  Add `--debug` after the binary for a runbook that reads DEBUG records.
+- **Ready text:** `Ready`, then wait for `░` to be gone — the loading skeleton draws the column
+  titles before the store has loaded, with rows of `░`.
+- **Size:** 120x40; `--cols 200` for any flow that touches Done ([Gotchas](#gotchas)).
+- **Network and sandbox:** no network; the default sandbox.
+- **Home:** the sandbox gives the app its own home and config directory, under
+  `~/.cache/tui-dev/<session id>/`. The config screen writes `config/taskmgr-ui/config.yaml` there,
+  not your `~/.config/taskmgr-ui/config.yaml`, and the store picker lists no central stores. The log lands
+  under `<scratch>/state/taskmgr-ui/` ([MONITORING.md](MONITORING.md)).
 
 ## Drive it without a terminal
 
@@ -131,7 +165,7 @@ must report `changed: false`. The `--cwd` store persists between the capture run
   write, dropped. `ESC` leaves without a save.
 - **A capture is plain text.** It holds no colour, no bold and no underline, so it cannot show a
   hover, a selection band or a theme ([TESTING.md](TESTING.md#runtime-ui-verification) has what
-  proves a style).
+  proves a style). tui-drive's `cells` and screenshots show them.
 - **During a capture, `--debug` output reaches the persistent log, not stderr** — tail the log
   ([MONITORING.md](MONITORING.md)), never a stderr redirect.
 - Capture failures name themselves: `step <index> (...) timed out after <N>ms` is one wait that did
@@ -177,8 +211,9 @@ must report `changed: false`. The `--cwd` store persists between the capture run
 
 ## Behaviours that need a real terminal
 
-These three cannot be driven under the PTY harness: two need a live resize, and all three need a
-store large enough to page.
+These three cannot be driven under the PTY harness: the first needs a live resize, and all three
+need a store large enough to page. Drive them with tui-drive, where `resize <cols> <rows>` is the
+live resize.
 
 ### Closed-limit scales with terminal height
 
