@@ -2,10 +2,12 @@
 
 The interaction and rendering law for every surface under `internal/ui/` and `internal/mode/`.
 
-Three rules here are gated — type/colour parity (`renderhelpers/type_style_parity_test.go`), the
+Four rules here are gated — type/colour parity (`renderhelpers/type_style_parity_test.go`), the
 tab strip's ownership of `tab`/`shift+tab`, and no action on a key a browse surface takes for
 itself (both `internal/config/keybindings_test.go`; `internal/mode/search/model_test.go` pins the
-reserved keys to the surfaces). The rest is held at review ([REVIEWING.md](REVIEWING.md)).
+reserved keys to the surfaces), and text cut only through `textutil`
+(`internal/ui/shared/textutil/cut_rule_test.go`). The rest is held at review
+([REVIEWING.md](REVIEWING.md)).
 
 [CODING.md](CODING.md)'s rule 8 owns the `internal/ui/` and `internal/mode/` boundary. `modal` and
 `toaster` are the exception to it — they carry Bubble Tea state of their own. `loading` is stateless
@@ -154,7 +156,7 @@ The rest is the same in every set, and each has one definition:
 
 | Glyph | Means | Defined in |
 |---|---|---|
-| `…` | truncated content — one cell, so it keeps more text than `...` | `textutil.TruncateString`, `textutil.TruncateStringFront`; `legendCut` (`internal/ui/styles/legend.go`) where the legend drops hints; `capLines` (`internal/ui/toaster/toaster.go`) where a toast drops lines; `errorLines` (`internal/ui/issueedit/issueedit.go`) where the refusal of a save drops lines; `refusalLines` (`internal/ui/modal/modal.go`) where the refusal of a modal submit drops lines |
+| `…` | truncated content — one cell, so it keeps more text than `...` | `textutil.TruncateString`, `textutil.TruncateStringFront`, `textutil.MarkCut`; `legendCut` (`internal/ui/styles/legend.go`) where the legend drops hints; `capLines` (`internal/ui/toaster/toaster.go`) where a toast drops lines; `errorLines` (`internal/ui/issueedit/issueedit.go`) where the refusal of a save drops lines; `refusalLines` (`internal/ui/modal/modal.go`) where the refusal of a modal submit drops lines |
 | `╭ ╮ ╰ ╯ ─ │` | a section border (a modal and the selection menu frame themselves with `styles.OverlayFrame`: the title in the top border, bold in `OverlayTitleColor`, the border in `OverlayBorderColor`, a note on the bottom border in `TextMutedColor`, each cut with `…` so that one dash stays on each side; a toast frames itself with `lipgloss.RoundedBorder()`) | `styles.FormSection` |
 | `░` | skeleton loading bar, in every slot of a skeleton row | `issuerow.SkeletonGlyph` |
 | `├─ └─ │` | comment output tree | `internal/ui/detail/comments.go` |
@@ -1106,7 +1108,10 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 - Measure rendered width with `lipgloss.Width`, never `len` — a styled string carries escape bytes
   and a wide rune covers two cells.
 - Measure and cut text with `internal/ui/shared/textutil` — `TruncateString`,
-  `TruncateStringFront`, `WrapLines`, `WrapAtSpaces`, `PadToWidth`, `StripANSI`, `Clamp`. Each is ANSI-aware; the `strings` equivalents are not.
+  `TruncateStringFront`, `MarkCut`, `WrapLines`, `WrapAtSpaces`, `PadToWidth`, `StripANSI`,
+  `Clamp`. Each is ANSI-aware; the `strings` equivalents are not. `cut_rule_test.go` fails on an
+  `ansi` cut anywhere else under `internal/ui/` and `internal/mode/`; a file that must cut by cells
+  is listed there with its reason.
   A body is the exception: it wraps in `internal/ui/shared/markdown` ([Text and markdown](#text-and-markdown)).
   `styles` owns colour and chrome, not text math.
 - A string the app did not write — a directory name, a path, an error text that embeds one — is

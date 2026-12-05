@@ -6,9 +6,11 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
 func TestNewConfirmMode(t *testing.T) {
@@ -33,6 +35,19 @@ func TestADangerModalOpensOnCancel(t *testing.T) {
 	_, cmd = m.Update(testui.Runes("y"))
 	if _, ok := cmd().(SubmitMsg); !ok {
 		t.Fatalf("y on a danger modal: want SubmitMsg")
+	}
+}
+
+func TestARefusalIsDrawnInTheErrorColour(t *testing.T) {
+	testui.ForceTrueColor(t)
+
+	m := New(Config{Title: "New store", Message: "Create a store here."})
+	m.SetSize(80, 24)
+	m.SetRefusal("the store refused it")
+
+	want := lipgloss.NewStyle().Foreground(styles.ErrorTextColor).Render("the store refused it")
+	if view := m.View(); !strings.Contains(view, want) {
+		t.Fatalf("the refusal is not drawn in ErrorTextColor %v:\n%q", styles.ErrorTextColor, view)
 	}
 }
 
