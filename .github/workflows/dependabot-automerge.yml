@@ -1,8 +1,8 @@
 name: Dependabot auto-merge
 
 # Auto-merges Dependabot PRs after CI succeeds, but ONLY for patch/minor bumps.
-# Major bumps, v0 minor bumps and pre-release or pseudo-version bumps stay open
-# for manual review.
+# Major bumps, v0 minor bumps, pre-release or pseudo-version bumps, and PRs
+# with a commit not made by Dependabot stay open for manual review.
 #
 # Trigger is `workflow_run` (rather than `pull_request`) for two reasons:
 #   1. Runs in the context of the default branch, so it gets a write-capable
@@ -60,6 +60,15 @@ jobs:
             exit 0
           fi
 
+          # A person can push to a Dependabot branch, and that change needs a
+          # review. A merge commit from "Update branch" brings in only the base.
+          others=$(gh api --paginate "/repos/$REPO/pulls/$pr/commits" \
+            --jq '.[] | select((.parents | length) == 1 and .author.login != "dependabot[bot]") | .sha')
+          if [ -n "$others" ]; then
+            echo "PR #$pr has commits not made by Dependabot ($others); leaving open for manual review"
+            exit 0
+          fi
+
           title=$(gh pr view "$pr" --repo "$REPO" --json title --jq '.title')
 
           # Dependabot PR titles include "Bump <pkg> from <from> to <to>" or
@@ -96,4 +105,5 @@ jobs:
           fi
 
           echo "Patch/minor bump ($from → $to) for PR #$pr; squash-merging"
-          gh pr merge "$pr" --repo "$REPO" --squash
+          # Merge only the commit CI passed: a later push stops the merge.
+          gh pr merge "$pr" --repo "$REPO" --squash --match-head-commit "$SHA"
