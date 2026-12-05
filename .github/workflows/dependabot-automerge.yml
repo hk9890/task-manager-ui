@@ -1,8 +1,8 @@
 name: Dependabot auto-merge
 
 # Auto-merges Dependabot PRs after CI succeeds, but ONLY for patch/minor bumps.
-# Major bumps, v0 minor bumps and pre-release or pseudo-version bumps stay open
-# for manual review.
+# Major bumps, v0 minor bumps, pre-release or pseudo-version bumps, and PRs
+# with a commit not made by Dependabot stay open for manual review.
 #
 # Trigger is `workflow_run` (rather than `pull_request`) for two reasons:
 #   1. Runs in the context of the default branch, so it gets a write-capable
@@ -60,6 +60,19 @@ jobs:
             exit 0
           fi
 
+          # A person can push to a Dependabot branch, and that change needs a
+          # review. GitHub commits and signs each Dependabot commit and the
+          # merge commit of "Update branch"; an amend, a rebase or a local
+          # merge keeps the author but not that committer and signature.
+          others=$(gh api --paginate "/repos/$REPO/pulls/$pr/commits" \
+            --jq '.[] | select((.committer.login == "web-flow" and .commit.verification.verified
+              and (.author.login == "dependabot[bot]" or (.parents | length) == 2)) | not) | .sha' \
+            | tr '\n' ' ')
+          if [ -n "$others" ]; then
+            echo "PR #$pr has commits not made by Dependabot ($others); leaving open for manual review"
+            exit 0
+          fi
+
           title=$(gh pr view "$pr" --repo "$REPO" --json title --jq '.title')
 
           # Dependabot PR titles include "Bump <pkg> from <from> to <to>" or
@@ -95,5 +108,11 @@ jobs:
             exit 0
           fi
 
+          # Merge only the commit CI passed: a later push stops the merge.
+          head=$(gh pr view "$pr" --repo "$REPO" --json headRefOid --jq '.headRefOid')
+          if [ "$head" != "$SHA" ]; then
+            echo "PR #$pr head is $head, not the commit CI passed ($SHA); skipping"
+            exit 0
+          fi
           echo "Patch/minor bump ($from → $to) for PR #$pr; squash-merging"
-          gh pr merge "$pr" --repo "$REPO" --squash
+          gh pr merge "$pr" --repo "$REPO" --squash --match-head-commit "$SHA"
