@@ -1134,7 +1134,8 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 
 - Comments render newest-first, against the backend's oldest-first default, and the heading says so:
   `Comments (N · newest first)`. `detail.OrderedComments` is that order, for the renderer and for
-  the model's cursor. An issue with no comment still draws the heading, as `Comments (0)`, because
+  the model's cursor. The store keeps a time to the second, so comments of one second take the
+  reverse of the backend's order, never an order by ID. An issue with no comment still draws the heading, as `Comments (0)`, because
   the `add` button stands on it.
 - A comment starts with its author line, bold: `[i/N] author · time`. Two comments are separated
   by a blank line, `contentHeaderRule` and a blank line; the three lines belong to no comment.

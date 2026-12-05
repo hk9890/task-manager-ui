@@ -1139,3 +1139,34 @@ func TestInProgressSessionsConformance(t *testing.T) {
 		}
 	}
 }
+
+// TestCommentsComeInTheOrderWrittenConformance pins the order Detail draws
+// comments from: oldest first, in the order the store wrote them, also within
+// one second, where the time alone cannot order them.
+func TestCommentsComeInTheOrderWrittenConformance(t *testing.T) {
+	ctx := context.Background()
+	written := []string{"first", "second", "third", "fourth"}
+	for _, b := range freshBackends(t) {
+		created, err := b.repo.CreateIssue(ctx, domain.CreateIssueInput{Title: "discussed"})
+		if err != nil {
+			t.Fatalf("%s: CreateIssue: %v", b.name, err)
+		}
+		for _, body := range written {
+			if err := b.repo.AddComment(ctx, created.IssueID, domain.AddCommentInput{Body: body}); err != nil {
+				t.Fatalf("%s: AddComment(%q): %v", b.name, body, err)
+			}
+		}
+
+		detail, err := b.repo.Issue(ctx, created.IssueID)
+		if err != nil {
+			t.Fatalf("%s: Issue: %v", b.name, err)
+		}
+		var got []string
+		for _, comment := range detail.Comments {
+			got = append(got, comment.Body)
+		}
+		if !equalStrings(got, written) {
+			t.Errorf("%s: comments = %v, want %v", b.name, got, written)
+		}
+	}
+}
