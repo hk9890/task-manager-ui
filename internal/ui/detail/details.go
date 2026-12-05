@@ -435,6 +435,9 @@ func RenderContentPane(state ContentPaneState) string {
 	content := renderContentPaneLines(state, width-2, innerHeight)
 	body, earlier, more := scroll.Slice(content.lines[content.header:], state.ScrollOffset, innerHeight-content.header)
 	topRight := fmt.Sprintf("%d comments", len(state.Detail.Comments))
+	if len(state.Detail.Comments) == 1 {
+		topRight = "1 comment"
+	}
 	if state.Skeleton {
 		topRight = issuerow.SkeletonGlyph + issuerow.SkeletonGlyph + " comments"
 	}

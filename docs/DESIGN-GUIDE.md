@@ -178,8 +178,10 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
 - A `FormSection` title is text, not border: bold, `TextSecondaryColor`, and the focus colour
   while focused. `TopRight` and `BottomRight` are notes: `TextMutedColor`, never bold, in both
   states. Only the border and the title carry the focus.
-- `FormSection` returns the literal string `too narrow` below width 6. A caller that needs a
-  different degraded rendering handles the narrow case before calling.
+- `FormSection` returns the literal string `too narrow` below width 6. From width 6 each border
+  keeps both corners: a note that does not fit is left out, then the title is cut with `…`, so a
+  caller passes its title and note uncut. A caller that needs a different degraded rendering
+  handles the narrow case before calling.
 - Draw a full screen that is text and not a list — help, the configuration screen, the issue
   editor — with
   `styles.Screen` (`internal/ui/styles/screen.go`), not with a box. It owns six things:
