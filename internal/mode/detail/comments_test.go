@@ -159,6 +159,63 @@ func TestAPageKeyKeepsTheSelectedCommentDrawn(t *testing.T) {
 	}
 }
 
+// Page up from the comments scrolls on into a description taller than the
+// pane. A window that draws no comment hands the focus to Content, which owns
+// the description, so no page key is dead and Enter acts on no hidden comment.
+func TestPageUpFromTheCommentsScrollsIntoALongDescription(t *testing.T) {
+	t.Parallel()
+
+	m := commentsDetail(t, 16)
+	lines := make([]string, 70)
+	for n := range lines {
+		lines[n] = fmt.Sprintf("description line %d", n+1)
+	}
+	m.Detail.Description = strings.Join(lines, "\n\n")
+	key(t, m, testui.Press("right"))
+	key(t, m, testui.Press("right"))
+	if m.FocusPane != uidetail.FocusPaneComments || m.ContentScrollOffset == 0 {
+		t.Fatalf("fixture: focus %d, offset %d; want the comments focused below the description", m.FocusPane, m.ContentScrollOffset)
+	}
+	for step := 0; m.ContentScrollOffset > 0; step++ {
+		if step == 20 {
+			t.Fatalf("page up stopped at offset %d, focus %d", m.ContentScrollOffset, m.FocusPane)
+		}
+		before := m.ContentScrollOffset
+		key(t, m, testui.Press("pgup"))
+		if m.ContentScrollOffset >= before {
+			t.Fatalf("step %d: page up left the offset at %d", step, m.ContentScrollOffset)
+		}
+		if m.FocusPane == uidetail.FocusPaneComments && len(barLines(m)) == 0 {
+			t.Fatalf("step %d: the comments keep the focus, and the selected comment is not drawn", step)
+		}
+	}
+	if m.FocusPane != uidetail.FocusPaneContent {
+		t.Fatalf("at the top of the description the focus is %d, want Content", m.FocusPane)
+	}
+}
+
+// The wheel over the comments scrolls the pane, and the cursor follows the
+// window as it does on a page key.
+func TestTheWheelKeepsTheSelectedCommentDrawn(t *testing.T) {
+	t.Parallel()
+
+	m := commentsDetail(t, 16)
+	key(t, m, testui.Press("right"))
+	key(t, m, testui.Press("right"))
+	x, y := testui.FindCell(t, m.View(commentsWidth, commentsHeight, false, 0), "body-1 first")
+	for step, kind := range []mode.MouseKind{mode.MouseWheelDown, mode.MouseWheelDown, mode.MouseWheelDown, mode.MouseWheelDown, mode.MouseWheelDown, mode.MouseWheelUp, mode.MouseWheelUp} {
+		before := m.ContentScrollOffset
+		m.HandleMouse(mode.MouseMsg{Kind: kind, X: x, Y: y, At: mouseStart}, commentsWidth, commentsHeight)
+		if m.ContentScrollOffset == before {
+			t.Fatalf("step %d: the wheel did not scroll, offset %d", step, before)
+		}
+		if m.FocusPane != uidetail.FocusPaneComments || len(barLines(m)) == 0 {
+			t.Fatalf("step %d: focus %d, the selected comment %s is not drawn:\n%s", step, m.FocusPane, selectedCommentID(m),
+				testui.AnsiEscapePattern.ReplaceAllString(m.View(commentsWidth, commentsHeight, false, 0), ""))
+		}
+	}
+}
+
 // The pane scrolls with the cursor: the selected comment is drawn whole, with
 // its bar on each line, wherever the cursor goes.
 func TestThePaneScrollsToTheSelectedComment(t *testing.T) {

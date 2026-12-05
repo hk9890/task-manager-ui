@@ -858,7 +858,12 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
   follows the window: it stays while the window draws a line of it, else it moves to the first row
   the window draws on a page down and the last on a page up (`rowInWindow`,
   `internal/mode/detail/model.go`). `home` and `end` select the first and the last row. Enter and
-  the delete key act on a row that is drawn.
+  the delete key act on a row that is drawn. No page key is dead:
+  - A window of the Content pane that draws no comment draws the description, which belongs to
+    Content: the scroll stays and the focus moves to Content (`followCommentWindow`). The wheel
+    over the Content pane with the comments focused follows the same rule.
+  - A window of the Dependencies pane that draws a group divider and no relation moves the cursor
+    one relation in the direction of the page, and the pane scrolls to it.
 - A move that changes the selection calls `scroll.EnsureVisible(offset, sel, window)`: no pane
   spends a row on an indicator, so the window is the rows it draws. It counts rows of one line;
   a list of two-line rows passes its capacity in rows, as `mode/storepicker` does with
@@ -934,7 +939,8 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   second click on the same cell opens the row the first one selected, because selecting a row drawn
   with only its first line scrolls the list and slides another row under the pointer.
 - The wheel moves a list's selection one row a notch — on the board the selection of the column
-  under the pointer, which takes the focus — and scrolls a pane of text.
+  under the pointer, which takes the focus — and scrolls a pane of text. The comment cursor
+  follows a wheel scroll as it follows a page key ([Selection and scrolling](#selection-and-scrolling)).
 - A focus change must not move what is under the pointer. A board too narrow for all its columns
   keeps the drawn ones in place until the focus leaves them, and then moves only as far as it takes
   to draw the focused column (`board.ColumnStart`). The mode model owns the window start and

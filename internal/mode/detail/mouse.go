@@ -13,8 +13,9 @@ import (
 const wheelLines = 3
 
 // HandleMouse is the wheel, the pointer and the left button. The wheel scrolls
-// the Content pane and moves the cursor of the Dependencies pane, as the
-// scroll keys do in each. A click focuses the pane it lands on; on a
+// the Content pane, and the comment cursor follows the window as it does on a
+// page key; it moves the cursor of the Dependencies pane, as the scroll keys
+// do. A click focuses the pane it lands on; on a
 // reference row it also puts the cursor there, and a second click opens that
 // issue: the command returned carries the OpenRelatedIssueMsg. A click on a
 // comment puts the comment cursor there, and one on a button sends the request
@@ -59,6 +60,9 @@ func (m *Model) wheel(pane detail.FocusPane, direction, maxWidth, viewportHeight
 
 	bounds := m.paneGeometry(maxWidth, viewportHeight)
 	m.ContentScrollOffset = applyScrollAction(m.ContentScrollOffset, bounds.Content, "", direction*wheelLines)
+	if m.focusPane() == detail.FocusPaneComments {
+		m.followCommentWindow(direction > 0, maxWidth, viewportHeight)
+	}
 }
 
 // buttonActions is the request each pane button sends: the one its key sends.

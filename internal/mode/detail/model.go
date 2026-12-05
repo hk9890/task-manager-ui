@@ -503,7 +503,7 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 	case detail.FocusPaneComments:
 		// The cursor moves a comment at a time, as the row cursor of the
 		// Dependencies pane does. The page keys scroll the pane, and the
-		// cursor follows when its comment leaves the window.
+		// cursor follows the window.
 		last := len(m.Detail.Comments) - 1
 		switch action {
 		case config.DetailActionScrollUp, config.DetailActionScrollDown:
@@ -514,11 +514,8 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 			m.commentIndex = last
 		default:
 			m.ContentScrollOffset = applyScrollAction(m.ContentScrollOffset, bounds.Content, action, move)
-			owner := detail.CommentLines(m.viewState(maxWidth, viewportHeight, 0))
-			if row := rowInWindow(owner, m.ContentScrollOffset, bounds.ContentInnerHeight, m.commentIndex, move > 0); row >= 0 {
-				m.commentIndex = row
-				return true, nil
-			}
+			m.followCommentWindow(move > 0, maxWidth, viewportHeight)
+			return true, nil
 		}
 		m.scrollToComment(maxWidth, viewportHeight)
 		return true, nil
@@ -531,8 +528,14 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 			return true, nil
 		}
 		m.DependenciesScrollOffset = applyScrollAction(m.DependenciesScrollOffset, bounds.Dependencies, action, move)
-		m.followDependenciesWindow(action, move > 0, bounds.DependenciesInnerHeight)
-		m.moveRelatedSelection(0, maxWidth, viewportHeight)
+		step := 0
+		if !m.followDependenciesWindow(action, move > 0, bounds.DependenciesInnerHeight) {
+			// The window draws a group divider and no relation, on a pane
+			// of one row: the page key moves the cursor one relation, so it
+			// is never a dead key.
+			step = textutil.Clamp(move, -1, 1)
+		}
+		m.moveRelatedSelection(step, maxWidth, viewportHeight)
 		return true, nil
 	default:
 		m.ContentScrollOffset = applyScrollAction(m.ContentScrollOffset, bounds.Content, action, move)
@@ -540,23 +543,38 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 	}
 }
 
+// followCommentWindow moves the comment cursor onto a comment the Content
+// pane draws after a page key or the wheel scrolled it, so Enter and the
+// delete key act on a comment the operator sees. A window that draws no
+// comment draws the description, which belongs to the Content pane: the focus
+// moves there and the scroll stays, so the next page key scrolls on.
+func (m *Model) followCommentWindow(down bool, maxWidth, viewportHeight int) {
+	owner := detail.CommentLines(m.viewState(maxWidth, viewportHeight, 0))
+	rows := m.paneGeometry(maxWidth, viewportHeight).ContentInnerHeight
+	if row := rowInWindow(owner, m.ContentScrollOffset, rows, m.commentIndex, down); row >= 0 {
+		m.commentIndex = row
+		return
+	}
+	m.FocusPane = detail.FocusPaneContent
+}
+
 // followDependenciesWindow moves the relation cursor onto a row the
 // Dependencies pane draws after a page key, home or end scrolled it, so Enter
-// opens a relation the operator sees. A window that draws no relation keeps
-// the cursor, and the caller scrolls back to it.
-func (m *Model) followDependenciesWindow(action string, down bool, rows int) {
+// opens a relation the operator sees. It reports false when the window draws
+// no relation, and keeps the cursor.
+func (m *Model) followDependenciesWindow(action string, down bool, rows int) bool {
 	refs := m.browserIssues()
 	if len(refs) == 0 {
-		return
+		return true
 	}
 	m.normalizeRelatedSelection()
 	switch action {
 	case config.DetailActionHome:
 		m.BrowserSelectedIndex = 0
-		return
+		return true
 	case config.DetailActionEnd:
 		m.BrowserSelectedIndex = len(refs) - 1
-		return
+		return true
 	}
 	var owner []int
 	for idx := range refs {
@@ -571,9 +589,12 @@ func (m *Model) followDependenciesWindow(action string, down bool, rows int) {
 			owner[line] = idx
 		}
 	}
-	if row := rowInWindow(owner, m.DependenciesScrollOffset, rows, m.BrowserSelectedIndex, down); row >= 0 {
-		m.BrowserSelectedIndex = row
+	row := rowInWindow(owner, m.DependenciesScrollOffset, rows, m.BrowserSelectedIndex, down)
+	if row < 0 {
+		return false
 	}
+	m.BrowserSelectedIndex = row
+	return true
 }
 
 // rowInWindow is the row a selection moves to when a page key scrolls the

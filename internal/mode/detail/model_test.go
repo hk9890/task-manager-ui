@@ -340,6 +340,46 @@ func TestModelDetailPageKeysInTheDependenciesPaneKeepTheCursorDrawn(t *testing.T
 	}
 }
 
+// On a Dependencies pane of one row a page lands on a group divider, which
+// draws no relation. The page key still moves the cursor, one relation.
+func TestModelDetailPageKeysPassTheGroupDividersOfAOneRowDependenciesPane(t *testing.T) {
+	t.Parallel()
+
+	ref := func(id string) domain.IssueReference {
+		return domain.IssueReference{ID: id, Title: "Work", Status: "open", Type: "task", Priority: 2}
+	}
+	issue := domain.IssueDetail{
+		Summary:   domain.IssueSummary{ID: "tm-2", Title: "Blocking issue", Status: "open", Type: "task", Priority: 1},
+		BlockedBy: []domain.IssueReference{ref("dep-1"), ref("dep-2")},
+		Blocks:    []domain.IssueReference{ref("dep-3"), ref("dep-4")},
+	}
+	m := Model{
+		selectionID:  "tm-2",
+		targetID:     "tm-2",
+		FocusPane:    detail.FocusPaneDependencies,
+		Detail:       issue,
+		BrowserItems: browserItemsFromDependencies(issue),
+	}
+	const width, height = 60, 6
+	if rows := m.paneGeometry(width, height).DependenciesInnerHeight; rows != 1 {
+		t.Fatalf("fixture: the Dependencies pane draws %d rows, want 1", rows)
+	}
+	for step, tc := range []struct{ press, want string }{
+		{"home", "dep-1"}, {"pgdown", "dep-2"}, {"pgdown", "dep-3"}, {"pgdown", "dep-4"},
+		{"pgup", "dep-3"}, {"pgup", "dep-2"}, {"pgup", "dep-1"},
+	} {
+		if consumed, _ := m.HandleKey(testui.Press(tc.press), width, height); !consumed {
+			t.Fatalf("step %d: %s not consumed", step, tc.press)
+		}
+		if got, _ := m.selectedRelatedIssue(); got.ID != tc.want {
+			t.Fatalf("step %d (%s): the cursor is on %s, want %s", step, tc.press, got.ID, tc.want)
+		}
+		if !strings.Contains(textutil.StripANSI(m.View(width, height, false, 0)), tc.want+" ") {
+			t.Fatalf("step %d (%s): %s is not drawn", step, tc.press, tc.want)
+		}
+	}
+}
+
 func TestModelDetailScrollRecomputesLineCountWhenWidthChanges(t *testing.T) {
 	t.Parallel()
 
