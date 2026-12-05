@@ -61,9 +61,13 @@ jobs:
           fi
 
           # A person can push to a Dependabot branch, and that change needs a
-          # review. A merge commit from "Update branch" brings in only the base.
+          # review. GitHub commits and signs each Dependabot commit and the
+          # merge commit of "Update branch"; an amend, a rebase or a local
+          # merge keeps the author but not that committer and signature.
           others=$(gh api --paginate "/repos/$REPO/pulls/$pr/commits" \
-            --jq '.[] | select((.parents | length) == 1 and .author.login != "dependabot[bot]") | .sha')
+            --jq '.[] | select((.committer.login == "web-flow" and .commit.verification.verified
+              and (.author.login == "dependabot[bot]" or (.parents | length) == 2)) | not) | .sha' \
+            | tr '\n' ' ')
           if [ -n "$others" ]; then
             echo "PR #$pr has commits not made by Dependabot ($others); leaving open for manual review"
             exit 0
@@ -104,6 +108,11 @@ jobs:
             exit 0
           fi
 
-          echo "Patch/minor bump ($from → $to) for PR #$pr; squash-merging"
           # Merge only the commit CI passed: a later push stops the merge.
+          head=$(gh pr view "$pr" --repo "$REPO" --json headRefOid --jq '.headRefOid')
+          if [ "$head" != "$SHA" ]; then
+            echo "PR #$pr head is $head, not the commit CI passed ($SHA); skipping"
+            exit 0
+          fi
+          echo "Patch/minor bump ($from → $to) for PR #$pr; squash-merging"
           gh pr merge "$pr" --repo "$REPO" --squash --match-head-commit "$SHA"
