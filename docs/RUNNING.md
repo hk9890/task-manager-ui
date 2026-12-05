@@ -44,25 +44,31 @@ mkdir -p "${scratch:?}/store"
 
 Add the issues the run needs. `taskmgr create --json` prints the new ID, which is what a later
 `update` or `close` references; `taskmgr` is the default backend, so no `--repo` flag is needed.
+Pass `--description "${body:?}"` on every create of a task, bug, feature or chore: a global taskmgr
+package that checks issue bodies, such as `task-writing`, applies to the creates you run from your
+shell and refuses one whose body lacks what `$body` holds. For an epic, `taskmgr guide filing` names
+the body the store asks for. The app under tui-drive has the wrapper's home, so the global package
+does not check the app's own writes.
 
 ```bash
 cd "${scratch:?}/store" || exit 1
+body=$'## Context\nSeed.\n\n## Problem\nSeed.\n\n## Recommended action\nSeed.\n\n## Acceptance criteria\n- [ ] Seed.'
 
 # N ready issues
-for i in $(seq 1 25); do taskmgr create --title "Ready work $i" >/dev/null; done
+for i in $(seq 1 25); do taskmgr create --title "Ready work $i" --description "${body:?}" >/dev/null || exit 1; done
 
 # one in progress — create sets status open, update moves it
-id="$(taskmgr create --title "Active work" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
+id="$(taskmgr create --title "Active work" --description "${body:?}" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')" || exit 1
 taskmgr update "$id" --status in_progress
 
 # N closed — closing is what puts an issue in the Done column
 for i in $(seq 1 240); do
-  cid="$(taskmgr create --title "Finished work $i" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
+  cid="$(taskmgr create --title "Finished work $i" --description "${body:?}" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')" || exit 1
   taskmgr close "$cid" >/dev/null
 done
 ```
 
-Seeding 240 closed issues takes a couple of minutes. The runbooks below say which counts they need.
+A failed create stops the block. Seeding takes a few seconds. The runbooks below say which counts they need.
 
 ## Prove a mutation actually landed
 
