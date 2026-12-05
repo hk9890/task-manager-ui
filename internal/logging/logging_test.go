@@ -734,7 +734,12 @@ func TestConcurrentWritersProduceNoTornRecords(t *testing.T) {
 		t.Logf("PerProcessFiles: files in taskmgr-ui dir after writes: %v", func() []string {
 			names := make([]string, 0, len(allEntries))
 			for _, e := range allEntries {
-				info, _ := e.Info()
+				// The lumberjack mill can remove a backup after ReadDir.
+				info, err := e.Info()
+				if err != nil {
+					names = append(names, e.Name()+"(gone)")
+					continue
+				}
 				names = append(names, fmt.Sprintf("%s(%dB)", e.Name(), info.Size()))
 			}
 			return names
