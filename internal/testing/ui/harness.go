@@ -105,18 +105,18 @@ func AssertMatchesGolden(tb testing.TB, output []byte, name string) {
 	}
 }
 
-// NormalizeOutput trims trailing newline, strips \r (Windows CRLF),
-// and right-trims trailing spaces from each rendered line.
+// NormalizeOutput strips \r (Windows CRLF), right-trims trailing spaces from
+// each rendered line and drops the blank lines at the end. It is idempotent,
+// so a screen whose last line is blank matches the golden written from it.
 func NormalizeOutput(output []byte) []byte {
 	normalized := bytes.ReplaceAll(output, []byte("\r\n"), []byte("\n"))
 	normalized = bytes.ReplaceAll(normalized, []byte("\r"), []byte("\n"))
-	trimmedNewline := bytes.TrimSuffix(normalized, []byte("\n"))
-	lines := strings.Split(string(trimmedNewline), "\n")
+	lines := strings.Split(string(normalized), "\n")
 	for i, line := range lines {
 		lines[i] = strings.TrimRight(line, " ")
 	}
 
-	return []byte(strings.Join(lines, "\n"))
+	return []byte(strings.TrimRight(strings.Join(lines, "\n"), "\n"))
 }
 
 // AssertMatchesGoldenNormalized compares normalized output against normalized

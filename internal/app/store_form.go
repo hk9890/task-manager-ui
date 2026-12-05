@@ -12,7 +12,6 @@ import (
 	storepickermode "github.com/hk9890/task-manager-ui/internal/mode/storepicker"
 	"github.com/hk9890/task-manager-ui/internal/storecatalog"
 	"github.com/hk9890/task-manager-ui/internal/ui/modal"
-	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
 )
 
 // storeForm is the create-a-store form while it is open. It rides the shell's
@@ -64,19 +63,24 @@ func (m *Model) openStoreForm(kind storepickermode.StoreKind, dir string) tea.Cm
 }
 
 // submitStoreForm validates the form and starts creating the store. The form
-// stays open either way; storeCreatedMsg closes it on success.
+// stays open either way; storeCreatedMsg closes it on success. Every refusal
+// is drawn in the form, and a submit clears the last one, so a stale reason
+// never stands beside the next.
 func (m *Model) submitStoreForm(values map[string]string) tea.Cmd {
 	if m.storeForm.creating {
 		return nil
 	}
+	m.actionModal.SetRefusal("")
 
 	name := strings.TrimSpace(values["name"])
 	prefix := strings.TrimSpace(values["prefix"])
 	if m.storeForm.kind == storepickermode.CentralStore && name == "" {
-		return m.showToast("Enter a name for the central store", toaster.StyleWarn)
+		m.actionModal.SetRefusal("Enter a name for the central store")
+		return nil
 	}
 	if prefix == "" {
-		return m.showToast("Enter an ID prefix for the new store", toaster.StyleWarn)
+		m.actionModal.SetRefusal("Enter an ID prefix for the new store")
+		return nil
 	}
 
 	m.storeForm.creating = true

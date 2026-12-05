@@ -154,7 +154,7 @@ The rest is the same in every set, and each has one definition:
 
 | Glyph | Means | Defined in |
 |---|---|---|
-| `…` | truncated content — one cell, so it keeps more text than `...` | `textutil.TruncateString`, `textutil.TruncateStringFront`; `legendCut` (`internal/ui/styles/legend.go`) where the legend drops hints; `capLines` (`internal/ui/toaster/toaster.go`) where a toast drops lines; `errorLines` (`internal/ui/issueedit/issueedit.go`) where the refusal of a save drops lines |
+| `…` | truncated content — one cell, so it keeps more text than `...` | `textutil.TruncateString`, `textutil.TruncateStringFront`; `legendCut` (`internal/ui/styles/legend.go`) where the legend drops hints; `capLines` (`internal/ui/toaster/toaster.go`) where a toast drops lines; `errorLines` (`internal/ui/issueedit/issueedit.go`) where the refusal of a save drops lines; `refusalLines` (`internal/ui/modal/modal.go`) where the refusal of a modal submit drops lines |
 | `╭ ╮ ╰ ╯ ─ │` | a section border (a modal and the selection menu frame themselves with `styles.OverlayFrame`: the title in the top border, bold in `OverlayTitleColor`, the border in `OverlayBorderColor`, a note on the bottom border in `TextMutedColor`, each cut with `…` so that one dash stays on each side; a toast frames itself with `lipgloss.RoundedBorder()`) | `styles.FormSection` |
 | `░` | skeleton loading bar, in every slot of a skeleton row | `issuerow.SkeletonGlyph` |
 | `├─ └─ │` | comment output tree | `internal/ui/detail/comments.go` |
@@ -813,10 +813,14 @@ a key: it costs no binding and no config surface, and it disappears once the dir
 store. The header count counts stores only. Each is two lines like a store row: what it creates,
 then the directory, muted. A path on either kind of row that is too long loses its front, so the
 directory's own name stays. The form rides the shell's action-modal slot and stays open until the
-store is created, so a rejected name or prefix is corrected in place. The store's refusal is drawn
-in the form, under the directory, in `ErrorTextColor` and wrapped (`modal.Model.SetRefusal`), and
-raises no toast: a toast is cut to one line, so the reason would not show. The refusal does not
-name the directory, as the form already does.
+store is created, so a rejected name or prefix is corrected in place. Every refusal of the form —
+an empty name or prefix, and the store's own refusal — is drawn in the form, under the directory,
+in `ErrorTextColor` and wrapped (`modal.Model.SetRefusal`), and raises no toast: a toast is cut to
+one line, and the form hides one on a short screen. A submit clears the last refusal first
+(`Model.submitStoreForm`), so a stale reason never stands beside the next. The refusal takes four
+lines at most, and on a short screen only the lines the inputs and the buttons leave free, so the
+Create and Cancel row stays drawn; a longer text ends in `…`. The store's refusal does not name the
+directory, as the form already does.
 
 When this machine has sync set up, the picker draws its sync state on the last line inside the
 box: `storecatalog.Catalog.SyncStatus`, drawn by `renderSync` in `internal/ui/storepicker`. The

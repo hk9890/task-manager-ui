@@ -3,16 +3,33 @@ package modal
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/ui/overlay"
+	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+)
+
+const (
+	// verticalMargin is the rows of the viewport the modal leaves blank, so
+	// it does not touch the viewport's edges.
+	verticalMargin = 2
+
+	// frameLines is the rows of the modal around its body: the two borders
+	// and the padding row inside each.
+	frameLines = 4
+
+	// maxRefusalLines is the most lines the refusal of a submit takes. A
+	// short viewport gives it fewer (refusalLines).
+	maxRefusalLines = 4
 )
 
 // ButtonVariant controls confirm button styling.
@@ -325,36 +342,33 @@ func (m Model) View() string {
 }
 
 // render draws the whole modal, however tall, and reports its content width.
+// The blocks of the body stand one blank line apart.
 func (m Model) render() (string, int) {
 	// The title stands in the top border with a dash and a space on each
 	// side, and the body's padding gives the border two cells more.
 	contentWidth := max(40, m.config.MinWidth, lipgloss.Width(m.config.Title)+2)
 
-	var content strings.Builder
+	var blocks []string
 	if m.config.Message != "" {
-		msg := lipgloss.NewStyle().
+		blocks = append(blocks, lipgloss.NewStyle().
 			Foreground(styles.TextPrimaryColor).
 			Width(contentWidth).
-			Render(m.config.Message)
-		content.WriteString(msg)
-		content.WriteString("\n\n")
+			Render(m.config.Message))
 	}
-	if m.refusal != "" {
-		content.WriteString(lipgloss.NewStyle().
-			Foreground(styles.ErrorTextColor).
-			Width(contentWidth).
-			Render(m.refusal))
-		content.WriteString("\n\n")
-	}
-
 	for i, inputCfg := range m.config.Inputs {
-		content.WriteString(m.renderInputSection(i, inputCfg.Label, contentWidth))
-		content.WriteString("\n\n")
+		blocks = append(blocks, m.renderInputSection(i, inputCfg.Label, contentWidth))
+	}
+	blocks = append(blocks, m.renderButtons())
+
+	if refusal := m.refusalLines(contentWidth, blocks); len(refusal) > 0 {
+		under := 0
+		if m.config.Message != "" {
+			under = 1
+		}
+		blocks = slices.Insert(blocks, under, strings.Join(refusal, "\n"))
 	}
 
-	content.WriteString(m.renderButtons())
-
-	body := lipgloss.NewStyle().Padding(1, 1).Render(content.String())
+	body := lipgloss.NewStyle().Padding(1, 1).Render(strings.Join(blocks, "\n\n"))
 	rendered := styles.OverlayFrame(styles.OverlayFrameConfig{
 		Title:   m.config.Title,
 		Content: strings.Split(body, "\n"),
@@ -364,12 +378,36 @@ func (m Model) render() (string, int) {
 	return rendered, contentWidth
 }
 
+// refusalLines is the refusal of the last submit, wrapped at width. It takes
+// maxRefusalLines lines at most, and in a short viewport only the lines the
+// other blocks leave free, so the buttons are still drawn. A longer text ends
+// in the cut mark.
+func (m Model) refusalLines(width int, blocks []string) []string {
+	limit := maxRefusalLines
+	if m.height > 0 {
+		used := frameLines + lipgloss.Height(strings.Join(blocks, "\n\n"))
+		limit = min(limit, m.height-verticalMargin-used-1) // less the blank line under it
+	}
+	if m.refusal == "" || limit <= 0 {
+		return nil
+	}
+	lines := textutil.WrapAtSpaces(m.refusal, width)
+	if len(lines) > limit {
+		lines = lines[:limit]
+		lines[limit-1] = ansi.Truncate(lines[limit-1], width-1, "") + "…"
+	}
+	style := lipgloss.NewStyle().Foreground(styles.ErrorTextColor)
+	for i, line := range lines {
+		lines[i] = style.Render(line)
+	}
+	return lines
+}
+
 // clipModalToViewport clips a rendered modal to fit within viewportHeight rows,
 // preserving the top and bottom border lines. When lines are clipped, an
 // overflow indicator is inserted on the row immediately above the bottom border.
 // A margin of 2 rows is reserved so the modal does not touch the viewport edges.
 func clipModalToViewport(rendered string, viewportHeight, contentWidth int) string {
-	const verticalMargin = 2
 	maxHeight := viewportHeight - verticalMargin
 	if maxHeight < 4 {
 		// Too small to show anything useful; return as-is.
@@ -473,8 +511,9 @@ func (m *Model) SetSize(width, height int) {
 }
 
 // SetRefusal draws why the last submit was refused, wrapped, between the
-// message and the inputs, so the field it names is corrected in place. The
-// caller cleans a text from outside with displaytext first.
+// message and the inputs, so the field it names is corrected in place; an
+// empty text clears it. The caller cleans a text from outside with
+// displaytext first.
 func (m *Model) SetRefusal(text string) { m.refusal = text }
 
 // FocusedInput returns the focused input index; -1 means buttons.
