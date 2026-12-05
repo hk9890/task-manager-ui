@@ -2,46 +2,51 @@
 
 How an agent launches and drives `taskmgr-ui` by hand to reproduce a bug or verify a change. Call the
 Skill tool with `tui-dev:tui-drive` to start, drive, read, screenshot and record it; it takes the
-app's facts from [Launch contract](#launch-contract).
+app's facts from [Launch contract](#launch-contract). tui-drive runs on Linux only. A person runs the
+app against this project's own store with `mise run taskmgr-ui`.
 
 For the automated suites and the gates see [TESTING.md](TESTING.md); for reading what a run already
 did see [MONITORING.md](MONITORING.md).
 
 ## Launch contract
 
-`<scratch>` is the scratch directory the `tui-dev:tui-drive` skill names.
+In each shell, set `scratch` to the absolute path of the scratch directory tui-drive names. The
+blocks below read `${scratch:?}`, so an unset one stops the block rather than writing to the
+checkout.
 
-- **Start:** the binary built from `./cmd/taskmgr-ui`, with `--debug` for a runbook that reads DEBUG
-  records; cwd `<scratch>/store`; writable `<scratch>`; env `PATH=<scratch>/fakebin:$PATH` and
-  `XDG_STATE_HOME=<scratch>/state`.
-- **Store:** seed it at `<scratch>/store` ([Seed a throwaway store](#seed-a-throwaway-store)) — the
+- **Build:** `go build -o "${scratch:?}/bin/taskmgr-ui" ./cmd/taskmgr-ui`.
+- **Start:** `$scratch/bin/taskmgr-ui`, with `--debug` for a runbook that reads DEBUG records; cwd
+  `$scratch/store`; writable `$scratch`; env `PATH=$scratch/fakebin:$PATH` and
+  `XDG_STATE_HOME=$scratch/state`.
+- **Environment:** the app gets the wrapper's environment plus the `--env` values; nothing from your
+  own shell reaches it.
+- **Store:** seed it at `$scratch/store` ([Seed a throwaway store](#seed-a-throwaway-store)) — the
   sandbox hides `/tmp` and makes every path outside a `--writable` directory read-only.
-- **Fake `revier`:** `mkdir -p <scratch>/fakebin`, write it to `<scratch>/fakebin/revier` and
+- **Fake `revier`:** `mkdir -p "$scratch/fakebin"`, write it to `$scratch/fakebin/revier` and
   `chmod +x` it, or the app runs the real one from `PATH` (Live agents, under
   [What to check in a manual run](#what-to-check-in-a-manual-run)); for a run with no agent its
-  `list` prints `[]`. The app sees only the variables passed with `--env`: a fake that reads one, as
-  `fakeRevier` reads `REVIER_PROJECT_PATH` and `REVIER_LOG`, needs it there.
+  `list` prints `[]`. A fake that reads a variable, as `fakeRevier` reads `REVIER_PROJECT_PATH`
+  and `REVIER_LOG`, needs it in `--env`.
 - **Ready text:** `Ready`, then wait for `░` to be gone — the loading skeleton draws the column
   titles before the store has loaded, with rows of `░`.
 - **Size:** 200 columns for any flow that touches Done — at 120 only Not Ready, Ready and In
   Progress fit.
-- **Home:** the sandbox gives the app its own home and config directory, under
-  `~/.cache/tui-dev/<session id>/`. The config screen writes `config/taskmgr-ui/config.yaml` there,
-  not your `~/.config/taskmgr-ui/config.yaml`, and the store picker lists no central stores. The
-  log lands under `<scratch>/state/taskmgr-ui/` ([MONITORING.md](MONITORING.md)).
+- **Home:** the app's home and config directory are the wrapper's own. The config screen writes
+  there, not to your `~/.config/taskmgr-ui/config.yaml`, and the store picker lists no central
+  stores. The log lands under `$scratch/state/taskmgr-ui/` ([MONITORING.md](MONITORING.md)).
 
 ## Seed a throwaway store
 
 ```bash
-repoPath=<scratch>/store; mkdir -p "$repoPath"
-( cd "$repoPath" && taskmgr init --prefix demo )
+mkdir -p "${scratch:?}/store"
+( cd "$scratch/store" && taskmgr init --prefix demo )
 ```
 
 Add the issues the run needs. `taskmgr create --json` prints the new ID, which is what a later
 `update` or `close` references; `taskmgr` is the default backend, so no `--repo` flag is needed.
 
 ```bash
-cd "$repoPath"
+cd "${scratch:?}/store" || exit 1
 
 # N ready issues
 for i in $(seq 1 25); do taskmgr create --title "Ready work $i" >/dev/null; done
@@ -64,15 +69,17 @@ Seeding 240 closed issues takes a couple of minutes. The runbooks below say whic
 A rendered screen shows what the app drew, not what it wrote. Bracket the run with the store:
 
 ```bash
-issueID="$( (cd "$repoPath" && taskmgr list --json) | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])' )"
-before="$( (cd "$repoPath" && taskmgr show "$issueID" --json) )"
+cd "${scratch:?}/store" || exit 1
+issueID="$(taskmgr list --json | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])')"
+before="$(taskmgr show "$issueID" --json)"
 # ... tui-drive run that opens Detail, edits, saves, returns to Board ...
-after="$( (cd "$repoPath" && taskmgr show "$issueID" --json) )"
+after="$(taskmgr show "$issueID" --json)"
 [ "$before" != "$after" ] && echo "changed: true" || echo "changed: false"
 ```
 
 A save flow must report `changed: true`; drive the same flow out through `esc` instead of save and it
 must report `changed: false`.
+
 
 ## Gotchas
 
@@ -81,7 +88,8 @@ must report `changed: false`.
   clear typed text with `esc` before you count rows.
 - **A modal holds the keyboard until it is dismissed.** Keys sent meanwhile are typed into the
   overlay. Send `esc`, then wait for the overlay to be gone rather than counting keystrokes.
-- **A toast dismisses after 3s.** Wait for its text right after the key that raises it.
+- **A toast dismisses after 3s.** Send the key and wait for the toast's text in one Bash call
+  (`key press` then `expect text`): a wait in the next tool call can start after it is gone.
 - **From 105 columns the content is 4 columns narrower than the terminal, and from 27 rows 2 rows
   shorter, at every width; from 101 to 104 columns it is 100 wide, and at 25 and 26 rows 24
   high** ([the screen margin](DESIGN-GUIDE.md#the-screen-margin)). A mouse cell is a terminal
@@ -103,7 +111,7 @@ must report `changed: false`.
   click on a lit cell does what the key does.
 - **Configuration screen** — `alt+c` opens it; `right` on each row redraws the screen in the next
   theme or glyph set, and `esc` returns to a surface drawn in it. Launch with
-  `--config <scratch>/config.yaml` on a file that has comments; afterwards it holds the new value
+  `--config $scratch/config.yaml` on a file that has comments; afterwards it holds the new value
   and still has its comments.
 - **Filter** — typing on Board and on Docs narrows the rows, marks the matched text and turns the
   header counts into `N of M`; `esc` clears it.
