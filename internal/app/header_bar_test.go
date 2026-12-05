@@ -96,16 +96,19 @@ func TestHeaderIsThreeLinesNoWiderThanTheTerminal(t *testing.T) {
 				t.Fatalf("%s at width %d: the menu bar is %d cells wide:\n%s", active, width, got, lines[headerMenuRow])
 			}
 
-			// The tabs are never dropped: a terminal narrower than the tab
-			// strip cuts them off at its edge. From there up the line fits.
+			// A screen narrower than the tab strip cuts the line at its
+			// edge. From the strip's width up every tab is whole.
 			tabs := lines[headerTabsRow]
+			if got := lipgloss.Width(tabs); got > width {
+				t.Fatalf("%s at width %d: the tab line is %d cells wide:\n%s", active, width, got, tabs)
+			}
+			if width < headerTabsEnd() {
+				continue
+			}
 			for _, label := range []string{" Board ", " Docs "} {
 				if !strings.Contains(tabs, label) {
 					t.Fatalf("%s at width %d: the tab line lost the tab %q:\n%s", active, width, label, tabs)
 				}
-			}
-			if got := lipgloss.Width(tabs); width >= headerTabsEnd() && got > width {
-				t.Fatalf("%s at width %d: the tab line is %d cells wide:\n%s", active, width, got, tabs)
 			}
 		}
 	}

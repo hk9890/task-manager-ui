@@ -178,10 +178,10 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
 - A `FormSection` title is text, not border: bold, `TextSecondaryColor`, and the focus colour
   while focused. `TopRight` and `BottomRight` are notes: `TextMutedColor`, never bold, in both
   states. Only the border and the title carry the focus.
-- `FormSection` returns the literal string `too narrow` below width 6. From width 6 each border
-  keeps both corners: a note that does not fit is left out, then the title is cut with `…`, so a
-  caller passes its title and note uncut. A caller that needs a different degraded rendering
-  handles the narrow case before calling.
+- `FormSection` returns the literal string `too narrow` below width 6
+  (`styles.MinFormSectionWidth`). From width 6 each border keeps both corners: a note that does
+  not fit is left out, then the title is cut with `…`, so a caller passes its title and note
+  uncut. A caller that needs a different degraded rendering handles the narrow case before calling.
 - Draw a full screen that is text and not a list — help, the configuration screen, the issue
   editor — with
   `styles.Screen` (`internal/ui/styles/screen.go`), not with a box. It owns six things:
@@ -364,7 +364,8 @@ and the key legend below (`Model.renderFooter`).
 - When the bar does not fit, the version goes first. Then the store's name is cut down to
   `storeLabelFloor`, then the buttons go from the right, and the store button, when it stands
   alone, is cut to the room that is left (`Model.barCells`).
-- The tab line holds the spinner cell and the view tabs, and nothing else. Do not repeat there
+- The tab line holds the spinner cell and the view tabs, and nothing else. A screen narrower than
+  the tabs cuts the line at its edge with `…` (`Model.renderTabs`). Do not repeat there
   what the screen already says: on Board and Docs the active tab is the surface, and the
   highlighted row is the selection. The store search lights no tab.
 - Detail does not draw the tab line: it is a drill-in and would light no tab, so the body has the
@@ -890,7 +891,8 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
   other, so a page the store holds more matches than reads `N of M` too: the page of every match.
 - The issues outside the window are counted on the bottom border, `3 earlier · 18 more`, then
   `18 more`, then `+18` as the width shrinks. The pages a load-more can still fetch count as
-  more; under a filter and in the search only the rows held count. A refresh keeps the note; a
+  more; under a filter and in the search only the rows held count. A window too short for a whole
+  issue draws the title line of the selected one, and the note counts the issues around it. A refresh keeps the note; a
   load-more in flight has none (`styles.ExtentNote`, which every list and pane shares, the store
   picker included).
 - The store picker's header reads its number of stores, never `N of M`, and its bottom border the
@@ -1076,6 +1078,9 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 
 ## Width and height
 
+- A screen narrower than a readable board column gets one column as wide as the screen, its title
+  cut to fit; below `styles.MinFormSectionWidth` the column is `too narrow`, cut to the width
+  (`board.Render`).
 - Measure rendered width with `lipgloss.Width`, never `len` — a styled string carries escape bytes
   and a wide rune covers two cells.
 - Measure and cut text with `internal/ui/shared/textutil` — `TruncateString`,

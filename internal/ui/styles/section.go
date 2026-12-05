@@ -34,10 +34,15 @@ type FormSectionConfig struct {
 	FocusedBorderColor color.Color
 }
 
-// FormSection renders a rounded section box with optional titles.
-// When cfg.Width < 6, returns the literal string "too narrow" with no styling.
+// MinFormSectionWidth is the narrowest box FormSection draws.
+const MinFormSectionWidth = 6
+
+// FormSection renders a rounded section box with optional titles. A right
+// title that does not fit beside the title is left out, then a title too wide
+// for the top border is cut.
+// When cfg.Width < MinFormSectionWidth, returns the literal string "too narrow" with no styling.
 func FormSection(cfg FormSectionConfig) string {
-	if cfg.Width < 6 {
+	if cfg.Width < MinFormSectionWidth {
 		return "too narrow"
 	}
 

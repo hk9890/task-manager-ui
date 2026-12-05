@@ -457,7 +457,7 @@ func (m Model) renderRule() string {
 
 // renderTabs draws the view tabs. The menu bar names the store, the active tab
 // the surface and the highlighted row the selection, so the line says nothing
-// more.
+// more. A screen narrower than the tabs cuts the line with an ellipsis.
 func (m Model) renderTabs() string {
 	tab := func(id mode.ID) string {
 		base := lipgloss.NewStyle().Padding(0, headerTabPadding)
@@ -479,7 +479,7 @@ func (m Model) renderTabs() string {
 		}
 		parts = append(parts, tab(id))
 	}
-	return lipgloss.JoinHorizontal(lipgloss.Top, parts...)
+	return textutil.TruncateString(lipgloss.JoinHorizontal(lipgloss.Top, parts...), m.width)
 }
 
 // renderBody renders the active surface. Like every other renderer here it is

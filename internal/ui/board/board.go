@@ -19,11 +19,9 @@ const (
 	defaultBoardWidth   = 100
 	defaultBoardHeight  = 20
 	columnGap           = styles.SplitGap
-	minRenderableWidth  = 24
 	minReadableColumn   = 32
 	minReadableWideCol  = 40
 	wideLayoutThreshold = 150
-	fallbackColumnWidth = 18
 )
 
 // Column is one board section column.
@@ -114,6 +112,14 @@ func Render(state State) string {
 	columnWidths, columnHeight := f.widths, f.columnHeight
 	renderedCols := make([]string, 0, len(visible))
 	for idx, col := range visible {
+		if columnWidths[idx] < styles.MinFormSectionWidth {
+			// Too narrow for a frame: what FormSection says, cut to the width,
+			// on a block as tall as a column, so the frame keeps its height.
+			lines := make([]string, columnHeight)
+			lines[0] = textutil.TruncateString("too narrow", columnWidths[idx])
+			renderedCols = append(renderedCols, strings.Join(lines, "\n"))
+			continue
+		}
 		view := f.viewColumn(state, idx)
 
 		// The header counts the column: its total, or, while a filter is up,
@@ -161,7 +167,7 @@ func renderHead(state State, f frame) string {
 	if width <= 0 {
 		width = defaultBoardWidth
 	}
-	indent := strings.Repeat(" ", queryIndent)
+	indent := strings.Repeat(" ", min(queryIndent, width))
 	room := width - queryIndent
 	marker := hiddenColumns(state.Columns, f.start, f.end, room)
 	line := RenderQueryLine(state.Query, state.Placeholder, room-lipgloss.Width(marker))
@@ -276,18 +282,14 @@ func layoutFrame(state State) frame {
 	}
 
 	if state.AsideWidth > 0 {
-		width = max(width-state.AsideWidth-columnGap, minRenderableWidth)
+		width = max(width-state.AsideWidth-columnGap, 1)
 	}
 
 	var f frame
 	f.start, f.end = visibleColumnRange(width, len(state.Columns), state.ColumnStart)
 	count := f.end - f.start
 
-	available := width - (columnGap * (count - 1))
-	if available < minRenderableWidth {
-		available = minRenderableWidth
-	}
-	f.widths = distributeWidths(available, count)
+	f.widths = distributeWidths(width-(columnGap*(count-1)), count)
 	f.columnHeight = ColumnHeight(height)
 	f.innerHeight = max(1, f.columnHeight-2)
 	return f
@@ -299,7 +301,8 @@ type columnView struct {
 	rows          []string
 	visibleIssues int
 	// first and last are the first and the last issue drawn in full, -1
-	// when the column draws its rows outside the scroll window.
+	// when the column draws its rows outside the scroll window. A window too
+	// short for a whole issue draws the first line of one: both are that one.
 	first, last int
 	// noteRoom is the cells the bottom border holds for a note.
 	noteRoom int
@@ -344,6 +347,14 @@ func (f frame) viewColumn(state State, idx int) columnView {
 				view.first = idx
 			}
 			view.last = idx
+		}
+	}
+	if view.first < 0 {
+		for idx, row := range rendered.layout.issueRow {
+			if row >= startRow && row < endRow {
+				view.first, view.last = idx, idx
+				break
+			}
 		}
 	}
 	return view
@@ -499,11 +510,6 @@ func distributeWidths(total, count int) []int {
 	}
 
 	base := total / count
-	if base < fallbackColumnWidth {
-		base = fallbackColumnWidth
-		total = base * count
-	}
-
 	remainder := total % count
 	widths := make([]int, count)
 	for i := 0; i < count; i++ {
