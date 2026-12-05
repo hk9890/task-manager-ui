@@ -111,7 +111,7 @@ func (m *Model) handleStoreCreated(msg storeCreatedMsg) tea.Cmd {
 	m.storeForm.creating = false
 	if msg.err != nil {
 		m.logger().Error("failed to create task-manager store", "dir", msg.dir, "error", msg.err.Error())
-		m.actionModal.SetRefusal(displaytext.Lines(msg.err.Error()))
+		m.actionModal.SetRefusal(displaytext.OneLine(msg.err.Error()))
 		return nil
 	}
 

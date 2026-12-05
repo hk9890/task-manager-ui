@@ -15,7 +15,6 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 const (
@@ -394,7 +393,7 @@ func (m Model) refusalLines(width int, blocks []string) []string {
 	lines := textutil.WrapAtSpaces(m.refusal, width)
 	if len(lines) > limit {
 		lines = lines[:limit]
-		lines[limit-1] = ansi.Truncate(lines[limit-1], width-1, "") + "…"
+		lines[limit-1] = textutil.MarkCut(lines[limit-1], width)
 	}
 	style := lipgloss.NewStyle().Foreground(styles.ErrorTextColor)
 	for i, line := range lines {

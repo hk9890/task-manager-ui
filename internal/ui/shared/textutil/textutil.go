@@ -59,6 +59,15 @@ func TruncateString(s string, maxWidth int) string {
 	return ansi.Truncate(s, maxWidth, "…")
 }
 
+// MarkCut ends s with an ellipsis (…) within maxWidth cells, also where s
+// fits whole: it marks a line after which more text was left out.
+func MarkCut(s string, maxWidth int) string {
+	if maxWidth < 1 {
+		return ""
+	}
+	return ansi.Truncate(s, maxWidth-1, "") + "…"
+}
+
 // TruncateStringFront truncates a string to fit maxWidth from its front: the
 // ellipsis (…) leads and the end of the original content is preserved.
 func TruncateStringFront(s string, maxWidth int) string {
