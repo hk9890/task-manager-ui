@@ -44,8 +44,9 @@ mkdir -p "${scratch:?}/store"
 
 Add the issues the run needs. `taskmgr create --json` prints the new ID, which is what a later
 `update` or `close` references; `taskmgr` is the default backend, so no `--repo` flag is needed.
-Every create passes `body`: a global taskmgr package that checks issue bodies, such as
-`task-writing`, applies to this store too and refuses a create without those four headings.
+Pass `--description "$body"` on every create: a global taskmgr package that checks issue bodies,
+such as `task-writing`, applies to this store too and refuses a create without the four headings
+`$body` holds.
 
 ```bash
 cd "${scratch:?}/store" || exit 1
