@@ -1,11 +1,23 @@
 version: 2
 updates:
+  # One PR a week for each ecosystem holds every minor and patch update, so the
+  # updates do not conflict with each other in go.mod and go.sum. A major update
+  # still comes as a PR of its own. Dependabot counts a v0 minor update as minor,
+  # so it joins the group, and the auto-merge job then leaves the group open.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      github-actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "gomod"
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      go-modules:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
