@@ -109,7 +109,7 @@ func TestLeftAndRightWalkThePanesWithTheCommentsAfterContent(t *testing.T) {
 }
 
 // The scroll keys move the comment cursor, clamped, and home and end go to
-// the first and the last comment. The page keys scroll the pane.
+// the first and the last comment.
 func TestTheScrollKeysMoveTheCommentCursor(t *testing.T) {
 	t.Parallel()
 
@@ -129,12 +129,33 @@ func TestTheScrollKeysMoveTheCommentCursor(t *testing.T) {
 			t.Fatalf("step %d: the cursor is on %q, want %q", step, got, tc.want)
 		}
 	}
+}
 
-	m = commentsDetail(t, 12)
-	m.FocusPane = uidetail.FocusPaneComments
-	key(t, m, testui.Press("pgdown"))
-	if selectedCommentID(m) != "c-1" || m.ContentScrollOffset == 0 {
-		t.Fatalf("page down: cursor %q, offset %d; want the pane scrolled and the cursor where it was", selectedCommentID(m), m.ContentScrollOffset)
+// A page key scrolls the pane a page, and the cursor follows when its comment
+// leaves the window: Enter and the delete key act on a comment that is drawn.
+func TestAPageKeyKeepsTheSelectedCommentDrawn(t *testing.T) {
+	t.Parallel()
+
+	m := commentsDetail(t, 16)
+	key(t, m, testui.Press("right"))
+	if m.FocusPane != uidetail.FocusPaneComments {
+		t.Fatalf("fixture did not reach the comments, focus %d", m.FocusPane)
+	}
+	for step, press := range []string{"pgdown", "pgdown", "pgdown", "pgup", "pgup", "pgup", "pgup", "pgup"} {
+		before := m.ContentScrollOffset
+		key(t, m, testui.Press(press))
+		comment, _ := m.SelectedComment()
+		lines := barLines(m)
+		if len(lines) == 0 {
+			t.Fatalf("step %d (%s): the selected comment %s is not drawn:\n%s", step, press, comment.ID,
+				testui.AnsiEscapePattern.ReplaceAllString(m.View(commentsWidth, commentsHeight, false, 0), ""))
+		}
+		if step < 3 && m.ContentScrollOffset <= before {
+			t.Fatalf("step %d (%s): offset %d after %d, want the pane scrolled down", step, press, m.ContentScrollOffset, before)
+		}
+	}
+	if m.ContentScrollOffset != 0 {
+		t.Fatalf("page up to the top: offset %d, want 0", m.ContentScrollOffset)
 	}
 }
 

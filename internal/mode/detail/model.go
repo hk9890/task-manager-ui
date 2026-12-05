@@ -502,7 +502,8 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 	switch m.focusPane() {
 	case detail.FocusPaneComments:
 		// The cursor moves a comment at a time, as the row cursor of the
-		// Dependencies pane does; the page keys scroll the pane.
+		// Dependencies pane does. The page keys scroll the pane, and the
+		// cursor follows when its comment leaves the window.
 		last := len(m.Detail.Comments) - 1
 		switch action {
 		case config.DetailActionScrollUp, config.DetailActionScrollDown:
@@ -513,28 +514,86 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 			m.commentIndex = last
 		default:
 			m.ContentScrollOffset = applyScrollAction(m.ContentScrollOffset, bounds.Content, action, move)
-			return true, nil
+			owner := detail.CommentLines(m.viewState(maxWidth, viewportHeight, 0))
+			if row := rowInWindow(owner, m.ContentScrollOffset, bounds.ContentInnerHeight, m.commentIndex, move > 0); row >= 0 {
+				m.commentIndex = row
+				return true, nil
+			}
 		}
 		m.scrollToComment(maxWidth, viewportHeight)
 		return true, nil
 	case detail.FocusPaneDependencies:
-		if action == config.DetailActionScrollUp {
+		switch action {
+		case config.DetailActionScrollUp, config.DetailActionScrollDown:
 			// Only move the cursor highlight; do NOT emit OpenRelatedIssueMsg.
 			// The full detail reloads only when the user presses Enter (Q5).
-			m.moveRelatedSelection(-1, maxWidth, viewportHeight)
-			return true, nil
-		}
-		if action == config.DetailActionScrollDown {
-			// Only move the cursor highlight; do NOT emit OpenRelatedIssueMsg.
-			// The full detail reloads only when the user presses Enter (Q5).
-			m.moveRelatedSelection(1, maxWidth, viewportHeight)
+			m.moveRelatedSelection(move, maxWidth, viewportHeight)
 			return true, nil
 		}
 		m.DependenciesScrollOffset = applyScrollAction(m.DependenciesScrollOffset, bounds.Dependencies, action, move)
+		m.followDependenciesWindow(action, move > 0, bounds.DependenciesInnerHeight)
+		m.moveRelatedSelection(0, maxWidth, viewportHeight)
 		return true, nil
 	default:
 		m.ContentScrollOffset = applyScrollAction(m.ContentScrollOffset, bounds.Content, action, move)
 		return true, nil
+	}
+}
+
+// followDependenciesWindow moves the relation cursor onto a row the
+// Dependencies pane draws after a page key, home or end scrolled it, so Enter
+// opens a relation the operator sees. A window that draws no relation keeps
+// the cursor, and the caller scrolls back to it.
+func (m *Model) followDependenciesWindow(action string, down bool, rows int) {
+	refs := m.browserIssues()
+	if len(refs) == 0 {
+		return
+	}
+	m.normalizeRelatedSelection()
+	switch action {
+	case config.DetailActionHome:
+		m.BrowserSelectedIndex = 0
+		return
+	case config.DetailActionEnd:
+		m.BrowserSelectedIndex = len(refs) - 1
+		return
+	}
+	var owner []int
+	for idx := range refs {
+		line := detail.DependencyRefLineIndex(idx, m.BrowserItems, m.Detail)
+		if line < 0 {
+			continue
+		}
+		for len(owner) <= line {
+			owner = append(owner, -1)
+		}
+		if owner[line] < 0 {
+			owner[line] = idx
+		}
+	}
+	if row := rowInWindow(owner, m.DependenciesScrollOffset, rows, m.BrowserSelectedIndex, down); row >= 0 {
+		m.BrowserSelectedIndex = row
+	}
+}
+
+// rowInWindow is the row a selection moves to when a page key scrolls the
+// window to the lines [offset, offset+rows): the selected row while the window
+// draws a line of it, else the first row it draws on a move down and the last
+// on a move up. It is -1 when the window draws no row. owner is the row each
+// line draws, -1 for a line of none.
+func rowInWindow(owner []int, offset, rows, selected int, down bool) int {
+	window := owner[min(offset, len(owner)):min(offset+rows, len(owner))]
+	if slices.Contains(window, selected) {
+		return selected
+	}
+	drawn := slices.DeleteFunc(slices.Clone(window), func(row int) bool { return row < 0 })
+	switch {
+	case len(drawn) == 0:
+		return -1
+	case down:
+		return drawn[0]
+	default:
+		return drawn[len(drawn)-1]
 	}
 }
 

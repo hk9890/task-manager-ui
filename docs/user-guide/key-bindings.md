@@ -181,10 +181,10 @@ spinner stands in the first cell of the menu bar.
 - `left`, `right` — move focus between Dependencies, Content and the comments; an issue without a comment has no comments stop
 - `up` — scroll up one line in the focused pane; in Dependencies, move the cursor
 - `down` — scroll down one line in the focused pane; in Dependencies, move the cursor
-- `pgup` — page up
-- `pgdown` — page down
-- `home` — jump to top
-- `end` — jump to bottom
+- `pgup` — page up; in Dependencies, the cursor stays on a row the page draws
+- `pgdown` — page down; in Dependencies, the cursor stays on a row the page draws
+- `home` — jump to top; in Dependencies, the first relation
+- `end` — jump to bottom; in Dependencies, the last relation
 - `enter` (Dependencies focused) — open the highlighted related issue
 
 The Details pane shows the issue's fields and the agents linked to it. It takes
@@ -198,7 +198,7 @@ comments focused, the selected comment carries the selection bar:
 
 - `up`, `down` — the comment above or below
 - `home`, `end` — the first or the last comment
-- `pgup`, `pgdown` — scroll the pane
+- `pgup`, `pgdown` — scroll the pane; the cursor moves to a comment the page draws when its comment leaves it
 - `enter` — edit the selected comment, in the issue editor
 - `alt+d` — delete the selected comment, after a yes in a dialog
 

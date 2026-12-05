@@ -848,6 +848,11 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
 - A move of the comment cursor scrolls the Content pane with two calls, the last line of the
   comment and then its first: a comment that fits is drawn whole and a taller one starts at its
   header line (`scrollToComment`, `internal/mode/detail/model.go`).
+- A page key in the comments or the Dependencies pane scrolls the pane a page, and the selection
+  follows the window: it stays while the window draws a line of it, else it moves to the first row
+  the window draws on a page down and the last on a page up (`rowInWindow`,
+  `internal/mode/detail/model.go`). `home` and `end` select the first and the last row. Enter and
+  the delete key act on a row that is drawn.
 - A move that changes the selection calls `scroll.EnsureVisible(offset, sel, window)`: no pane
   spends a row on an indicator, so the window is the rows it draws. It counts rows of one line;
   a list of two-line rows passes its capacity in rows, as `mode/storepicker` does with

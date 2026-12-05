@@ -295,6 +295,51 @@ func TestModelDetailPageDownInTheDependenciesPaneSkipsNoRelation(t *testing.T) {
 	}
 }
 
+// The page keys, home and end of the Dependencies pane move its cursor with
+// the window, so Enter opens a relation the pane draws under the bar.
+func TestModelDetailPageKeysInTheDependenciesPaneKeepTheCursorDrawn(t *testing.T) {
+	t.Parallel()
+
+	blocks := make([]domain.IssueReference, 0, 60)
+	for i := 10; i < 70; i++ {
+		blocks = append(blocks, domain.IssueReference{ID: "dep-" + strconv.Itoa(i), Title: "Blocked work", Status: "open", Type: "task", Priority: 2})
+	}
+	issue := domain.IssueDetail{
+		Summary: domain.IssueSummary{ID: "tm-2", Title: "Blocking issue", Status: "open", Type: "task", Priority: 1},
+		Blocks:  blocks,
+	}
+	m := Model{
+		selectionID:  "tm-2",
+		targetID:     "tm-2",
+		FocusPane:    detail.FocusPaneDependencies,
+		Detail:       issue,
+		BrowserItems: browserItemsFromDependencies(issue),
+	}
+	bar, _ := styles.SelectionPrefix(true, false)
+	for step, press := range []string{"pgdown", "pgdown", "pgup", "end", "pgup", "home"} {
+		if consumed, _ := m.HandleKey(testui.Press(press), 80, 30); !consumed {
+			t.Fatalf("step %d: %s not consumed", step, press)
+		}
+		ref, ok := m.selectedRelatedIssue()
+		if !ok {
+			t.Fatalf("step %d (%s): no relation selected", step, press)
+		}
+		view := textutil.StripANSI(m.View(80, 30, false, 0))
+		drawn := false
+		for _, line := range strings.Split(view, "\n") {
+			if strings.HasPrefix(line, "│"+bar) && strings.Contains(line, ref.ID+" ") {
+				drawn = true
+			}
+		}
+		if !drawn {
+			t.Fatalf("step %d (%s): the selected relation %s is not drawn under the bar:\n%s", step, press, ref.ID, view)
+		}
+	}
+	if ref, _ := m.selectedRelatedIssue(); ref.ID != "dep-10" {
+		t.Fatalf("home: the cursor is on %s, want dep-10", ref.ID)
+	}
+}
+
 func TestModelDetailScrollRecomputesLineCountWhenWidthChanges(t *testing.T) {
 	t.Parallel()
 
