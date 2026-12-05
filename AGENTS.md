@@ -54,7 +54,8 @@ tiers, which one a new test belongs in, the golden-file conventions, and what ma
 ### Running the app to reproduce a bug or verify a change
 
 **MUST read [docs/RUNNING.md](docs/RUNNING.md) before launching the binary by hand, before driving it
-under the PTY capture harness, and before reproducing a reported bug.** It owns the launch commands,
+under the PTY capture harness or the `tui-dev:tui-drive` skill, and before reproducing a reported
+bug.** It owns the launch commands,
 the capture steps, and the gotchas that hang a scripted run.
 
 ### Diagnosing a failure, or reading what a past run did

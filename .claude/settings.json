@@ -16,5 +16,16 @@
         ]
       }
     ]
+  },
+  "extraKnownMarketplaces": {
+    "claude-dev-tools": {
+      "source": {
+        "source": "github",
+        "repo": "hk9890/claude-dev-tools"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "tui-dev@claude-dev-tools": true
   }
 }
