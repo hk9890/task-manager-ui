@@ -6,9 +6,11 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
 func TestNewConfirmMode(t *testing.T) {
@@ -18,6 +20,34 @@ func TestNewConfirmMode(t *testing.T) {
 	}
 	if m.FocusedInput() != -1 {
 		t.Fatalf("confirm mode should start on buttons")
+	}
+}
+
+func TestADangerModalOpensOnCancel(t *testing.T) {
+	m := New(Config{Title: "Delete comment", ConfirmText: "Delete", ConfirmVariant: ButtonDanger})
+	if m.FocusedField() != FieldCancel {
+		t.Fatalf("a danger modal opens on %v, want FieldCancel", m.FocusedField())
+	}
+	_, cmd := m.Update(testui.Press("enter"))
+	if _, ok := cmd().(CancelMsg); !ok {
+		t.Fatalf("enter on a fresh danger modal: want CancelMsg")
+	}
+	_, cmd = m.Update(testui.Runes("y"))
+	if _, ok := cmd().(SubmitMsg); !ok {
+		t.Fatalf("y on a danger modal: want SubmitMsg")
+	}
+}
+
+func TestARefusalIsDrawnInTheErrorColour(t *testing.T) {
+	testui.ForceTrueColor(t)
+
+	m := New(Config{Title: "New store", Message: "Create a store here."})
+	m.SetSize(80, 24)
+	m.SetRefusal("the store refused it")
+
+	want := lipgloss.NewStyle().Foreground(styles.ErrorTextColor).Render("the store refused it")
+	if view := m.View(); !strings.Contains(view, want) {
+		t.Fatalf("the refusal is not drawn in ErrorTextColor %v:\n%q", styles.ErrorTextColor, view)
 	}
 }
 

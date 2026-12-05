@@ -227,12 +227,12 @@ func TestRenderSlidesTheWindowToKeepTheSelectedRowDrawn(t *testing.T) {
 	assertExtentNote(t, plain, "2 more")
 
 	// One content row cannot hold an issue. It draws the title of the selected
-	// one, which says which issue it is; with no issue drawn whole the bottom
-	// border has nothing to count from, and the header keeps the total.
+	// one, which says which issue it is; the bottom border counts the issues
+	// around it, and the header keeps the total.
 	plain = renderAged(rows, 0, 1, 5, true, markerNow)
 	testui.AssertContainsAll(t, plain, selectedLines(1)[0], " 3 ─╮")
 	testui.AssertNotContainsAny(t, plain, "older than", "tm-01")
-	assertExtentNote(t, plain, "")
+	assertExtentNote(t, plain, "1 earlier · 1 more")
 }
 
 func TestEnsureVisibleCountsOnlyTheDividersInsideTheWindow(t *testing.T) {

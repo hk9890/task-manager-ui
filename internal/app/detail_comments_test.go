@@ -155,6 +155,19 @@ func TestNoAndEscapeOnTheDeleteQuestionWriteNothing(t *testing.T) {
 	}
 }
 
+// The delete question opens on Cancel: Enter alone deletes nothing.
+func TestEnterOnTheDeleteQuestionWritesNothing(t *testing.T) {
+	m, gw := commentShell(t)
+	m = pressKey(t, pressKey(t, m, "alt+d"), "enter")
+
+	if writes := writeCalls(gw); len(writes) != 0 {
+		t.Errorf("enter wrote %v", writes)
+	}
+	if m.showActionModal || m.commentDelete != (commentDelete{}) {
+		t.Errorf("enter: question up %v, target %+v; want it closed", m.showActionModal, m.commentDelete)
+	}
+}
+
 // The delete question is asked with a Cmd. A key that asks for the editor can
 // be handled before the question is up, and the editor then does not open
 // under it.

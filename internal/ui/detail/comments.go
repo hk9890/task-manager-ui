@@ -2,6 +2,7 @@ package detail
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -21,15 +22,15 @@ const (
 )
 
 // OrderedComments is comments in the order the Content pane draws them: the
-// newest first, and the one without a time last.
+// newest first, and the one without a time last. The store keeps a time to
+// the second, so comments of one second come in the reverse of the order the
+// store wrote them, which is the order comments has.
 func OrderedComments(comments []domain.IssueComment) []domain.IssueComment {
-	ordered := append([]domain.IssueComment(nil), comments...)
+	ordered := slices.Clone(comments)
+	slices.Reverse(ordered)
 	sort.SliceStable(ordered, func(i, j int) bool {
 		left := ordered[i].CreatedAt
 		right := ordered[j].CreatedAt
-		if left.Equal(right) {
-			return ordered[i].ID > ordered[j].ID
-		}
 		if left.IsZero() {
 			return false
 		}

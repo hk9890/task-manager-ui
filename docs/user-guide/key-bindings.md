@@ -181,10 +181,10 @@ spinner stands in the first cell of the menu bar.
 - `left`, `right` — move focus between Dependencies, Content and the comments; an issue without a comment has no comments stop
 - `up` — scroll up one line in the focused pane; in Dependencies, move the cursor
 - `down` — scroll down one line in the focused pane; in Dependencies, move the cursor
-- `pgup` — page up
-- `pgdown` — page down
-- `home` — jump to top
-- `end` — jump to bottom
+- `pgup` — page up; in Dependencies, the cursor stays on a row the page draws, and moves one relation when the page draws only a group heading
+- `pgdown` — page down; in Dependencies, the cursor stays on a row the page draws, and moves one relation when the page draws only a group heading
+- `home` — jump to top; in Dependencies, the first relation
+- `end` — jump to bottom; in Dependencies, the last relation
 - `enter` (Dependencies focused) — open the highlighted related issue
 
 The Details pane shows the issue's fields and the agents linked to it. It takes
@@ -198,7 +198,7 @@ comments focused, the selected comment carries the selection bar:
 
 - `up`, `down` — the comment above or below
 - `home`, `end` — the first or the last comment
-- `pgup`, `pgdown` — scroll the pane
+- `pgup`, `pgdown` — scroll the pane; the cursor moves to a comment the page draws when its comment leaves it. A page that draws only the space between two comments moves the cursor to the next comment that way. A page that draws only the description moves the focus to Content, so `pgup` scrolls on to the top
 - `enter` — edit the selected comment, in the issue editor
 - `alt+d` — delete the selected comment, after a yes in a dialog
 
@@ -349,7 +349,9 @@ first.
 ## Modal Dialogs
 
 Two dialogs are left: the form that creates a store, from the store picker, and
-the question before a comment is deleted.
+the question before a comment is deleted. The delete question, and the question
+before a busy agent is closed, open with `Cancel` focused: `enter` alone deletes
+or closes nothing, and `y` confirms.
 
 - `tab`, `down` — move to next field
 - `shift+tab`, `up` — move to previous field
@@ -393,7 +395,7 @@ instead.
 - **Wheel** over a list moves its selection one row a notch. On the board that is
   the column under the pointer, which takes the focus.
 - **Wheel** over the detail Content pane, the Docs Preview, the Agent pane, or on the help screen,
-  scrolls it three lines a notch. A click on the Docs Preview does nothing. Help on a terminal under 10 rows scrolls
+  scrolls it three lines a notch; with the comments focused, the cursor follows as on `pgup` and `pgdown`. A click on the Docs Preview does nothing. Help on a terminal under 10 rows scrolls
   fewer, so no line is skipped.
 - While a dialog is open, the mouse reaches nothing under it: a dialog takes
   keys only. On the help screen the wheel scrolls and a click does nothing.

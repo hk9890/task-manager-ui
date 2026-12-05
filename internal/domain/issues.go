@@ -64,6 +64,7 @@ type IssueDetail struct {
 	// Children holds issues for which this issue is the parent
 	// (dependency_type=parent-child in the dependents direction).
 	Children []IssueReference
+	// Comments are oldest first, in the order the store wrote them.
 	Comments []IssueComment
 }
 

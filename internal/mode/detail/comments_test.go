@@ -109,7 +109,7 @@ func TestLeftAndRightWalkThePanesWithTheCommentsAfterContent(t *testing.T) {
 }
 
 // The scroll keys move the comment cursor, clamped, and home and end go to
-// the first and the last comment. The page keys scroll the pane.
+// the first and the last comment.
 func TestTheScrollKeysMoveTheCommentCursor(t *testing.T) {
 	t.Parallel()
 
@@ -129,12 +129,133 @@ func TestTheScrollKeysMoveTheCommentCursor(t *testing.T) {
 			t.Fatalf("step %d: the cursor is on %q, want %q", step, got, tc.want)
 		}
 	}
+}
 
-	m = commentsDetail(t, 12)
-	m.FocusPane = uidetail.FocusPaneComments
-	key(t, m, testui.Press("pgdown"))
-	if selectedCommentID(m) != "c-1" || m.ContentScrollOffset == 0 {
-		t.Fatalf("page down: cursor %q, offset %d; want the pane scrolled and the cursor where it was", selectedCommentID(m), m.ContentScrollOffset)
+// A page key scrolls the pane a page, and the cursor follows when its comment
+// leaves the window: Enter and the delete key act on a comment that is drawn.
+func TestAPageKeyKeepsTheSelectedCommentDrawn(t *testing.T) {
+	t.Parallel()
+
+	m := commentsDetail(t, 16)
+	key(t, m, testui.Press("right"))
+	if m.FocusPane != uidetail.FocusPaneComments {
+		t.Fatalf("fixture did not reach the comments, focus %d", m.FocusPane)
+	}
+	for step, press := range []string{"pgdown", "pgdown", "pgdown", "pgup", "pgup", "pgup", "pgup", "pgup"} {
+		before := m.ContentScrollOffset
+		key(t, m, testui.Press(press))
+		comment, _ := m.SelectedComment()
+		lines := barLines(m)
+		if len(lines) == 0 {
+			t.Fatalf("step %d (%s): the selected comment %s is not drawn:\n%s", step, press, comment.ID,
+				testui.AnsiEscapePattern.ReplaceAllString(m.View(commentsWidth, commentsHeight, false, 0), ""))
+		}
+		if step < 3 && m.ContentScrollOffset <= before {
+			t.Fatalf("step %d (%s): offset %d after %d, want the pane scrolled down", step, press, m.ContentScrollOffset, before)
+		}
+	}
+	if m.ContentScrollOffset != 0 {
+		t.Fatalf("page up to the top: offset %d, want 0", m.ContentScrollOffset)
+	}
+}
+
+// Page up from the comments scrolls on into a description taller than the
+// pane. A window that draws no comment hands the focus to Content, which owns
+// the description, so no page key is dead and Enter acts on no hidden comment.
+func TestPageUpFromTheCommentsScrollsIntoALongDescription(t *testing.T) {
+	t.Parallel()
+
+	m := commentsDetail(t, 16)
+	lines := make([]string, 70)
+	for n := range lines {
+		lines[n] = fmt.Sprintf("description line %d", n+1)
+	}
+	m.Detail.Description = strings.Join(lines, "\n\n")
+	key(t, m, testui.Press("right"))
+	key(t, m, testui.Press("right"))
+	if m.FocusPane != uidetail.FocusPaneComments || m.ContentScrollOffset == 0 {
+		t.Fatalf("fixture: focus %d, offset %d; want the comments focused below the description", m.FocusPane, m.ContentScrollOffset)
+	}
+	for step := 0; m.ContentScrollOffset > 0; step++ {
+		if step == 20 {
+			t.Fatalf("page up stopped at offset %d, focus %d", m.ContentScrollOffset, m.FocusPane)
+		}
+		before := m.ContentScrollOffset
+		key(t, m, testui.Press("pgup"))
+		if m.ContentScrollOffset >= before {
+			t.Fatalf("step %d: page up left the offset at %d", step, m.ContentScrollOffset)
+		}
+		if m.FocusPane == uidetail.FocusPaneComments && len(barLines(m)) == 0 {
+			t.Fatalf("step %d: the comments keep the focus, and the selected comment is not drawn", step)
+		}
+	}
+	if m.FocusPane != uidetail.FocusPaneContent {
+		t.Fatalf("at the top of the description the focus is %d, want Content", m.FocusPane)
+	}
+}
+
+// The wheel over the comments scrolls the pane, and the cursor follows the
+// window as it does on a page key.
+func TestTheWheelKeepsTheSelectedCommentDrawn(t *testing.T) {
+	t.Parallel()
+
+	m := commentsDetail(t, 16)
+	key(t, m, testui.Press("right"))
+	key(t, m, testui.Press("right"))
+	x, y := testui.FindCell(t, m.View(commentsWidth, commentsHeight, false, 0), "body-1 first")
+	for step, kind := range []mode.MouseKind{mode.MouseWheelDown, mode.MouseWheelDown, mode.MouseWheelDown, mode.MouseWheelDown, mode.MouseWheelDown, mode.MouseWheelUp, mode.MouseWheelUp} {
+		before := m.ContentScrollOffset
+		m.HandleMouse(mode.MouseMsg{Kind: kind, X: x, Y: y, At: mouseStart}, commentsWidth, commentsHeight)
+		if m.ContentScrollOffset == before {
+			t.Fatalf("step %d: the wheel did not scroll, offset %d", step, before)
+		}
+		if m.FocusPane != uidetail.FocusPaneComments || len(barLines(m)) == 0 {
+			t.Fatalf("step %d: focus %d, the selected comment %s is not drawn:\n%s", step, m.FocusPane, selectedCommentID(m),
+				testui.AnsiEscapePattern.ReplaceAllString(m.View(commentsWidth, commentsHeight, false, 0), ""))
+		}
+	}
+}
+
+// On a short pane a page key or a wheel notch can stop the window on the gap
+// between two comments, which draws no comment and no description. The
+// comments keep the focus there, and the cursor moves to a comment the pane
+// draws in the direction of the move.
+func TestAWindowOnTheGapBetweenTwoCommentsKeepsTheCommentsFocused(t *testing.T) {
+	t.Parallel()
+
+	sizes := []struct{ width, height int }{{130, 8}, {100, 10}, {100, 11}, {100, 12}, {100, 13}, {100, 14}}
+	for _, size := range sizes {
+		for _, wheel := range []bool{false, true} {
+			m := commentsDetail(t, 6)
+			if consumed, _ := m.HandleKey(testui.Press("right"), size.width, size.height); !consumed || m.FocusPane != uidetail.FocusPaneComments {
+				t.Fatalf("%dx%d: fixture did not reach the comments, focus %d", size.width, size.height, m.FocusPane)
+			}
+			x, y := testui.FindCell(t, m.View(size.width, size.height, false, 0), "author-1")
+			for step := 0; step < 40; step++ {
+				before := m.ContentScrollOffset
+				if wheel {
+					m.HandleMouse(mode.MouseMsg{Kind: mode.MouseWheelDown, X: x, Y: y, At: mouseStart}, size.width, size.height)
+				} else {
+					m.HandleKey(testui.Press("pgdown"), size.width, size.height)
+				}
+				if m.FocusPane != uidetail.FocusPaneComments {
+					t.Fatalf("%dx%d wheel=%v step %d: offset %d to %d moved the focus to %d, want the comments",
+						size.width, size.height, wheel, step, before, m.ContentScrollOffset, m.FocusPane)
+				}
+				first, last := uidetail.CommentLineRange(m.viewState(size.width, size.height, 0), m.commentIndex)
+				rows := m.paneGeometry(size.width, size.height).ContentInnerHeight
+				if last < m.ContentScrollOffset || first >= m.ContentScrollOffset+rows {
+					t.Fatalf("%dx%d wheel=%v step %d: comment %d (lines %d to %d) is not in the window at %d of %d rows",
+						size.width, size.height, wheel, step, m.commentIndex, first, last, m.ContentScrollOffset, rows)
+				}
+				if m.ContentScrollOffset == before {
+					break
+				}
+			}
+			if m.commentIndex != 5 {
+				t.Fatalf("%dx%d wheel=%v: at the end the cursor is on comment %d, want the last", size.width, size.height, wheel, m.commentIndex)
+			}
+		}
 	}
 }
 

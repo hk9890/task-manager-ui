@@ -5,6 +5,7 @@ package app
 
 import (
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -206,11 +207,11 @@ func TestAFailedCreateKeepsTheFormOpen(t *testing.T) {
 	if !m.showActionModal || m.storeForm.kind != storepickermode.CentralStore {
 		t.Fatal("the form closed after a failed create")
 	}
-	if m.storeForm.creating {
+	if m.storeForm.submit != 0 {
 		t.Error("the form is stuck in its creating state after the failure arrived")
 	}
-	if !m.toast.Visible() || !strings.Contains(m.toast.View(), "already exists") {
-		t.Errorf("expected a toast naming the collision, got %q", m.toast.View())
+	if !strings.Contains(pickerView(m), "already exists") {
+		t.Errorf("expected the form to name the collision:\n%s", pickerView(m))
 	}
 	if m.active != mode.StorePicker {
 		t.Errorf("active mode: got %q, want the picker", m.active)
@@ -218,6 +219,71 @@ func TestAFailedCreateKeepsTheFormOpen(t *testing.T) {
 	// The same form, with what it held, not a fresh one.
 	if form := pickerView(m); !strings.Contains(form, "Create Central Store") || !strings.Contains(form, "widget") {
 		t.Errorf("the form lost its inputs after the failure:\n%s", form)
+	}
+}
+
+// A failed create that lands after its form was cancelled is a toast. It
+// draws no refusal in a form opened since, and it does not end the submit of
+// that form, which is still in flight.
+func TestAFailedCreateAfterACancelIsAToast(t *testing.T) {
+	for _, reopen := range []bool{false, true} {
+		s := newStorelessStart(t)
+		s.catalog.CreateErr = errors.New(`central store "widget" already exists`)
+
+		m := openForm(t, s.m, 1)
+		m.toast = m.toast.Hide() // the start's "no store" toast, not the one under test
+		next, cmd := m.Update(modal.SubmitMsg{Values: map[string]string{"name": "widget", "prefix": "wdg"}})
+		late := runBatch(cmd) // the create ran; its result has not landed yet
+		next, _ = next.(Model).Update(modal.CancelMsg{})
+		m = next.(Model)
+		if reopen {
+			m = openForm(t, m, 0)
+			next, _ = m.Update(modal.SubmitMsg{Values: map[string]string{"name": "gadget", "prefix": "gdg"}}) // left in flight
+			m = next.(Model)
+		}
+
+		m = applyMessages(t, m, late)
+
+		if !m.toast.Visible() || !strings.Contains(m.toast.View(), "already exists") {
+			t.Errorf("reopen=%v: the late failure is not a toast: %q", reopen, m.toast.View())
+		}
+		if !reopen {
+			if m.showActionModal {
+				t.Errorf("the late failure opened the action modal")
+			}
+			continue
+		}
+		if !m.showActionModal || m.storeForm.kind == 0 {
+			t.Fatal("the late failure closed the form opened after the cancel")
+		}
+		if strings.Contains(m.actionModal.View(), "already exists") {
+			t.Errorf("the late failure is drawn as a refusal of the form opened after the cancel:\n%s", m.actionModal.View())
+		}
+		if m.storeForm.submit == 0 {
+			t.Error("the late failure ended the submit of the form opened after the cancel")
+		}
+	}
+}
+
+// A refusal is drawn in the form, wrapped, so its reason is read in full at
+// 80 columns. Cut on one toast line, the reason was lost after the prefix.
+func TestARefusedCreateShowsTheWholeReasonInTheForm(t *testing.T) {
+	s := newStorelessStart(t)
+	s.catalog.CreateErr = errors.New(`failed to create a local store: invalid prefix "BAD PREFIX!!": must match ^[a-z][a-z0-9]*$`)
+	next, _ := s.m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+
+	m := openForm(t, next.(Model), 0)
+	m.toast = m.toast.Hide() // the start's "no store" toast, not the refusal under test
+	m = submit(t, m, map[string]string{"prefix": "BAD PREFIX!!"})
+
+	if m.toast.Visible() {
+		t.Errorf("the refusal raised a toast, which cuts it at the box: %q", m.toast.View())
+	}
+	view := pickerView(m)
+	for _, want := range []string{`invalid prefix "BAD PREFIX!!":`, "^[a-z][a-z0-9]*$"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("expected %q in the form:\n%s", want, view)
+		}
 	}
 }
 
@@ -242,10 +308,98 @@ func TestStoreFormGoldens(t *testing.T) {
 	}
 }
 
+// A long refusal takes at most a few lines, and on a short screen only the
+// lines the form leaves free: the Create and Cancel row stays drawn, and the
+// form is not clipped. The refusal keeps a line down to the height where the
+// form gives up its blank line and then its message for it. Below that the
+// form cannot draw its buttons and the refusal beside them, and the refusal
+// is a toast over the form.
+func TestARefusalLeavesTheButtonsDrawn(t *testing.T) {
+	long := errors.New(strings.Repeat("refused ", 80))
+	for _, tc := range []struct {
+		name      string
+		rows      int
+		values    map[string]string
+		minInForm int
+	}{
+		{"local", 0, map[string]string{"prefix": "wdg"}, 13},
+		{"central", 1, map[string]string{"name": "widget", "prefix": "wdg"}, 17},
+	} {
+		for height := 8; height <= 24; height++ {
+			s := newStorelessStart(t)
+			s.catalog.CreateErr = long
+			next, _ := s.m.Update(tea.WindowSizeMsg{Width: 80, Height: height})
+			m := openForm(t, next.(Model), tc.rows)
+			m.toast = m.toast.Hide() // the start's "no store" toast, not the form under test
+			m = submit(t, m, tc.values)
+
+			view := pickerView(m)
+			refused := len(regexp.MustCompile(`(?m)^.*refused.*$`).FindAllString(view, -1))
+			if height < tc.minInForm {
+				if !m.toast.Visible() || refused == 0 {
+					t.Errorf("%s form at 80x%d: too short for the refusal and the buttons, and the refusal is not a toast on the screen:\n%s", tc.name, height, view)
+				}
+				continue
+			}
+			if m.toast.Visible() {
+				t.Errorf("%s form at 80x%d: the refusal raised a toast: %q", tc.name, height, m.toast.View())
+			}
+			if refused == 0 {
+				t.Errorf("%s form at 80x%d: the refusal is not drawn:\n%s", tc.name, height, view)
+			}
+			if !regexp.MustCompile(`Create +Cancel`).MatchString(view) {
+				t.Errorf("%s form at 80x%d: the buttons are not drawn:\n%s", tc.name, height, view)
+			}
+			if strings.Contains(view, "more lines") {
+				t.Errorf("%s form at 80x%d: the form is clipped:\n%s", tc.name, height, view)
+			}
+			if refused > 4 {
+				t.Errorf("%s form at 80x%d: the refusal takes %d lines, want 4 at most", tc.name, height, refused)
+			}
+		}
+	}
+}
+
+func TestARefusalOnAShortScreenGolden(t *testing.T) {
+	s := newStorelessStart(t)
+	s.catalog.CreateErr = errors.New(strings.Repeat("refused ", 80))
+	next, _ := s.m.Update(tea.WindowSizeMsg{Width: 80, Height: 16})
+	m := openForm(t, next.(Model), 0)
+	m.toast = m.toast.Hide() // the start's "no store" toast, not the form under test
+	m = submit(t, m, map[string]string{"prefix": "wdg"})
+
+	testui.AssertMatchesGoldenNormalized(t, []byte(testui.View(m)), "store_form_local_refused_w80_h16.golden")
+}
+
+// A submit clears the last refusal, so a reason the next check no longer
+// gives does not stand in the form beside the one it does give.
+func TestASubmitClearsTheLastRefusal(t *testing.T) {
+	s := newStorelessStart(t)
+	s.catalog.CreateErr = errors.New(`failed to create a local store: invalid prefix "BAD PREFIX!!"`)
+
+	m := openForm(t, s.m, 0)
+	m = submit(t, m, map[string]string{"prefix": "BAD PREFIX!!"})
+	if !strings.Contains(pickerView(m), "invalid prefix") {
+		t.Fatalf("fixture: the refusal is not drawn:\n%s", pickerView(m))
+	}
+
+	m = submit(t, m, map[string]string{"prefix": ""})
+	view := pickerView(m)
+	if strings.Contains(view, "invalid prefix") {
+		t.Errorf("the refusal of the last submit is still drawn:\n%s", view)
+	}
+	if !strings.Contains(view, "Enter an ID prefix") {
+		t.Errorf("expected the form to ask for a prefix:\n%s", view)
+	}
+}
+
+// Every refusal of the form is drawn in the form: a toast under a tall form is
+// hidden by it.
 func TestAnEmptyPrefixIsRejectedBeforeCreating(t *testing.T) {
 	s := newStorelessStart(t)
 
 	m := openForm(t, s.m, 0)
+	m.toast = m.toast.Hide() // the start's "no store" toast, not the refusal under test
 	m = submit(t, m, map[string]string{"prefix": "   "})
 
 	if got := s.catalog.Creates(); len(got) != 0 {
@@ -254,21 +408,23 @@ func TestAnEmptyPrefixIsRejectedBeforeCreating(t *testing.T) {
 	if !m.showActionModal {
 		t.Error("the form closed on a rejected prefix")
 	}
-	if !m.toast.Visible() || !strings.Contains(m.toast.View(), "prefix") {
-		t.Errorf("expected a toast asking for a prefix, got %q", m.toast.View())
+	if m.toast.Visible() {
+		t.Errorf("the refusal raised a toast: %q", m.toast.View())
+	}
+	if !strings.Contains(pickerView(m), "Enter an ID prefix for the new store") {
+		t.Errorf("expected the form to ask for a prefix:\n%s", pickerView(m))
 	}
 }
 
-// The form stays open after it raises a toast, so the toast's dismiss timer
-// fires while the form's overlay is up. Swallowed there, the toast stays on
-// screen after the form is closed, with no key left to clear it.
-func TestAToastRaisedByTheFormStillDismisses(t *testing.T) {
+// A toast's dismiss timer fires while the form's overlay is up. Swallowed
+// there, the toast stays on screen after the form is closed, with no key left
+// to clear it.
+func TestAToastUnderTheFormStillDismisses(t *testing.T) {
 	s := newStorelessStart(t)
 
 	m := openForm(t, s.m, 0)
-	m = submit(t, m, map[string]string{"prefix": ""})
 	if !m.toast.Visible() {
-		t.Fatal("fixture: the rejected prefix raised no toast")
+		t.Fatal("fixture: the start raised no toast")
 	}
 
 	next, _ := m.Update(toaster.DismissMsg{Seq: m.toast.Seq()})
@@ -285,6 +441,7 @@ func TestAnEmptyCentralNameIsRejectedBeforeCreating(t *testing.T) {
 	s := newStorelessStart(t)
 
 	m := openForm(t, s.m, 1)
+	m.toast = m.toast.Hide() // the start's "no store" toast, not the refusal under test
 	m = submit(t, m, map[string]string{"name": "", "prefix": "wdg"})
 
 	if got := s.catalog.Creates(); len(got) != 0 {
@@ -292,6 +449,12 @@ func TestAnEmptyCentralNameIsRejectedBeforeCreating(t *testing.T) {
 	}
 	if !m.showActionModal {
 		t.Error("the form closed on a rejected name")
+	}
+	if m.toast.Visible() {
+		t.Errorf("the refusal raised a toast: %q", m.toast.View())
+	}
+	if !strings.Contains(pickerView(m), "Enter a name for the central store") {
+		t.Errorf("expected the form to ask for a name:\n%s", pickerView(m))
 	}
 }
 

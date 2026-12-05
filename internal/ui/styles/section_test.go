@@ -119,3 +119,27 @@ func TestOverlayFrameCutsALongTitleAndKeepsADash(t *testing.T) {
 		t.Errorf("the cut title leaves no dash before the corner: %q", top)
 	}
 }
+
+// TestFormSectionTopBorderKeepsBothCornersWhenTheTitlesDoNotFit: a top border
+// is the box's width with both corners at every width. The note goes first,
+// then the title is cut with "…".
+func TestFormSectionTopBorderKeepsBothCornersWhenTheTitlesDoNotFit(t *testing.T) {
+	cases := []struct {
+		width       int
+		left, right string
+		want        string
+	}{
+		{width: 22, left: "Dependencies", right: "0", want: "╭─ Dependencies ─ 0 ─╮"},
+		{width: 21, left: "Dependencies", right: "0", want: "╭─ Dependencies ────╮"},
+		{width: 13, left: "Details", want: "╭─ Details ─╮"},
+		{width: 12, left: "Details", want: "╭─ Detai… ─╮"},
+		{width: 6, left: "Details", right: "3", want: "╭────╮"},
+		{width: 8, right: "1 comment", want: "╭──────╮"},
+	}
+	for _, c := range cases {
+		box := FormSection(FormSectionConfig{Width: c.width, Height: 3, TopLeft: c.left, TopRight: c.right})
+		if top := strings.Split(ansi.Strip(box), "\n")[0]; top != c.want {
+			t.Errorf("width %d, %q and %q: top border %q, want %q", c.width, c.left, c.right, top, c.want)
+		}
+	}
+}

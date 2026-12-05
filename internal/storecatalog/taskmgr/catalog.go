@@ -103,7 +103,7 @@ func (c Catalog) CreateLocal(ctx context.Context, dir, prefix string) (storecata
 		return storecatalog.Opened{}, err
 	}
 	if _, err := tasks.Init(dir, prefix); err != nil {
-		return storecatalog.Opened{}, fmt.Errorf("failed to create a local store in %s: %w", dir, err)
+		return storecatalog.Opened{}, fmt.Errorf("failed to create a local store: %w", err)
 	}
 	return c.resolve(tasks.ResolveOptions{WorkDir: dir})
 }
@@ -114,7 +114,7 @@ func (c Catalog) CreateCentral(ctx context.Context, dir, name, prefix string) (s
 		return storecatalog.Opened{}, err
 	}
 	if _, err := tasks.InitCentral(dir, name, prefix); err != nil {
-		return storecatalog.Opened{}, fmt.Errorf("failed to create central store %q for %s: %w", name, dir, err)
+		return storecatalog.Opened{}, fmt.Errorf("failed to create central store %q: %w", name, err)
 	}
 	return c.resolve(tasks.ResolveOptions{StoreName: name})
 }

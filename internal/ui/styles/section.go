@@ -34,10 +34,15 @@ type FormSectionConfig struct {
 	FocusedBorderColor color.Color
 }
 
-// FormSection renders a rounded section box with optional titles.
-// When cfg.Width < 6, returns the literal string "too narrow" with no styling.
+// MinFormSectionWidth is the narrowest box FormSection draws.
+const MinFormSectionWidth = 6
+
+// FormSection renders a rounded section box with optional titles. A right
+// title that does not fit beside the title is left out, then a title too wide
+// for the top border is cut.
+// When cfg.Width < MinFormSectionWidth, returns the literal string "too narrow" with no styling.
 func FormSection(cfg FormSectionConfig) string {
-	if cfg.Width < 6 {
+	if cfg.Width < MinFormSectionWidth {
 		return "too narrow"
 	}
 
@@ -100,8 +105,7 @@ func OverlayFrame(cfg OverlayFrameConfig) string {
 	borderStyle := lipgloss.NewStyle().Foreground(OverlayBorderColor)
 	titleStyle := lipgloss.NewStyle().Bold(true).Foreground(OverlayTitleColor)
 	noteStyle := lipgloss.NewStyle().Foreground(TextMutedColor)
-	title := textutil.TruncateString(cfg.Title, innerWidth-4)
-	top := buildFormTopBorder(title, "", innerWidth, borderStyle, titleStyle, noteStyle)
+	top := buildFormTopBorder(cfg.Title, "", innerWidth, borderStyle, titleStyle, noteStyle)
 	note := textutil.TruncateString(cfg.Note, innerWidth-4)
 	bottom := buildFormBottomBorder(note, innerWidth, borderStyle, noteStyle)
 	return top + "\n" + strings.Join(framedLines(cfg.Content, innerWidth, borderStyle), "\n") + "\n" + bottom
@@ -117,7 +121,20 @@ func framedLines(content []string, innerWidth int, borderStyle lipgloss.Style) [
 	return lines
 }
 
+// buildFormTopBorder draws the top border, innerWidth wide between its two
+// corners. Where the title and the note do not both fit with a dash between
+// them, the note is left out, and then the title is cut, so that one dash
+// stays on each side of it.
 func buildFormTopBorder(title, rightTitle string, innerWidth int, borderStyle, titleStyle, noteStyle lipgloss.Style) string {
+	noteRoom := innerWidth - 4
+	if title != "" {
+		noteRoom -= lipgloss.Width(title) + 3
+	}
+	if lipgloss.Width(rightTitle) > noteRoom {
+		rightTitle = ""
+	}
+	title = textutil.TruncateString(title, innerWidth-4)
+
 	if title == "" && rightTitle == "" {
 		return borderStyle.Render(borderTopLeft + strings.Repeat(borderHorizontal, innerWidth) + borderTopRight)
 	}
@@ -144,9 +161,6 @@ func buildFormTopBorder(title, rightTitle string, innerWidth int, borderStyle, t
 		dashes = innerWidth - leftWidth - 3
 	default:
 		dashes = innerWidth - rightWidth - 3
-	}
-	if dashes < 1 {
-		dashes = 1
 	}
 
 	var b strings.Builder

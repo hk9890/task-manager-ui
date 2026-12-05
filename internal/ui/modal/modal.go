@@ -3,16 +3,32 @@ package modal
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/ui/overlay"
+	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+)
+
+const (
+	// verticalMargin is the rows of the viewport the modal leaves blank, so
+	// it does not touch the viewport's edges.
+	verticalMargin = 2
+
+	// frameLines is the rows of the modal around its body: the two borders
+	// and the padding row inside each.
+	frameLines = 4
+
+	// maxRefusalLines is the most lines the refusal of a submit takes. A
+	// short viewport gives it fewer (refusalLines).
+	maxRefusalLines = 4
 )
 
 // ButtonVariant controls confirm button styling.
@@ -106,6 +122,7 @@ type Model struct {
 	hasInputs    bool
 	focusedInput int
 	focusedField Field
+	refusal      string
 	width        int
 	height       int
 }
@@ -115,7 +132,8 @@ func New(cfg Config) Model {
 	return NewWithKeys(cfg, DefaultKeyMap)
 }
 
-// NewWithKeys creates a modal with custom key bindings.
+// NewWithKeys creates a modal with custom key bindings. A danger modal opens
+// with the focus on Cancel, so Enter alone does not destroy anything.
 func NewWithKeys(cfg Config, km KeyMap) Model {
 	m := Model{
 		config:       cfg,
@@ -123,6 +141,9 @@ func NewWithKeys(cfg Config, km KeyMap) Model {
 		hasInputs:    len(cfg.Inputs) > 0,
 		focusedInput: 0,
 		focusedField: FieldSave,
+	}
+	if cfg.ConfirmVariant == ButtonDanger {
+		m.focusedField = FieldCancel
 	}
 
 	if m.hasInputs {
@@ -320,29 +341,12 @@ func (m Model) View() string {
 }
 
 // render draws the whole modal, however tall, and reports its content width.
+// The blocks of the body stand one blank line apart.
 func (m Model) render() (string, int) {
-	// The title stands in the top border with a dash and a space on each
-	// side, and the body's padding gives the border two cells more.
-	contentWidth := max(40, m.config.MinWidth, lipgloss.Width(m.config.Title)+2)
+	contentWidth := m.contentWidth()
 
-	var content strings.Builder
-	if m.config.Message != "" {
-		msg := lipgloss.NewStyle().
-			Foreground(styles.TextPrimaryColor).
-			Width(contentWidth).
-			Render(m.config.Message)
-		content.WriteString(msg)
-		content.WriteString("\n\n")
-	}
-
-	for i, inputCfg := range m.config.Inputs {
-		content.WriteString(m.renderInputSection(i, inputCfg.Label, contentWidth))
-		content.WriteString("\n\n")
-	}
-
-	content.WriteString(m.renderButtons())
-
-	body := lipgloss.NewStyle().Padding(1, 1).Render(content.String())
+	blocks, _ := m.bodyBlocks(contentWidth)
+	body := lipgloss.NewStyle().Padding(1, 1).Render(strings.Join(blocks, "\n\n"))
 	rendered := styles.OverlayFrame(styles.OverlayFrameConfig{
 		Title:   m.config.Title,
 		Content: strings.Split(body, "\n"),
@@ -352,12 +356,80 @@ func (m Model) render() (string, int) {
 	return rendered, contentWidth
 }
 
+// contentWidth is the width of the body. The title stands in the top border
+// with a dash and a space on each side, and the body's padding gives the
+// border two cells more.
+func (m Model) contentWidth() int {
+	return max(40, m.config.MinWidth, lipgloss.Width(m.config.Title)+2)
+}
+
+// bodyBlocks is the blocks of the body, in order, with the refusal of the
+// last submit under the message. The refusal takes maxRefusalLines lines at
+// most, and in a short viewport only the lines the other blocks leave free, so
+// the buttons are still drawn. Where no line is free it first gives up the
+// blank line under it, then takes the place of the message. drawn is false
+// when the viewport is too short for the refusal and the buttons both.
+func (m Model) bodyBlocks(width int) (blocks []string, drawn bool) {
+	message := 0
+	if m.config.Message != "" {
+		message = 1
+		blocks = append(blocks, lipgloss.NewStyle().
+			Foreground(styles.TextPrimaryColor).
+			Width(width).
+			Render(m.config.Message))
+	}
+	for i, inputCfg := range m.config.Inputs {
+		blocks = append(blocks, m.renderInputSection(i, inputCfg.Label, width))
+	}
+	blocks = append(blocks, m.renderButtons())
+	if m.refusal == "" {
+		return blocks, true
+	}
+
+	free := func(blocks []string) int {
+		if m.height <= 0 {
+			return maxRefusalLines + 1
+		}
+		return m.height - verticalMargin - frameLines - lipgloss.Height(strings.Join(blocks, "\n\n"))
+	}
+	if limit := free(blocks) - 1; limit > 0 { // less the blank line under it
+		return slices.Insert(blocks, message, m.refusalLines(width, limit)), true
+	}
+	if free(blocks) > 0 {
+		blocks[message] = m.refusalLines(width, free(blocks)) + "\n" + blocks[message]
+		return blocks, true
+	}
+	if message > 0 {
+		if limit := free(blocks[1:]) - 1; limit > 0 {
+			blocks[0] = m.refusalLines(width, limit)
+			return blocks, true
+		}
+	}
+	return blocks, false
+}
+
+// refusalLines is the refusal of the last submit, wrapped at width, in limit
+// lines at most and no more than maxRefusalLines. A longer text ends in the
+// cut mark.
+func (m Model) refusalLines(width, limit int) string {
+	limit = min(limit, maxRefusalLines)
+	lines := textutil.WrapAtSpaces(m.refusal, width)
+	if len(lines) > limit {
+		lines = lines[:limit]
+		lines[limit-1] = textutil.MarkCut(lines[limit-1], width)
+	}
+	style := lipgloss.NewStyle().Foreground(styles.ErrorTextColor)
+	for i, line := range lines {
+		lines[i] = style.Render(line)
+	}
+	return strings.Join(lines, "\n")
+}
+
 // clipModalToViewport clips a rendered modal to fit within viewportHeight rows,
 // preserving the top and bottom border lines. When lines are clipped, an
 // overflow indicator is inserted on the row immediately above the bottom border.
 // A margin of 2 rows is reserved so the modal does not touch the viewport edges.
 func clipModalToViewport(rendered string, viewportHeight, contentWidth int) string {
-	const verticalMargin = 2
 	maxHeight := viewportHeight - verticalMargin
 	if maxHeight < 4 {
 		// Too small to show anything useful; return as-is.
@@ -458,6 +530,19 @@ func (m Model) Overlay(bg string) string {
 func (m *Model) SetSize(width, height int) {
 	m.width = width
 	m.height = height
+}
+
+// SetRefusal draws why the last submit was refused, wrapped, between the
+// message and the inputs, so the field it names is corrected in place; an
+// empty text clears it. The caller cleans a text from outside with
+// displaytext first.
+func (m *Model) SetRefusal(text string) { m.refusal = text }
+
+// RefusalDrawn reports whether the viewport has room for the refusal beside
+// the buttons. Where it has none the caller shows the refusal another way.
+func (m Model) RefusalDrawn() bool {
+	_, drawn := m.bodyBlocks(m.contentWidth())
+	return drawn
 }
 
 // FocusedInput returns the focused input index; -1 means buttons.

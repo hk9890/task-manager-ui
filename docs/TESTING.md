@@ -200,6 +200,7 @@ TASKMGR_UI_UPDATE_GOLDEN=1 go test ./internal/...   # rewrite every golden from 
 Every assertion helper above regenerates with exactly the bytes it then compares, so a regeneration run against unchanged code produces **no** diff — if `git status` shows a golden after one, the rendering really changed. Review that diff; do not commit it blind.
 
 Goldens are stored with no trailing newline (that is what the normalizing helpers emit). Do not add one.
+A golden pins the row count: a newline at its end is a blank last row of the screen, and stays.
 
 Use one idiom per package and prefer the shared helpers: three packages once carried their own regeneration wrappers writing three different byte streams, so which directory you were in decided what got committed.
 

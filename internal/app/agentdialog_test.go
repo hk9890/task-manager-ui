@@ -254,6 +254,19 @@ func TestTheAgentDialogAsksBeforeItClosesARunningAgent(t *testing.T) {
 	}
 }
 
+// The close question opens on Cancel: Enter alone closes no agent.
+func TestEnterOnTheAgentCloseQuestionClosesNothing(t *testing.T) {
+	m, client, _, _ := agentShell(t, runningOnTab3())
+
+	m = pressKey(t, m, "alt+i")
+	m = pressKey(t, m, "down")
+	m = pressKey(t, m, "enter")
+	m = pressKey(t, m, "enter")
+	if m.showActionModal || m.agentClose != nil || len(hostCalls(client, "Close")) != 0 {
+		t.Errorf("enter: question up %v, calls %+v; want it closed and no Close", m.showActionModal, client.Calls())
+	}
+}
+
 // Without a linked agent and without an intent the agent key raises a
 // warning, not a dialog.
 func TestTheAgentKeyWithoutAnAgentOrAnIntentWarns(t *testing.T) {

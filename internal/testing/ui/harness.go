@@ -105,17 +105,30 @@ func AssertMatchesGolden(tb testing.TB, output []byte, name string) {
 	}
 }
 
-// NormalizeOutput trims trailing newline, strips \r (Windows CRLF),
-// and right-trims trailing spaces from each rendered line.
+// NormalizeOutput strips \r (Windows CRLF), the newline that ends the output,
+// and the trailing spaces of each rendered line. Every row stays, a blank one
+// at the end too, so a golden pins the row count.
 func NormalizeOutput(output []byte) []byte {
 	normalized := bytes.ReplaceAll(output, []byte("\r\n"), []byte("\n"))
 	normalized = bytes.ReplaceAll(normalized, []byte("\r"), []byte("\n"))
-	trimmedNewline := bytes.TrimSuffix(normalized, []byte("\n"))
-	lines := strings.Split(string(trimmedNewline), "\n")
+	return trimLines(bytes.TrimSuffix(normalized, []byte("\n")))
+}
+
+// normalizeGolden is NormalizeOutput for a golden, which is written without
+// the newline that ends an output: a newline at its end is a blank last row,
+// and stays.
+func normalizeGolden(golden []byte) []byte {
+	normalized := bytes.ReplaceAll(golden, []byte("\r\n"), []byte("\n"))
+	normalized = bytes.ReplaceAll(normalized, []byte("\r"), []byte("\n"))
+	return trimLines(normalized)
+}
+
+// trimLines right-trims the trailing spaces of each line.
+func trimLines(text []byte) []byte {
+	lines := strings.Split(string(text), "\n")
 	for i, line := range lines {
 		lines[i] = strings.TrimRight(line, " ")
 	}
-
 	return []byte(strings.Join(lines, "\n"))
 }
 
@@ -130,7 +143,7 @@ func AssertMatchesGoldenNormalized(tb testing.TB, output []byte, name string) {
 	got := NormalizeOutput(downsampleToTestProfile(output))
 	updateGolden(tb, got, name)
 
-	want := NormalizeOutput(ReadGolden(tb, name))
+	want := normalizeGolden(ReadGolden(tb, name))
 	if !bytes.Equal(got, want) {
 		tb.Fatalf("output mismatch for %s\n--- want ---\n%s\n--- got ---\n%s", name, string(want), string(got))
 	}
@@ -153,7 +166,7 @@ func AssertMatchesGoldenStripANSI(tb testing.TB, output []byte, name string) {
 	got := StripANSI(downsampleToTestProfile(output))
 	updateGolden(tb, got, name)
 
-	want := StripANSI(ReadGolden(tb, name))
+	want := normalizeGolden(AnsiEscapePattern.ReplaceAll(ReadGolden(tb, name), nil))
 	if !bytes.Equal(got, want) {
 		tb.Fatalf("output mismatch for %s\n--- want ---\n%s\n--- got ---\n%s", name, string(want), string(got))
 	}

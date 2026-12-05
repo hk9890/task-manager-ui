@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
@@ -128,7 +127,7 @@ func errorLines(state State) []string {
 	lines := textutil.WrapAtSpaces(displaytext.Lines(state.Error), width)
 	if len(lines) > limit {
 		lines = lines[:limit]
-		lines[limit-1] = ansi.Truncate(lines[limit-1], width-1, "") + "…"
+		lines[limit-1] = textutil.MarkCut(lines[limit-1], width)
 	}
 	style := lipgloss.NewStyle().Foreground(styles.ErrorTextColor)
 	for idx, line := range lines {

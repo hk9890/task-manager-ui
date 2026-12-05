@@ -435,6 +435,9 @@ func RenderContentPane(state ContentPaneState) string {
 	content := renderContentPaneLines(state, width-2, innerHeight)
 	body, earlier, more := scroll.Slice(content.lines[content.header:], state.ScrollOffset, innerHeight-content.header)
 	topRight := fmt.Sprintf("%d comments", len(state.Detail.Comments))
+	if len(state.Detail.Comments) == 1 {
+		topRight = "1 comment"
+	}
 	if state.Skeleton {
 		topRight = issuerow.SkeletonGlyph + issuerow.SkeletonGlyph + " comments"
 	}
@@ -772,6 +775,21 @@ func noComment(count int) []int {
 // comment at index on, counted from the first line that scrolls; -1 for a
 // comment it does not draw.
 func CommentLineRange(state State, index int) (first, last int) {
+	owner := CommentLines(state)
+	first = slices.Index(owner, index)
+	if first < 0 {
+		return -1, -1
+	}
+	last = first
+	for last+1 < len(owner) && owner[last+1] == index {
+		last++
+	}
+	return first, last
+}
+
+// CommentLines is the index of the comment the Content pane draws on each line
+// that scrolls, -1 for a line of no comment.
+func CommentLines(state State) []int {
 	if state.Width <= 0 {
 		state.Width = defaultDetailWidth
 	}
@@ -780,15 +798,7 @@ func CommentLineRange(state State, index int) (first, last int) {
 	}
 	pane := layoutPanes(state.Width, state.Height).content
 	content := renderContentPaneLines(state.contentPane(pane.width, pane.height), pane.width-2, max(1, pane.height-2))
-	first = slices.Index(content.comment, index)
-	if first < 0 {
-		return -1, -1
-	}
-	last = first
-	for last+1 < len(content.comment) && content.comment[last+1] == index {
-		last++
-	}
-	return first - content.header, last - content.header
+	return content.comment[content.header:]
 }
 
 func (k ButtonKeys) withDefaults() ButtonKeys {

@@ -105,3 +105,41 @@ func TestGoldenAssertionsRegenerateOnlyWhenTheUpdateGateIsOpen(t *testing.T) {
 		})
 	}
 }
+
+// A golden pins the row count: a screen whose last row is blank matches the
+// golden written from it, and fails against a golden a row shorter or longer.
+func TestNormalizedGoldensPinTheRowCount(t *testing.T) {
+	screen := []byte("top row  \nmiddle row\n          ")
+	for name, assert := range map[string]func(testing.TB, []byte, string){
+		"AssertMatchesGoldenNormalized": AssertMatchesGoldenNormalized,
+		"AssertMatchesGoldenStripANSI":  AssertMatchesGoldenStripANSI,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("TASKMGR_UI_UPDATE_GOLDEN", "1")
+			path := seedGoldenDir(t, "")
+			assert(&stubTB{}, screen, "gate.golden")
+			written, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("read golden back: %v", err)
+			}
+
+			t.Setenv("TASKMGR_UI_UPDATE_GOLDEN", "")
+			stub := &stubTB{}
+			assert(stub, screen, "gate.golden")
+			if len(stub.failures) != 0 {
+				t.Fatalf("a screen with a blank last row does not match the golden written from it, %q: %v", written, stub.failures)
+			}
+
+			for _, golden := range []string{"top row\nmiddle row", "top row\nmiddle row\n\n"} {
+				if err := os.WriteFile(path, []byte(golden), 0o600); err != nil {
+					t.Fatalf("seed golden: %v", err)
+				}
+				stub := &stubTB{}
+				assert(stub, screen, "gate.golden")
+				if len(stub.failures) == 0 {
+					t.Errorf("a screen of 3 rows matched the golden %q", golden)
+				}
+			}
+		})
+	}
+}

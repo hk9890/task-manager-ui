@@ -2,10 +2,12 @@
 
 The interaction and rendering law for every surface under `internal/ui/` and `internal/mode/`.
 
-Three rules here are gated — type/colour parity (`renderhelpers/type_style_parity_test.go`), the
+Four rules here are gated — type/colour parity (`renderhelpers/type_style_parity_test.go`), the
 tab strip's ownership of `tab`/`shift+tab`, and no action on a key a browse surface takes for
 itself (both `internal/config/keybindings_test.go`; `internal/mode/search/model_test.go` pins the
-reserved keys to the surfaces). The rest is held at review ([REVIEWING.md](REVIEWING.md)).
+reserved keys to the surfaces), and text cut only through `textutil`
+(`internal/ui/shared/textutil/cut_rule_test.go`). The rest is held at review
+([REVIEWING.md](REVIEWING.md)).
 
 [CODING.md](CODING.md)'s rule 8 owns the `internal/ui/` and `internal/mode/` boundary. `modal` and
 `toaster` are the exception to it — they carry Bubble Tea state of their own. `loading` is stateless
@@ -72,6 +74,14 @@ shell. Every other package is pure.
 - The 16 colours have no entry between the background and the selection, so both hover roles are
   empty there and draw no band. What is left under the pointer is the bold label of a button and
   the text colour of a tab; a row shows nothing.
+- On a palette profile the terminal draws every other colour in the entry nearest to it, and
+  `applyFlavor` chooses the entry itself where that one loses the role. Red is the nearest entry
+  of the 256-colour cube (`colourCube`), and on 16 colours bright red, or red on latte, so P0 and
+  every error keep a hue. On 16 colours the selection surface is the grey next to the background:
+  bright black, or white on latte, where the muted text is then bright black. Every pair the
+  chrome draws one on the other stays two entries, and the red roles stay red, in every theme
+  (`TestEveryPairTheChromeDrawsStaysTwoColoursOnEveryTerminal`,
+  `TestTheRedRolesStayRedOnEveryTerminal`, `internal/ui/styles/theme_test.go`).
 - `styles.Apply` takes the colour profile for the two cases. `cmd/taskmgr-ui` reads the terminal's
   profile with `colorprofile.Detect` and passes it there and in `app.RuntimeOptions.ColorProfile`,
   which the configuration screen applies a theme on. The program detects the profile again when it
@@ -146,7 +156,7 @@ The rest is the same in every set, and each has one definition:
 
 | Glyph | Means | Defined in |
 |---|---|---|
-| `…` | truncated content — one cell, so it keeps more text than `...` | `textutil.TruncateString`, `textutil.TruncateStringFront`; `legendCut` (`internal/ui/styles/legend.go`) where the legend drops hints; `capLines` (`internal/ui/toaster/toaster.go`) where a toast drops lines; `errorLines` (`internal/ui/issueedit/issueedit.go`) where the refusal of a save drops lines |
+| `…` | truncated content — one cell, so it keeps more text than `...` | `textutil.TruncateString`, `textutil.TruncateStringFront`, `textutil.MarkCut`; `legendCut` (`internal/ui/styles/legend.go`) where the legend drops hints; `capLines` (`internal/ui/toaster/toaster.go`) where a toast drops lines; `errorLines` (`internal/ui/issueedit/issueedit.go`) where the refusal of a save drops lines; `refusalLines` (`internal/ui/modal/modal.go`) where the refusal of a modal submit drops lines |
 | `╭ ╮ ╰ ╯ ─ │` | a section border (a modal and the selection menu frame themselves with `styles.OverlayFrame`: the title in the top border, bold in `OverlayTitleColor`, the border in `OverlayBorderColor`, a note on the bottom border in `TextMutedColor`, each cut with `…` so that one dash stays on each side; a toast frames itself with `lipgloss.RoundedBorder()`) | `styles.FormSection` |
 | `░` | skeleton loading bar, in every slot of a skeleton row | `issuerow.SkeletonGlyph` |
 | `├─ └─ │` | comment output tree | `internal/ui/detail/comments.go` |
@@ -170,8 +180,10 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
 - A `FormSection` title is text, not border: bold, `TextSecondaryColor`, and the focus colour
   while focused. `TopRight` and `BottomRight` are notes: `TextMutedColor`, never bold, in both
   states. Only the border and the title carry the focus.
-- `FormSection` returns the literal string `too narrow` below width 6. A caller that needs a
-  different degraded rendering handles the narrow case before calling.
+- `FormSection` returns the literal string `too narrow` below width 6
+  (`styles.MinFormSectionWidth`). From width 6 each border keeps both corners: a note that does
+  not fit is left out, then the title is cut with `…`, so a caller passes its title and note
+  uncut. A caller that needs a different degraded rendering handles the narrow case before calling.
 - Draw a full screen that is text and not a list — help, the configuration screen, the issue
   editor — with
   `styles.Screen` (`internal/ui/styles/screen.go`), not with a box. It owns six things:
@@ -354,7 +366,8 @@ and the key legend below (`Model.renderFooter`).
 - When the bar does not fit, the version goes first. Then the store's name is cut down to
   `storeLabelFloor`, then the buttons go from the right, and the store button, when it stands
   alone, is cut to the room that is left (`Model.barCells`).
-- The tab line holds the spinner cell and the view tabs, and nothing else. Do not repeat there
+- The tab line holds the spinner cell and the view tabs, and nothing else. A screen narrower than
+  the tabs cuts the line at its edge with `…` (`Model.renderTabs`). Do not repeat there
   what the screen already says: on Board and Docs the active tab is the surface, and the
   highlighted row is the selection. The store search lights no tab.
 - Detail does not draw the tab line: it is a drill-in and would light no tab, so the body has the
@@ -802,7 +815,19 @@ a key: it costs no binding and no config surface, and it disappears once the dir
 store. The header count counts stores only. Each is two lines like a store row: what it creates,
 then the directory, muted. A path on either kind of row that is too long loses its front, so the
 directory's own name stays. The form rides the shell's action-modal slot and stays open until the
-store is created, so a rejected name or prefix is corrected in place.
+store is created, so a rejected name or prefix is corrected in place. Every refusal of the form —
+an empty name or prefix, and the store's own refusal — is drawn in the form, under the directory,
+in `ErrorTextColor` and wrapped (`modal.Model.SetRefusal`), and raises no toast: a toast is cut to
+one line, and the form hides one on a short screen. A submit clears the last refusal first
+(`Model.submitStoreForm`), so a stale reason never stands beside the next. The refusal takes four
+lines at most, and on a short screen only the lines the inputs and the buttons leave free, so the
+Create and Cancel row stays drawn; a longer text ends in `…`. It keeps one line at least: where no
+line is free it gives up the blank line under it, then takes the place of the message. A screen too
+short for the refusal and the buttons both, where the form cannot draw its buttons anyway, shows the
+refusal as a toast over the form (`modal.Model.RefusalDrawn`). A failed create that lands after
+its form was cancelled is a toast too, and leaves alone any form opened since
+(`Model.handleStoreCreated`). The store's refusal does not name the directory, as the form already
+does.
 
 When this machine has sync set up, the picker draws its sync state on the last line inside the
 box: `storecatalog.Catalog.SyncStatus`, drawn by `renderSync` in `internal/ui/storepicker`. The
@@ -840,6 +865,18 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
 - A move of the comment cursor scrolls the Content pane with two calls, the last line of the
   comment and then its first: a comment that fits is drawn whole and a taller one starts at its
   header line (`scrollToComment`, `internal/mode/detail/model.go`).
+- A page key in the comments or the Dependencies pane scrolls the pane a page, and the selection
+  follows the window: it stays while the window draws a line of it, else it moves to the first row
+  the window draws on a page down and the last on a page up (`rowInWindow`,
+  `internal/mode/detail/model.go`). `home` and `end` select the first and the last row. Enter and
+  the delete key act on a row that is drawn. No page key is dead:
+  - A window of the Content pane that ends above the first comment draws only the description,
+    which belongs to Content: the scroll stays and the focus moves to Content
+    (`followCommentWindow`). A window on the gap between two comments selects the nearest comment
+    in the direction of the page, and the pane scrolls on to it. The wheel over the Content pane
+    with the comments focused follows the same rules.
+  - A window of the Dependencies pane that draws a group divider and no relation moves the cursor
+    one relation in the direction of the page, and the pane scrolls to it.
 - A move that changes the selection calls `scroll.EnsureVisible(offset, sel, window)`: no pane
   spends a row on an indicator, so the window is the rows it draws. It counts rows of one line;
   a list of two-line rows passes its capacity in rows, as `mode/storepicker` does with
@@ -875,7 +912,8 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
   other, so a page the store holds more matches than reads `N of M` too: the page of every match.
 - The issues outside the window are counted on the bottom border, `3 earlier · 18 more`, then
   `18 more`, then `+18` as the width shrinks. The pages a load-more can still fetch count as
-  more; under a filter and in the search only the rows held count. A refresh keeps the note; a
+  more; under a filter and in the search only the rows held count. A window too short for a whole
+  issue draws the title line of the selected one, and the note counts the issues around it. A refresh keeps the note; a
   load-more in flight has none (`styles.ExtentNote`, which every list and pane shares, the store
   picker included).
 - The store picker's header reads its number of stores, never `N of M`, and its bottom border the
@@ -914,7 +952,8 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   second click on the same cell opens the row the first one selected, because selecting a row drawn
   with only its first line scrolls the list and slides another row under the pointer.
 - The wheel moves a list's selection one row a notch — on the board the selection of the column
-  under the pointer, which takes the focus — and scrolls a pane of text.
+  under the pointer, which takes the focus — and scrolls a pane of text. The comment cursor
+  follows a wheel scroll as it follows a page key ([Selection and scrolling](#selection-and-scrolling)).
 - A focus change must not move what is under the pointer. A board too narrow for all its columns
   keeps the drawn ones in place until the focus leaves them, and then moves only as far as it takes
   to draw the focused column (`board.ColumnStart`). The mode model owns the window start and
@@ -1040,7 +1079,9 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   before a busy agent is closed (`Model.requestAgentClose`), the ask question of the selection
   menu (`Model.openAgentAsk`), and the offer to bring an agent that asks to the front
   (`Model.offerAgentFocus`). The delete and close questions have no input, a
-  `modal.ButtonDanger` confirm, and take `y` and `n`; the focus offer has no input either.
+  `modal.ButtonDanger` confirm, and take `y` and `n`. A `modal.ButtonDanger` modal opens with the
+  focus on Cancel (`modal.NewWithKeys`), so Enter alone deletes or closes nothing; `y` confirms.
+  The focus offer has no input either.
   `handleOverlayMessage` tells them apart by `agentClose`, `agentAsk`, `agentFocusOffer` and
   `storeForm.kind`. The focus offer opens only on Detail with no overlay, menu or drag open: no
   key typed there is text. Board, Docs, Agents and the store search take a typed key as query text
@@ -1061,10 +1102,16 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 
 ## Width and height
 
+- A screen narrower than a readable board column gets one column as wide as the screen, its title
+  cut to fit; below `styles.MinFormSectionWidth` the column is `too narrow`, cut to the width
+  (`board.Render`).
 - Measure rendered width with `lipgloss.Width`, never `len` — a styled string carries escape bytes
   and a wide rune covers two cells.
 - Measure and cut text with `internal/ui/shared/textutil` — `TruncateString`,
-  `TruncateStringFront`, `WrapLines`, `WrapAtSpaces`, `PadToWidth`, `StripANSI`, `Clamp`. Each is ANSI-aware; the `strings` equivalents are not.
+  `TruncateStringFront`, `MarkCut`, `WrapLines`, `WrapAtSpaces`, `PadToWidth`, `StripANSI`,
+  `Clamp`. Each is ANSI-aware; the `strings` equivalents are not. `cut_rule_test.go` fails on an
+  `ansi` cut anywhere else under `internal/ui/` and `internal/mode/`; a file that must cut by cells
+  is listed there with its reason.
   A body is the exception: it wraps in `internal/ui/shared/markdown` ([Text and markdown](#text-and-markdown)).
   `styles` owns colour and chrome, not text math.
 - A string the app did not write — a directory name, a path, an error text that embeds one — is
@@ -1080,8 +1127,8 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   - `Model.openStoreForm`, the configuration screen's `Model.Open` and the store picker's
     `renderRow`, each of which draws a value that is also a key; the author in the comment
     delete question (`Model.confirmCommentDelete`);
-  - the error row of a board column, the error text of the detail view and the store picker's
-    `renderError`;
+  - the error row of a board column, the error text of the detail view, the store picker's
+    `renderError` and the refusal in the store form (`Model.handleStoreCreated`);
   - every field of an issue, where it is drawn: `issuerow`, `renderhelpers.CompactIssueID` and
     the default branch of `renderhelpers.CompactIssueState` for a title, an ID and a status in a
     row; `Render`, `contentHeaderMetaRow`, `renderContentPaneLines`, `renderCompact`,
@@ -1121,7 +1168,8 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 
 - Comments render newest-first, against the backend's oldest-first default, and the heading says so:
   `Comments (N · newest first)`. `detail.OrderedComments` is that order, for the renderer and for
-  the model's cursor. An issue with no comment still draws the heading, as `Comments (0)`, because
+  the model's cursor. The store keeps a time to the second, so comments of one second take the
+  reverse of the backend's order, never an order by ID. An issue with no comment still draws the heading, as `Comments (0)`, because
   the `add` button stands on it.
 - A comment starts with its author line, bold: `[i/N] author · time`. Two comments are separated
   by a blank line, `contentHeaderRule` and a blank line; the three lines belong to no comment.

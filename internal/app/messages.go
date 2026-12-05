@@ -118,6 +118,7 @@ type storeOpenedMsg struct {
 
 // storeCreatedMsg carries the result of creating a store from the picker.
 type storeCreatedMsg struct {
+	submit int // storeForm.submit of the submit it ends
 	dir    string
 	opened storecatalog.Opened
 	err    error

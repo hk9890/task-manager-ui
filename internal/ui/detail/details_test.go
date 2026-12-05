@@ -1776,3 +1776,24 @@ func TestContentHeaderRuleTakesTheAppliedTheme(t *testing.T) {
 		t.Fatalf("the rule kept the colour of the theme the package starts on: %q", applied)
 	}
 }
+
+// TestContentPaneCountsOneCommentInTheSingular: the Content pane's note reads
+// "1 comment" for one comment and "N comments" for any other count.
+func TestContentPaneCountsOneCommentInTheSingular(t *testing.T) {
+	t.Parallel()
+
+	for count, want := range map[int]string{0: "─ 0 comments ─", 1: "─ 1 comment ─", 2: "─ 2 comments ─"} {
+		pane := RenderContentPane(ContentPaneState{
+			Detail: domain.IssueDetail{
+				Summary:  domain.IssueSummary{ID: "tm-count", Title: "Count", Status: "open", Type: "task", Priority: 2},
+				Comments: make([]domain.IssueComment, count),
+			},
+			Width:  80,
+			Height: 10,
+		})
+		top := strings.Split(testui.AnsiEscapePattern.ReplaceAllString(pane, ""), "\n")[0]
+		if !strings.Contains(top, want) {
+			t.Errorf("%d comments: top border %q, want it to hold %q", count, top, want)
+		}
+	}
+}

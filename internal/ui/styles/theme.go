@@ -73,7 +73,7 @@ func Apply(theme, glyphs string, profile colorprofile.Profile) error {
 	if err := Validate(theme, glyphs); err != nil {
 		return err
 	}
-	applyFlavor(flavors[theme], profile)
+	applyFlavor(flavors[theme], !lightThemes[theme], profile)
 	appliedTheme = theme
 	darkTheme = !lightThemes[theme]
 	Glyphs = glyphSets[glyphs]
@@ -95,7 +95,7 @@ func Hex(c color.Color) string {
 
 // applyFlavor maps a Catppuccin flavour onto the roles for a terminal of the
 // given colour profile. It is the only place a colour is chosen.
-func applyFlavor(f catppuccin.Flavor, profile colorprofile.Profile) {
+func applyFlavor(f catppuccin.Flavor, dark bool, profile colorprofile.Profile) {
 	c := func(col catppuccin.Color) color.Color { return lipgloss.Color(col.Hex) }
 
 	// The hover is one surface below the selection, so it stands between the
@@ -107,26 +107,39 @@ func applyFlavor(f catppuccin.Flavor, profile colorprofile.Profile) {
 	// entry between the background and the selection, so the hover draws no
 	// band on them.
 	hover := c(f.Surface0())
+	// A terminal of fewer colours draws every other colour in the palette
+	// entry nearest to it. That entry is a grey for latte's Red, so Red is
+	// the nearest entry of the colour cube on 256 colours and the red of the
+	// 16. On 16 colours latte's Surface1 is the bright blue of its Mauve and
+	// Blue, so the selection surface is the grey next to the background; on
+	// latte that is the light grey the muted text converts to, so the muted
+	// text is the dark grey.
+	red, surface1, overlay0 := c(f.Red()), c(f.Surface1()), c(f.Overlay0())
 	switch profile {
 	case colorprofile.ANSI256:
 		hover = greyRamp(f.Surface0())
+		red = colourCube(f.Red())
 	case colorprofile.ANSI:
 		hover = lipgloss.NoColor{}
+		red, surface1 = ansi.BrightRed, ansi.BrightBlack
+		if !dark {
+			red, surface1, overlay0 = ansi.Red, ansi.White, ansi.BrightBlack
+		}
 	}
 
-	SkeletonShades = []color.Color{c(f.Surface1()), c(f.Surface2()), c(f.Overlay0())}
+	SkeletonShades = []color.Color{surface1, c(f.Surface2()), overlay0}
 
 	TextPrimaryColor = c(f.Text())
-	TextMutedColor = c(f.Overlay0())
+	TextMutedColor = overlay0
 	TextSecondaryColor = c(f.Subtext0())
 
 	ShellTabActiveTextColor = c(f.Mauve())
-	ShellTabActiveBgColor = c(f.Surface1())
+	ShellTabActiveBgColor = surface1
 	ShellTabInactiveColor = c(f.Overlay1())
 	ShellTabHoverColor = c(f.Text())
 	ShellHoverBgColor = hover
-	ShellFooterHelpColor = c(f.Overlay0())
-	ShellRuleColor = c(f.Surface1())
+	ShellFooterHelpColor = overlay0
+	ShellRuleColor = surface1
 	ShellActionColor = c(f.Subtext0())
 
 	QueryAccentColor = c(f.Mauve())
@@ -135,9 +148,9 @@ func applyFlavor(f catppuccin.Flavor, profile colorprofile.Profile) {
 	ScreenSubtitleColor = c(f.Subtext0())
 	SectionHeadingColor = c(f.Subtext0())
 	SettingLabelColor = c(f.Subtext0())
-	ErrorTextColor = c(f.Red())
+	ErrorTextColor = red
 
-	RowSelectedBgColor = c(f.Surface1())
+	RowSelectedBgColor = surface1
 	RowHoverBgColor = hover
 
 	BorderDefaultColor = c(f.Surface2())
@@ -146,30 +159,30 @@ func applyFlavor(f catppuccin.Flavor, profile colorprofile.Profile) {
 	BorderHighlightFocusColor = c(f.Mauve())
 
 	ButtonTextColor = c(f.Base())
-	ButtonPrimaryBgColor = c(f.Surface1())
+	ButtonPrimaryBgColor = surface1
 	ButtonPrimaryFocusBgColor = c(f.Mauve())
-	ButtonSecondaryBgColor = c(f.Surface1())
+	ButtonSecondaryBgColor = surface1
 	ButtonSecondaryFocusBgColor = c(f.Mauve())
-	ButtonDangerBgColor = c(f.Surface1())
-	ButtonDangerFocusBgColor = c(f.Red())
+	ButtonDangerBgColor = surface1
+	ButtonDangerFocusBgColor = red
 
 	ToastBorderSuccessColor = c(f.Green())
-	ToastBorderErrorColor = c(f.Red())
+	ToastBorderErrorColor = red
 	ToastBorderInfoColor = c(f.Blue())
 	ToastBorderWarnColor = c(f.Yellow())
 
 	StoreActiveColor = c(f.Green())
 	StoreDanglingColor = c(f.Peach())
-	StoreBrokenColor = c(f.Red())
+	StoreBrokenColor = red
 
-	IssueTypeBugColor = c(f.Red())
+	IssueTypeBugColor = red
 	IssueTypeTaskColor = c(f.Blue())
 	IssueTypeFeatureColor = c(f.Green())
 	IssueTypeEpicColor = c(f.Mauve())
 	IssueTypeChoreColor = c(f.Overlay1())
 	IssueTypeDocColor = c(f.Teal())
 
-	IssuePriorityP0Color = c(f.Red())
+	IssuePriorityP0Color = red
 	IssuePriorityP1Color = c(f.Peach())
 	IssuePriorityP2Color = c(f.Overlay1())
 	IssuePriorityP3Color = c(f.Overlay1())
@@ -177,7 +190,7 @@ func applyFlavor(f catppuccin.Flavor, profile colorprofile.Profile) {
 	IssueStatusOpenColor = c(f.Subtext0())
 	IssueStatusReadyColor = c(f.Teal())
 	IssueStatusInProgressColor = c(f.Blue())
-	IssueStatusBlockedColor = c(f.Red())
+	IssueStatusBlockedColor = red
 	IssueStatusClosedColor = c(f.Overlay1())
 	IssueStatusDeferredColor = c(f.Lavender())
 
@@ -193,6 +206,19 @@ func applyFlavor(f catppuccin.Flavor, profile colorprofile.Profile) {
 func greyRamp(col catppuccin.Color) color.Color {
 	light := (int(col.RGB[0]) + int(col.RGB[1]) + int(col.RGB[2])) / 3
 	return ansi.IndexedColor(232 + (light-3)/10)
+}
+
+// colourCube is the entry of the 256-colour cube nearest to col, channel by
+// channel. The cube is the entries 16 to 231: six levels of each channel, 0
+// and then 95 to 255, 40 apart.
+func colourCube(col catppuccin.Color) color.Color {
+	level := func(v uint8) int {
+		if v < 48 {
+			return 0
+		}
+		return min(max((int(v)-35)/40, 1), 5)
+	}
+	return ansi.IndexedColor(16 + 36*level(col.RGB[0]) + 6*level(col.RGB[1]) + level(col.RGB[2]))
 }
 
 func sortedKeys[V any](m map[string]V) []string {

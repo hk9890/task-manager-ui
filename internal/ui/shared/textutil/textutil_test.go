@@ -204,3 +204,22 @@ func TestWrapLines(t *testing.T) {
 		})
 	}
 }
+
+func TestMarkCutEndsWithAnEllipsisWithinTheWidth(t *testing.T) {
+	cases := []struct {
+		in    string
+		width int
+		want  string
+	}{
+		{"short", 10, "short…"},
+		{"exactly10!", 10, "exactly10…"},
+		{"a longer line", 6, "a lon…"},
+		{"日本語", 4, "日…"},
+		{"x", 0, ""},
+	}
+	for _, c := range cases {
+		if got := textutil.MarkCut(c.in, c.width); got != c.want {
+			t.Errorf("textutil.MarkCut(%q, %d) = %q, want %q", c.in, c.width, got, c.want)
+		}
+	}
+}

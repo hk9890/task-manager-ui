@@ -630,3 +630,37 @@ func assertEqualColumnHeights(t *testing.T, view string) {
 		}
 	}
 }
+
+// TestRenderFitsEveryWidth: a screen narrower than a readable column gets a
+// board no wider than itself, the column frame closed on the right.
+func TestRenderFitsEveryWidth(t *testing.T) {
+	t.Parallel()
+
+	rows := []domain.IssueSummary{
+		{ID: "demo-087le", Title: "Ready work 15", Type: "task", Status: "open", Priority: 2},
+		{ID: "demo-1x2y3", Title: "Ready work 16", Type: "task", Status: "open", Priority: 2},
+		{ID: "demo-4z5w6", Title: "Ready work 17", Type: "task", Status: "open", Priority: 2},
+	}
+	for width := 1; width <= 40; width++ {
+		plain := testui.AnsiEscapePattern.ReplaceAllString(Render(State{
+			Placeholder: "filter issues",
+			Width:       width,
+			Height:      8,
+			Columns:     []Column{{Title: "Not Ready", Rows: rows, Total: 3, TotalIsExact: true}},
+		}), "")
+		lines := strings.Split(plain, "\n")
+		for i, line := range lines {
+			if got := lipgloss.Width(line); got > width {
+				t.Errorf("width %d: line %d is %d cells wide: %q", width, i, got, line)
+			}
+		}
+		if width < styles.MinFormSectionWidth {
+			continue
+		}
+		for _, line := range lines[headLines:] {
+			if !strings.HasSuffix(line, "╮") && !strings.HasSuffix(line, "│") && !strings.HasSuffix(line, "╯") {
+				t.Errorf("width %d: the column is not closed on the right: %q\n%s", width, line, plain)
+			}
+		}
+	}
+}

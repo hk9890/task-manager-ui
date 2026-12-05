@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -115,6 +116,19 @@ func TestEverySurfaceIsDrawnInsideTheMargin(t *testing.T) {
 	}
 	if !strings.HasPrefix(rows[1], "   stores ") || !strings.HasSuffix(rows[1], "dev  ") {
 		t.Errorf("the menu bar does not run from margin to margin: %q", rows[1])
+	}
+}
+
+// TestTheBoardFitsATerminalNarrowerThanAColumn: below the width of a readable
+// column the tab line and the board are cut to the screen, not drawn past it.
+func TestTheBoardFitsATerminalNarrowerThanAColumn(t *testing.T) {
+	const height = 12
+
+	for width := 1; width <= 30; width++ {
+		t.Run(fmt.Sprint(width), func(t *testing.T) {
+			m := send(t, newMouseShell(t), tea.WindowSizeMsg{Width: width, Height: height})
+			terminalRows(t, "board", testui.View(m), width, height)
+		})
 	}
 }
 

@@ -389,6 +389,24 @@ func TestCreateCentralWithATakenNameFails(t *testing.T) {
 	}
 }
 
+// The form that shows a refused create already names the directory, so the
+// error leaves it out: a long path before the reason pushes the reason off.
+func TestARefusedCreateLocalNamesTheReasonAndNotTheDirectory(t *testing.T) {
+	isolateCentralHome(t)
+
+	dir := t.TempDir()
+	_, err := New("tester").CreateLocal(context.Background(), dir, "BAD PREFIX!!")
+	if err == nil {
+		t.Fatal("expected an invalid prefix to be refused")
+	}
+	if !strings.Contains(err.Error(), "invalid prefix") {
+		t.Errorf("error should say the prefix is invalid, got: %v", err)
+	}
+	if strings.Contains(err.Error(), dir) {
+		t.Errorf("error should not name the directory, got: %v", err)
+	}
+}
+
 func TestDerivePrefixIsTheSDKDefault(t *testing.T) {
 	t.Parallel()
 
