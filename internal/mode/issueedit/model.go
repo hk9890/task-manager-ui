@@ -485,19 +485,24 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 
 	switch {
 	case m.focus == uiissueedit.FieldText:
+		// The widget binds ctrl+p and ctrl+n to the line above and below.
+		up := msg.String() == "up" || msg.String() == "ctrl+p"
+		down := msg.String() == "down" || msg.String() == "ctrl+n"
 		switch {
 		case msg.String() == "pgup":
 			m.moveText(tea.KeyPressMsg{Code: tea.KeyUp}, m.text.Height())
+			m.textLeaveEmptyRow()
 		case msg.String() == "pgdown":
 			m.moveText(tea.KeyPressMsg{Code: tea.KeyDown}, m.text.Height())
-		case msg.String() == "up" && m.textCursorOnFirstLine():
+			m.textLeaveEmptyRow()
+		case up && m.textCursorOnFirstLine():
 			// A comment has no field above its text.
 			if !m.comment() {
 				m.moveFocus(-1)
 			}
-		case msg.String() == "up":
+		case up:
 			m.textUp(msg)
-		case msg.String() == "down":
+		case down:
 			if !m.textDown(msg) {
 				m.setFocus(uiissueedit.FieldSave)
 			}
@@ -621,10 +626,12 @@ func (m *Model) HandleMouse(msg mode.MouseMsg) tea.Cmd {
 	case mode.MouseWheelUp:
 		if hit.Field == uiissueedit.FieldText {
 			m.moveText(tea.KeyPressMsg{Code: tea.KeyUp}, wheelLines)
+			m.textLeaveEmptyRow()
 		}
 	case mode.MouseWheelDown:
 		if hit.Field == uiissueedit.FieldText {
 			m.moveText(tea.KeyPressMsg{Code: tea.KeyDown}, wheelLines)
+			m.textLeaveEmptyRow()
 		}
 	}
 	return nil

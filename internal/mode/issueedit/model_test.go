@@ -543,6 +543,70 @@ func TestDownOffAFullLastLineKeepsTheWindowOfTheText(t *testing.T) {
 	}
 }
 
+// The widget binds ctrl+n and ctrl+p to the line below and above, and they do
+// what down and up do.
+func TestCtrlNAndCtrlPMoveAsDownAndUp(t *testing.T) {
+	t.Parallel()
+
+	ctrlN, ctrlP := testui.Press("ctrl+n"), testui.Press("ctrl+p")
+	values := issueValues()
+	width := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText).text.Width()
+	values.Text = strings.Repeat("x", width) + "\nbelow"
+	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+
+	press(t, m, keyRight, keyRight, ctrlN)
+	if m.focus != uiissueedit.FieldText || m.text.Line() != 1 || m.text.Column() != 2 {
+		t.Fatalf("ctrl+n from the full line: focus %d, line %d, column %d; want the text, line 1 and column 2",
+			m.focus, m.text.Line(), m.text.Column())
+	}
+	press(t, m, ctrlP)
+	if m.text.Line() != 0 || m.text.LineInfo().RowOffset != 0 || m.text.Column() != 2 {
+		t.Fatalf("ctrl+p from the line below: line %d, row %d, column %d; want line 0, row 0 and column 2",
+			m.text.Line(), m.text.LineInfo().RowOffset, m.text.Column())
+	}
+	press(t, m, ctrlP)
+	if m.focus != uiissueedit.FieldLabels {
+		t.Errorf("ctrl+p on the first line lands on %d, want the labels", m.focus)
+	}
+
+	m = openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	press(t, m, ctrlN, ctrlN)
+	if m.focus != uiissueedit.FieldSave {
+		t.Errorf("ctrl+n on the last line lands on %d, want Save", m.focus)
+	}
+	if got := m.values().Text; got != values.Text {
+		t.Errorf("ctrl+n changed the text to %q", got)
+	}
+}
+
+// A page key and a wheel notch can stop in the empty row under a full line, and
+// the cursor goes onto the line's last character.
+func TestPageKeysAndTheWheelLeaveTheEmptyRow(t *testing.T) {
+	t.Parallel()
+
+	values := issueValues()
+	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	width, page := m.text.Width(), m.text.Height()
+	full := strings.Repeat("x", width)
+
+	values.Text = strings.Repeat("a\n", page-1) + full + "\nbelow"
+	m = openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	press(t, m, testui.Press("pgdown"))
+	if m.text.Line() != page-1 || m.textCursorUnderFullLine() {
+		t.Errorf("pgdown onto the empty row: line %d, row %d, column %d; want line %d on its text",
+			m.text.Line(), m.text.LineInfo().RowOffset, m.text.Column(), page-1)
+	}
+
+	values.Text = strings.Repeat("a\n", wheelLines-1) + full + "\nbelow"
+	m = openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	x, y := testui.FindCell(t, m.View("v1", "legend"), "Description")
+	m.HandleMouse(mode.MouseMsg{Kind: mode.MouseWheelDown, X: x, Y: y + 1})
+	if m.text.Line() != wheelLines-1 || m.textCursorUnderFullLine() {
+		t.Errorf("a wheel notch onto the empty row: line %d, row %d, column %d; want line %d on its text",
+			m.text.Line(), m.text.LineInfo().RowOffset, m.text.Column(), wheelLines-1)
+	}
+}
+
 func TestUpOnTheFirstLineOfACommentStaysInTheText(t *testing.T) {
 	t.Parallel()
 
