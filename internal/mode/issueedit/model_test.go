@@ -411,9 +411,9 @@ func TestDownLeavesALastLineThatFillsTheWidthOfTheText(t *testing.T) {
 	}
 }
 
-// The widget does not move the cursor down out of a line that fills the
-// width, unless from its end. Down reaches the line below all the same, and
-// leaves the text from the last line only.
+// The widget moves the cursor down from a line that fills the width into the
+// empty row it counts under that line. Down passes over the row to the line
+// below, and leaves the text from the last line only.
 func TestDownOnALineThatFillsTheWidthReachesTheLineBelow(t *testing.T) {
 	t.Parallel()
 
@@ -445,6 +445,165 @@ func TestDownOnALineThatFillsTheWidthReachesTheLineBelow(t *testing.T) {
 		if got := m.values().Text; got != values.Text {
 			t.Errorf("%s: down changed the text to %q", tt.name, got)
 		}
+	}
+}
+
+// The widget moves the cursor up from the line below into the empty row under
+// a full line. Up passes over the row, also under a line whose last word ends
+// at the width.
+func TestUpOnTheLineUnderAFullLineReachesTheTextOfIt(t *testing.T) {
+	t.Parallel()
+
+	values := issueValues()
+	width := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText).text.Width()
+	for _, full := range []string{strings.Repeat("x", width), "aaaa " + strings.Repeat("b", width-5)} {
+		values.Text = full + "\nbelow"
+		m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+
+		press(t, m, keyDown, keyRight, keyRight, keyUp)
+		if m.text.Line() != 0 || m.text.LineInfo().RowOffset != 0 || m.text.Column() != 2 {
+			t.Errorf("%q: up from the line below: line %d, row %d, column %d; want line 0, row 0 and column 2",
+				full, m.text.Line(), m.text.LineInfo().RowOffset, m.text.Column())
+		}
+		press(t, m, keyUp)
+		if m.focus != uiissueedit.FieldLabels {
+			t.Errorf("%q: up on the full first line lands on %d, want the labels", full, m.focus)
+		}
+	}
+}
+
+// Wide characters fill a row to the width too, and the widget moves the cursor
+// past the end of such a row into the empty row under it.
+func TestDownOntoARowOfWideCharactersStaysOnTheRow(t *testing.T) {
+	t.Parallel()
+
+	values := issueValues()
+	width := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText).text.Width()
+	wide := strings.Repeat("日", width/2)
+
+	values.Text = strings.Repeat("x", width-1) + "\n" + wide + "\nbelow"
+	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	press(t, m, testui.Press("end"), keyDown)
+	if m.text.Line() != 1 || m.text.LineInfo().RowOffset != 0 {
+		t.Fatalf("down from the end of a line onto a row of wide characters: line %d, row %d; want line 1 and row 0",
+			m.text.Line(), m.text.LineInfo().RowOffset)
+	}
+	press(t, m, keyDown)
+	if m.text.Line() != 2 {
+		t.Errorf("down from the row of wide characters lands on line %d, want line 2", m.text.Line())
+	}
+
+	values.Text = strings.Repeat("x", width) + wide
+	m = openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	press(t, m, slices.Repeat([]tea.Msg{keyRight}, width-1)...)
+	press(t, m, keyDown)
+	if m.focus != uiissueedit.FieldText || m.text.LineInfo().RowOffset != 1 {
+		t.Fatalf("down from the first row onto a last row of wide characters: focus %d, row %d; want the text and row 1",
+			m.focus, m.text.LineInfo().RowOffset)
+	}
+	press(t, m, keyDown)
+	if m.focus != uiissueedit.FieldSave {
+		t.Errorf("down on the last row of wide characters lands on %d, want Save", m.focus)
+	}
+}
+
+// Up onto a row of wide characters from below passes the empty row at the top
+// of the window, and the window shows the cursor.
+func TestUpOntoARowOfWideCharactersKeepsTheCursorInTheWindow(t *testing.T) {
+	t.Parallel()
+
+	values := issueValues()
+	width := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText).text.Width()
+	values.Text = strings.Repeat("a\n", 6) + strings.Repeat("日", width/2) + strings.Repeat("\n"+strings.Repeat("x", width-1), 8)
+	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+
+	press(t, m, testui.Press("ctrl+end"))
+	press(t, m, slices.Repeat([]tea.Msg{keyUp}, 8)...)
+	row := 6 + m.text.LineInfo().RowOffset
+	if m.text.Line() != 6 || row < m.text.ScrollYOffset() || row >= m.text.ScrollYOffset()+m.text.Height() {
+		t.Errorf("up onto the row of wide characters: line %d, drawn row %d, window rows %d to %d; want line 6 in the window",
+			m.text.Line(), row, m.text.ScrollYOffset(), m.text.ScrollYOffset()+m.text.Height()-1)
+	}
+}
+
+// Down out of the text leaves its window where it was.
+func TestDownOffAFullLastLineKeepsTheWindowOfTheText(t *testing.T) {
+	t.Parallel()
+
+	values := issueValues()
+	width := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText).text.Width()
+	values.Text = strings.Repeat("a line\n", 60) + strings.Repeat("x", width)
+	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+
+	press(t, m, slices.Repeat([]tea.Msg{keyDown}, 60)...)
+	offset := m.text.ScrollYOffset()
+	press(t, m, keyDown)
+	if m.focus != uiissueedit.FieldSave || m.text.ScrollYOffset() != offset {
+		t.Errorf("down on the full last line: focus %d, window at row %d; want Save and row %d", m.focus, m.text.ScrollYOffset(), offset)
+	}
+}
+
+// The widget binds ctrl+n and ctrl+p to the line below and above, and they do
+// what down and up do.
+func TestCtrlNAndCtrlPMoveAsDownAndUp(t *testing.T) {
+	t.Parallel()
+
+	ctrlN, ctrlP := testui.Press("ctrl+n"), testui.Press("ctrl+p")
+	values := issueValues()
+	width := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText).text.Width()
+	values.Text = strings.Repeat("x", width) + "\nbelow"
+	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+
+	press(t, m, keyRight, keyRight, ctrlN)
+	if m.focus != uiissueedit.FieldText || m.text.Line() != 1 || m.text.Column() != 2 {
+		t.Fatalf("ctrl+n from the full line: focus %d, line %d, column %d; want the text, line 1 and column 2",
+			m.focus, m.text.Line(), m.text.Column())
+	}
+	press(t, m, ctrlP)
+	if m.text.Line() != 0 || m.text.LineInfo().RowOffset != 0 || m.text.Column() != 2 {
+		t.Fatalf("ctrl+p from the line below: line %d, row %d, column %d; want line 0, row 0 and column 2",
+			m.text.Line(), m.text.LineInfo().RowOffset, m.text.Column())
+	}
+	press(t, m, ctrlP)
+	if m.focus != uiissueedit.FieldLabels {
+		t.Errorf("ctrl+p on the first line lands on %d, want the labels", m.focus)
+	}
+
+	m = openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	press(t, m, ctrlN, ctrlN)
+	if m.focus != uiissueedit.FieldSave {
+		t.Errorf("ctrl+n on the last line lands on %d, want Save", m.focus)
+	}
+	if got := m.values().Text; got != values.Text {
+		t.Errorf("ctrl+n changed the text to %q", got)
+	}
+}
+
+// A page key and a wheel notch can stop in the empty row under a full line, and
+// the cursor goes onto the line's last character.
+func TestPageKeysAndTheWheelLeaveTheEmptyRow(t *testing.T) {
+	t.Parallel()
+
+	values := issueValues()
+	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	width, page := m.text.Width(), m.text.Height()
+	full := strings.Repeat("x", width)
+
+	values.Text = strings.Repeat("a\n", page-1) + full + "\nbelow"
+	m = openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	press(t, m, testui.Press("pgdown"))
+	if m.text.Line() != page-1 || m.textCursorUnderFullLine() {
+		t.Errorf("pgdown onto the empty row: line %d, row %d, column %d; want line %d on its text",
+			m.text.Line(), m.text.LineInfo().RowOffset, m.text.Column(), page-1)
+	}
+
+	values.Text = strings.Repeat("a\n", wheelLines-1) + full + "\nbelow"
+	m = openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	x, y := testui.FindCell(t, m.View("v1", "legend"), "Description")
+	m.HandleMouse(mode.MouseMsg{Kind: mode.MouseWheelDown, X: x, Y: y + 1})
+	if m.text.Line() != wheelLines-1 || m.textCursorUnderFullLine() {
+		t.Errorf("a wheel notch onto the empty row: line %d, row %d, column %d; want line %d on its text",
+			m.text.Line(), m.text.LineInfo().RowOffset, m.text.Column(), wheelLines-1)
 	}
 }
 

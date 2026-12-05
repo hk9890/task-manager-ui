@@ -188,7 +188,6 @@ func newInput(value, placeholder string) textinput.Model {
 	// widget's paste reads the system clipboard, which the screen does not
 	// touch.
 	input.KeyMap.Paste = key.NewBinding()
-	input.KeyMap.DeleteCharacterBackward = withShift(input.KeyMap.DeleteCharacterBackward, "backspace")
 	input.SetValue(value)
 	return input
 }
@@ -220,20 +219,13 @@ func newText(value string) textarea.Model {
 	text.KeyMap.SelectLineDown = key.NewBinding()
 	text.KeyMap.SelectAll = key.NewBinding()
 	text.KeyMap.CopySelection = key.NewBinding()
-	text.KeyMap.InsertNewline = withShift(text.KeyMap.InsertNewline, "enter")
-	text.KeyMap.DeleteCharacterBackward = withShift(text.KeyMap.DeleteCharacterBackward, "backspace")
+	// A terminal with the kitty keyboard protocol reports the shift of enter,
+	// which others hide, and shift+enter does what enter does.
+	text.KeyMap.InsertNewline.SetKeys(append(text.KeyMap.InsertNewline.Keys(), "shift+enter")...)
 	// The widget makes a line break of a CR and of an LF each, so a CRLF is
 	// one LF before the widget gets it.
 	text.SetValue(strings.ReplaceAll(value, "\r\n", "\n"))
 	return text
-}
-
-// withShift adds shift+name to binding. A terminal with the kitty keyboard
-// protocol reports the shift of enter and backspace, which others hide, and
-// the shifted key does what the plain one does.
-func withShift(binding key.Binding, name string) key.Binding {
-	binding.SetKeys(append(binding.Keys(), "shift+"+name)...)
-	return binding
 }
 
 // SetSize updates render dimensions.
@@ -399,31 +391,58 @@ func (m *Model) textCursorOnFirstLine() bool {
 
 // textDown moves the text cursor one drawn line down. On the last drawn line
 // it moves nothing and reports false.
-//
-// The widget counts an empty row under a line that fills the width. The cursor
-// is in that row only at the end of the line. From anywhere else in the line
-// the widget does not move the cursor past the row, so the line below is
-// reached from the end of the line.
 func (m *Model) textDown(msg tea.KeyPressMsg) bool {
-	line := m.text.Line()
-	lastLine := line == m.text.LineCount()-1
-	before := m.text.LineInfo()
-	if lastLine && before.RowOffset+1 >= before.Height {
+	info := m.text.LineInfo()
+	rows := 1
+	if _, full := m.textLineEnd(); full && info.RowOffset+2 == info.Height {
+		rows = 2
+	}
+	lastLine := m.text.Line() == m.text.LineCount()-1
+	if lastLine && info.RowOffset+rows >= info.Height {
 		return false
 	}
 
-	m.moveText(msg, 1)
-	if m.text.Line() != line || m.text.LineInfo().RowOffset != before.RowOffset {
-		return true
-	}
-	if lastLine {
-		return false
-	}
-
-	m.text.CursorEnd()
-	m.moveText(msg, 1)
-	m.text.SetCursorColumn(min(before.ColumnOffset, m.text.LineInfo().Width-1))
+	m.moveText(msg, rows)
+	m.textLeaveEmptyRow()
 	return true
+}
+
+// textUp moves the text cursor one drawn line up, from a line under the first
+// one.
+func (m *Model) textUp(msg tea.KeyPressMsg) {
+	m.moveText(msg, 1)
+	if m.textCursorUnderFullLine() {
+		m.moveText(msg, 1)
+	}
+	m.textLeaveEmptyRow()
+}
+
+// textLeaveEmptyRow moves a cursor the widget left in the empty row under a
+// full line onto the last character of that line. The widget moves its window
+// to the cursor only in its own Update, so the move is a key.
+func (m *Model) textLeaveEmptyRow() {
+	if m.textCursorUnderFullLine() {
+		m.moveText(tea.KeyPressMsg{Code: tea.KeyLeft}, 1)
+	}
+}
+
+// textCursorUnderFullLine reports whether the cursor is in the empty row the
+// widget counts under a line that fills the width. The cursor is in that row
+// at the end of the line. Up and down pass over the row. The widget also
+// moves the cursor up or down into it, past the end of a row of wide
+// characters too.
+func (m *Model) textCursorUnderFullLine() bool {
+	column, full := m.textLineEnd()
+	return full && m.text.Column() == column
+}
+
+// textLineEnd reports the column at the end of the cursor's line, and whether
+// the line fills the width: its end is then in the empty row.
+func (m *Model) textLineEnd() (column int, full bool) {
+	end := m.text
+	end.CursorEnd()
+	info := end.LineInfo()
+	return end.Column(), info.RowOffset > 0 && info.ColumnOffset == 0
 }
 
 // HandleKey processes one key press and reports whether the screen consumed
@@ -466,17 +485,24 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 
 	switch {
 	case m.focus == uiissueedit.FieldText:
+		// The widget binds ctrl+p and ctrl+n to the line above and below.
+		up := msg.String() == "up" || msg.String() == "ctrl+p"
+		down := msg.String() == "down" || msg.String() == "ctrl+n"
 		switch {
 		case msg.String() == "pgup":
 			m.moveText(tea.KeyPressMsg{Code: tea.KeyUp}, m.text.Height())
+			m.textLeaveEmptyRow()
 		case msg.String() == "pgdown":
 			m.moveText(tea.KeyPressMsg{Code: tea.KeyDown}, m.text.Height())
-		case msg.String() == "up" && m.textCursorOnFirstLine():
+			m.textLeaveEmptyRow()
+		case up && m.textCursorOnFirstLine():
 			// A comment has no field above its text.
 			if !m.comment() {
 				m.moveFocus(-1)
 			}
-		case msg.String() == "down":
+		case up:
+			m.textUp(msg)
+		case down:
 			if !m.textDown(msg) {
 				m.setFocus(uiissueedit.FieldSave)
 			}
@@ -600,10 +626,12 @@ func (m *Model) HandleMouse(msg mode.MouseMsg) tea.Cmd {
 	case mode.MouseWheelUp:
 		if hit.Field == uiissueedit.FieldText {
 			m.moveText(tea.KeyPressMsg{Code: tea.KeyUp}, wheelLines)
+			m.textLeaveEmptyRow()
 		}
 	case mode.MouseWheelDown:
 		if hit.Field == uiissueedit.FieldText {
 			m.moveText(tea.KeyPressMsg{Code: tea.KeyDown}, wheelLines)
+			m.textLeaveEmptyRow()
 		}
 	}
 	return nil
