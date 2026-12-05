@@ -72,6 +72,14 @@ shell. Every other package is pure.
 - The 16 colours have no entry between the background and the selection, so both hover roles are
   empty there and draw no band. What is left under the pointer is the bold label of a button and
   the text colour of a tab; a row shows nothing.
+- On a palette profile the terminal draws every other colour in the entry nearest to it, and
+  `applyFlavor` chooses the entry itself where that one loses the role. Red is the nearest entry
+  of the 256-colour cube (`colourCube`), and on 16 colours bright red, or red on latte, so P0 and
+  every error keep a hue. On 16 colours the selection surface is the grey next to the background:
+  bright black, or white on latte, where the muted text is then bright black. Every pair the
+  chrome draws one on the other stays two entries, and the red roles stay red, in every theme
+  (`TestEveryPairTheChromeDrawsStaysTwoColoursOnEveryTerminal`,
+  `TestTheRedRolesStayRedOnEveryTerminal`, `internal/ui/styles/theme_test.go`).
 - `styles.Apply` takes the colour profile for the two cases. `cmd/taskmgr-ui` reads the terminal's
   profile with `colorprofile.Detect` and passes it there and in `app.RuntimeOptions.ColorProfile`,
   which the configuration screen applies a theme on. The program detects the profile again when it

@@ -125,8 +125,17 @@ func TestHoverIsOneSurfaceBelowTheSelectionWhereTheTerminalCanDrawIt(t *testing.
 				t.Errorf("%s, %s: the hover is %v, want no band", name, theme, RowHoverBgColor)
 			}
 		}
-		if surface1 := lipgloss.Color(flavor.Surface1().Hex); RowSelectedBgColor != surface1 {
-			t.Errorf("%s, %s: the selection is %v, want surface1 %v", name, theme, RowSelectedBgColor, surface1)
+		// The 16 colours draw the selection in the grey next to the
+		// terminal's background.
+		var selection color.Color = lipgloss.Color(flavor.Surface1().Hex)
+		if profile == colorprofile.ANSI {
+			selection = ansi.BrightBlack
+			if lightThemes[theme] {
+				selection = ansi.White
+			}
+		}
+		if RowSelectedBgColor != selection {
+			t.Errorf("%s, %s: the selection is %v, want %v", name, theme, RowSelectedBgColor, selection)
 		}
 	})
 }
@@ -212,8 +221,7 @@ func TestTheKeyOfAHoveredButtonIsReadableOnEveryTerminal(t *testing.T) {
 
 // TestAFocusedButtonStandsApartOnEveryTerminal: a focused button was drawn as
 // one at rest on 16 colours, but for an underline most fonts do not show, so
-// the keys acted on a button the screen did not mark. Latte puts Surface1 and
-// Mauve in one of the 16 entries; there the label colour tells the two apart.
+// the keys acted on a button the screen did not mark.
 func TestAFocusedButtonStandsApartOnEveryTerminal(t *testing.T) {
 	applyOnEveryTerminal(t, func(name, theme string, _ colorprofile.Profile) {
 		for _, pair := range []struct {
