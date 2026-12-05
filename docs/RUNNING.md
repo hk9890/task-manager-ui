@@ -44,20 +44,23 @@ mkdir -p "${scratch:?}/store"
 
 Add the issues the run needs. `taskmgr create --json` prints the new ID, which is what a later
 `update` or `close` references; `taskmgr` is the default backend, so no `--repo` flag is needed.
+Every create passes `body`: a global taskmgr package that checks issue bodies, such as
+`task-writing`, applies to this store too and refuses a create without those four headings.
 
 ```bash
 cd "${scratch:?}/store" || exit 1
+body=$'## Context\nSeed.\n\n## Problem\nSeed.\n\n## Recommended action\nSeed.\n\n## Acceptance criteria\n- [ ] Seed.'
 
 # N ready issues
-for i in $(seq 1 25); do taskmgr create --title "Ready work $i" >/dev/null; done
+for i in $(seq 1 25); do taskmgr create --title "Ready work $i" --description "$body" >/dev/null; done
 
 # one in progress — create sets status open, update moves it
-id="$(taskmgr create --title "Active work" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
+id="$(taskmgr create --title "Active work" --description "$body" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
 taskmgr update "$id" --status in_progress
 
 # N closed — closing is what puts an issue in the Done column
 for i in $(seq 1 240); do
-  cid="$(taskmgr create --title "Finished work $i" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
+  cid="$(taskmgr create --title "Finished work $i" --description "$body" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
   taskmgr close "$cid" >/dev/null
 done
 ```
