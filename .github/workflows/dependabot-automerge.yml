@@ -1,6 +1,7 @@
 name: Dependabot auto-merge
 
-# Auto-merges Dependabot PRs after CI succeeds, but ONLY for patch/minor bumps.
+# Auto-merges Dependabot PRs after CI succeeds, but ONLY for patch/minor bumps;
+# a grouped PR only when each of its updates is one.
 # Major bumps, v0 minor bumps, pre-release or pseudo-version bumps, and PRs
 # with a commit not made by Dependabot stay open for manual review.
 #
@@ -75,38 +76,57 @@ jobs:
 
           title=$(gh pr view "$pr" --repo "$REPO" --json title --jq '.title')
 
-          # Dependabot PR titles include "Bump <pkg> from <from> to <to>" or
-          # "build(deps): bump <pkg> from <from> to <to>" — parse both.
-          # Take the whole version token, so a pre-release or pseudo-version
-          # suffix (0.0.0-20261012121918-43427fdbad12) stays visible below.
-          from=$(printf '%s' "$title" | grep -oE 'from v?[0-9][^ ]*' | head -1 | awk '{print $2}' | sed 's/^v//' || true)
-          to=$(printf '%s' "$title" | grep -oE 'to v?[0-9][^ ]*' | head -1 | awk '{print $2}' | sed 's/^v//' || true)
-          if [ -z "${from:-}" ] || [ -z "${to:-}" ]; then
-            echo "Could not parse version bump from title: '$title'; leaving PR open"
-            exit 0
-          fi
-
-          case "$from$to" in
-            *-*)
-              echo "Pre-release or pseudo-version bump ($from → $to) for PR #$pr; leaving open for manual review"
+          # One "<from> <to>" line per updated module. The title of a grouped
+          # PR names only the group ("Bump the go-modules group with 3
+          # updates"), and its body has one "Updates `<module>` from <from>
+          # to <to>" line per module. Any other PR names its one bump in the
+          # title ("Bump <pkg> from <from> to <to>"). Each version keeps its
+          # whole token, so a pre-release or pseudo-version suffix
+          # (0.0.0-20261012121918-43427fdbad12) stays visible below.
+          count=$(printf '%s' "$title" | sed -nE 's/.* with ([0-9]+) updates?$/\1/p')
+          if [ -n "$count" ]; then
+            body=$(gh pr view "$pr" --repo "$REPO" --json body --jq '.body')
+            bumps=$(printf '%s\n' "$body" | tr -d '\r' \
+              | sed -nE 's/^Updates `[^`]+` from v?([0-9][^ ]*) to v?([0-9][^ ]*)$/\1 \2/p')
+            found=$(printf '%s\n' "$bumps" | grep -c . || true)
+            if [ "$found" != "$count" ]; then
+              echo "PR #$pr names $count updates, and its body has $found 'Updates' lines; leaving PR open"
               exit 0
-              ;;
-          esac
+            fi
+          else
+            bumps=$(printf '%s' "$title" | sed -nE 's/.*from v?([0-9][^ ]*) to v?([0-9][^ ]*).*/\1 \2/p')
+          fi
+          if [ -z "$bumps" ]; then
+            echo "Could not parse a version bump from PR #$pr: '$title'; leaving PR open"
+            exit 0
+          fi
 
-          # Under Go semver a v0 minor bump may break the API, so for major 0
-          # the minor counts as the breaking part.
-          from_major=$(printf '%s' "$from" | cut -d. -f1)
-          to_major=$(printf '%s' "$to" | cut -d. -f1)
-          from_minor=$(printf '%s' "$from" | cut -d. -f2)
-          to_minor=$(printf '%s' "$to" | cut -d. -f2)
-          if [ "$from_major" != "$to_major" ]; then
-            echo "Major bump ($from → $to) for PR #$pr; leaving open for manual review"
-            exit 0
-          fi
-          if [ "$from_major" = "0" ] && [ "$from_minor" != "$to_minor" ]; then
-            echo "v0 minor bump ($from → $to) for PR #$pr; leaving open for manual review"
-            exit 0
-          fi
+          # The loop reads a here-document, not a pipe, so its exit ends the step.
+          while read -r from to; do
+            case "$from$to" in
+              *-*)
+                echo "Pre-release or pseudo-version bump ($from → $to) for PR #$pr; leaving open for manual review"
+                exit 0
+                ;;
+            esac
+
+            # Under Go semver a v0 minor bump may break the API, so for major 0
+            # the minor counts as the breaking part.
+            from_major=$(printf '%s' "$from" | cut -d. -f1)
+            to_major=$(printf '%s' "$to" | cut -d. -f1)
+            from_minor=$(printf '%s' "$from" | cut -d. -f2)
+            to_minor=$(printf '%s' "$to" | cut -d. -f2)
+            if [ "$from_major" != "$to_major" ]; then
+              echo "Major bump ($from → $to) for PR #$pr; leaving open for manual review"
+              exit 0
+            fi
+            if [ "$from_major" = "0" ] && [ "$from_minor" != "$to_minor" ]; then
+              echo "v0 minor bump ($from → $to) for PR #$pr; leaving open for manual review"
+              exit 0
+            fi
+          done <<BUMPS
+          $bumps
+          BUMPS
 
           # Merge only the commit CI passed: a later push stops the merge.
           head=$(gh pr view "$pr" --repo "$REPO" --json headRefOid --jq '.headRefOid')
@@ -114,5 +134,5 @@ jobs:
             echo "PR #$pr head is $head, not the commit CI passed ($SHA); skipping"
             exit 0
           fi
-          echo "Patch/minor bump ($from → $to) for PR #$pr; squash-merging"
+          echo "Patch/minor bumps for PR #$pr ($(printf '%s' "$bumps" | tr '\n' ',')); squash-merging"
           gh pr merge "$pr" --repo "$REPO" --squash --match-head-commit "$SHA"
