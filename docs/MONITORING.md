@@ -264,5 +264,5 @@ and `build_version`.
 
 ## Runtime UI evidence
 
-For rendered TUI state rather than diagnostics, drive the built binary with
-`scripts/capture_taskmgr_ui_screen.py` ([RUNNING.md](RUNNING.md)).
+For rendered TUI state rather than diagnostics, drive the built binary with the
+`tui-dev:tui-drive` skill ([RUNNING.md](RUNNING.md)).

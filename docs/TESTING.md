@@ -109,14 +109,12 @@ go test ./internal/testing/ui ./internal/mode/search ./internal/app -run 'TestAs
 ```
 
 **Then the real app.** A user-facing change is not verified until it has been driven in the built
-binary. [RUNNING.md](RUNNING.md) owns launching it, the PTY capture harness,
-and what to check; run it and state pass or fail yourself rather than asking the operator to validate
-basics.
+binary. [RUNNING.md](RUNNING.md) owns launching and driving it, and what to check; run it and state
+pass or fail yourself rather than asking the operator to validate basics.
 
-**A style is the exception.** The capture cannot show a colour role or a weight, so a change to
-one — a hover, a selection, a theme — is proved by a test that renders under
-`testui.ForceTrueColor` and asserts the style. A look at the built binary in a real terminal is
-optional.
+**A style is proved by a test.** A change to a colour role or a weight — a hover, a selection, a
+theme — is proved by a test that renders under `testui.ForceTrueColor` and asserts the style. A
+look at it in the built binary is optional.
 
 ### Process-level capture policy
 
@@ -215,7 +213,7 @@ Required checks:
 2. Include at least one realistic full-board capture using seeded `memory` fixture data when practical.
 3. Include a board → detail → board runtime round-trip test that verifies rendered layout/focus behavior after returning.
 4. Add at least one density/chrome assertion to prevent regressions that technically pass state checks but degrade visible issue density.
-5. Drive the built app against a seeded board in a real terminal session ([RUNNING.md](RUNNING.md)).
+5. Drive the built app against a seeded board ([RUNNING.md](RUNNING.md)).
 
 Example focused runs:
 

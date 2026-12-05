@@ -11,7 +11,6 @@ Repository-specific implementation constraints, for a change under `cmd/`, `inte
 | `internal/ui/`, `internal/mode/` | [DESIGN-GUIDE.md](DESIGN-GUIDE.md) — colour roles, glyphs, chrome, selection, overlays, width math |
 | `internal/config/` | [CONFIGURATION.md](CONFIGURATION.md) — the config model, keybinding resolution, launcher interpolation |
 | `internal/logging/` | [MONITORING.md](MONITORING.md) — the record shape, the sink, and what `--debug` mirrors |
-| `scripts/capture_taskmgr_ui_screen.py` | [RUNNING.md](RUNNING.md) — the `--step` vocabulary and failure strings a change must keep |
 | `scripts/git-hooks/` | [CHANGE-WORKFLOW.md](CHANGE-WORKFLOW.md) — what the hook does, and `mise run hooks:install` |
 
 ## Build and run
@@ -233,7 +232,7 @@ need the exact one.
 | `vet` | the `go vet` suite | the toolchain |
 | `guardrails` | the import bans on the first-party packages that `./cmd/taskmgr-ui` reaches: none imports `database/sql`, and none has an `orchestration`, `controlplane`, `control-plane` or `control_plane` path segment | `cmd/taskmgr-ui/architecture_guardrails_test.go` |
 | `fmt:check` | `goimports -local github.com/hk9890/task-manager-ui`, and a tidy `go.mod` / `go.sum` | `.mise.toml` |
-| `scripts:check` | shell and Python syntax under `scripts/` | `.mise.toml` |
+| `scripts:check` | shell syntax under `scripts/` and `.claude/hooks/` | `.mise.toml` |
 | `test` | the unit tier | [TESTING.md](TESTING.md) |
 | `test:coverage` | the unit + integration tiers against a coverage floor — 75 locally, 69 in CI | `.mise.toml`, `.github/workflows/ci.yml` |
 | `test:integration` | the real-OS-seam tier, plus three repo hygiene scans: no leaked tracker IDs, no stale doc citations, and no dead link anchors ([DOCUMENTING.md](DOCUMENTING.md)) | `cmd/taskmgr-ui/tracker_id_hygiene_integration_test.go`, `cmd/taskmgr-ui/doc_citation_hygiene_integration_test.go` |

@@ -50,6 +50,9 @@ content formatted into a shell body from Go, and unsafe launcher examples added 
 - A new **CLI flag or exit code** reaches [CODING.md](CODING.md)'s startup section, and
   [README.md](../README.md) when a user would type it.
 - A change to what the log records reaches [MONITORING.md](MONITORING.md).
+- A change to what a gate task in `.mise.toml` runs reaches its row in
+  [CODING.md](CODING.md#what-the-tools-enforce)'s table — nothing proves the Enforces cell still
+  matches the task body.
 
 ## Quality rules
 
