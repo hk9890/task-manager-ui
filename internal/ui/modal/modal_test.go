@@ -21,6 +21,21 @@ func TestNewConfirmMode(t *testing.T) {
 	}
 }
 
+func TestADangerModalOpensOnCancel(t *testing.T) {
+	m := New(Config{Title: "Delete comment", ConfirmText: "Delete", ConfirmVariant: ButtonDanger})
+	if m.FocusedField() != FieldCancel {
+		t.Fatalf("a danger modal opens on %v, want FieldCancel", m.FocusedField())
+	}
+	_, cmd := m.Update(testui.Press("enter"))
+	if _, ok := cmd().(CancelMsg); !ok {
+		t.Fatalf("enter on a fresh danger modal: want CancelMsg")
+	}
+	_, cmd = m.Update(testui.Runes("y"))
+	if _, ok := cmd().(SubmitMsg); !ok {
+		t.Fatalf("y on a danger modal: want SubmitMsg")
+	}
+}
+
 func TestSubmitWithInput(t *testing.T) {
 	m := New(Config{
 		Title: "Input",

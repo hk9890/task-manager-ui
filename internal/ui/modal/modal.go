@@ -116,7 +116,8 @@ func New(cfg Config) Model {
 	return NewWithKeys(cfg, DefaultKeyMap)
 }
 
-// NewWithKeys creates a modal with custom key bindings.
+// NewWithKeys creates a modal with custom key bindings. A danger modal opens
+// with the focus on Cancel, so Enter alone does not destroy anything.
 func NewWithKeys(cfg Config, km KeyMap) Model {
 	m := Model{
 		config:       cfg,
@@ -124,6 +125,9 @@ func NewWithKeys(cfg Config, km KeyMap) Model {
 		hasInputs:    len(cfg.Inputs) > 0,
 		focusedInput: 0,
 		focusedField: FieldSave,
+	}
+	if cfg.ConfirmVariant == ButtonDanger {
+		m.focusedField = FieldCancel
 	}
 
 	if m.hasInputs {

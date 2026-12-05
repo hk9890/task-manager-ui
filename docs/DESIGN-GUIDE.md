@@ -1060,7 +1060,9 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   before a busy agent is closed (`Model.requestAgentClose`), the ask question of the selection
   menu (`Model.openAgentAsk`), and the offer to bring an agent that asks to the front
   (`Model.offerAgentFocus`). The delete and close questions have no input, a
-  `modal.ButtonDanger` confirm, and take `y` and `n`; the focus offer has no input either.
+  `modal.ButtonDanger` confirm, and take `y` and `n`. A `modal.ButtonDanger` modal opens with the
+  focus on Cancel (`modal.NewWithKeys`), so Enter alone deletes or closes nothing; `y` confirms.
+  The focus offer has no input either.
   `handleOverlayMessage` tells them apart by `agentClose`, `agentAsk`, `agentFocusOffer` and
   `storeForm.kind`. The focus offer opens only on Detail with no overlay, menu or drag open: no
   key typed there is text. Board, Docs, Agents and the store search take a typed key as query text

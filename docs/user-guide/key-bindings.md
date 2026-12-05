@@ -349,7 +349,9 @@ first.
 ## Modal Dialogs
 
 Two dialogs are left: the form that creates a store, from the store picker, and
-the question before a comment is deleted.
+the question before a comment is deleted. The delete question, and the question
+before a busy agent is closed, open with `Cancel` focused: `enter` alone deletes
+or closes nothing, and `y` confirms.
 
 - `tab`, `down` — move to next field
 - `shift+tab`, `up` — move to previous field
