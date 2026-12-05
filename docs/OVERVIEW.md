@@ -62,7 +62,7 @@ internal/
   testing/                repository fakes, the UI test harness, and repofixture — the writer for
                           the `--repo-file` JSONL that filestorage only reads
   version/                build-time injected Version, Commit, Date
-scripts/                  capture_taskmgr_ui_screen.py (PTY capture) and the git hooks
+scripts/                  release-notes.sh and the git hooks
 ```
 
 The rules that govern this layout are [CODING.md](CODING.md)'s Core Architectural Rules.

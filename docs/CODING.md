@@ -11,7 +11,6 @@ Repository-specific implementation constraints, for a change under `cmd/`, `inte
 | `internal/ui/`, `internal/mode/` | [DESIGN-GUIDE.md](DESIGN-GUIDE.md) — colour roles, glyphs, chrome, selection, overlays, width math |
 | `internal/config/` | [CONFIGURATION.md](CONFIGURATION.md) — the config model, keybinding resolution, launcher interpolation |
 | `internal/logging/` | [MONITORING.md](MONITORING.md) — the record shape, the sink, and what `--debug` mirrors |
-| `scripts/capture_taskmgr_ui_screen.py` | [RUNNING.md](RUNNING.md) — the `--step` vocabulary and failure strings a change must keep |
 | `scripts/git-hooks/` | [CHANGE-WORKFLOW.md](CHANGE-WORKFLOW.md) — what the hook does, and `mise run hooks:install` |
 
 ## Build and run
