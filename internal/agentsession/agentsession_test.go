@@ -91,6 +91,41 @@ func TestSaveNewestDropsAnOlderSnapshot(t *testing.T) {
 	}
 }
 
+// Two apps on one store keep each other's conversations: a save merges with
+// the file.
+func TestSaveNewestKeepsAConversationAnotherAppWrote(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	if err := Save(dir, "/stores/a", []Session{{Session: "theirs", Updated: now}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveNewest(dir, "/stores/a", 1, []Session{{Session: "ours", Updated: now}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(dir, "/stores/a", now)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("Load = %+v, %v; want both conversations", got, err)
+	}
+}
+
+// A conversation saved before its agent named a session, and again after, is
+// one conversation in the file.
+func TestAConversationThatGotItsSessionIsKeptOnce(t *testing.T) {
+	dir := t.TempDir()
+	created := time.Now()
+	if err := SaveNewest(dir, "/stores/a", 1, []Session{{Created: created, Updated: created}}); err != nil {
+		t.Fatal(err)
+	}
+	later := created.Add(time.Second)
+	if err := SaveNewest(dir, "/stores/a", 2, []Session{{Session: "s-9", Created: created, Updated: later}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(dir, "/stores/a", later)
+	if err != nil || len(got) != 1 || got[0].Session != "s-9" {
+		t.Fatalf("Load = %+v, %v; want the one conversation with its session", got, err)
+	}
+}
+
 func TestAStoreWithNoFileHasNoConversation(t *testing.T) {
 	got, err := Load(t.TempDir(), "/stores/none", time.Now())
 	if err != nil || got != nil {

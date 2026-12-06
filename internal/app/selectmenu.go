@@ -75,14 +75,18 @@ func (m *Model) selectionActions(text string) []selectionAction {
 	ask := "Ask the agent about it"
 	canAsk := canAct && m.services.Agents != nil
 	return []selectionAction{
+		// Quote and search leave for a surface that takes the keys: the agent
+		// window, which takes every key while it is up, hides first.
 		{entry: selectmenu.Entry{Label: quote, Disabled: !canQuote}, run: func(m *Model) tea.Cmd {
+			m.agentWin.visible = false
 			m.quoteInComment(issue, text)
 			return nil
 		}},
-		{entry: selectmenu.Entry{Label: ask, Key: m.keys.DisplayPrimary(config.ShellContext, config.ShellActionLaunchAgent), Disabled: !canAsk}, run: func(m *Model) tea.Cmd {
+		{entry: selectmenu.Entry{Label: ask, Disabled: !canAsk}, run: func(m *Model) tea.Cmd {
 			return m.openAgentWindow(text)
 		}},
 		{entry: selectmenu.Entry{Label: "Search the store", Disabled: !canAct}, run: func(m *Model) tea.Cmd {
+			m.agentWin.visible = false
 			return m.searchSelection(text)
 		}},
 		m.closeMenuAction("Close"),

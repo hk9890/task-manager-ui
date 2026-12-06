@@ -54,7 +54,7 @@ func TestAQuestionStartsAnAgentThatAnswersInTheWindow(t *testing.T) {
 		}
 	}
 	view := plainShell(m)
-	testui.AssertContainsAll(t, view, "you ›", "is this true?", "agent ›", "Partly true.")
+	testui.AssertContainsAll(t, view, "you:", "is this true?", "agent:", "Partly true.")
 	if strings.Contains(view, `"status"`) {
 		t.Errorf("the transcript shows the status line:\n%s", view)
 	}
@@ -181,6 +181,28 @@ func TestADragInTheWindowAsksAboutTheAnswer(t *testing.T) {
 	if prompts = hostCalls(client, "Prompt"); len(prompts) != 2 || strings.Contains(prompts[1].Spec.Prompt, "selected this text") {
 		t.Errorf("second follow-up = %+v, want it without the selection sent before", prompts)
 	}
+}
+
+// The toast of an answer names the key, and the key opens the conversation
+// that answered, though the screen moved meanwhile.
+func TestTheKeyOfTheAnswerToastOpensTheConversationThatAnswered(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	client.Started = startedOnTab9()
+	client.Said = "Answered while away."
+	m = pressKey(t, m, "esc")
+	m = typeInto(t, m, "ready")
+	m = pressKey(t, m, "alt+i")
+	m = typeInto(t, m, "which is easiest?")
+	// The answer lands after esc hid the window: run the send by hand.
+	cmd := m.submitAgentInput()
+	m.agentWin.visible = false
+	m = applyMessages(t, m, runBatch(cmd))
+	if view := m.toast.View(); !strings.Contains(view, "alt+i to read") {
+		t.Fatalf("toast = %q, want it to name the key", view)
+	}
+	m = pressKey(t, m, "esc")
+	m = pressKey(t, m, "alt+i")
+	testui.AssertContainsAll(t, plainShell(m), "which is easiest?", "Answered while away.")
 }
 
 // A lone slash and Enter run no command: only tab completes one.

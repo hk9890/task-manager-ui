@@ -483,7 +483,8 @@ func (m Model) renderTabs() string {
 		parts = append(parts, tab(id))
 	}
 	line := lipgloss.JoinHorizontal(lipgloss.Top, parts...)
-	if button := m.agentTabButton(); m.width-lipgloss.Width(line) > lipgloss.Width(button)+2 {
+	if m.agentTabButtonFits() {
+		button := m.agentTabButton()
 		gap := m.width - lipgloss.Width(line) - lipgloss.Width(button) - 1
 		line += strings.Repeat(" ", gap) + button
 	}
@@ -494,16 +495,26 @@ func (m Model) renderTabs() string {
 // opens the agent window, as launch_agent does.
 func (m Model) agentTabButton() string {
 	label := lipgloss.NewStyle().Foreground(styles.ShellActionColor)
+	key := lipgloss.NewStyle().Foreground(styles.ShellFooterHelpColor)
 	if m.agentButtonHover {
 		label = label.Background(styles.ShellHoverBgColor).Bold(true)
+		key = key.Background(styles.ShellHoverBgColor)
 	}
-	key := lipgloss.NewStyle().Foreground(styles.ShellFooterHelpColor)
 	return label.Render(" agent ") + key.Render(m.keys.DisplayPrimary(config.ShellContext, config.ShellActionLaunchAgent)+" ")
+}
+
+// agentTabButtonFits reports whether the tab line has room for the agent
+// button right of the tabs: it is drawn, and takes a click, only then.
+func (m Model) agentTabButtonFits() bool {
+	return m.width-headerTabsEnd() > lipgloss.Width(m.agentTabButton())+2
 }
 
 // agentTabButtonAt reports whether the cell x of the tab line is on the
 // agent button.
 func (m Model) agentTabButtonAt(x int) bool {
+	if !m.agentTabButtonFits() {
+		return false
+	}
 	width := lipgloss.Width(m.agentTabButton())
 	right := m.width - 1
 	return x >= right-width && x < right

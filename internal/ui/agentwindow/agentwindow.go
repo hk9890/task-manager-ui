@@ -51,8 +51,12 @@ type State struct {
 	ListTitle string
 }
 
-// Note is the bottom border: the keys of the window.
-const Note = "enter send · / commands · tab complete · ↑↓ history · alt+e mode · alt+d drop context · esc hide"
+// note is the bottom border: the keys of the window, the arrows in the
+// applied glyph set.
+func note() string {
+	return "enter send · / commands · tab complete · " + styles.LegendPair("up", "down") +
+		" history · alt+e mode · alt+d drop context · esc hide"
+}
 
 const (
 	maxWidth  = 132
@@ -92,7 +96,7 @@ func Render(s State) string {
 	}
 	content = append(content, body...)
 	content = append(content, styles.Rule(inner), promptLine(s, inner))
-	return styles.OverlayFrame(styles.OverlayFrameConfig{Title: s.Title, Note: Note, Content: content, Width: w})
+	return styles.OverlayFrame(styles.OverlayFrameConfig{Title: s.Title, Note: note(), Content: content, Width: w})
 }
 
 func contextLine(s State, width int) string {
@@ -146,9 +150,9 @@ func transcript(s State, width int) []string {
 			}
 			continue
 		}
-		label := you.Render("you ›")
+		label := you.Render("you:")
 		if l.Role == RoleAgent {
-			label = said.Render("agent ›")
+			label = said.Render("agent:")
 		}
 		for j, row := range textutil.WrapAtSpaces(l.Text, textWidth) {
 			head := strings.Repeat(" ", labelCols)
@@ -206,7 +210,7 @@ func promptLine(s State, width int) string {
 	if lipgloss.Width(input) > room {
 		input = textutil.TruncateStringFront(input, room)
 	}
-	line := " " + accent.Render("❯") + " " + input + cursor
+	line := " " + accent.Render(styles.Glyphs.Prompt) + " " + input + cursor
 	gap := width - lipgloss.Width(line) - lipgloss.Width(mode) - 1
 	return line + strings.Repeat(" ", max(gap, 1)) + mode
 }

@@ -57,7 +57,7 @@ internal/
   config/                 config model, defaults, YAML loading, keybinding resolution, and Set,
                           the one writer of the config file (set.go)
   launcher/               external tool launch actions and the process runner
-  agent/                  the agent Host: start, list, focus, resume, wait on, read and close
+  agent/                  the agent Host: start, list, focus, resume, prompt, wait on, read and close
                           the coding agents of a project. Standard library only
     revier/                 the Host over the revier command line
   agentsession/           the agent conversations of a store, kept in one file per store under

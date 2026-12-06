@@ -64,6 +64,9 @@ type agentWindow struct {
 	mayChange bool
 	// picker holds the conversations /sessions lists, while it is open.
 	picker []*conversation
+	// unread is the conversation whose answer a toast announced: the next
+	// alt+i shows it.
+	unread *conversation
 }
 
 // openAgentWindow opens the agent window on what the screen shows: the
@@ -83,9 +86,14 @@ func (m *Model) openAgentWindow(selected string) tea.Cmd {
 		w.chips = append(w.chips, selectionChips(selected)...)
 		return nil
 	}
+	// An answer a toast announced comes first: the toast points to this key.
+	if selected == "" && w.unread != nil {
+		w.showSaved(w.unread)
+		w.visible, w.picker, w.unread, w.scroll, w.input = true, nil, nil, 0, ""
+		return nil
+	}
 	chips, primary := m.screenContext(selected)
-	// The window hidden on the same context shows the same conversation again:
-	// the toast of its answer points to alt+i.
+	// The window hidden on the same context shows the same conversation again.
 	if w.conv != nil && selected == "" && sameChips(w.chips, chips) {
 		w.visible, w.picker = true, nil
 		return nil
@@ -253,12 +261,18 @@ func (m *Model) commands() []agentwindow.Command {
 	for _, intent := range m.services.Config.Agent.Intents {
 		out = append(out, agentwindow.Command{Name: "/" + intent.Name, Help: displaytext.OneLine(intent.Prompt)})
 	}
-	return append(out,
-		agentwindow.Command{Name: "/new", Help: "start a new conversation"},
-		agentwindow.Command{Name: "/sessions", Help: "resume a stored conversation of this store"},
-		agentwindow.Command{Name: "/focus", Help: "bring the agent to the front"},
-		agentwindow.Command{Name: "/close", Help: "close the agent"},
-	)
+	for _, name := range config.AgentWindowCommands {
+		out = append(out, agentwindow.Command{Name: "/" + name, Help: commandHelp[name]})
+	}
+	return out
+}
+
+// commandHelp says what each command of config.AgentWindowCommands does.
+var commandHelp = map[string]string{
+	"new":      "start a new conversation",
+	"sessions": "resume a stored conversation of this store",
+	"focus":    "bring the agent to the front",
+	"close":    "close the agent",
 }
 
 // matchingCommands is the commands the input starts, while it is one word
@@ -384,6 +398,20 @@ func (m *Model) agentWindowPaste(msg tea.PasteMsg) {
 	}
 }
 
+// showSaved puts the conversation c on screen with the context it was kept
+// with: a conversation on one issue has that issue as its selected one, so an
+// intent fills its placeholders.
+func (w *agentWindow) showSaved(c *conversation) {
+	w.conv, w.chips, w.primary, w.mayChange = c, nil, nil, c.kept.MayChange
+	for _, id := range c.kept.IssueIDs {
+		w.chips = append(w.chips, contextChip{label: "saved · issue " + displaytext.OneLine(id), issueIDs: []string{id}})
+	}
+	if len(c.kept.IssueIDs) == 1 {
+		w.chips[0].issue = true
+		w.primary = &domain.IssueDetail{Summary: domain.IssueSummary{ID: c.kept.IssueIDs[0]}}
+	}
+}
+
 func (m Model) pickerKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	w := &m.agentWin
 	switch msg.Keystroke() {
@@ -395,12 +423,7 @@ func (m Model) pickerKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		w.cmdCursor = min(w.cmdCursor+1, max(len(w.picker)-1, 0))
 	case "enter":
 		if len(w.picker) > 0 {
-			w.conv = w.picker[min(w.cmdCursor, len(w.picker)-1)]
-			w.chips = nil
-			for _, id := range w.conv.kept.IssueIDs {
-				w.chips = append(w.chips, contextChip{label: "saved · issue " + displaytext.OneLine(id), issueIDs: []string{id}})
-			}
-			w.mayChange = w.conv.kept.MayChange
+			w.showSaved(w.picker[min(w.cmdCursor, len(w.picker)-1)])
 		}
 		w.picker, w.scroll, w.cmdCursor = nil, 0, 0
 	}
@@ -479,6 +502,11 @@ func (m *Model) note(text string) {
 func (m *Model) liveAgentOf(c *conversation) (agent.Agent, bool) {
 	for _, a := range m.liveAgents {
 		if c.kept.Session != "" && a.Session == c.kept.Session {
+			return a, true
+		}
+		// An agent whose harness has not named its session yet is known by
+		// its handle alone.
+		if c.kept.Session == "" && c.agent.Ref != "" && a.Ref == c.agent.Ref {
 			return a, true
 		}
 	}
@@ -687,11 +715,18 @@ func (m *Model) handleConversationStarted(msg conversationStartedMsg) tea.Cmd {
 	m.agentStarts = max(m.agentStarts-1, 0)
 	c := msg.conv
 	if msg.epoch != m.storeEpoch {
-		return nil
+		return m.reportLeftStore("start", msg.agent, msg.err)
 	}
 	if msg.agent.Session == "" {
 		c.busy = false
-		m.noteOn(c, fmt.Sprintf("Could not start an agent: %v", msg.err))
+		err := msg.err
+		if err == nil {
+			err = errors.New("the agent host reported no session")
+		}
+		if msg.agent.Ref != "" {
+			c.agent = msg.agent
+		}
+		m.noteOn(c, fmt.Sprintf("Could not start an agent: %v", err))
 		return m.saveConversations()
 	}
 	c.agent, c.kept.Session = msg.agent, msg.agent.Session
@@ -709,6 +744,17 @@ func (m *Model) handleConversationStarted(msg conversationStartedMsg) tea.Cmd {
 	return batchCmds(added, reload, m.saveConversations(), m.waitForConversation(c, msg.agent))
 }
 
+// reportLeftStore reports a start or a prompt of a conversation of the store
+// the operator left: a store switch drops no report of a start (CODING.md,
+// Switching stores). Its answer is not waited for.
+func (m *Model) reportLeftStore(what string, a agent.Agent, err error) tea.Cmd {
+	label := displaytext.OneLine(a.Title())
+	if err != nil {
+		return m.showToast(fmt.Sprintf("The agent %s in the store you left failed: %v", what, err), toaster.StyleError)
+	}
+	return m.showToast(fmt.Sprintf("%s works in the store you left; its answer is not reported", label), toaster.StyleInfo)
+}
+
 // handleConversationPrompted waits for the answer to a follow-up the agent
 // took. An agent that took the text and did not start on it has no turn to
 // wait for.
@@ -719,7 +765,7 @@ func (m *Model) handleConversationPrompted(msg conversationPromptedMsg) tea.Cmd 
 	}
 	c := msg.conv
 	if msg.epoch != m.storeEpoch {
-		return nil
+		return m.reportLeftStore("prompt", msg.agent, msg.err)
 	}
 	var added tea.Cmd
 	if msg.agent.Ref != "" {
@@ -788,7 +834,9 @@ func (m *Model) handleConversationAnswered(msg conversationAnsweredMsg) tea.Cmd 
 	c.kept.Updated = time.Now()
 	cmds := []tea.Cmd{m.saveConversations(), m.pollAgentsAgain(), m.reloadAfterLink(c.kept.IssueIDs...)}
 	if !m.agentWin.visible || m.agentWin.conv != c {
-		cmds = append(cmds, m.showToast(report+" · alt+i to read", toaster.StyleInfo))
+		m.agentWin.unread = c
+		key := m.keys.DisplayPrimary(config.ShellContext, config.ShellActionLaunchAgent)
+		cmds = append(cmds, m.showToast(report+" · "+key+" to read", toaster.StyleInfo))
 	}
 	return batchCmds(cmds...)
 }

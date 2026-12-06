@@ -64,13 +64,16 @@ The model is intentionally small and only covers app-shell concerns:
     opens, in menu order. An intent starts an agent through the agent host, without the focus,
     with its `prompt` as the first prompt, and labels the issue `agent-session:<session>`.
   - Each intent is also the slash command `/<name>` of the agent window that `launch_agent`
-    opens on every screen. The words typed after the command are appended to the prompt. The
-    placeholders name the selected issue, and stay unfilled with no issue on screen. The command
-    may change the issues: it labels every issue of the window's context, not only the selected
-    one.
+    opens on every screen but the store picker, the configuration screen and the issue editor.
+    The words typed after the command are appended to the prompt. The placeholders name the
+    selected issue, and stay unfilled with no issue on screen. The command may change the
+    issues: it labels every open issue of the window's context, not only the selected one, and
+    it is off on a closed issue.
   - Defaults to `implement` and `review`, each a short prompt that names `{{issue.id}}`.
-  - Each intent has a `name` (required, unique) and a `prompt` (required, one line: revier
-    submits a prompt as one line). The prompt takes the
+  - Each intent has a `name` (required, unique, one word of `a-z`, `0-9` and `-`, and none of the
+    window's own commands `new`, `sessions`, `focus` and `close`) and a `prompt` (required, one
+    line: revier submits a prompt as one line). Startup and `--check-config` refuse any other
+    name. The prompt takes the
     [launcher placeholders](#launcher-interpolationcontext-surface), and it is text, never a
     command line.
   - YAML intents merge by `name`: a matching default takes the file's `prompt`, a new name is

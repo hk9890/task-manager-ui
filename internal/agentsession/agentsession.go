@@ -64,9 +64,9 @@ func path(dir, storeDir string) string {
 	return filepath.Join(dir, hex.EncodeToString(sum[:8])+".json")
 }
 
-// Load returns the conversations of the store at storeDir kept in dir, the
-// newest first, without those older than MaxAge at now. A store with no file
-// has none.
+// Load returns the conversations of the store at storeDir kept in dir, in
+// the order they were saved, without those older than MaxAge at now. A store
+// with no file has none.
 func Load(dir, storeDir string, now time.Time) ([]Session, error) {
 	data, err := os.ReadFile(path(dir, storeDir))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -95,7 +95,9 @@ var (
 
 // SaveNewest is Save for the snapshot numbered gen, one save at a time: a
 // snapshot older than one already written for the store is dropped. Saves
-// run in the background, in no order.
+// run in the background, in no order. The snapshot is merged with the file:
+// a conversation another app wrote meanwhile stays, and of one both hold the
+// newer wins. A file that does not read is not written over.
 func SaveNewest(dir, storeDir string, gen int, sessions []Session) error {
 	saveMu.Lock()
 	defer saveMu.Unlock()
@@ -103,11 +105,45 @@ func SaveNewest(dir, storeDir string, gen int, sessions []Session) error {
 	if gen <= written[target] {
 		return nil
 	}
-	if err := Save(dir, storeDir, sessions); err != nil {
+	onDisk, err := Load(dir, storeDir, time.Now())
+	if err != nil {
+		return err
+	}
+	if err := Save(dir, storeDir, merge(sessions, onDisk)); err != nil {
 		return err
 	}
 	written[target] = gen
 	return nil
+}
+
+// merge is ours with each conversation of theirs that ours does not hold,
+// and the newer of the two where both hold one.
+func merge(ours, theirs []Session) []Session {
+	out := append([]Session(nil), ours...)
+	index := make(map[string]int, len(out))
+	for i, s := range out {
+		index[key(s)] = i
+	}
+	for _, s := range theirs {
+		i, ok := index[key(s)]
+		switch {
+		case !ok:
+			out = append(out, s)
+		case s.Updated.After(out[i].Updated):
+			out[i] = s
+		}
+	}
+	return out
+}
+
+// key tells one conversation from another: the moment it was created, which
+// stays as its host session comes and changes; the session where a
+// conversation was kept with no creation time.
+func key(s Session) string {
+	if s.Created.IsZero() {
+		return "s:" + s.Session
+	}
+	return "c:" + s.Created.UTC().Format(time.RFC3339Nano)
 }
 
 // Save writes the conversations of the store at storeDir to dir, readable by
