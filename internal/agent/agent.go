@@ -101,6 +101,10 @@ type Spec struct {
 // no project of its own. It is not a fault: most projects are not.
 var ErrNoProject = errors.New("not a project of the agent host")
 
+// ErrStillIdle is the error Prompt wraps when the text reached the agent and
+// the agent did not start on it: the text may wait in its input.
+var ErrStillIdle = errors.New("the agent took the text but did not start on it")
+
 // Host runs the agents of a project. Every call is bounded: none outlives its
 // context, and a Host sets its own timeout on top.
 type Host interface {
@@ -115,6 +119,10 @@ type Host interface {
 	// Resume opens an agent in the project at root on the conversation
 	// session, without the focus, and returns once it can be focused.
 	Resume(ctx context.Context, root, session string) (Agent, error)
+	// Prompt sends text to the agent as its next prompt and returns once the
+	// agent took it. It fails with ErrStillIdle when the text was delivered
+	// and the agent did not start on it.
+	Prompt(ctx context.Context, a Agent, text string) error
 	// Wait returns once the agent's current turn has ended, with the status
 	// it ended on: Idle, or NeedsYou when the agent waits for the operator.
 	Wait(ctx context.Context, a Agent) (Status, error)

@@ -1,0 +1,159 @@
+package app
+
+// The agent window: alt+i opens it on what the screen shows, a typed prompt
+// starts an agent and its answer lands in the transcript, the next prompt goes
+// to the same agent, and the conversations of a store are kept.
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/hk9890/task-manager-ui/internal/agentsession"
+	"github.com/hk9890/task-manager-ui/internal/mode"
+	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+)
+
+func TestAltIOpensTheAgentWindowOnTheIssueInDetail(t *testing.T) {
+	m, _, _, _ := agentShell(t)
+	m = pressKey(t, m, "alt+i")
+
+	if !m.agentWin.visible {
+		t.Fatal("alt+i opened no agent window")
+	}
+	testui.AssertContainsAll(t, plainShell(m), "Agent · new conversation", "issue tm-1", "answers only")
+	m = pressKey(t, m, "esc")
+	if m.agentWin.visible || m.active != mode.Detail {
+		t.Errorf("esc: window %v on %q, want it hidden on Detail", m.agentWin.visible, m.active)
+	}
+}
+
+func TestAQuestionStartsAnAgentThatAnswersInTheWindow(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	client.Started = startedOnTab9()
+	client.Said = "Partly true.\n" + `{"status":"done","summary":"Checked it."}`
+
+	m = pressKey(t, m, "alt+i")
+	m = typeInto(t, m, "is this true?")
+	m = pressKey(t, m, "enter")
+
+	specs := startCalls(client)
+	if len(specs) != 1 {
+		t.Fatalf("Start calls = %+v, want one", specs)
+	}
+	for _, part := range []string{"tm-1", "Answer only", "is this true?", `{"status":"done"|"failed"|"question"`} {
+		if !strings.Contains(specs[0].Prompt, part) {
+			t.Errorf("prompt %q does not hold %q", specs[0].Prompt, part)
+		}
+	}
+	view := plainShell(m)
+	testui.AssertContainsAll(t, view, "you ›", "is this true?", "agent ›", "Partly true.")
+	if strings.Contains(view, `"status"`) {
+		t.Errorf("the transcript shows the status line:\n%s", view)
+	}
+	if labels := labelsIn(t, m.services.Repo, "tm-1"); !reflect.DeepEqual(labels, []string{"agent-session:s-9"}) {
+		t.Errorf("labels of tm-1 = %v, want the link label", labels)
+	}
+}
+
+func TestTheNextPromptGoesToTheSameAgent(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	client.Started = startedOnTab9()
+	client.Said = "First answer."
+
+	m = pressKey(t, m, "alt+i")
+	m = typeInto(t, m, "first")
+	m = pressKey(t, m, "enter")
+	client.Said = "Second answer."
+	m = typeInto(t, m, "and then?")
+	m = pressKey(t, m, "enter")
+
+	if got := len(startCalls(client)); got != 1 {
+		t.Errorf("Start calls = %d, want 1", got)
+	}
+	prompts := hostCalls(client, "Prompt")
+	if len(prompts) != 1 || prompts[0].Arg != "demo:home:9" || !strings.Contains(prompts[0].Spec.Prompt, "and then?") {
+		t.Fatalf("Prompt calls = %+v, want one to demo:home:9 with the follow-up", prompts)
+	}
+	testui.AssertContainsAll(t, plainShell(m), "First answer.", "and then?", "Second answer.")
+}
+
+func TestSlashListsTheCommandsAndTabCompletesOne(t *testing.T) {
+	m, _, _, _ := agentShell(t)
+	m = pressKey(t, m, "alt+i")
+	m = typeInto(t, m, "/")
+	testui.AssertContainsAll(t, plainShell(m), "/implement", "/review", "/new", "/sessions", "/focus", "/close")
+
+	m = typeInto(t, m, "re")
+	m = pressKey(t, m, "tab")
+	if m.agentWin.input != "/review " {
+		t.Errorf("input after tab = %q, want %q", m.agentWin.input, "/review ")
+	}
+}
+
+func TestAnIntentCommandMayChangeTheIssue(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	client.Started = startedOnTab9()
+	m = pressKey(t, m, "alt+i")
+	m = typeInto(t, m, "/implement keep it small")
+	m = pressKey(t, m, "enter")
+
+	specs := startCalls(client)
+	if len(specs) != 1 || !strings.Contains(specs[0].Prompt, "Implement taskmgr issue tm-1") ||
+		!strings.Contains(specs[0].Prompt, "keep it small") || !strings.Contains(specs[0].Prompt, "You may change") {
+		t.Fatalf("Start calls = %+v, want the implement intent on tm-1 with the extra words", specs)
+	}
+}
+
+func TestOnTheBoardTheContextIsTheQueryResult(t *testing.T) {
+	m, _, _, _ := agentShell(t)
+	m = pressKey(t, m, "esc")
+	m = typeInto(t, m, "ready")
+	m = pressKey(t, m, "alt+i")
+
+	testui.AssertContainsAll(t, plainShell(m), "query ready · 1 open issue", "issue tm-1")
+	m = pressKey(t, m, "alt+d")
+	if len(m.agentWin.chips) != 1 {
+		t.Errorf("chips after alt+d = %+v, want one", m.agentWin.chips)
+	}
+}
+
+// The query result and the issue under the cursor overlap: the prompt and
+// the kept conversation name each issue once.
+func TestTheContextNamesEachIssueOnce(t *testing.T) {
+	chips := []contextChip{
+		{label: "query store · 2 open issues", issueIDs: []string{"tm-1", "tm-2"}},
+		{label: "issue tm-1", issueIDs: []string{"tm-1"}},
+	}
+	if got := chipIssueIDs(chips); !reflect.DeepEqual(got, []string{"tm-1", "tm-2"}) {
+		t.Errorf("chipIssueIDs = %v, want [tm-1 tm-2]", got)
+	}
+	if prompt := conversationPrompt(chips, "dupes?", false, true); strings.Count(prompt, "tm-1") != 1 {
+		t.Errorf("prompt names tm-1 more than once: %q", prompt)
+	}
+}
+
+func TestAConversationIsKeptAndListedBySessions(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	client.Started = startedOnTab9()
+	client.Said = "Kept."
+	dir := t.TempDir()
+	m.services.AgentSessions, m.services.ActiveStorePath = dir, "/stores/demo"
+
+	m = pressKey(t, m, "alt+i")
+	m = typeInto(t, m, "remember me")
+	m = pressKey(t, m, "enter")
+
+	kept, err := agentsession.Load(dir, "/stores/demo", time.Now())
+	if err != nil || len(kept) != 1 || kept[0].Session != "s-9" || len(kept[0].Turns) != 2 {
+		t.Fatalf("kept = %+v, %v; want the conversation with its two turns", kept, err)
+	}
+
+	m = typeInto(t, m, "/sessions")
+	m = pressKey(t, m, "enter")
+	if len(m.agentWin.picker) != 1 {
+		t.Fatalf("picker = %d entries, want 1", len(m.agentWin.picker))
+	}
+	testui.AssertContainsAll(t, plainShell(m), "remember me")
+}

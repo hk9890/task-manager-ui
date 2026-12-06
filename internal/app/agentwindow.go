@@ -1,0 +1,703 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/hk9890/task-manager-ui/internal/agent"
+	"github.com/hk9890/task-manager-ui/internal/agentsession"
+	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/displaytext"
+	"github.com/hk9890/task-manager-ui/internal/domain"
+	"github.com/hk9890/task-manager-ui/internal/launcher"
+	"github.com/hk9890/task-manager-ui/internal/mode"
+	"github.com/hk9890/task-manager-ui/internal/repository"
+	"github.com/hk9890/task-manager-ui/internal/ui/agentwindow"
+	"github.com/hk9890/task-manager-ui/internal/ui/overlay"
+	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
+)
+
+// boardContextLimit is the most issues of the board's query the agent gets.
+const boardContextLimit = 20
+
+// contextChip is one part of what the agent gets from the screen: an issue,
+// the issues a query leaves, or a selected text.
+type contextChip struct {
+	label    string
+	issueIDs []string
+	text     string
+}
+
+// conversation is one agent conversation: what is kept of it, and the live
+// agent that holds it, zero until its first prompt started one.
+type conversation struct {
+	kept  agentsession.Session
+	agent agent.Agent
+	busy  bool
+}
+
+// agentWindow is the window over the screen where the operator talks to one
+// agent.
+type agentWindow struct {
+	visible   bool
+	conv      *conversation
+	chips     []contextChip
+	primary   *domain.IssueDetail
+	input     string
+	history   []string
+	histPos   int
+	scroll    int
+	cmdCursor int
+	mayChange bool
+	// picker holds the conversations /sessions lists, while it is open.
+	picker []*conversation
+}
+
+// openAgentWindow opens the agent window on what the screen shows: the
+// selected issue, the issues the board's query leaves, the selected agent of
+// the Agents tab, and the selected text when one is given.
+func (m *Model) openAgentWindow(selected string) tea.Cmd {
+	if off := m.agentsOff(); off != "" {
+		return m.showToast(off, toaster.StyleWarn)
+	}
+	if m.services.AgentSessions != "" && !m.agentConvsLoaded {
+		m.loadConversations()
+	}
+	w := &m.agentWin
+	w.visible, w.scroll, w.picker, w.input, w.cmdCursor = true, 0, nil, "", 0
+	w.chips, w.primary = nil, nil
+
+	if m.active == mode.Agents {
+		if row, ok := m.agents.SelectedRow(); ok {
+			w.conv = m.conversationOfAgent(row.Agent)
+			w.chips = append(w.chips, contextChip{label: "agent " + displaytext.OneLine(row.Agent.Title())})
+			if row.Issue != nil {
+				w.chips = append(w.chips, contextChip{label: "issue " + displaytext.OneLine(row.Issue.ID), issueIDs: []string{row.Issue.ID}})
+			}
+			return nil
+		}
+	}
+	if m.active == mode.Board && m.board.HasQuery() {
+		issues, total := m.board.ShownOpen(boardContextLimit)
+		if len(issues) > 0 {
+			ids := make([]string, 0, len(issues))
+			for _, issue := range issues {
+				ids = append(ids, issue.ID)
+			}
+			count := fmt.Sprintf("%d open issues", total)
+			if total == 1 {
+				count = "1 open issue"
+			}
+			if total > len(issues) {
+				count = fmt.Sprintf("%d of %d open issues", len(issues), total)
+			}
+			w.chips = append(w.chips, contextChip{label: "query " + displaytext.OneLine(m.board.QueryText()) + " · " + count, issueIDs: ids})
+		}
+	}
+	if issue, ok := m.selectedIssueContext(); ok {
+		w.primary = &issue
+		w.chips = append(w.chips, contextChip{label: "issue " + displaytext.OneLine(issue.Summary.ID), issueIDs: []string{issue.Summary.ID}})
+	}
+	if text := strings.Join(strings.Fields(strings.Join(quotable(selected), " ")), " "); text != "" {
+		w.chips = append(w.chips, contextChip{label: fmt.Sprintf("selection · %d chars", utf8.RuneCountInString(text)), text: text})
+	}
+	w.conv = m.conversationFor(w.chips, selected != "")
+	return nil
+}
+
+// openAgentWindowFromBar is the menu bar's agent button: the window on what
+// the screen shows, as the key opens it.
+func (m *Model) openAgentWindowFromBar() tea.Cmd {
+	return m.openAgentWindow("")
+}
+
+// conversationFor is the conversation the window opens on: the last one on
+// the one issue in the context, or a new one.
+func (m *Model) conversationFor(chips []contextChip, fresh bool) *conversation {
+	if !fresh && len(chips) == 1 && len(chips[0].issueIDs) == 1 {
+		id := chips[0].issueIDs[0]
+		for _, c := range m.agentConvs {
+			if len(c.kept.IssueIDs) > 0 && c.kept.IssueIDs[0] == id {
+				return c
+			}
+		}
+	}
+	return &conversation{}
+}
+
+// conversationOfAgent is the conversation the agent holds, or a new one on
+// it, so a follow-up goes to that agent.
+func (m *Model) conversationOfAgent(a agent.Agent) *conversation {
+	for _, c := range m.agentConvs {
+		if a.Session != "" && c.kept.Session == a.Session {
+			c.agent = a
+			return c
+		}
+	}
+	return &conversation{agent: a, kept: agentsession.Session{Session: a.Session, Title: a.Title()}}
+}
+
+func (m *Model) loadConversations() {
+	m.agentConvsLoaded = true
+	sessions, err := agentsession.Load(m.services.AgentSessions, m.services.ActiveStorePath, time.Now())
+	if err != nil {
+		m.logger().Warn("agent sessions not loaded", "error", err)
+		return
+	}
+	slices.SortFunc(sessions, func(a, b agentsession.Session) int { return b.Updated.Compare(a.Updated) })
+	m.agentConvs = nil
+	for _, s := range sessions {
+		m.agentConvs = append(m.agentConvs, &conversation{kept: s})
+	}
+}
+
+// saveConversations writes the conversations of the store in the background.
+func (m *Model) saveConversations() tea.Cmd {
+	dir, store := m.services.AgentSessions, m.services.ActiveStorePath
+	if dir == "" || store == "" {
+		return nil
+	}
+	sessions := make([]agentsession.Session, 0, len(m.agentConvs))
+	for _, c := range m.agentConvs {
+		s := c.kept
+		s.Turns = slices.Clone(s.Turns)
+		sessions = append(sessions, s)
+	}
+	logger := m.logger()
+	return func() tea.Msg {
+		if err := agentsession.Save(dir, store, sessions); err != nil {
+			logger.Warn("agent sessions not saved", "error", err)
+		}
+		return nil
+	}
+}
+
+// commands is the slash commands: the intents of the config, then the ones
+// the window has itself.
+func (m *Model) commands() []agentwindow.Command {
+	var out []agentwindow.Command
+	for _, intent := range m.services.Config.Agent.Intents {
+		out = append(out, agentwindow.Command{Name: "/" + intent.Name, Help: displaytext.OneLine(intent.Prompt)})
+	}
+	return append(out,
+		agentwindow.Command{Name: "/new", Help: "start a new conversation"},
+		agentwindow.Command{Name: "/sessions", Help: "resume a stored conversation of this store"},
+		agentwindow.Command{Name: "/focus", Help: "bring the agent to the front"},
+		agentwindow.Command{Name: "/close", Help: "close the agent"},
+	)
+}
+
+// matchingCommands is the commands the input starts, while it is one word
+// that begins with a slash.
+func (m *Model) matchingCommands() []agentwindow.Command {
+	in := m.agentWin.input
+	if !strings.HasPrefix(in, "/") || strings.ContainsRune(in, ' ') {
+		return nil
+	}
+	var out []agentwindow.Command
+	for _, c := range m.commands() {
+		if strings.HasPrefix(c.Name, in) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// agentWindowKey takes every key while the window is up. Quit still quits.
+func (m Model) agentWindowKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	w := &m.agentWin
+	if m.keys.Match(config.ShellContext, config.ShellActionQuit, msg) {
+		return m, m.quit()
+	}
+	if w.picker != nil {
+		return m.pickerKey(msg)
+	}
+	matches := m.matchingCommands()
+	switch msg.Keystroke() {
+	case "esc":
+		w.visible = false
+		return m, nil
+	case "enter":
+		if len(matches) > 0 && w.input != matches[min(w.cmdCursor, len(matches)-1)].Name {
+			w.input = matches[min(w.cmdCursor, len(matches)-1)].Name
+		}
+		return m, m.submitAgentInput()
+	case "tab":
+		if len(matches) > 0 {
+			w.input = matches[min(w.cmdCursor, len(matches)-1)].Name + " "
+			w.cmdCursor = 0
+		}
+		return m, nil
+	case "up":
+		if len(matches) > 0 {
+			w.cmdCursor = max(w.cmdCursor-1, 0)
+		} else if w.histPos > 0 {
+			w.histPos--
+			w.input = w.history[w.histPos]
+		}
+		return m, nil
+	case "down":
+		if len(matches) > 0 {
+			w.cmdCursor = min(w.cmdCursor+1, len(matches)-1)
+		} else if w.histPos < len(w.history) {
+			w.histPos++
+			w.input = ""
+			if w.histPos < len(w.history) {
+				w.input = w.history[w.histPos]
+			}
+		}
+		return m, nil
+	case "pgup":
+		w.scroll += agentwindow.TranscriptRows(m.height) / 2
+		return m, nil
+	case "pgdown":
+		w.scroll = max(w.scroll-agentwindow.TranscriptRows(m.height)/2, 0)
+		return m, nil
+	case "alt+e":
+		w.mayChange = !w.mayChange
+		return m, nil
+	case "alt+d":
+		if len(w.chips) > 0 {
+			w.chips = w.chips[:len(w.chips)-1]
+		}
+		return m, nil
+	case "backspace":
+		if r := []rune(w.input); len(r) > 0 {
+			w.input = string(r[:len(r)-1])
+		}
+	case "ctrl+u":
+		w.input = ""
+	case "ctrl+w":
+		trimmed := strings.TrimRight(w.input, " ")
+		w.input = trimmed[:strings.LastIndex(trimmed, " ")+1]
+	default:
+		if msg.Text != "" && !msg.Mod.Contains(tea.ModAlt) {
+			w.input += msg.Text
+		}
+	}
+	w.cmdCursor = 0
+	return m, nil
+}
+
+// agentWindowMouse scrolls the transcript with the wheel, as pgup and pgdown
+// do. The window takes every other mouse event and does nothing with it.
+func (m Model) agentWindowMouse(msg tea.MouseMsg) Model {
+	wheel, ok := msg.(tea.MouseWheelMsg)
+	if !ok {
+		return m
+	}
+	switch wheel.Button {
+	case tea.MouseWheelUp:
+		m.agentWin.scroll += 3
+	case tea.MouseWheelDown:
+		m.agentWin.scroll = max(m.agentWin.scroll-3, 0)
+	}
+	return m
+}
+
+// agentWindowPaste types a paste into the prompt, on one line.
+func (m *Model) agentWindowPaste(msg tea.PasteMsg) {
+	if m.agentWin.picker == nil {
+		m.agentWin.input += strings.Join(strings.Fields(msg.Content), " ")
+	}
+}
+
+func (m Model) pickerKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	w := &m.agentWin
+	switch msg.Keystroke() {
+	case "esc":
+		w.picker = nil
+	case "up":
+		w.cmdCursor = max(w.cmdCursor-1, 0)
+	case "down":
+		w.cmdCursor = min(w.cmdCursor+1, max(len(w.picker)-1, 0))
+	case "enter":
+		if len(w.picker) > 0 {
+			w.conv = w.picker[min(w.cmdCursor, len(w.picker)-1)]
+			w.chips = nil
+			for _, id := range w.conv.kept.IssueIDs {
+				w.chips = append(w.chips, contextChip{label: "saved · issue " + displaytext.OneLine(id), issueIDs: []string{id}})
+			}
+			w.mayChange = w.conv.kept.MayChange
+		}
+		w.picker, w.scroll, w.cmdCursor = nil, 0, 0
+	}
+	return m, nil
+}
+
+// submitAgentInput runs the prompt line: a slash command, or a prompt to the
+// agent of the conversation.
+func (m *Model) submitAgentInput() tea.Cmd {
+	w := &m.agentWin
+	text := strings.TrimSpace(w.input)
+	if text == "" {
+		return nil
+	}
+	w.input, w.cmdCursor, w.scroll = "", 0, 0
+	w.history = append(w.history, text)
+	w.histPos = len(w.history)
+	if !strings.HasPrefix(text, "/") {
+		return m.sendPrompt(text, text, w.mayChange)
+	}
+	name, rest, _ := strings.Cut(strings.TrimPrefix(text, "/"), " ")
+	switch name {
+	case "new":
+		w.conv = &conversation{}
+		return nil
+	case "sessions":
+		w.picker = slices.Clone(m.agentConvs)
+		if len(w.picker) == 0 {
+			w.picker = nil
+			m.note("No stored conversation in this store yet.")
+		}
+		return nil
+	case "focus":
+		if a, ok := m.liveAgentOf(w.conv); ok {
+			return m.focusOneAgent(a)
+		}
+		m.note("No live agent in this conversation.")
+		return nil
+	case "close":
+		if a, ok := m.liveAgentOf(w.conv); ok {
+			w.visible = false
+			return m.requestAgentClose(a)
+		}
+		m.note("No live agent in this conversation.")
+		return nil
+	}
+	for _, intent := range m.services.Config.Agent.Intents {
+		if intent.Name == name {
+			prompt := intent.Prompt
+			if w.primary != nil {
+				prompt = launcher.Interpolate(prompt, *w.primary, m.services.ProjectRoot)
+			}
+			if rest = strings.TrimSpace(rest); rest != "" {
+				prompt += " " + rest
+			}
+			return m.sendPrompt(text, prompt, true)
+		}
+	}
+	m.note("No command /" + name + ".")
+	return nil
+}
+
+// note adds a line of the window to the transcript of the conversation.
+func (m *Model) note(text string) {
+	c := m.agentWin.conv
+	c.kept.Turns = append(c.kept.Turns, agentsession.Turn{Role: agentsession.RoleNote, Text: text, At: time.Now()})
+}
+
+// liveAgentOf is the live agent that holds the conversation, from the last
+// poll.
+func (m *Model) liveAgentOf(c *conversation) (agent.Agent, bool) {
+	for _, a := range m.liveAgents {
+		if c.kept.Session != "" && a.Session == c.kept.Session {
+			return a, true
+		}
+	}
+	if c.agent.Ref != "" && !m.liveAgentsKnown {
+		return c.agent, true
+	}
+	return agent.Agent{}, false
+}
+
+// The messages of a conversation's work in the background.
+type (
+	conversationStartedMsg struct {
+		conv    *conversation
+		agent   agent.Agent
+		err     error
+		linkErr error
+	}
+	conversationAnsweredMsg struct {
+		conv      *conversation
+		agent     agent.Agent
+		stoppedOn agent.Status
+		reply     string
+		err       error
+		stillIdle bool
+	}
+)
+
+// sendPrompt sends prompt to the agent of the window's conversation, shown in
+// the transcript as shown: it starts an agent on the first prompt, and sends a
+// follow-up to the same agent after that. A busy agent gets nothing.
+func (m *Model) sendPrompt(shown, prompt string, mayChange bool) tea.Cmd {
+	w := &m.agentWin
+	c := w.conv
+	if c.busy {
+		m.note("The agent is still on the last prompt. Wait for its answer.")
+		return nil
+	}
+	now := time.Now()
+	c.kept.Turns = append(c.kept.Turns, agentsession.Turn{Role: agentsession.RoleYou, Text: shown, At: now})
+	c.kept.MayChange = mayChange
+	if c.kept.Created.IsZero() {
+		c.kept.Created = now
+		c.kept.Title = shown
+		c.kept.IssueIDs = chipIssueIDs(w.chips)
+	}
+	c.kept.Updated = now
+	if !slices.Contains(m.agentConvs, c) {
+		m.agentConvs = slices.Insert(m.agentConvs, 0, c)
+	}
+	host, repo, root, ctx := m.services.Agents, m.services.Repo, m.services.ProjectRoot, m.ctx
+	full := conversationPrompt(w.chips, prompt, mayChange, c.agent.Ref == "" && c.kept.Session == "")
+	c.busy = true
+	m.agentStarts++
+	save := m.saveConversations()
+
+	if live, ok := m.liveAgentOf(c); ok {
+		if live.Status == agent.Running || live.Status == agent.NeedsYou {
+			c.busy = false
+			m.agentStarts--
+			m.note("The agent is " + agent.StatusWord(live.Status) + ": not sent. /focus brings it to the front.")
+			return save
+		}
+		return batchCmds(save, func() tea.Msg { return promptAndRead(ctx, host, c, live, full) })
+	}
+	if c.kept.Session != "" {
+		session := c.kept.Session
+		return batchCmds(save, func() tea.Msg {
+			resumed, err := host.Resume(context.Background(), root, session)
+			if err != nil {
+				return conversationAnsweredMsg{conv: c, err: fmt.Errorf("resume: %w", err)}
+			}
+			return promptAndRead(ctx, host, c, resumed, full)
+		})
+	}
+	links := linkTargets(w.chips, mayChange)
+	return batchCmds(save, func() tea.Msg {
+		started, err := host.Start(context.Background(), agent.Spec{Root: root, Prompt: full})
+		msg := conversationStartedMsg{conv: c, agent: started, err: err}
+		if started.Session != "" {
+			msg.linkErr = linkIssues(repo, started.Session, links)
+		}
+		return msg
+	})
+}
+
+// chipIssueIDs is the issues of the chips, each once, in chip order.
+func chipIssueIDs(chips []contextChip) []string {
+	var ids []string
+	for _, chip := range chips {
+		for _, id := range chip.issueIDs {
+			if !slices.Contains(ids, id) {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids
+}
+
+// linkTargets is the issues a new agent is linked to: the selected issue for
+// a question, every issue in the context for a prompt that may change them.
+func linkTargets(chips []contextChip, mayChange bool) []string {
+	var ids []string
+	for _, chip := range chips {
+		if mayChange || strings.HasPrefix(chip.label, "issue ") {
+			ids = append(ids, chip.issueIDs...)
+		}
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
+}
+
+func linkIssues(repo repository.Repository, session string, ids []string) error {
+	label, err := agent.LinkLabel(session)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, id := range ids {
+		if err := repo.UpdateIssue(context.Background(), id, domain.UpdateIssueInput{AddLabels: []string{label}}); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", id, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// promptAndRead sends a follow-up and reads the answer of its turn. An agent
+// that took the text and did not start on it has no turn to wait for.
+func promptAndRead(ctx context.Context, host agent.Host, c *conversation, a agent.Agent, prompt string) tea.Msg {
+	if err := host.Prompt(context.Background(), a, prompt); err != nil {
+		return conversationAnsweredMsg{conv: c, agent: a, err: err, stillIdle: errors.Is(err, agent.ErrStillIdle)}
+	}
+	return waitAndRead(ctx, host, c, a)
+}
+
+func waitAndRead(ctx context.Context, host agent.Host, c *conversation, a agent.Agent) tea.Msg {
+	stoppedOn, err := host.Wait(ctx, a)
+	if err != nil || stoppedOn == agent.NeedsYou {
+		return conversationAnsweredMsg{conv: c, agent: a, stoppedOn: stoppedOn, err: err}
+	}
+	reply, err := host.Read(ctx, a)
+	return conversationAnsweredMsg{conv: c, agent: a, stoppedOn: stoppedOn, reply: reply, err: err}
+}
+
+// conversationPrompt is the one line the agent gets: the context on the first
+// prompt, what it may do, the request, and the status line to end with.
+func conversationPrompt(chips []contextChip, request string, mayChange, first bool) string {
+	var b strings.Builder
+	if first {
+		b.WriteString("You are asked from taskmgr-ui, the terminal UI of the taskmgr tracker of this project.")
+		if ids := chipIssueIDs(chips); len(ids) > 0 {
+			fmt.Fprintf(&b, " Context: taskmgr issues %s (read them with taskmgr show).", strings.Join(ids, ", "))
+		}
+		for _, chip := range chips {
+			if chip.text != "" {
+				fmt.Fprintf(&b, " The operator selected this text on screen: %q.", chip.text)
+			}
+		}
+	}
+	if mayChange {
+		b.WriteString(" You may change the taskmgr issues and the code to do this.")
+	} else {
+		b.WriteString(" Answer only: change no issue, no file and no code.")
+	}
+	fmt.Fprintf(&b, " Request: %s", request)
+	b.WriteString(` End your reply with exactly one line of JSON: {"status":"done"|"failed"|"question","summary":"<one sentence>"}.`)
+	return strings.TrimSpace(b.String())
+}
+
+// handleConversationStarted records the agent a first prompt started, and
+// waits for its answer.
+func (m *Model) handleConversationStarted(msg conversationStartedMsg) tea.Cmd {
+	c := msg.conv
+	if msg.agent.Session == "" {
+		m.agentStarts = max(m.agentStarts-1, 0)
+		c.busy = false
+		m.noteOn(c, fmt.Sprintf("Could not start an agent: %v", msg.err))
+		return m.saveConversations()
+	}
+	c.agent, c.kept.Session = msg.agent, msg.agent.Session
+	if msg.linkErr != nil {
+		m.noteOn(c, fmt.Sprintf("Not linked to every issue: %v", msg.linkErr))
+	}
+	added := m.addStartedAgent(msg.agent)
+	reload := m.reloadAfterLink(c.kept.IssueIDs...)
+	if msg.err != nil {
+		m.agentStarts = max(m.agentStarts-1, 0)
+		c.busy = false
+		m.noteOn(c, fmt.Sprintf("Started %s, but the prompt failed: %v", displaytext.OneLine(msg.agent.Title()), msg.err))
+		return batchCmds(added, reload, m.saveConversations())
+	}
+	ctx, host, a := m.ctx, m.services.Agents, msg.agent
+	return batchCmds(added, reload, m.saveConversations(), m.scoped(func() tea.Msg { return waitAndRead(ctx, host, c, a) }))
+}
+
+// handleConversationAnswered puts the answer in the transcript, and reports it
+// in a toast when the window does not show the conversation.
+func (m *Model) handleConversationAnswered(msg conversationAnsweredMsg) tea.Cmd {
+	c := msg.conv
+	m.agentStarts = max(m.agentStarts-1, 0)
+	c.busy = false
+	if msg.agent.Ref != "" {
+		c.agent = msg.agent
+	}
+	label := displaytext.OneLine(c.agent.Title())
+	var report string
+	switch {
+	case msg.stillIdle:
+		m.noteOn(c, "The agent took the text but did not start on it: check its tab (/focus).")
+		report = label + " did not start on the prompt"
+	case msg.err != nil:
+		m.noteOn(c, fmt.Sprintf("No answer: %v", msg.err))
+		report = fmt.Sprintf("%s did not answer: %v", label, msg.err)
+	case msg.stoppedOn == agent.NeedsYou:
+		m.noteOn(c, "The agent waits for you in its tab: /focus brings it to the front.")
+		report = label + " waits for you"
+	default:
+		parsed, _ := parseAskReport(msg.reply)
+		c.kept.Turns = append(c.kept.Turns, agentsession.Turn{Role: agentsession.RoleAgent, Text: withoutStatusLine(msg.reply), At: time.Now()})
+		report = withSummary(label+" answered", parsed.Summary)
+	}
+	c.kept.Updated = time.Now()
+	cmds := []tea.Cmd{m.saveConversations(), m.pollAgentsCmd(), m.reloadAfterLink(c.kept.IssueIDs...)}
+	if !m.agentWin.visible || m.agentWin.conv != c {
+		cmds = append(cmds, m.showToast(report+" · alt+i to read", toaster.StyleInfo))
+	}
+	return batchCmds(cmds...)
+}
+
+func (m *Model) noteOn(c *conversation, text string) {
+	c.kept.Turns = append(c.kept.Turns, agentsession.Turn{Role: agentsession.RoleNote, Text: text, At: time.Now()})
+}
+
+// withoutStatusLine is reply without the JSON status line it ends with, as
+// the operator reads it.
+func withoutStatusLine(reply string) string {
+	lines := strings.Split(strings.TrimRight(displaytext.Lines(reply), "\n "), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if _, ok := parseAskReport(lines[i]); ok {
+			lines = append(lines[:i], lines[i+1:]...)
+			break
+		}
+	}
+	return strings.TrimSpace(strings.Join(lines, "\n"))
+}
+
+// agentWindowState is what the window draws.
+func (m Model) agentWindowState() agentwindow.State {
+	w := m.agentWin
+	s := agentwindow.State{
+		Width: m.width, Height: m.height,
+		Input: w.input, MayChange: w.mayChange, Scroll: w.scroll,
+		Hint: "Ask anything, or type / for a command. The agent gets the context above. Answers only, unless alt+e lets it change the issues.",
+	}
+	c := w.conv
+	if c == nil {
+		c = &conversation{}
+	}
+	s.Title = "Agent · new conversation"
+	if c.kept.Session != "" || c.agent.Ref != "" {
+		s.Title = "Agent · " + displaytext.OneLine(c.agent.Title())
+		if c.agent.Title() == "" {
+			s.Title = "Agent · " + displaytext.OneLine(c.kept.Title)
+		}
+		s.Status = agent.Gone
+		if live, ok := m.liveAgentOf(c); ok {
+			s.Status = live.Status
+		}
+	}
+	if c.busy {
+		s.Status = agent.Running
+	}
+	for _, chip := range w.chips {
+		s.Chips = append(s.Chips, chip.label)
+	}
+	for _, t := range c.kept.Turns {
+		s.Lines = append(s.Lines, agentwindow.Line{Role: t.Role, Text: t.Text})
+	}
+	if c.busy {
+		s.Lines = append(s.Lines, agentwindow.Line{Role: agentwindow.RoleNote, Text: "… working"})
+	}
+	if w.picker != nil {
+		for _, p := range w.picker {
+			when := p.kept.Updated.Local().Format("Jan 2 15:04")
+			s.Commands = append(s.Commands, agentwindow.Command{Name: when, Help: displaytext.OneLine(p.kept.Title) + "  " + strings.Join(p.kept.IssueIDs, " ")})
+		}
+		s.CommandCursor = w.cmdCursor
+		s.ListTitle = "conversations of this store · enter resume · esc back"
+		return s
+	}
+	s.Commands = m.matchingCommands()
+	s.CommandCursor = w.cmdCursor
+	return s
+}
+
+// withAgentWindow draws the window over view, in the middle of the screen.
+func (m Model) withAgentWindow(view string) string {
+	if !m.agentWin.visible {
+		return view
+	}
+	return overlay.Place(overlay.Config{Width: m.width, Height: m.height, Position: overlay.Center, Halo: true},
+		agentwindow.Render(m.agentWindowState()), view)
+}

@@ -112,7 +112,7 @@ func (m Model) screen() string {
 		return m.selMenu.view(m.width, m.height, m.withToast(m.selMenu.backdrop))
 	}
 
-	view := m.renderSurface()
+	view := m.withAgentWindow(m.renderSurface())
 
 	// Every overlay is applied in one place, for whatever surface is underneath.
 	// An overlay that renders for the shell and not for the picker is still live
@@ -482,7 +482,31 @@ func (m Model) renderTabs() string {
 		}
 		parts = append(parts, tab(id))
 	}
-	return textutil.TruncateString(lipgloss.JoinHorizontal(lipgloss.Top, parts...), m.width)
+	line := lipgloss.JoinHorizontal(lipgloss.Top, parts...)
+	if button := m.agentTabButton(); m.width-lipgloss.Width(line) > lipgloss.Width(button)+2 {
+		gap := m.width - lipgloss.Width(line) - lipgloss.Width(button) - 1
+		line += strings.Repeat(" ", gap) + button
+	}
+	return textutil.TruncateString(line, m.width)
+}
+
+// agentTabButton is the agent button at the right end of the tab line: it
+// opens the agent window, as launch_agent does.
+func (m Model) agentTabButton() string {
+	label := lipgloss.NewStyle().Foreground(styles.ShellActionColor)
+	if m.agentButtonHover {
+		label = label.Background(styles.ShellHoverBgColor).Bold(true)
+	}
+	key := lipgloss.NewStyle().Foreground(styles.ShellFooterHelpColor)
+	return label.Render(" agent ") + key.Render(m.keys.DisplayPrimary(config.ShellContext, config.ShellActionLaunchAgent)+" ")
+}
+
+// agentTabButtonAt reports whether the cell x of the tab line is on the
+// agent button.
+func (m Model) agentTabButtonAt(x int) bool {
+	width := lipgloss.Width(m.agentTabButton())
+	right := m.width - 1
+	return x >= right-width && x < right
 }
 
 // renderBody renders the active surface. Like every other renderer here it is

@@ -36,6 +36,7 @@ type FakeAgentHost struct {
 	WaitErr   error
 	Said      string
 	ReadErr   error
+	PromptErr error
 	CloseErr  error
 	calls     []AgentHostCall
 }
@@ -96,6 +97,13 @@ func (f *FakeAgentHost) Wait(_ context.Context, a agent.Agent) (agent.Status, er
 		return agent.Idle, nil
 	}
 	return f.StoppedOn, nil
+}
+
+// Prompt records the call, with the text as the Spec's Prompt, and returns
+// PromptErr.
+func (f *FakeAgentHost) Prompt(_ context.Context, a agent.Agent, text string) error {
+	f.record(AgentHostCall{Method: "Prompt", Arg: a.Ref, Spec: agent.Spec{Prompt: text}})
+	return f.PromptErr
 }
 
 // Read records the call and returns Said, or ReadErr.

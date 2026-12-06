@@ -32,20 +32,11 @@ func askOnTitle(t *testing.T, m Model, instruction string) Model {
 // Enter on Ask produced, not run yet.
 func askCmdOnTitle(t *testing.T, m Model, instruction string) (Model, tea.Cmd) {
 	t.Helper()
-	m.copyText = func(string) tea.Cmd { return nil }
-	x, y := testui.FindCell(t, testui.View(m), "Ready first")
-	endX := x + len("Ready first") - 1
-	m = send(t, m, testui.Click(x, y, tea.MouseLeft))
-	m = send(t, m, testui.Drag(endX, y))
-	m = send(t, m, testui.Release(endX, y))
-	if m.selMenu == nil {
-		t.Fatal("the release of a selection opened no menu")
-	}
-	testui.AssertContainsAll(t, plainShell(m), "Ask an agent about it on tm-1")
-	m = pressKey(t, m, "down")
-	// Stepped by hand from here: the question's input schedules a repeating
-	// cursor tick, so draining its commands never returns (docs/TESTING.md).
-	m = updateOnly(m, testui.Press("enter"))
+	// The selection menu opens the agent window now; the ask question is
+	// opened directly. Stepped by hand from here: the question's input
+	// schedules a repeating cursor tick, so draining its commands never
+	// returns (docs/TESTING.md).
+	m.openAgentAsk(m.detail.Detail.Summary, "Ready first")
 	if !m.showActionModal || m.agentAsk == nil {
 		t.Fatal("Ask an agent opened no question")
 	}
@@ -267,9 +258,9 @@ func TestParseAskReportReadsTheLastStatusLine(t *testing.T) {
 	}
 }
 
-// On a closed issue the store refuses the link label: Ask is off and says
-// why.
-func TestAskIsOffOnAClosedIssue(t *testing.T) {
+// On a closed issue Ask still opens the agent window: a question needs no
+// link label.
+func TestAskIsOnOnAClosedIssue(t *testing.T) {
 	m, _, _, _ := agentShell(t)
 	m.detail.Detail.Summary.Status = domain.StatusClosed
 	m.copyText = func(string) tea.Cmd { return nil }
@@ -278,34 +269,9 @@ func TestAskIsOffOnAClosedIssue(t *testing.T) {
 	m = send(t, m, testui.Drag(x+4, y))
 	m = send(t, m, testui.Release(x+4, y))
 
-	testui.AssertContainsAll(t, plainShell(m), "Ask an agent: off, tm-1 is closed")
-	if ask := m.selMenu.entries[1].entry; !ask.Disabled {
-		t.Errorf("the ask entry %q is on for a closed issue", ask.Label)
-	}
-}
-
-// Outside Detail the issue of the selection says whether it is closed: the
-// Agents tab lists an agent linked to a closed issue.
-func TestAskIsOffOnAClosedIssueOfTheAgentsTab(t *testing.T) {
-	m, _ := agentsTab(t)
-	if err := m.services.Repo.CloseIssue(m.ctx, "tm-1", domain.CloseIssueInput{Reason: "done"}); err != nil {
-		t.Fatalf("fixture: %v", err)
-	}
-	m = pressKey(t, m, "alt+r")
-	if sel := m.currentSelection(); sel == nil || sel.Issue.Status != domain.StatusClosed {
-		t.Fatalf("fixture: the selection is %+v, want closed tm-1", sel)
-	}
-	m.copyText = func(string) tea.Cmd { return nil }
-	// The list row, not the Agent pane beside it.
-	x, y := testui.FindCell(t, testui.View(m), "tm-1  Ready first")
-	x += len("tm-1  ")
-	m = send(t, m, testui.Click(x, y, tea.MouseLeft))
-	m = send(t, m, testui.Drag(x+4, y))
-	m = send(t, m, testui.Release(x+4, y))
-
-	testui.AssertContainsAll(t, plainShell(m), "Ask an agent: off, tm-1 is closed")
-	if ask := m.selMenu.entries[1].entry; !ask.Disabled {
-		t.Errorf("the ask entry %q is on for a closed issue", ask.Label)
+	testui.AssertContainsAll(t, plainShell(m), "Ask the agent about it")
+	if ask := m.selMenu.entries[1].entry; ask.Disabled {
+		t.Errorf("the ask entry %q is off for a closed issue", ask.Label)
 	}
 }
 

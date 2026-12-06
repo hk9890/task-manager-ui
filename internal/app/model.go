@@ -179,6 +179,16 @@ type Model struct {
 	agentAsk        *agentAsk
 	agentFocusOffer *agent.Agent
 
+	// agentWin is the agent window, and agentConvs the agent conversations
+	// of the store, the newest first, read from the session file once
+	// (agentConvsLoaded).
+	agentWin         agentWindow
+	agentConvs       []*conversation
+	agentConvsLoaded bool
+	// agentButtonHover is true while the pointer is on the agent button of
+	// the tab line.
+	agentButtonHover bool
+
 	focusKnown      bool
 	terminalFocused bool
 
@@ -364,6 +374,7 @@ func (m *Model) bindStore(services Services) {
 	m.agentPollOwed = false
 	m.agentPollStartedAt, m.liveAgentsPolledAt = time.Time{}, time.Time{}
 	m.liveAgents, m.liveAgentsKnown, m.agentPollErr, m.agentPollStale = nil, false, nil, false
+	m.agentWin, m.agentConvs, m.agentConvsLoaded = agentWindow{}, nil, false
 	m.agents.SetAgents(nil, false, time.Time{}, m.agentsAbsent(nil), nil)
 	m.applyWorkspaceSizeToBrowseModes()
 
@@ -735,6 +746,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.selMenu != nil {
 			return m.selectionMenuMouse(event)
 		}
+		if m.agentWin.visible && !m.overlayOpen() {
+			return m.agentWindowMouse(mouse), nil
+		}
 		next, cmd, handled := m.mouseHeld(event)
 		if handled {
 			return next, cmd
@@ -760,6 +774,17 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.selectingKey(msg)
 		case tea.PasteMsg:
 			// A paste would change the screen the selection stands over.
+			return m, nil
+		}
+	}
+	// The agent window takes every key and paste, under a question of the
+	// action modal it opened (the close of its agent).
+	if m.agentWin.visible && !m.overlayOpen() {
+		switch msg := msg.(type) {
+		case tea.KeyPressMsg:
+			return m.agentWindowKey(msg)
+		case tea.PasteMsg:
+			m.agentWindowPaste(msg)
 			return m, nil
 		}
 	}
@@ -813,6 +838,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, batchCmds(modeCmd, m.handleAgentAskStarted(msg))
 	case agentAnsweredMsg:
 		return m, batchCmds(modeCmd, m.handleAgentAnswered(msg))
+	case conversationStartedMsg:
+		return m, batchCmds(modeCmd, m.handleConversationStarted(msg))
+	case conversationAnsweredMsg:
+		return m, batchCmds(modeCmd, m.handleConversationAnswered(msg))
 	case agentResumedMsg:
 		delete(m.agentResumes, msg.agent.Session)
 		return m, batchCmds(modeCmd, m.reportAgentAction("resume", "Resumed", msg.agent, msg.epoch, msg.err))
@@ -1350,10 +1379,10 @@ func (m Model) handleShellKey(msg tea.KeyPressMsg, modeCmd tea.Cmd) (tea.Model, 
 		}
 		return m, batchCmds(modeCmd, m.launchCmd(LaunchActionShellCommand))
 	case m.keys.Match(config.ShellContext, config.ShellActionLaunchAgent, msg):
-		if m.active != mode.Detail {
+		if !m.storeOpen || m.active == mode.StorePicker || m.active == mode.Config || m.active == mode.IssueEdit {
 			return m, modeCmd
 		}
-		return m, batchCmds(modeCmd, m.openAgentDialog())
+		return m, batchCmds(modeCmd, m.openAgentWindow(""))
 	}
 
 	return m, modeCmd

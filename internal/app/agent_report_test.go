@@ -26,7 +26,7 @@ func TestTheStartToastNamesTheAgentByItsTitle(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	client.Started = namedOnTab9()
 
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	m = pressKey(t, m, "enter")
 	if view := m.toast.View(); !strings.Contains(view, "Started task-manager-ui-9 on tm-1") {
 		t.Errorf("toast = %q, want the start reported by the agent's name", view)

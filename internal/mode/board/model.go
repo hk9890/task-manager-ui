@@ -678,6 +678,26 @@ func (m *Model) filterColumns() {
 // HasQuery reports whether the query holds text.
 func (m *Model) HasQuery() bool { return !m.query.Empty() }
 
+// QueryText is the query as typed.
+func (m *Model) QueryText() string { return m.query.Text() }
+
+// ShownOpen is the open issues the query leaves, column by column up to In
+// Progress, at most limit of them, and how many there are in all.
+func (m *Model) ShownOpen(limit int) (issues []domain.IssueSummary, total int) {
+	for i, col := range m.columns {
+		if i > inProgressColumnIndex {
+			break
+		}
+		total += len(col.shown)
+		for _, issue := range col.shown {
+			if len(issues) < limit {
+				issues = append(issues, issue)
+			}
+		}
+	}
+	return issues, total
+}
+
 // ClearQuery empties the query, which the shell asks for on Escape. cleared is
 // false when there was no text, and Escape is then the shell's.
 func (m *Model) ClearQuery() (cleared bool, cmd tea.Cmd) {

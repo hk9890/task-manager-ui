@@ -470,10 +470,9 @@ func TestHoveredTabTakesTheHoverBackgroundTheButtonsTake(t *testing.T) {
 	}
 }
 
-// TestTabLineHoldsTheTabsAlone: the menu bar names the store, the active tab
-// the surface and the highlighted row the selection, so nothing stands right
-// of the tabs on any surface.
-func TestTabLineHoldsTheTabsAlone(t *testing.T) {
+// TestTabLineHoldsTheTabsAndTheAgentButton: the tab line holds the tabs, and
+// the agent button at its right end where there is room for it.
+func TestTabLineHoldsTheTabsAndTheAgentButton(t *testing.T) {
 	t.Parallel()
 
 	m := newHeaderShell(t, config.Default())
@@ -482,8 +481,9 @@ func TestTabLineHoldsTheTabsAlone(t *testing.T) {
 		m.active = active
 		for _, width := range []int{headerTabsEnd(), 80, 220} {
 			line := headerLines(m, width)[headerTabsRow]
-			if lipgloss.Width(line) != headerTabsEnd() || strings.TrimSpace(line) != "Board   Docs   Agents" {
-				t.Errorf("%s at width %d: want the tabs alone, got %q", active, width, line)
+			rest, button := strings.CutSuffix(strings.TrimSpace(line), "agent alt+i")
+			if strings.TrimSpace(rest) != "Board   Docs   Agents" || button != (width > headerTabsEnd()) {
+				t.Errorf("%s at width %d: want the tabs and the agent button where it fits, got %q", active, width, line)
 			}
 		}
 	}

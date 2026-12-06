@@ -60,6 +60,9 @@ type Services struct {
 	// Like StoreCatalog it is injected after construction, so a test that
 	// builds services never runs the real host, which starts real agents.
 	Agents agent.Host
+	// AgentSessions is the directory where the agent conversations of each
+	// store are kept. Empty keeps none: a test points it at a temp dir.
+	AgentSessions string
 	// Logger is the optional root runtime logger. It must NOT carry a
 	// "component" attribute; NewModelWithOptions derives per-mode loggers
 	// (component=board, component=search, …) via logging.WithComponent. When

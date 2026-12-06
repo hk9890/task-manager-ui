@@ -1,0 +1,82 @@
+package agentsession
+
+import (
+	"os"
+	"testing"
+	"time"
+)
+
+func TestASavedConversationLoadsBackForItsStoreOnly(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	sessions := []Session{{
+		Session:  "s-1",
+		Title:    "is this true?",
+		IssueIDs: []string{"tm-1"},
+		Turns:    []Turn{{Role: RoleYou, Text: "is this true?", At: now}, {Role: RoleAgent, Text: "Partly.", At: now}},
+		Created:  now,
+		Updated:  now,
+	}}
+	if err := Save(dir, "/stores/a", sessions); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	got, err := Load(dir, "/stores/a", now)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(got) != 1 || got[0].Session != "s-1" || len(got[0].Turns) != 2 || got[0].Turns[1].Text != "Partly." {
+		t.Fatalf("Load = %+v, want the saved conversation", got)
+	}
+	other, err := Load(dir, "/stores/b", now)
+	if err != nil || len(other) != 0 {
+		t.Fatalf("Load of another store = %+v, %v; want none", other, err)
+	}
+}
+
+func TestLoadDropsAConversationOlderThanMaxAge(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	sessions := []Session{
+		{Session: "old", Updated: now.Add(-MaxAge - time.Hour)},
+		{Session: "new", Updated: now.Add(-time.Hour)},
+	}
+	if err := Save(dir, "/stores/a", sessions); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	got, err := Load(dir, "/stores/a", now)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(got) != 1 || got[0].Session != "new" {
+		t.Fatalf("Load = %+v, want only the new conversation", got)
+	}
+}
+
+func TestTheSessionFileIsTheOperatorsAlone(t *testing.T) {
+	dir := t.TempDir() + "/sessions"
+	if err := Save(dir, "/stores/a", nil); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	info, err := os.Stat(path(dir, "/stores/a"))
+	if err != nil {
+		t.Fatalf("stat: %v", err)
+	}
+	if mode := info.Mode().Perm(); mode != fileMode {
+		t.Fatalf("file mode = %o, want %o", mode, fileMode)
+	}
+	dirInfo, err := os.Stat(dir)
+	if err != nil {
+		t.Fatalf("stat dir: %v", err)
+	}
+	if mode := dirInfo.Mode().Perm(); mode != dirMode {
+		t.Fatalf("dir mode = %o, want %o", mode, dirMode)
+	}
+}
+
+func TestAStoreWithNoFileHasNoConversation(t *testing.T) {
+	got, err := Load(t.TempDir(), "/stores/none", time.Now())
+	if err != nil || got != nil {
+		t.Fatalf("Load = %+v, %v; want nil, nil", got, err)
+	}
+}
