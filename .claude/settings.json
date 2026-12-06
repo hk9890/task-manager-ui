@@ -26,6 +26,7 @@
     }
   },
   "enabledPlugins": {
-    "tui-dev@claude-dev-tools": true
+    "tui-dev@claude-dev-tools": true,
+    "go-dev@claude-dev-tools": true
   }
 }
