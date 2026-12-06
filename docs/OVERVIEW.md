@@ -78,7 +78,7 @@ rg -n '^func HitTest' internal/ui/                         # what each renderer 
 rg -n '^\t\w+Color = ' internal/ui/styles/theme.go          # every colour role, and the colour each theme gives it
 rg -n '^\t"[a-z-]+": +\{?' internal/ui/styles/glyphs.go internal/ui/styles/theme.go   # every glyph set and theme name
 rg -n '<config-key>' internal/config/                      # where a config key is read
-rg -n 'dep == "|MustCompile' cmd/taskmgr-ui/architecture_guardrails_test.go   # the import bans CI enforces
+rg -n 'files:|pkg:' .golangci.yml                         # the import bans CI enforces (depguard)
 ```
 
 ## External resources

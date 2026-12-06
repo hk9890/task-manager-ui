@@ -9,3 +9,31 @@ linters:
   enable:
     - staticcheck
     - errcheck
+    - depguard
+  settings:
+    depguard:
+      rules:
+        no-direct-sql:
+          deny:
+            - pkg: database/sql
+              desc: "issue reads and writes go through repository.Repository (CODING.md Core Architectural Rule 1)"
+        no-orchestration:
+          deny:
+            - pkg: github.com/hk9890/task-manager-ui/internal/orchestration
+              desc: "a launcher starts one process and returns (CODING.md Core Architectural Rule 6)"
+            - pkg: github.com/hk9890/task-manager-ui/internal/controlplane
+              desc: "a launcher starts one process and returns (CODING.md Core Architectural Rule 6)"
+            - pkg: github.com/hk9890/task-manager-ui/internal/control-plane
+              desc: "a launcher starts one process and returns (CODING.md Core Architectural Rule 6)"
+            - pkg: github.com/hk9890/task-manager-ui/internal/control_plane
+              desc: "a launcher starts one process and returns (CODING.md Core Architectural Rule 6)"
+        ui-renders-only:
+          files:
+            - "**/internal/ui/**"
+          deny:
+            - pkg: github.com/hk9890/task-manager-ui/internal/repository
+              desc: "internal/ui renders a state struct and reads no repository (OVERVIEW.md)"
+            - pkg: github.com/hk9890/task-manager-ui/internal/mode
+              desc: "internal/ui renders a state struct; modes import ui, never the reverse (OVERVIEW.md)"
+            - pkg: github.com/hk9890/task-manager-ui/internal/app
+              desc: "internal/ui renders a state struct; the shell imports ui, never the reverse (OVERVIEW.md)"

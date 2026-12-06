@@ -228,18 +228,21 @@ need the exact one.
 
 | Gate | Enforces | Rule lives in |
 |---|---|---|
-| `lint` | `staticcheck` and `errcheck`, deliberately narrow, non-test packages only | `.golangci.yml` |
+| `lint` | `staticcheck` and `errcheck`, deliberately narrow, plus the import bans in `depguard`: no `database/sql`, no orchestration or control-plane package directly under `internal/`, and no `internal/repository`, `internal/mode` or `internal/app` import from `internal/ui`. Non-test packages only | `.golangci.yml` |
 | `vet` | the `go vet` suite | the toolchain |
-| `guardrails` | the import bans on the first-party packages that `./cmd/taskmgr-ui` reaches: none imports `database/sql`, and none has an `orchestration`, `controlplane`, `control-plane` or `control_plane` path segment | `cmd/taskmgr-ui/architecture_guardrails_test.go` |
 | `fmt:check` | `goimports -local github.com/hk9890/task-manager-ui`, and a tidy `go.mod` / `go.sum` | `.mise.toml` |
 | `scripts:check` | shell syntax under `scripts/` and `.claude/hooks/` | `.mise.toml` |
 | `test` | the unit tier | [TESTING.md](TESTING.md) |
 | `test:coverage` | the unit + integration tiers against a coverage floor — 75 locally, 69 in CI | `.mise.toml`, `.github/workflows/ci.yml` |
 | `test:integration` | the real-OS-seam tier, plus three repo hygiene scans: no leaked tracker IDs, no stale doc citations, and no dead link anchors ([DOCUMENTING.md](DOCUMENTING.md)) | `cmd/taskmgr-ui/tracker_id_hygiene_integration_test.go`, `cmd/taskmgr-ui/doc_citation_hygiene_integration_test.go` |
 
-The guardrail and hygiene scans are ordinary Go tests needing no external service. The three hygiene
-scans are tagged `//go:build integration` because they shell out to `git` — absent `git` would
-otherwise fail every unit test in the package.
+The three hygiene scans are ordinary Go tests, tagged `//go:build integration` because they shell
+out to `git` — absent `git` would otherwise fail every unit test in the package.
+
+Add an import ban as a `depguard` rule in `.golangci.yml`. A `deny` entry matches by import-path
+prefix, so end it with `$` to ban one package and keep its subpackages. Prove the rule fires with a
+throwaway import before you merge it: an import that closes a cycle fails type-checking first and
+proves nothing.
 
 **Tool versions** are pinned in `.mise.toml` under `[tools]` with no leading `v`. `mise` puts them on
 `PATH`, and CI activates `mise` through `jdx/mise-action`, so no separate global install is needed.

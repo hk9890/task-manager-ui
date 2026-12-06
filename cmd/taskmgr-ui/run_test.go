@@ -5,123 +5,16 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
-	"slices"
 	"strings"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
-	"golang.org/x/tools/go/packages"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/logging"
 	appversion "github.com/hk9890/task-manager-ui/internal/version"
 )
-
-func TestArchitectureGuardrails(t *testing.T) {
-	t.Parallel()
-
-	modulePath := currentModulePath(t)
-	pkgs := listCmdPackages(t)
-	firstPartyDeps := filterFirstPartyImportPaths(pkgs, modulePath)
-
-	t.Run("no direct SQL in active product path", func(t *testing.T) {
-		t.Parallel()
-		assertNoForbiddenDirectImportsInFirstPartyDeps(t, pkgs, modulePath, func(dep string) bool {
-			return dep == "database/sql" || dep == "database/sql/driver"
-		})
-	})
-
-	t.Run("no orchestration/control-plane subsystem in active product path", func(t *testing.T) {
-		t.Parallel()
-		orchestrationPattern := regexp.MustCompile(`(^|/)orchestration($|/)|(^|/)control[-_]?plane($|/)`)
-		assertNoForbiddenDeps(t, firstPartyDeps, func(dep string) bool {
-			return orchestrationPattern.MatchString(dep)
-		})
-	})
-}
-
-type listedPackage struct {
-	ImportPath string
-	Imports    []string
-}
-
-func currentModulePath(t *testing.T) string {
-	t.Helper()
-
-	moduleRoot := moduleRootDir(t)
-
-	cfg := &packages.Config{
-		Mode: packages.NeedModule | packages.NeedName,
-		Dir:  moduleRoot,
-	}
-	pkgs, err := packages.Load(cfg, "./cmd/taskmgr-ui")
-	if err != nil {
-		t.Fatalf("resolving module path failed: %v", err)
-	}
-	if len(pkgs) == 0 || pkgs[0].Module == nil {
-		t.Fatal("packages.Load returned no module information")
-	}
-
-	modulePath := pkgs[0].Module.Path
-	if modulePath == "" {
-		t.Fatal("packages.Load returned empty module path")
-	}
-
-	return modulePath
-}
-
-func listCmdPackages(t *testing.T) []listedPackage {
-	t.Helper()
-
-	moduleRoot := moduleRootDir(t)
-
-	cfg := &packages.Config{
-		Mode: packages.NeedDeps | packages.NeedImports | packages.NeedName,
-		Dir:  moduleRoot,
-	}
-	roots, err := packages.Load(cfg, "./cmd/taskmgr-ui")
-	if err != nil {
-		t.Fatalf("listing package metadata for ./cmd/taskmgr-ui failed: %v", err)
-	}
-	if len(roots) == 0 {
-		t.Fatal("packages.Load returned no packages for ./cmd/taskmgr-ui")
-	}
-
-	// Walk the full transitive dependency graph.
-	seen := make(map[string]bool)
-	result := make([]listedPackage, 0)
-	var walk func(pkg *packages.Package)
-	walk = func(pkg *packages.Package) {
-		if seen[pkg.PkgPath] {
-			return
-		}
-		seen[pkg.PkgPath] = true
-
-		imports := make([]string, 0, len(pkg.Imports))
-		for importPath := range pkg.Imports {
-			imports = append(imports, importPath)
-		}
-		result = append(result, listedPackage{
-			ImportPath: pkg.PkgPath,
-			Imports:    imports,
-		})
-
-		for _, dep := range pkg.Imports {
-			walk(dep)
-		}
-	}
-	for _, root := range roots {
-		walk(root)
-	}
-
-	if len(result) == 0 {
-		t.Fatal("packages.Load returned no package metadata for ./cmd/taskmgr-ui")
-	}
-
-	return result
-}
 
 func moduleRootDir(t *testing.T) string {
 	t.Helper()
@@ -132,61 +25,6 @@ func moduleRootDir(t *testing.T) string {
 	}
 
 	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
-}
-
-func filterFirstPartyImportPaths(pkgs []listedPackage, modulePath string) []string {
-	deps := make([]string, 0, len(pkgs))
-	for _, pkg := range pkgs {
-		if strings.HasPrefix(pkg.ImportPath, modulePath+"/") {
-			deps = append(deps, pkg.ImportPath)
-		}
-	}
-
-	return deps
-}
-
-func assertNoForbiddenDeps(t *testing.T, deps []string, forbidden func(string) bool) {
-	t.Helper()
-
-	violations := make([]string, 0)
-	for _, dep := range deps {
-		if forbidden(dep) {
-			violations = append(violations, dep)
-		}
-	}
-
-	if len(violations) == 0 {
-		return
-	}
-
-	slices.Sort(violations)
-	violations = slices.Compact(violations)
-	t.Fatalf("forbidden dependencies detected: %s", strings.Join(violations, ", "))
-}
-
-func assertNoForbiddenDirectImportsInFirstPartyDeps(t *testing.T, pkgs []listedPackage, modulePath string, forbidden func(string) bool) {
-	t.Helper()
-
-	violations := make([]string, 0)
-	for _, pkg := range pkgs {
-		if !strings.HasPrefix(pkg.ImportPath, modulePath+"/") {
-			continue
-		}
-
-		for _, importedPkg := range pkg.Imports {
-			if forbidden(importedPkg) {
-				violations = append(violations, pkg.ImportPath+" -> "+importedPkg)
-			}
-		}
-	}
-
-	if len(violations) == 0 {
-		return
-	}
-
-	slices.Sort(violations)
-	violations = slices.Compact(violations)
-	t.Fatalf("forbidden direct imports detected: %s", strings.Join(violations, ", "))
 }
 
 func TestRun_NonInteractiveFlagsDoNotStartBubbleTea(t *testing.T) {

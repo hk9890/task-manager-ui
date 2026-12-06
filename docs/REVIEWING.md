@@ -20,8 +20,9 @@ Everything else this file raises is a suggestion.
 - **The UI law** — [DESIGN-GUIDE.md](DESIGN-GUIDE.md) governs every change under `internal/ui/` and
   `internal/mode/`: colour roles, the issue token vocabulary, glyphs, shared chrome, the selection
   bar, overlay placement, ANSI-aware width math. Nothing enforces it.
-- **The architectural rules** — [CODING.md](CODING.md)'s Core Architectural Rules. The guardrail test
-  proves one import ban from rule 1 plus a package-path ban; every numbered rule still needs reading.
+- **The architectural rules** — [CODING.md](CODING.md)'s Core Architectural Rules. `depguard` in
+  `.golangci.yml` proves the import bans of rules 1 and 6 and the `internal/ui` boundary, by
+  import-path prefix only; every numbered rule still needs reading.
 - **Doc ownership and placement** — content put in the wrong file is governed by
   [DOCUMENTING.md](DOCUMENTING.md) and the `instruction-writing:writing-project-docs` skill. The
   citation and anchor gates prove that paths resolve and that fragments name headings, never that a
