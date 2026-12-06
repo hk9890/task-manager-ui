@@ -72,24 +72,21 @@ func (m *Model) selectionActions(text string) []selectionAction {
 		issue = selection.Issue
 		quote = "Quote in a comment on " + displaytext.OneLine(issue.ID)
 	}
-	ask := "Ask an agent about it"
-	canAsk := canQuote && m.services.Agents != nil
-	switch {
-	case canAsk && m.issueClosed(issue):
-		canAsk = false
-		ask = "Ask an agent: off, " + displaytext.OneLine(issue.ID) + " is closed"
-	case canAsk:
-		ask = "Ask an agent about it on " + displaytext.OneLine(issue.ID)
-	}
+	ask := "Ask the agent about it"
+	canAsk := canAct && m.services.Agents != nil
 	return []selectionAction{
+		// Quote and search leave for a surface that takes the keys: the agent
+		// window, which takes every key while it is up, hides first.
 		{entry: selectmenu.Entry{Label: quote, Disabled: !canQuote}, run: func(m *Model) tea.Cmd {
+			m.agentWin.visible = false
 			m.quoteInComment(issue, text)
 			return nil
 		}},
 		{entry: selectmenu.Entry{Label: ask, Disabled: !canAsk}, run: func(m *Model) tea.Cmd {
-			return m.openAgentAsk(issue, text)
+			return m.openAgentWindow(text)
 		}},
 		{entry: selectmenu.Entry{Label: "Search the store", Disabled: !canAct}, run: func(m *Model) tea.Cmd {
+			m.agentWin.visible = false
 			return m.searchSelection(text)
 		}},
 		m.closeMenuAction("Close"),

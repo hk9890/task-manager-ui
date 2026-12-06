@@ -1,0 +1,179 @@
+// Package agentsession keeps the agent conversations of a store on this
+// machine: one file per store, so a conversation and its transcript outlive
+// the app. A conversation on one issue is also linked to it by the issue's
+// link label; one on several issues, or on none, is found only here.
+// Standard library only.
+package agentsession
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+)
+
+// MaxAge is how long a conversation is kept after its last turn.
+const MaxAge = 30 * 24 * time.Hour
+
+const (
+	dirMode  = 0o700
+	fileMode = 0o600
+)
+
+// Turn is one prompt of the operator or one answer of the agent.
+type Turn struct {
+	Role string    `json:"role"`
+	Text string    `json:"text"`
+	At   time.Time `json:"at"`
+}
+
+// The roles of a turn.
+const (
+	RoleYou   = "you"
+	RoleAgent = "agent"
+	RoleNote  = "note"
+)
+
+// Session is one conversation: the host session it holds, what it is about,
+// and its turns.
+type Session struct {
+	Session   string    `json:"session"`
+	Title     string    `json:"title"`
+	IssueIDs  []string  `json:"issue_ids,omitempty"`
+	MayChange bool      `json:"may_change,omitempty"`
+	Turns     []Turn    `json:"turns,omitempty"`
+	Created   time.Time `json:"created"`
+	Updated   time.Time `json:"updated"`
+}
+
+type storeFile struct {
+	Store    string    `json:"store"`
+	Sessions []Session `json:"sessions"`
+}
+
+// path is the file of the store at storeDir: a hash of the path names it,
+// and the file names the path inside.
+func path(dir, storeDir string) string {
+	sum := sha256.Sum256([]byte(storeDir))
+	return filepath.Join(dir, hex.EncodeToString(sum[:8])+".json")
+}
+
+// Load returns the conversations of the store at storeDir kept in dir, in
+// the order they were saved, without those older than MaxAge at now. A store
+// with no file has none.
+func Load(dir, storeDir string, now time.Time) ([]Session, error) {
+	data, err := os.ReadFile(path(dir, storeDir))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var file storeFile
+	if err := json.Unmarshal(data, &file); err != nil {
+		return nil, fmt.Errorf("read agent sessions: %w", err)
+	}
+	kept := file.Sessions[:0]
+	for _, s := range file.Sessions {
+		if now.Sub(s.Updated) <= MaxAge {
+			kept = append(kept, s)
+		}
+	}
+	return kept, nil
+}
+
+var (
+	saveMu  sync.Mutex
+	written = map[string]int{}
+)
+
+// SaveNewest is Save for the snapshot numbered gen, one save at a time: a
+// snapshot older than one already written for the store is dropped. Saves
+// run in the background, in no order. The snapshot is merged with the file:
+// a conversation another app wrote meanwhile stays, and of one both hold the
+// newer wins. A file that does not read is not written over.
+func SaveNewest(dir, storeDir string, gen int, sessions []Session) error {
+	saveMu.Lock()
+	defer saveMu.Unlock()
+	target := path(dir, storeDir)
+	if gen <= written[target] {
+		return nil
+	}
+	onDisk, err := Load(dir, storeDir, time.Now())
+	if err != nil {
+		return err
+	}
+	if err := Save(dir, storeDir, merge(sessions, onDisk)); err != nil {
+		return err
+	}
+	written[target] = gen
+	return nil
+}
+
+// merge is ours with each conversation of theirs that ours does not hold,
+// and the newer of the two where both hold one.
+func merge(ours, theirs []Session) []Session {
+	out := append([]Session(nil), ours...)
+	index := make(map[string]int, len(out))
+	for i, s := range out {
+		index[key(s)] = i
+	}
+	for _, s := range theirs {
+		i, ok := index[key(s)]
+		switch {
+		case !ok:
+			out = append(out, s)
+		case s.Updated.After(out[i].Updated):
+			out[i] = s
+		}
+	}
+	return out
+}
+
+// key tells one conversation from another: the moment it was created, which
+// stays as its host session comes and changes; the session where a
+// conversation was kept with no creation time.
+func key(s Session) string {
+	if s.Created.IsZero() {
+		return "s:" + s.Session
+	}
+	return "c:" + s.Created.UTC().Format(time.RFC3339Nano)
+}
+
+// Save writes the conversations of the store at storeDir to dir, readable by
+// the operator alone. It writes a temporary file and renames it, so a crash
+// leaves the old file whole.
+func Save(dir, storeDir string, sessions []Session) error {
+	if err := os.MkdirAll(dir, dirMode); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(storeFile{Store: storeDir, Sessions: sessions}, "", "  ")
+	if err != nil {
+		return err
+	}
+	target := path(dir, storeDir)
+	tmp, err := os.CreateTemp(dir, ".sessions-*")
+	if err != nil {
+		return err
+	}
+	_, err = tmp.Write(data)
+	if err == nil {
+		err = tmp.Chmod(fileMode)
+	}
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = os.Rename(tmp.Name(), target)
+	}
+	if err != nil {
+		return errors.Join(err, os.Remove(tmp.Name()))
+	}
+	return nil
+}

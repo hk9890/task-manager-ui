@@ -181,6 +181,7 @@ func (m *Model) mouseToSurface(event mode.MouseMsg) tea.Cmd {
 func (m *Model) clearHeaderHover() {
 	m.hoverTab = ""
 	m.barPointer = nil
+	m.agentButtonHover = false
 }
 
 // mouseOnHeader lights the tab or the button under the pointer, and on a click
@@ -204,6 +205,12 @@ func (m *Model) mouseOnTabs(event mode.MouseMsg) tea.Cmd {
 			return nil
 		}
 		return m.switchToTab(tab)
+	}
+	if m.agentTabButtonAt(event.X) {
+		m.agentButtonHover = true
+		if event.Kind == mode.MouseClick {
+			return m.openAgentWindowFromBar()
+		}
 	}
 	return nil
 }

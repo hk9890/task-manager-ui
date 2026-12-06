@@ -82,12 +82,27 @@ func (h *Host) Start(ctx context.Context, spec agent.Spec) (started agent.Agent,
 		return agent.Agent{}, err
 	}
 	if spec.Prompt != "" {
-		if _, err := run(ctx, promptTimeout, "", "agent", "prompt", addr, "--", spec.Prompt); err != nil {
+		if err := h.Prompt(ctx, started, spec.Prompt); err != nil {
 			return started, err
 		}
 		started.Status = agent.Running
 	}
 	return started, nil
+}
+
+// stillIdleExit is the exit status of revier agent prompt when the text was
+// delivered and the agent stayed idle.
+const stillIdleExit = 7
+
+// Prompt types text into the agent and submits it. revier returns once an
+// idle agent started on it; for a running agent it queues the text.
+func (h *Host) Prompt(ctx context.Context, a agent.Agent, text string) error {
+	_, err := run(ctx, promptTimeout, "", "agent", "prompt", a.Ref, "--", text)
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) && exitErr.ExitCode() == stillIdleExit {
+		return fmt.Errorf("%w: %w", agent.ErrStillIdle, err)
+	}
+	return err
 }
 
 // List returns the agents of the revier project at root that run on this

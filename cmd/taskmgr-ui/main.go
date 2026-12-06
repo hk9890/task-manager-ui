@@ -189,6 +189,9 @@ var startInteractive = func(cfg config.Model, opts startupOptions) error {
 	// answers which stores exist, not what is inside the one now open.
 	services.StoreCatalog = storecatalogtaskmgr.New(resolveAuthor())
 	services.Agents = revier.NewHost()
+	if stateDir, err := logging.AppStateDir(); err == nil {
+		services.AgentSessions = filepath.Join(stateDir, "sessions")
+	}
 	services.ActiveStorePath = selected.storePath
 	services.StoreName = selected.storeName
 	services.ConfigPath = opts.configPath

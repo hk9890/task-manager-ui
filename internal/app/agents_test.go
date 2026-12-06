@@ -313,7 +313,7 @@ func TestBindingAStoreClearsTheAgentsOfThePreviousOne(t *testing.T) {
 func TestFocusInTheAgentDialogBringsTheAgentToTheFront(t *testing.T) {
 	t.Run("linked", func(t *testing.T) {
 		m, client, _, _ := agentShell(t, runningOnTab3())
-		m = pressKey(t, m, "alt+i")
+		m = openDialog(t, m)
 		m = pressKey(t, m, "enter")
 		if got := callsOf(client, "Focus"); !reflect.DeepEqual(got, []string{"demo:home:3"}) {
 			t.Errorf("Focus calls = %v, want demo:home:3", got)
@@ -326,7 +326,7 @@ func TestFocusInTheAgentDialogBringsTheAgentToTheFront(t *testing.T) {
 	t.Run("refused", func(t *testing.T) {
 		m, client, _, _ := agentShell(t, runningOnTab3())
 		client.FocusErr = errors.New("no agent at demo:home:3")
-		m = pressKey(t, m, "alt+i")
+		m = openDialog(t, m)
 		m = pressKey(t, m, "enter")
 		if view := m.toast.View(); !strings.Contains(view, "no agent at demo:home:3") {
 			t.Errorf("toast = %q, want the focus error", view)

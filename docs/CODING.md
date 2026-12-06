@@ -234,9 +234,9 @@ need the exact one.
 | `scripts:check` | shell syntax under `scripts/` and `.claude/hooks/` | `.mise.toml` |
 | `test` | the unit tier | [TESTING.md](TESTING.md) |
 | `test:coverage` | the unit + integration tiers against a coverage floor — 75 locally, 69 in CI | `.mise.toml`, `.github/workflows/ci.yml` |
-| `test:integration` | the real-OS-seam tier, plus three repo hygiene scans: no leaked tracker IDs, no stale doc citations, and no dead link anchors ([DOCUMENTING.md](DOCUMENTING.md)) | `cmd/taskmgr-ui/tracker_id_hygiene_integration_test.go`, `cmd/taskmgr-ui/doc_citation_hygiene_integration_test.go` |
+| `test:integration` | the real-OS-seam tier, plus four repo hygiene scans: no leaked tracker IDs, no stale doc citations, no dead link anchors, and every `internal/` package in the OVERVIEW.md map ([DOCUMENTING.md](DOCUMENTING.md)) | `cmd/taskmgr-ui/tracker_id_hygiene_integration_test.go`, `cmd/taskmgr-ui/doc_citation_hygiene_integration_test.go`, `cmd/taskmgr-ui/overview_package_map_integration_test.go` |
 
-The three hygiene scans are ordinary Go tests, tagged `//go:build integration` because they shell
+The four hygiene scans are ordinary Go tests, tagged `//go:build integration` because they shell
 out to `git` — absent `git` would otherwise fail every unit test in the package.
 
 Add an import ban as a `depguard` rule in `.golangci.yml`. A `deny` entry matches by import-path

@@ -745,6 +745,8 @@ func TestLoad_RejectsAnIntentItCannotStart(t *testing.T) {
 		"duplicate name": {"agent:\n  intents:\n    - name: a\n      prompt: x\n    - name: a\n      prompt: y\n", `duplicate name "a"`},
 		"no prompt":      {"agent:\n  intents:\n    - name: plan\n", `agent.intents[2].prompt is required for intent "plan"`},
 		"two lines":      {"agent:\n  intents:\n    - name: plan\n      prompt: |\n        one\n        two\n", `prompt for intent "plan" must be one line`},
+		"two words":      {"agent:\n  intents:\n    - name: fix bug\n      prompt: go\n", `name "fix bug" must be one word`},
+		"a command name": {"agent:\n  intents:\n    - name: close\n      prompt: go\n", `name "close" is a command of the agent window`},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

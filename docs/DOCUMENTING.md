@@ -4,7 +4,7 @@ The generic standard — which file owns what, and how a project doc is written 
 `instruction-writing:writing-project-docs` skill. This file records only the delta, and wins where
 the two disagree.
 
-All three gates below scan the **git-tracked** set (`git ls-files`), not the working tree, and run
+All four gates below scan the **git-tracked** set (`git ls-files`), not the working tree, and run
 under `mise run ci` rather than the unit suite because they shell out to `git`. So `git add` a new
 doc before `mise run ci`, or the gates never see it.
 
@@ -43,6 +43,16 @@ target file still exists.
 - Name the behaviour, not the issue key. A reader outside this machine cannot resolve a store-local
   issue ID, and the store it points into is not in the repository. The gate matches the ID shape
   itself, so a placeholder in prose fails it too.
+
+## The package-map gate
+
+`TestOverviewMapsEveryInternalPackage` (`cmd/taskmgr-ui/overview_package_map_integration_test.go`)
+fails when a tracked package under `internal/` is not named, as a word, in the layout block of
+[OVERVIEW.md](OVERVIEW.md).
+
+- Add a line for a new package to the layout block, in its place in the tree.
+- A package the map leaves out on purpose goes into `unmappedPackages`, in that file, with the
+  reason.
 
 ## Doc trees outside the canonical set
 

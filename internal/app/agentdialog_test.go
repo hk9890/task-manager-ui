@@ -30,6 +30,14 @@ func withLinkLabel(t *testing.T, m Model, session string) Model {
 	return pressKey(t, m, "alt+r")
 }
 
+// openDialog opens the agent dialog of the issue in Detail, as the agent
+// button of its ID line does: alt+i opens the agent window.
+func openDialog(t *testing.T, m Model) Model {
+	t.Helper()
+	cmd := m.openAgentDialog()
+	return applyMessages(t, m, runBatch(cmd))
+}
+
 func hostCalls(client *fakes.FakeAgentHost, methods ...string) []fakes.AgentHostCall {
 	var calls []fakes.AgentHostCall
 	for _, call := range client.Calls() {
@@ -48,7 +56,7 @@ func TestAStartedAgentShowsInTheAgentsGroupByItsLabel(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	client.Started = agent.Agent{Ref: "demo:home:9", Session: "s-9", Label: "Tab 9", Status: agent.Running, Activity: "reading"}
 
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	m = pressKey(t, m, "enter")
 	m = send(t, m, agentPollTickMsg{})
 
@@ -68,7 +76,7 @@ func TestTheAgentDialogResumesAGoneAgent(t *testing.T) {
 
 	testui.AssertContainsAll(t, plainShell(m), "gone  Session s-gone-0")
 
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	testui.AssertContainsAll(t, plainShell(m), "Agents on tm-1", "Resume Session s-gone-0", "Unlink Session s-gone-0", "Start new", "implement", "Cancel")
 	m = pressKey(t, m, "enter")
 
@@ -87,7 +95,7 @@ func TestTheAgentDialogResumesAGoneAgent(t *testing.T) {
 func TestTheAgentDialogUnlinksAGoneAgent(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	m = withLinkLabel(t, m, "s-gone-0123")
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	m = pressKey(t, m, "down")
 	m = pressKey(t, m, "enter")
 
@@ -107,7 +115,7 @@ func TestTheAgentDialogUnlinksAGoneAgent(t *testing.T) {
 	if view := plainShell(m); strings.Contains(view, "Session s-gone-0") {
 		t.Errorf("the Details pane of a closed issue shows the gone agent:\n%s", view)
 	}
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	for _, entry := range m.selMenu.entries {
 		if strings.HasSuffix(entry.entry.Label, "Session s-gone-0") {
 			t.Errorf("the dialog of a closed issue offers %q", entry.entry.Label)
@@ -127,7 +135,7 @@ func TestAFailedPollReportsNoLinkedAgentGone(t *testing.T) {
 	if strings.Contains(plainShell(m), "gone") {
 		t.Errorf("Detail draws a gone agent after a failed poll:\n%s", plainShell(m))
 	}
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	if view := plainShell(m); strings.Contains(view, "Resume") || !strings.Contains(view, "Start new") {
 		t.Errorf("the agent dialog after a failed poll:\n%s", view)
 	}
@@ -138,7 +146,7 @@ func TestTheAgentDialogClosesAnIdleAgentAtOnce(t *testing.T) {
 	idle := agent.Agent{Ref: "demo:home:3", Label: "Tab 3", Status: agent.Idle, Session: "s-1"}
 	m, client, _, _ := agentShell(t, idle)
 
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	testui.AssertContainsAll(t, plainShell(m), "Agents on tm-1", "Focus Tab 3", "Close Tab 3")
 	m = pressKey(t, m, "down")
 	m = pressKey(t, m, "enter")
@@ -169,7 +177,7 @@ func TestClosingAnAgentRemovesItsLinkLabelFromTheOpenIssues(t *testing.T) {
 	}
 	m = withLinkLabel(t, m, "s-3")
 
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	testui.AssertContainsAll(t, plainShell(m), "Focus Tab 3", "Close Tab 3")
 	m = pressKey(t, m, "down")
 	m = pressKey(t, m, "enter")
@@ -199,7 +207,7 @@ func TestAFailedCloseOrUnlinkKeepsTheLinkLabel(t *testing.T) {
 	m = withLinkLabel(t, m, "s-3")
 	client.CloseErr = errors.New("revier is down")
 
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	m = pressKey(t, m, "down")
 	m = pressKey(t, m, "enter")
 	if got := labelsOf(t, m, "tm-1"); !reflect.DeepEqual(got, []string{"agent-session:s-3"}) {
@@ -213,7 +221,7 @@ func TestAFailedCloseOrUnlinkKeepsTheLinkLabel(t *testing.T) {
 	failing := fakes.NewErrorInjecting(m.services.Repo)
 	failing.SetError(fakes.MethodUpdateIssue, errors.New("store is locked"))
 	m.services.Repo = failing
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	m = pressKey(t, m, "down")
 	m = pressKey(t, m, "enter")
 	if !strings.Contains(m.toast.View(), "Closed Tab 3, but could not unlink it from tm-1: store is locked") {
@@ -226,7 +234,7 @@ func TestAFailedCloseOrUnlinkKeepsTheLinkLabel(t *testing.T) {
 func TestTheAgentDialogAsksBeforeItClosesARunningAgent(t *testing.T) {
 	m, client, _, _ := agentShell(t, runningOnTab3())
 
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	m = pressKey(t, m, "down")
 	m = pressKey(t, m, "enter")
 	if !m.showActionModal {
@@ -238,7 +246,7 @@ func TestTheAgentDialogAsksBeforeItClosesARunningAgent(t *testing.T) {
 		t.Fatalf("no: question up %v, calls %+v", m.showActionModal, client.Calls())
 	}
 
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	m = pressKey(t, m, "down")
 	m = pressKey(t, m, "enter")
 	m = pressKey(t, m, "y")
@@ -247,7 +255,7 @@ func TestTheAgentDialogAsksBeforeItClosesARunningAgent(t *testing.T) {
 		t.Fatalf("Close calls = %+v, want %+v", got, want)
 	}
 
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	m = pressKey(t, m, "enter")
 	if got := hostCalls(client, "Focus"); len(got) != 1 || got[0].Arg != "demo:home:3" {
 		t.Errorf("Focus calls = %+v, want one on Tab 3", got)
@@ -258,7 +266,7 @@ func TestTheAgentDialogAsksBeforeItClosesARunningAgent(t *testing.T) {
 func TestEnterOnTheAgentCloseQuestionClosesNothing(t *testing.T) {
 	m, client, _, _ := agentShell(t, runningOnTab3())
 
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	m = pressKey(t, m, "down")
 	m = pressKey(t, m, "enter")
 	m = pressKey(t, m, "enter")
@@ -272,7 +280,7 @@ func TestEnterOnTheAgentCloseQuestionClosesNothing(t *testing.T) {
 func TestTheAgentKeyWithoutAnAgentOrAnIntentWarns(t *testing.T) {
 	m, _, _, _ := agentShell(t)
 	m.services.Config.Agent.Intents = nil
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	if m.selMenu != nil || !strings.Contains(m.toast.View(), "No agent on this issue and no agent intents configured") {
 		t.Errorf("menu %v, toast %q", m.selMenu != nil, m.toast.View())
 	}
@@ -283,7 +291,7 @@ func TestTheAgentKeyWithoutAnAgentOrAnIntentWarns(t *testing.T) {
 func TestTheAgentDialogWithoutAnIntentHasNoStartPart(t *testing.T) {
 	m, _, _, _ := agentShell(t, runningOnTab3())
 	m.services.Config.Agent.Intents = nil
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	view := plainShell(m)
 	testui.AssertContainsAll(t, view, "Agents on tm-1", "Focus Tab 3", "Close Tab 3")
 	if strings.Contains(view, "Start new") {
@@ -361,7 +369,7 @@ func labelsOf(t *testing.T, m Model, id string) []string {
 // first entry that is on.
 func TestTheAgentKeyOpensTheAgentDialogOnTheIssue(t *testing.T) {
 	m, client, _, _ := agentShell(t, runningOnTab3())
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 
 	var labels []string
 	for _, entry := range m.selMenu.entries {
@@ -393,7 +401,7 @@ func TestAnIntentStartsAnAgentWithoutFocusAndLinksItToTheIssue(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	client.Started = startedOnTab9()
 
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	m = pressKey(t, m, "down")
 	m = pressKey(t, m, "enter")
 
@@ -419,7 +427,7 @@ func TestAClickOnAnIntentStartsIt(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	client.Started = startedOnTab9()
 
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	x, y := testui.FindCell(t, plainShell(m), "implement")
 	m = send(t, m, testui.Click(x, y, tea.MouseLeft))
 
@@ -436,7 +444,7 @@ func TestAFailedStartIsShownToTheOperator(t *testing.T) {
 		m, client, _, _ := agentShell(t)
 		client.StartErr = errors.New("revier is not running")
 
-		m = pressKey(t, m, "alt+i")
+		m = openDialog(t, m)
 		m = pressKey(t, m, "enter")
 
 		if view := m.toast.View(); !strings.Contains(view, "Could not start an agent on tm-1: revier is not running") {
@@ -451,7 +459,7 @@ func TestAFailedStartIsShownToTheOperator(t *testing.T) {
 		m, client, _, _ := agentShell(t)
 		client.Started = agent.Agent{Ref: "demo:home:9", Label: "Tab 9"}
 
-		m = pressKey(t, m, "alt+i")
+		m = openDialog(t, m)
 		m = pressKey(t, m, "enter")
 
 		if view := m.toast.View(); !strings.Contains(view, "Started Tab 9, but could not link it to tm-1") {
@@ -467,7 +475,7 @@ func TestASessionTheStoreRefusesIsReportedWithTheStartError(t *testing.T) {
 	client.Started = agent.Agent{Ref: "demo:home:9", Session: "Not A Label", Label: "Tab 9"}
 	client.StartErr = errors.New("the focus was refused")
 
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	m = pressKey(t, m, "enter")
 
 	if labels := labelsOf(t, m, "tm-1"); len(labels) != 0 {
@@ -495,7 +503,7 @@ func TestTheAgentDialogNeedsAnAgentHost(t *testing.T) {
 	m, _, _, _ := agentShell(t)
 	m.services.Agents = nil
 
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	if m.selMenu != nil {
 		t.Fatal("the agent dialog opened with no agent host")
 	}
@@ -511,7 +519,7 @@ func TestAStartThatFailsAfterTheSessionIsKnownStillLinksTheAgent(t *testing.T) {
 	client.Started = startedOnTab9()
 	client.StartErr = errors.New("the focus was refused")
 
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	m = pressKey(t, m, "enter")
 
 	if labels := labelsOf(t, m, "tm-1"); !reflect.DeepEqual(labels, []string{"agent-session:s-9"}) {
@@ -528,7 +536,7 @@ func TestTheAgentDialogOnAClosedIssueStartsNothing(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	m.detail.Detail.Summary.Status = domain.StatusClosed
 
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	testui.AssertContainsAll(t, plainShell(m), "Start new: off, the issue is closed", "implement", "review")
 	for _, entry := range m.selMenu.entries {
 		if entry.entry.Label == "implement" && !entry.entry.Disabled {
@@ -552,7 +560,7 @@ func TestAStartedAgentIsNotDrawnGoneBeforeTheNextPoll(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	client.Started = startedOnTab9()
 
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	m = pressKey(t, m, "enter")
 
 	view := plainShell(m)

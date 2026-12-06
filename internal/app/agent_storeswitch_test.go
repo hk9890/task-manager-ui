@@ -49,7 +49,7 @@ func TestAnAgentStartIsReportedAfterAStoreSwitch(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	client.Started = startedOnTab9()
 	first := m.services.Repo
-	m = pressKey(t, m, "alt+i")
+	m = openDialog(t, m)
 	next, start := m.Update(testui.Press("enter"))
 	m = next.(Model)
 

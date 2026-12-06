@@ -285,6 +285,16 @@ func resolveLogPath(stateDirOverride string, sessionID string) (string, error) {
 	return filepath.Join(appStateDir, fileName), nil
 }
 
+// AppStateDir is taskmgr-ui's own state directory, where the logs land:
+// $XDG_STATE_HOME/taskmgr-ui, else ~/.local/state/taskmgr-ui.
+func AppStateDir() (string, error) {
+	stateDir, err := defaultUserStateDir()
+	if err != nil {
+		return "", fmt.Errorf("resolve user state dir: %w", err)
+	}
+	return filepath.Join(stateDir, stateDirName), nil
+}
+
 func defaultUserStateDir() (string, error) {
 	if xdg := strings.TrimSpace(os.Getenv("XDG_STATE_HOME")); xdg != "" {
 		return xdg, nil
