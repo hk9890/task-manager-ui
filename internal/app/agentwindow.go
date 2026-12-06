@@ -37,6 +37,8 @@ type contextChip struct {
 	// closed: the store takes no link label on it.
 	issue  bool
 	closed bool
+	// sent marks a selected text a prompt carried already.
+	sent bool
 }
 
 // conversation is one agent conversation: what is kept of it, and the live
@@ -75,6 +77,12 @@ func (m *Model) openAgentWindow(selected string) tea.Cmd {
 		m.loadConversations()
 	}
 	w := &m.agentWin
+	// Text selected in the window, in an answer, goes to the conversation
+	// on screen: the next prompt asks about it.
+	if w.visible && w.conv != nil && selected != "" {
+		w.chips = append(w.chips, selectionChips(selected)...)
+		return nil
+	}
 	chips, primary := m.screenContext(selected)
 	// The window hidden on the same context shows the same conversation again:
 	// the toast of its answer points to alt+i.
@@ -548,6 +556,9 @@ func (m *Model) sendPrompt(shown, prompt string, mayChange bool) tea.Cmd {
 	}
 	host, repo, root, epoch := m.services.Agents, m.services.Repo, m.services.ProjectRoot, m.storeEpoch
 	full := conversationPrompt(w.chips, prompt, mayChange, c.agent.Ref == "" && c.kept.Session == "")
+	for i := range w.chips {
+		w.chips[i].sent = w.chips[i].sent || w.chips[i].text != ""
+	}
 	c.busy = true
 	m.agentStarts++
 	save := m.saveConversations()
@@ -643,7 +654,8 @@ func waitAndRead(ctx context.Context, host agent.Host, c *conversation, a agent.
 }
 
 // conversationPrompt is the one line the agent gets: the context on the first
-// prompt, what it may do, the request, and the status line to end with.
+// prompt, a selected text no prompt carried yet, what it may do, the request,
+// and the status line to end with.
 func conversationPrompt(chips []contextChip, request string, mayChange, first bool) string {
 	var b strings.Builder
 	if first {
@@ -651,10 +663,10 @@ func conversationPrompt(chips []contextChip, request string, mayChange, first bo
 		if ids := chipIssueIDs(chips); len(ids) > 0 {
 			fmt.Fprintf(&b, " Context: taskmgr issues %s (read them with taskmgr show).", strings.Join(ids, ", "))
 		}
-		for _, chip := range chips {
-			if chip.text != "" {
-				fmt.Fprintf(&b, " The operator selected this text on screen: %q.", chip.text)
-			}
+	}
+	for _, chip := range chips {
+		if chip.text != "" && !chip.sent {
+			fmt.Fprintf(&b, " The operator selected this text on screen: %q.", chip.text)
 		}
 	}
 	if mayChange {

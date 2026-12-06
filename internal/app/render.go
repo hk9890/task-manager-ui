@@ -132,7 +132,7 @@ func (m Model) screen() string {
 // which screen draws live over the freeze. No drag begins while the startup
 // error is up: update takes no mouse event then.
 func (m Model) frozenScreen() string {
-	view := m.renderSurface()
+	view := m.withAgentWindow(m.renderSurface())
 	if m.showActionModal {
 		view = m.actionModal.Overlay(view)
 	}

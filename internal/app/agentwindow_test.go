@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/agentsession"
 	"github.com/hk9890/task-manager-ui/internal/domain"
@@ -139,6 +141,45 @@ func TestTheEndOfATurnReplacesARunningStatus(t *testing.T) {
 
 	if live, ok := m.liveAgentOf(c); !ok || live.Status != agent.Idle {
 		t.Errorf("liveAgentOf = %+v, %v; want the agent idle", live, ok)
+	}
+}
+
+// A drag selects text in the window as anywhere (decision 0006), and Ask
+// puts it into the conversation on screen: the next prompt carries it once.
+func TestADragInTheWindowAsksAboutTheAnswer(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	client.Started = startedOnTab9()
+	client.Said = "The paint takes two seconds."
+	m.copyText = func(string) tea.Cmd { return nil }
+	m = pressKey(t, m, "alt+i")
+	m = typeInto(t, m, "how slow?")
+	m = pressKey(t, m, "enter")
+	conv := m.agentWin.conv
+
+	x, y := testui.FindCell(t, testui.View(m), "two seconds")
+	end := x + len("two seconds") - 1
+	m = send(t, m, testui.Click(x, y, tea.MouseLeft))
+	m = send(t, m, testui.Drag(end, y))
+	m = send(t, m, testui.Release(end, y))
+	if m.selMenu == nil {
+		t.Fatal("a drag in the window opened no selection menu")
+	}
+	m = pressKey(t, m, "down")
+	m = pressKey(t, m, "enter")
+	if m.agentWin.conv != conv || !strings.Contains(plainShell(m), "selection ·") {
+		t.Fatalf("Ask left the conversation or added no selection chip:\n%s", plainShell(m))
+	}
+
+	m = typeInto(t, m, "why?")
+	m = pressKey(t, m, "enter")
+	prompts := hostCalls(client, "Prompt")
+	if len(prompts) != 1 || !strings.Contains(prompts[0].Spec.Prompt, "two seconds") {
+		t.Fatalf("Prompt calls = %+v, want the follow-up with the selected text", prompts)
+	}
+	m = typeInto(t, m, "and?")
+	m = pressKey(t, m, "enter")
+	if prompts = hostCalls(client, "Prompt"); len(prompts) != 2 || strings.Contains(prompts[1].Spec.Prompt, "selected this text") {
+		t.Errorf("second follow-up = %+v, want it without the selection sent before", prompts)
 	}
 }
 

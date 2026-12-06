@@ -97,7 +97,7 @@ func Render(s State) string {
 
 func contextLine(s State, width int) string {
 	muted := lipgloss.NewStyle().Foreground(styles.TextMutedColor)
-	chip := lipgloss.NewStyle().Foreground(styles.ShellTabActiveTextColor).Background(styles.ShellTabActiveBgColor)
+	chip := lipgloss.NewStyle().Foreground(styles.TextSecondaryColor).Background(styles.RowSelectedBgColor)
 	status := styles.AgentStatusStyle(s.Status).Render(statusWord(s.Status))
 	line := " " + muted.Render("context ")
 	if len(s.Chips) == 0 {
@@ -132,8 +132,8 @@ func transcript(s State, width int) []string {
 		}
 		return out
 	}
-	you := lipgloss.NewStyle().Bold(true).Foreground(styles.BorderHighlightFocusColor)
-	said := lipgloss.NewStyle().Bold(true).Foreground(styles.ToastBorderInfoColor)
+	you := lipgloss.NewStyle().Bold(true).Foreground(styles.QueryAccentColor)
+	said := lipgloss.NewStyle().Bold(true).Foreground(styles.TextSecondaryColor)
 	textWidth := max(width-labelCols-2, 10)
 	var out []string
 	for i, l := range s.Lines {
@@ -195,7 +195,7 @@ func commandList(s State, width, rows int) []string {
 }
 
 func promptLine(s State, width int) string {
-	accent := lipgloss.NewStyle().Bold(true).Foreground(styles.BorderHighlightFocusColor)
+	accent := lipgloss.NewStyle().Bold(true).Foreground(styles.QueryAccentColor)
 	mode := lipgloss.NewStyle().Foreground(styles.AgentRunningColor).Render("answers only")
 	if s.MayChange {
 		mode = lipgloss.NewStyle().Foreground(styles.AgentAttentionColor).Render("may change the issues")

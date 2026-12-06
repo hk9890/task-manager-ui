@@ -750,8 +750,14 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.selMenu != nil {
 			return m.selectionMenuMouse(event)
 		}
+		// The window takes the mouse: the wheel scrolls its transcript, and a
+		// drag selects text, in it as anywhere (decision 0006).
 		if m.agentWin.visible && !m.overlayOpen() {
-			return m.agentWindowMouse(mouse), nil
+			if event.act == pointerWheel {
+				return m.agentWindowMouse(mouse), nil
+			}
+			next, cmd, _ := m.mouseHeld(event)
+			return next, cmd
 		}
 		next, cmd, handled := m.mouseHeld(event)
 		if handled {
