@@ -19,8 +19,7 @@ import (
 // The release has already sent the text to the clipboard; the menu offers
 // what else to do with it. It stands over the screen the drag froze, box
 // included, and holds every key and mouse event until it closes: each would
-// change the screen it stands over. The agent dialog (agents.go) is the
-// same menu over the screen as it was when the menu opened.
+// change the screen it stands over.
 type selectionMenu struct {
 	title    string
 	hint     string
@@ -59,8 +58,9 @@ func (m *Model) openSelectionMenu(selected textSelection, text string, release s
 // too without an agent host. They are off too for a box
 // that holds only the screen's chrome: it leaves them no text.
 //
-// The quote and the ask go to the issue their label names: a refresh under the menu can
-// move the selection before the entry is chosen.
+// The quote goes to the issue its label names: a refresh under the menu can
+// move the selection before the entry is chosen. The ask reads the screen's
+// context when it runs.
 func (m *Model) selectionActions(text string) []selectionAction {
 	canAct := len(quotable(text)) > 0 && !m.showHelp && !m.showActionModal && m.storeOpen &&
 		m.active != mode.StorePicker && m.active != mode.Config && m.active != mode.IssueEdit
@@ -72,24 +72,21 @@ func (m *Model) selectionActions(text string) []selectionAction {
 		issue = selection.Issue
 		quote = "Quote in a comment on " + displaytext.OneLine(issue.ID)
 	}
-	ask := "Ask an agent about it"
-	canAsk := canQuote && m.services.Agents != nil
-	switch {
-	case canAsk && m.issueClosed(issue):
-		canAsk = false
-		ask = "Ask an agent: off, " + displaytext.OneLine(issue.ID) + " is closed"
-	case canAsk:
-		ask = "Ask an agent about it on " + displaytext.OneLine(issue.ID)
-	}
+	ask := "Ask the agent about it"
+	canAsk := canAct && m.services.Agents != nil
 	return []selectionAction{
+		// Quote and search leave for a surface that takes the keys: the agent
+		// window, which takes every key while it is up, hides first.
 		{entry: selectmenu.Entry{Label: quote, Disabled: !canQuote}, run: func(m *Model) tea.Cmd {
+			m.agentWin.visible = false
 			m.quoteInComment(issue, text)
 			return nil
 		}},
 		{entry: selectmenu.Entry{Label: ask, Disabled: !canAsk}, run: func(m *Model) tea.Cmd {
-			return m.openAgentAsk(issue, text)
+			return m.openAgentWindow(text)
 		}},
 		{entry: selectmenu.Entry{Label: "Search the store", Disabled: !canAct}, run: func(m *Model) tea.Cmd {
+			m.agentWin.visible = false
 			return m.searchSelection(text)
 		}},
 		m.closeMenuAction("Close"),

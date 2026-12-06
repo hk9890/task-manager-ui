@@ -55,11 +55,14 @@ type Services struct {
 	// injects a fake keeps it across a store switch.
 	ProcessRunner launcher.ProcessRunner
 	// Agents lists the live agents of the project and brings one to the
-	// front. Nil turns that off: no poll, no board glyph, no agent dialog
-	// and no Ask, and the Agents tab says there is no agent host.
+	// front. Nil turns that off: no poll, no board glyph, no agent
+	// window, and the Agents tab says there is no agent host.
 	// Like StoreCatalog it is injected after construction, so a test that
 	// builds services never runs the real host, which starts real agents.
 	Agents agent.Host
+	// AgentSessions is the directory where the agent conversations of each
+	// store are kept. Empty keeps none: a test points it at a temp dir.
+	AgentSessions string
 	// Logger is the optional root runtime logger. It must NOT carry a
 	// "component" attribute; NewModelWithOptions derives per-mode loggers
 	// (component=board, component=search, …) via logging.WithComponent. When

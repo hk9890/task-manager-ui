@@ -1,7 +1,8 @@
 package app
 
 // The live agents of the issue, through the shell: the poll that finds them,
-// and the agent key and button that open the agent dialog. The linking itself is tested in internal/mode/detail.
+// and the agents it draws. The agent window has its own tests
+// (agentwindow_*_test.go); the linking itself is tested in internal/mode/detail.
 
 import (
 	"bytes"
@@ -305,42 +306,6 @@ func TestBindingAStoreClearsTheAgentsOfThePreviousOne(t *testing.T) {
 	m.bindStore(m.services)
 	if m.agentPollInFlight || len(m.detail.LinkedAgents()) != 0 {
 		t.Errorf("after a bind: in flight %v, linked %v", m.agentPollInFlight, m.detail.LinkedAgents())
-	}
-}
-
-// Focus in the agent dialog brings the linked agent to the front; a failure
-// says so in a toast.
-func TestFocusInTheAgentDialogBringsTheAgentToTheFront(t *testing.T) {
-	t.Run("linked", func(t *testing.T) {
-		m, client, _, _ := agentShell(t, runningOnTab3())
-		m = pressKey(t, m, "alt+i")
-		m = pressKey(t, m, "enter")
-		if got := callsOf(client, "Focus"); !reflect.DeepEqual(got, []string{"demo:home:3"}) {
-			t.Errorf("Focus calls = %v, want demo:home:3", got)
-		}
-		if m.toast.Visible() {
-			t.Errorf("a focus that worked raised the toast %q", m.toast.View())
-		}
-	})
-
-	t.Run("refused", func(t *testing.T) {
-		m, client, _, _ := agentShell(t, runningOnTab3())
-		client.FocusErr = errors.New("no agent at demo:home:3")
-		m = pressKey(t, m, "alt+i")
-		m = pressKey(t, m, "enter")
-		if view := m.toast.View(); !strings.Contains(view, "no agent at demo:home:3") {
-			t.Errorf("toast = %q, want the focus error", view)
-		}
-	})
-}
-
-// The agent button does what alt+i does: it opens the agent dialog.
-func TestTheAgentButtonOpensTheAgentDialog(t *testing.T) {
-	m, _, _, _ := agentShell(t, runningOnTab3())
-	x, y := testui.FindCell(t, plainShell(m), "agent alt+i")
-	m = send(t, m, testui.Click(x, y, tea.MouseLeft))
-	if m.selMenu == nil || !strings.Contains(plainShell(m), "Agents on tm-1") {
-		t.Errorf("the agent button opened no agent dialog:\n%s", plainShell(m))
 	}
 }
 

@@ -94,12 +94,14 @@ func TestDefault_NvimLauncherPassesIssueFieldsThroughEnv(t *testing.T) {
 
 // The default intents name the issue in their prompt: an agent started on one
 // must know which issue it is.
+// implement and review act on the selected issue; groom works on every issue
+// of the window's context, so it names none.
 func TestDefault_IntentsNameTheIssue(t *testing.T) {
 	intents := Default().Agent.Intents
-	if len(intents) != 2 || intents[0].Name != "implement" || intents[1].Name != "review" {
-		t.Fatalf("default intents = %#v, want implement and review", intents)
+	if len(intents) != 3 || intents[0].Name != "implement" || intents[1].Name != "review" || intents[2].Name != "groom" {
+		t.Fatalf("default intents = %#v, want implement, review and groom", intents)
 	}
-	for _, intent := range intents {
+	for _, intent := range intents[:2] {
 		if !strings.Contains(intent.Prompt, "{{issue.id}}") {
 			t.Errorf("intent %q prompt %q does not name the issue", intent.Name, intent.Prompt)
 		}

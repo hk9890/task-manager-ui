@@ -14,7 +14,6 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/repository"
 	"github.com/hk9890/task-manager-ui/internal/ui/modal"
-	"github.com/hk9890/task-manager-ui/internal/ui/selectmenu"
 	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
 )
 
@@ -207,80 +206,6 @@ func (m *Model) openAgent(a agent.Agent) tea.Cmd {
 		return m.resumeAgent(a)
 	}
 	return m.focusOneAgent(a)
-}
-
-// openAgentDialog opens the agent dialog of the issue open in Detail, in the
-// middle of the screen: first the agents linked to it, focus or close each
-// live one and resume or unlink each gone one, then one entry per configured
-// intent that starts a new agent, then Cancel. The issue and its agents are taken
-// when the dialog opens, so a refresh under it cannot move an agent to
-// another issue.
-func (m *Model) openAgentDialog() tea.Cmd {
-	issue, ok := m.selectedIssueContext()
-	if !ok {
-		return m.showToast("No selected issue to start an agent on", toaster.StyleWarn)
-	}
-	if off := m.agentsOff(); off != "" {
-		return m.showToast(off, toaster.StyleWarn)
-	}
-	linked := m.detail.LinkedAgents()
-	intents := m.services.Config.Agent.Intents
-	if len(linked) == 0 && len(intents) == 0 {
-		return m.showToast("No agent on this issue and no agent intents configured", toaster.StyleWarn)
-	}
-
-	menu := &selectionMenu{
-		title:       "Agents on " + displaytext.OneLine(issue.Summary.ID),
-		backdrop:    m.frozenScreen(),
-		screenWidth: m.width,
-	}
-	for _, a := range linked {
-		menu.entries = append(menu.entries, linkedAgentActions(a)...)
-	}
-	if len(intents) > 0 {
-		heading, off := "Start new", issue.Summary.Status == domain.StatusClosed
-		if off {
-			heading = "Start new: off, the issue is closed"
-		}
-		menu.entries = append(menu.entries, selectionAction{entry: selectmenu.Entry{Label: heading, Heading: true}})
-		for _, intent := range intents {
-			menu.entries = append(menu.entries, selectionAction{
-				entry: selectmenu.Entry{Label: displaytext.OneLine(intent.Name), Disabled: off},
-				run:   func(m *Model) tea.Cmd { return m.startAgent(issue, intent) },
-			})
-		}
-	}
-	menu.entries = append(menu.entries, m.closeMenuAction("Cancel"))
-	m.openCentredMenu(menu)
-	return nil
-}
-
-// linkedAgentActions are the entries of one linked agent in the agent
-// dialog: Focus and Close for a live one, Resume and Unlink for a gone one.
-func linkedAgentActions(a agent.Agent) []selectionAction {
-	label := displaytext.OneLine(a.Title())
-	if a.Status == agent.Gone {
-		return []selectionAction{
-			{
-				entry: selectmenu.Entry{Label: "Resume " + label},
-				run:   func(m *Model) tea.Cmd { return m.resumeAgent(a) },
-			},
-			{
-				entry: selectmenu.Entry{Label: "Unlink " + label},
-				run:   func(m *Model) tea.Cmd { return m.unlinkGoneAgent(a) },
-			},
-		}
-	}
-	return []selectionAction{
-		{
-			entry: selectmenu.Entry{Label: "Focus " + label},
-			run:   func(m *Model) tea.Cmd { return m.focusOneAgent(a) },
-		},
-		{
-			entry: selectmenu.Entry{Label: "Close " + label},
-			run:   func(m *Model) tea.Cmd { return m.requestAgentClose(a) },
-		},
-	}
 }
 
 // resumeAgent reopens the conversation of a gone agent in the store's

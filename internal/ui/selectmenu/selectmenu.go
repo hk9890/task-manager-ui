@@ -1,7 +1,6 @@
 // Package selectmenu draws the menu a finished drag selection opens beside
 // the release cell: what the release sent to the clipboard, and what else can
-// be done with the selected text. The agent dialog of Detail is the same menu
-// with other entries.
+// be done with the selected text.
 package selectmenu
 
 import (

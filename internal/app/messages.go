@@ -28,37 +28,6 @@ type agentsListedMsg struct {
 // agentFocusedMsg carries the result of bringing an agent to the front.
 type agentFocusedMsg struct{ err error }
 
-// agentStart is the result of starting an agent on the issue issueID: err
-// when a step of the start failed, linkErr when the label that links the
-// agent to the issue was not written. An agent with a session started even
-// when err is set, and is linked.
-type agentStart struct {
-	// epoch is the store the start began on: the link label is written there.
-	epoch   int
-	issueID string
-	agent   agent.Agent
-	err     error
-	linkErr error
-}
-
-// agentStartedMsg carries the start of an agent from an intent of the agent
-// dialog, which leaves the focus in the app.
-type agentStartedMsg agentStart
-
-// agentAskStartedMsg carries the start of an agent asked in the background.
-type agentAskStartedMsg agentStart
-
-// agentAnsweredMsg carries the last thing an agent asked in the background
-// said once its turn ended, and the status it ended on: err when the wait or
-// the read failed. An agent that waits for the operator is not read.
-type agentAnsweredMsg struct {
-	issueID   string
-	agent     agent.Agent
-	stoppedOn agent.Status
-	reply     string
-	err       error
-}
-
 // agentResumedMsg carries the result of reopening a gone agent's
 // conversation and bringing it to the front: err when either failed. epoch
 // is the store the resume began on: the message is not scoped.

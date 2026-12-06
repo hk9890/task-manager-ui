@@ -48,16 +48,32 @@ mise run ci          # the merge gate; see What the tools enforce
    the session lookup, the prompt) belong to the host, not to the core. revier is
    its one implementation (`internal/agent/revier`); the core reads `agent.Agent.Ref` as opaque.
    Its poll is a timer under the [Switching stores](#switching-stores) rules: the tick is
-   unscoped, the listing it starts is scoped. An agent started on an issue is linked to it by the
-   label `agent.LinkLabel(session)`, written with `UpdateIssueInput.AddLabels`, which keeps every
-   other label (`startAndLink`, `internal/app/agentstart.go`). An agent the host returns with a
-   session is linked even when its start failed at a later step: it is open and may work on the
-   issue.
+   unscoped, the listing it starts is scoped.
 
-   - An agent asked from the selection menu runs in the background (`Model.askAgent`,
-     `internal/app/askagent.go`): `Host.Start` without the focus and the link label in the
-     unscoped start command, then `Host.Wait` and `Host.Read` in one scoped command on the
-     store's context, so a store switch ends the wait and drops the answer. The agent is never closed by the app.
+   - The agent window holds a conversation through the host
+     ([decision 0009](decisions/0009-the-agent-window-holds-a-conversation-through-the-agent-host.md)).
+     Each prompt is one unscoped command, tagged with the store epoch (`Model.sendPrompt`): the
+     first prompt is `Host.Start` without the focus (`conversationStartedMsg`); a later one is
+     `Host.Prompt` (`conversationPromptedMsg`), after `Host.Resume` when the session is gone.
+     `Host.Wait` and `Host.Read` then run in one scoped command on the store's context
+     (`Model.waitForConversation`), so a store switch ends the wait and drops the answer. The
+     app closes an agent only on an operator's close: `/close`, the `close_agent` key in
+     `/sessions` (`Model.pickerKey`) or on the Agents tab.
+   - The window sends no prompt while the agent runs or needs you, while its last prompt has no
+     answer yet, or, for a session the last poll did not show, before the first poll answers
+     (`Model.sendPrompt`). The check reads the last poll, so it can race: revier then queues the
+     prompt.
+   - An agent is linked to an issue by the label `agent.LinkLabel(session)`, written with
+     `UpdateIssueInput.AddLabels`, which keeps every other label (`linkIssues`). An answers-only
+     prompt links the selected issue; a prompt that may change the issues links every open issue
+     of the window's context; a closed issue gets no link (`linkTargets`). An agent the host
+     returns with a session is linked even when its start failed at a later step: it is open and
+     may work on the issues.
+   - The conversations of a store are kept on this machine, one file per store, by
+     `internal/agentsession`, in the directory `Services.AgentSessions` names
+     ([decision 0010](decisions/0010-taskmgr-ui-keeps-the-agent-conversations-of-a-store-on-this-machine.md)).
+     No session file is written with no store directory: the memory backend and the no-store
+     state keep none.
    - The Agents tab reads the last message of the selected agent itself, through the `Host.Read`
      the shell hands `agentsmode.NewModel` as `agents.Read`, nil without a host. It is a read, as
      the tab's issue read is, so it runs on the store's context and is scoped with the tab's other
@@ -178,10 +194,11 @@ replaces it.
 - An agent start, resume and close are the exception to `Model.scoped`: each command is unscoped
   and runs on no store's context, so a store switch neither stops the host call half done (a resume
   cancelled there makes the host close the tab it opened) nor drops the toast of its result.
-  A start and a close write their link label change to the repository they began on, and each of
-  the three tags its result with that store's epoch (`startAndLink` in
-  `internal/app/agentstart.go`, `Model.resumeAgent`, `Model.closeAgent`). The handler reloads,
-  polls, drops the agent or starts the ask wait only when that epoch is the active one.
+  The prompts of the agent window are unscoped for the same reason. A start, a prompt and a close
+  write their link label change to the repository they began on, and each tags its result with
+  that store's epoch (`Model.sendPrompt`, `Model.resumeAgent`, `Model.closeAgent`). The handler
+  reloads, polls, drops the agent or starts the wait for the answer only when that epoch is the
+  active one.
 - On a watched store (`Model.storeWatched`) the watch owns the reload after a write, the app's own
   writes included. Do not reload from the handler of a write result there: the signal for that
   write reloads a second time.
@@ -234,9 +251,9 @@ need the exact one.
 | `scripts:check` | shell syntax under `scripts/` and `.claude/hooks/` | `.mise.toml` |
 | `test` | the unit tier | [TESTING.md](TESTING.md) |
 | `test:coverage` | the unit + integration tiers against a coverage floor — 75 locally, 69 in CI | `.mise.toml`, `.github/workflows/ci.yml` |
-| `test:integration` | the real-OS-seam tier, plus three repo hygiene scans: no leaked tracker IDs, no stale doc citations, and no dead link anchors ([DOCUMENTING.md](DOCUMENTING.md)) | `cmd/taskmgr-ui/tracker_id_hygiene_integration_test.go`, `cmd/taskmgr-ui/doc_citation_hygiene_integration_test.go` |
+| `test:integration` | the real-OS-seam tier, plus four repo hygiene scans: no leaked tracker IDs, no stale doc citations, no dead link anchors, and every `internal/` package in the OVERVIEW.md map ([DOCUMENTING.md](DOCUMENTING.md)) | `cmd/taskmgr-ui/tracker_id_hygiene_integration_test.go`, `cmd/taskmgr-ui/doc_citation_hygiene_integration_test.go`, `cmd/taskmgr-ui/overview_package_map_integration_test.go` |
 
-The three hygiene scans are ordinary Go tests, tagged `//go:build integration` because they shell
+The four hygiene scans are ordinary Go tests, tagged `//go:build integration` because they shell
 out to `git` — absent `git` would otherwise fail every unit test in the package.
 
 Add an import ban as a `depguard` rule in `.golangci.yml`. A `deny` entry matches by import-path

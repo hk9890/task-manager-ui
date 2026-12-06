@@ -112,7 +112,7 @@ func (m Model) screen() string {
 		return m.selMenu.view(m.width, m.height, m.withToast(m.selMenu.backdrop))
 	}
 
-	view := m.renderSurface()
+	view := m.withAgentWindow(m.renderSurface())
 
 	// Every overlay is applied in one place, for whatever surface is underneath.
 	// An overlay that renders for the shell and not for the picker is still live
@@ -132,7 +132,7 @@ func (m Model) screen() string {
 // which screen draws live over the freeze. No drag begins while the startup
 // error is up: update takes no mouse event then.
 func (m Model) frozenScreen() string {
-	view := m.renderSurface()
+	view := m.withAgentWindow(m.renderSurface())
 	if m.showActionModal {
 		view = m.actionModal.Overlay(view)
 	}
@@ -482,7 +482,42 @@ func (m Model) renderTabs() string {
 		}
 		parts = append(parts, tab(id))
 	}
-	return textutil.TruncateString(lipgloss.JoinHorizontal(lipgloss.Top, parts...), m.width)
+	line := lipgloss.JoinHorizontal(lipgloss.Top, parts...)
+	if m.agentTabButtonFits() {
+		button := m.agentTabButton()
+		gap := m.width - lipgloss.Width(line) - lipgloss.Width(button) - 1
+		line += strings.Repeat(" ", gap) + button
+	}
+	return textutil.TruncateString(line, m.width)
+}
+
+// agentTabButton is the agent button at the right end of the tab line: it
+// opens the agent window, as launch_agent does.
+func (m Model) agentTabButton() string {
+	label := lipgloss.NewStyle().Foreground(styles.ShellActionColor)
+	key := lipgloss.NewStyle().Foreground(styles.ShellFooterHelpColor)
+	if m.agentButtonHover {
+		label = label.Background(styles.ShellHoverBgColor).Bold(true)
+		key = key.Background(styles.ShellHoverBgColor)
+	}
+	return label.Render(" agent ") + key.Render(m.keys.DisplayPrimary(config.ShellContext, config.ShellActionLaunchAgent)+" ")
+}
+
+// agentTabButtonFits reports whether the tab line has room for the agent
+// button right of the tabs: it is drawn, and takes a click, only then.
+func (m Model) agentTabButtonFits() bool {
+	return m.width-headerTabsEnd() > lipgloss.Width(m.agentTabButton())+2
+}
+
+// agentTabButtonAt reports whether the cell x of the tab line is on the
+// agent button.
+func (m Model) agentTabButtonAt(x int) bool {
+	if !m.agentTabButtonFits() {
+		return false
+	}
+	width := lipgloss.Width(m.agentTabButton())
+	right := m.width - 1
+	return x >= right-width && x < right
 }
 
 // renderBody renders the active surface. Like every other renderer here it is

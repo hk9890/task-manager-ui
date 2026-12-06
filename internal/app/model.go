@@ -164,20 +164,30 @@ type Model struct {
 	showHelp   bool
 	helpOffset int
 
-	// The action modal carries the store form, the comment delete question,
-	// the agent close question, the ask question or the focus offer of an
-	// agent that asks. commentDelete is the comment the delete question is
-	// about, and empty while another is open. agentClose, agentAsk and
-	// agentFocusOffer are what their question is about, and nil while another
-	// is open.
+	// The action modal carries the store form, the comment delete question
+	// or the agent close question. commentDelete is the comment the delete
+	// question is about, and empty while another is open. agentClose is the
+	// agent the close question is about, and nil while another is open.
 	actionModal     modal.Model
 	showActionModal bool
 	storeForm       storeForm
 	storeSubmits    int // the store form submits so far; numbers each one
 	commentDelete   commentDelete
 	agentClose      *agent.Agent
-	agentAsk        *agentAsk
-	agentFocusOffer *agent.Agent
+
+	// agentWin is the agent window, and agentConvs the agent conversations
+	// of the store, the newest first, read from the session file once
+	// (agentConvsLoaded).
+	agentWin         agentWindow
+	agentConvs       []*conversation
+	agentConvsLoaded bool
+	// agentConvsUnreadable is true when the session file did not read: the
+	// window then saves nothing over it. agentSaveGen numbers the saves.
+	agentConvsUnreadable bool
+	agentSaveGen         int
+	// agentButtonHover is true while the pointer is on the agent button of
+	// the tab line.
+	agentButtonHover bool
 
 	focusKnown      bool
 	terminalFocused bool
@@ -224,8 +234,8 @@ type Model struct {
 	agentPollErr    error
 	agentPollStale  bool
 
-	// agentStarts is the starts of an agent in flight, from an intent or the
-	// selection menu's ask, and agentResumes the sessions a resume is in
+	// agentStarts is the prompts of the agent window in flight, a start or a
+	// prompt after an optional resume, and agentResumes the sessions a resume is in
 	// flight for. A start or a resume waits for the agent's harness, which
 	// takes seconds, so the header spinner turns while either is not empty.
 	// Neither is cleared by a store switch: the result of each still comes.
@@ -364,6 +374,7 @@ func (m *Model) bindStore(services Services) {
 	m.agentPollOwed = false
 	m.agentPollStartedAt, m.liveAgentsPolledAt = time.Time{}, time.Time{}
 	m.liveAgents, m.liveAgentsKnown, m.agentPollErr, m.agentPollStale = nil, false, nil, false
+	m.agentWin, m.agentConvs, m.agentConvsLoaded, m.agentConvsUnreadable = agentWindow{}, nil, false, false
 	m.agents.SetAgents(nil, false, time.Time{}, m.agentsAbsent(nil), nil)
 	m.applyWorkspaceSizeToBrowseModes()
 
@@ -380,8 +391,6 @@ func (m *Model) bindStore(services Services) {
 	m.storeForm = storeForm{}
 	m.commentDelete = commentDelete{}
 	m.agentClose = nil
-	m.agentAsk = nil
-	m.agentFocusOffer = nil
 	m.fatalErrTitle, m.fatalErrBody = "", ""
 	// Board is initialised eagerly — by Init at startup, by switchStore after a
 	// switch — so it starts marked done and a later switch back to it does not
@@ -735,6 +744,15 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.selMenu != nil {
 			return m.selectionMenuMouse(event)
 		}
+		// The window takes the mouse: the wheel scrolls its transcript, and a
+		// drag selects text, in it as anywhere (decision 0006).
+		if m.agentWin.visible && !m.overlayOpen() {
+			if event.act == pointerWheel {
+				return m.agentWindowMouse(mouse), nil
+			}
+			next, cmd, _ := m.mouseHeld(event)
+			return next, cmd
+		}
 		next, cmd, handled := m.mouseHeld(event)
 		if handled {
 			return next, cmd
@@ -760,6 +778,17 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.selectingKey(msg)
 		case tea.PasteMsg:
 			// A paste would change the screen the selection stands over.
+			return m, nil
+		}
+	}
+	// The agent window takes every key and paste, under a question of the
+	// action modal it opened (the close of its agent).
+	if m.agentWin.visible && !m.overlayOpen() {
+		switch msg := msg.(type) {
+		case tea.KeyPressMsg:
+			return m.agentWindowKey(msg)
+		case tea.PasteMsg:
+			m.agentWindowPaste(msg)
 			return m, nil
 		}
 	}
@@ -807,12 +836,15 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, batchCmds(modeCmd, m.scheduleAgentPoll(), m.pollAgentsCmd())
 	case agentsListedMsg:
 		return m, batchCmds(modeCmd, m.applyAgentList(msg))
-	case agentStartedMsg:
-		return m, batchCmds(modeCmd, m.handleAgentStarted(msg))
-	case agentAskStartedMsg:
-		return m, batchCmds(modeCmd, m.handleAgentAskStarted(msg))
-	case agentAnsweredMsg:
-		return m, batchCmds(modeCmd, m.handleAgentAnswered(msg))
+	case conversationStartedMsg:
+		return m, batchCmds(modeCmd, m.handleConversationStarted(msg))
+	case savedIssuesMsg:
+		m.handleSavedIssues(msg)
+		return m, modeCmd
+	case conversationPromptedMsg:
+		return m, batchCmds(modeCmd, m.handleConversationPrompted(msg))
+	case conversationAnsweredMsg:
+		return m, batchCmds(modeCmd, m.handleConversationAnswered(msg))
 	case agentResumedMsg:
 		delete(m.agentResumes, msg.agent.Session)
 		return m, batchCmds(modeCmd, m.reportAgentAction("resume", "Resumed", msg.agent, msg.epoch, msg.err))
@@ -984,7 +1016,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case mode.ActionDeleteComment:
 			return m, batchCmds(modeCmd, m.confirmCommentDelete())
 		case mode.ActionLaunchAgent:
-			return m, batchCmds(modeCmd, m.openAgentDialog())
+			return m, batchCmds(modeCmd, m.openAgentWindow(""))
 		case mode.ActionOpenAgent:
 			return m, batchCmds(modeCmd, m.openAgent(msg.Agent))
 		case mode.ActionCloseAgent:
@@ -1350,10 +1382,10 @@ func (m Model) handleShellKey(msg tea.KeyPressMsg, modeCmd tea.Cmd) (tea.Model, 
 		}
 		return m, batchCmds(modeCmd, m.launchCmd(LaunchActionShellCommand))
 	case m.keys.Match(config.ShellContext, config.ShellActionLaunchAgent, msg):
-		if m.active != mode.Detail {
+		if !m.storeOpen || m.active == mode.StorePicker || m.active == mode.Config || m.active == mode.IssueEdit {
 			return m, modeCmd
 		}
-		return m, batchCmds(modeCmd, m.openAgentDialog())
+		return m, batchCmds(modeCmd, m.openAgentWindow(""))
 	}
 
 	return m, modeCmd
@@ -1393,8 +1425,6 @@ func (m Model) handleOverlayMessage(msg tea.Msg, modeCmd tea.Cmd) (tea.Model, te
 			m.storeForm = storeForm{}
 			m.commentDelete = commentDelete{}
 			m.agentClose = nil
-			m.agentAsk = nil
-			m.agentFocusOffer = nil
 			return m, modeCmd
 		}
 
@@ -1402,10 +1432,6 @@ func (m Model) handleOverlayMessage(msg tea.Msg, modeCmd tea.Cmd) (tea.Model, te
 			switch {
 			case m.agentClose != nil:
 				return m, batchCmds(modeCmd, m.confirmAgentClose())
-			case m.agentAsk != nil:
-				return m, batchCmds(modeCmd, m.submitAgentAsk(submit.Values))
-			case m.agentFocusOffer != nil:
-				return m, batchCmds(modeCmd, m.confirmAgentFocus())
 			}
 			// No store form is open: the modal is the comment delete question.
 			if m.storeForm.kind == 0 {

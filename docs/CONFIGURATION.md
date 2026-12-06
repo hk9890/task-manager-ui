@@ -60,12 +60,22 @@ The model is intentionally small and only covers app-shell concerns:
     action for any other. Startup warns by name for a definition nothing can
     start; override a built-in instead of appending a new action.
 - `Agent.Intents`
-  - The `Start new` entries of the agent dialog that `launch_agent` opens in Detail, in menu
-    order. An intent starts an agent through the agent host, without the focus, with its `prompt` as the
-    first prompt, and labels the issue `agent-session:<session>`.
-  - Defaults to `implement` and `review`, each a short prompt that names `{{issue.id}}`.
-  - Each intent has a `name` (required, unique) and a `prompt` (required, one line: revier
-    submits a prompt as one line). The prompt takes the
+  - The slash commands `/<name>` of the agent window, in list order, before the window's own
+    commands. `launch_agent` opens the window on Board, Docs, the Agents tab, the store search
+    and Detail, with a store open; the `agent` button of the Detail ID line opens it too.
+  - An intent sends its `prompt` to the agent of the conversation through the agent host: the
+    first prompt starts an agent without the focus, a later one goes to the same agent. The
+    words typed after the command are appended to the prompt. The placeholders name the
+    selected issue, and stay unfilled with no issue on screen. The command may change the
+    issues: it labels every open issue of the window's context `agent-session:<session>`, not
+    only the selected one, and it is off on a closed issue.
+  - Defaults to `implement`, `review` and `groom`. `implement` and `review` are each a short
+    prompt that names `{{issue.id}}`. `groom` works on every issue of the context: it finds
+    duplicates, splits an issue that holds two changes, and sharpens the acceptance criteria.
+  - Each intent has a `name` (required, unique, one word of `a-z`, `0-9` and `-`, and none of the
+    window's own commands `new`, `sessions`, `focus` and `close`) and a `prompt` (required, one
+    line: revier submits a prompt as one line). Startup and `--check-config` refuse any other
+    name. The prompt takes the
     [launcher placeholders](#launcher-interpolationcontext-surface), and it is text, never a
     command line.
   - YAML intents merge by `name`: a matching default takes the file's `prompt`, a new name is

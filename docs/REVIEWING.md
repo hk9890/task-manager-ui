@@ -44,10 +44,15 @@ content formatted into a shell body from Go, and unsafe launcher examples added 
 - A new or renamed **keybinding** reaches [user-guide/key-bindings.md](user-guide/key-bindings.md),
   and a new **action** also reaches [CONFIGURATION.md](CONFIGURATION.md)'s supported-actions list —
   nothing proves that list still matches `internal/config/keybindings.go`.
+- A change to what a **bound action** does, such as the surface its key opens, reaches its line in
+  [user-guide/key-bindings.md](user-guide/key-bindings.md), its `helpSections` entry in
+  `internal/app/help.go`, and its [DESIGN-GUIDE.md](DESIGN-GUIDE.md) passage — nothing proves the
+  three still describe the key.
 - A new or changed **config key or launcher placeholder** reaches
   [CONFIGURATION.md](CONFIGURATION.md).
-- A new or moved **`internal/` package** reaches [OVERVIEW.md](OVERVIEW.md)'s package map. The
-  citation guard proves only that cited paths still exist — never that a new one got cited.
+- A new or moved **`internal/` package** reaches [OVERVIEW.md](OVERVIEW.md)'s package map:
+  `TestOverviewMapsEveryInternalPackage` (`cmd/taskmgr-ui/overview_package_map_integration_test.go`)
+  fails on a package the layout block does not name.
 - A new **CLI flag or exit code** reaches [CODING.md](CODING.md)'s startup section, and
   [README.md](../README.md) when a user would type it.
 - A change to what the log records reaches [MONITORING.md](MONITORING.md).
