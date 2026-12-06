@@ -228,7 +228,7 @@ need the exact one.
 
 | Gate | Enforces | Rule lives in |
 |---|---|---|
-| `lint` | `staticcheck` and `errcheck`, deliberately narrow, plus the import bans in `depguard`: no `database/sql`, no `internal/orchestration` or `internal/control-plane` package, and no `internal/repository`, `internal/mode` or `internal/app` import from `internal/ui`. Non-test packages only | `.golangci.yml` |
+| `lint` | `staticcheck` and `errcheck`, deliberately narrow, plus the import bans in `depguard`: no `database/sql`, no orchestration or control-plane package directly under `internal/`, and no `internal/repository`, `internal/mode` or `internal/app` import from `internal/ui`. Non-test packages only | `.golangci.yml` |
 | `vet` | the `go vet` suite | the toolchain |
 | `fmt:check` | `goimports -local github.com/hk9890/task-manager-ui`, and a tidy `go.mod` / `go.sum` | `.mise.toml` |
 | `scripts:check` | shell syntax under `scripts/` and `.claude/hooks/` | `.mise.toml` |
