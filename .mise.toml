@@ -33,10 +33,6 @@ run = "go vet ./..."
 description = "Run golangci-lint at pinned version"
 run = "golangci-lint run --timeout=5m"
 
-[tasks.guardrails]
-description = "Architecture guardrails (fast)"
-run = "go test ./cmd/taskmgr-ui -run TestArchitectureGuardrails"
-
 [tasks.vuln]
 description = "Run govulncheck against the module (CVEs in deps + stdlib)"
 run = "govulncheck ./..."
@@ -153,15 +149,15 @@ depends = ["scripts:check", "fmt:check", "build", "vet", "test"]
 
 [tasks.ci]
 description = "The merge gate. Run before handoff — the linux CI job runs exactly this."
-depends = ["ci:portable", "lint", "guardrails", "test:coverage"]
+depends = ["ci:portable", "lint", "test:coverage"]
 
 [tasks."quality:fast"]
 description = "Fast pre-commit gate (NO integration tests; ~15s)"
-depends = ["vet", "lint", "guardrails", "test"]
+depends = ["vet", "lint", "test"]
 
 [tasks.quality]
 description = "Full pre-handoff gate (includes integration tests; ~2min)"
-depends = ["vet", "lint", "guardrails", "test", "test:integration"]
+depends = ["vet", "lint", "test", "test:integration"]
 
 [tasks."fmt:check"]
 description = "Check formatting (goimports + go mod tidy)"
