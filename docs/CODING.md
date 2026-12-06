@@ -17,7 +17,7 @@ Repository-specific implementation constraints, for a change under `cmd/`, `inte
 
 ```bash
 mise run build       # the binary, with version metadata injected
-mise run ci          # the merge gate; see What the tools enforce
+mise run quality     # the merge gate; see What the tools enforce
 ```
 
 ## Core Architectural Rules
@@ -236,8 +236,8 @@ seams; named type + constructor for stateful wrappers.
 
 ## What the tools enforce
 
-`mise run ci` is the merge gate; the linux CI job runs exactly it, and `ci:portable` is the subset
-that runs on macOS too. `mise run quality:fast` is the ~15s pre-commit subset. Run `mise tasks` for
+`mise run quality` is the merge gate, and `mise run ci` its alias; the linux CI job runs exactly it,
+and `ci:portable` is the subset that runs on macOS too. `mise run quality:fast` is the ~15s pre-commit subset. Run `mise tasks` for
 the rest.
 
 This table says where each rule is written. It does not restate the rules — open the source when you
@@ -245,9 +245,11 @@ need the exact one.
 
 | Gate | Enforces | Rule lives in |
 |---|---|---|
-| `lint` | `staticcheck` and `errcheck`, deliberately narrow, plus the import bans in `depguard`: no `database/sql`, no orchestration or control-plane package directly under `internal/`, and no `internal/repository`, `internal/mode` or `internal/app` import from `internal/ui`. Non-test packages only | `.golangci.yml` |
+| `lint` | `staticcheck`, `errcheck`, `ineffassign`, `unused` and `govet`, plus the import bans in `depguard`: no `database/sql`, no orchestration or control-plane package directly under `internal/`, and no `internal/repository`, `internal/mode` or `internal/app` import from `internal/ui`. Test code and the `integration` tier are linted too | `.golangci.yml` |
 | `vet` | the `go vet` suite | the toolchain |
-| `fmt:check` | `goimports -local github.com/hk9890/task-manager-ui`, and a tidy `go.mod` / `go.sum` | `.mise.toml` |
+| `fmt:check` | `goimports -local github.com/hk9890/task-manager-ui` | `.mise.toml` |
+| `tidy:check` | a tidy `go.mod` / `go.sum` | the toolchain |
+| `release:check` | a valid GoReleaser config | `.goreleaser.yaml` |
 | `scripts:check` | shell syntax under `scripts/` and `.claude/hooks/` | `.mise.toml` |
 | `test` | the unit tier | [TESTING.md](TESTING.md) |
 | `test:coverage` | the unit + integration tiers against a coverage floor — 75 locally, 69 in CI | `.mise.toml`, `.github/workflows/ci.yml` |

@@ -4,6 +4,7 @@ go = "1.27.4"
 "go:golang.org/x/tools/cmd/goimports" = "0.52.0"
 "go:github.com/golangci/golangci-lint/v2/cmd/golangci-lint" = "2.14.0"
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.9.0"
+goreleaser = "2.18.3"
 
 [env]
 CGO_ENABLED = "0"
@@ -22,12 +23,12 @@ go build -ldflags "-s -w \
 """
 
 [tasks.fmt]
-description = "Format Go source"
-run = "go fmt ./..."
+description = "Format Go source (goimports)"
+run = "git ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' | xargs -r goimports -local github.com/hk9890/task-manager-ui -w"
 
 [tasks.vet]
-description = "Run go vet"
-run = "go vet ./..."
+description = "go vet, every build tag"
+run = "go vet ./... && go vet -tags=integration ./..."
 
 [tasks.lint]
 description = "Run golangci-lint at pinned version"
@@ -148,33 +149,32 @@ description = "The half of the merge gate that runs on every OS (macOS CI job)"
 depends = ["scripts:check", "fmt:check", "build", "vet", "test"]
 
 [tasks.ci]
-description = "The merge gate. Run before handoff — the linux CI job runs exactly this."
-depends = ["ci:portable", "lint", "test:coverage"]
+description = "Alias of quality, the merge gate"
+depends = ["quality"]
 
 [tasks."quality:fast"]
 description = "Fast pre-commit gate (NO integration tests; ~15s)"
 depends = ["vet", "lint", "test"]
 
 [tasks.quality]
-description = "Full pre-handoff gate (includes integration tests; ~2min)"
-depends = ["vet", "lint", "test", "test:integration"]
+description = "The merge gate: fmt + vet + lint + tidy + build + release check + scripts + unit and integration tests + coverage. The linux CI job runs it."
+depends = ["fmt:check", "vet", "lint", "tidy:check", "build", "release:check", "scripts:check", "test", "test:integration", "test:coverage"]
 
 [tasks."fmt:check"]
-description = "Check formatting (goimports + go mod tidy)"
+description = "Fail if any file is not formatted"
 run = """
-OUT=$(goimports -local github.com/hk9890/task-manager-ui -l cmd internal)
-if [ -n "$OUT" ]; then
-  echo "Files not formatted:"
-  echo "$OUT"
-  echo "Run: goimports -local github.com/hk9890/task-manager-ui -w cmd internal"
-  exit 1
-fi
-go mod tidy
-if ! git diff --exit-code go.mod go.sum; then
-  echo "go.mod/go.sum not tidy. Run 'go mod tidy' and commit."
-  exit 1
-fi
+# 2>&1 folds goimports' own diagnostics into $OUT so a broken run cannot pass.
+OUT=$(git ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' | xargs -r goimports -local github.com/hk9890/task-manager-ui -l 2>&1) || { echo "goimports failed:"; echo "$OUT"; exit 1; }
+if [ -n "$OUT" ]; then echo "unformatted:"; echo "$OUT"; exit 1; fi
 """
+
+[tasks."tidy:check"]
+description = "Fail if go.mod or go.sum is not tidy"
+run = "go mod tidy -diff"
+
+[tasks."release:check"]
+description = "Validate .goreleaser.yaml"
+run = "goreleaser check"
 
 [tasks."hooks:install"]
 description = "Install repo git hooks (one-time setup)"

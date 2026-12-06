@@ -25,19 +25,19 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Go from go.mod policy
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - name: Install mise (handles Go toolchain via .mise.toml)
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          go-version-file: go.mod
+          version: 2026.10.10
 
       - name: Build
-        run: go build ./cmd/taskmgr-ui
+        run: mise run build
 
       - name: Vet
-        run: go vet ./...
+        run: mise run vet
 
       - name: Test
-        run: go test ./...
+        run: mise run test
 
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4

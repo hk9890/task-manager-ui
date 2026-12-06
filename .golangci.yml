@@ -2,13 +2,19 @@ version: "2"
 
 run:
   timeout: 5m
-  tests: false
+  # The integration tests sit behind this tag; without it the linter never
+  # sees them.
+  build-tags:
+    - integration
 
 linters:
   default: none
   enable:
     - staticcheck
     - errcheck
+    - ineffassign
+    - unused
+    - govet
     - depguard
   settings:
     depguard:
@@ -37,3 +43,11 @@ linters:
               desc: "internal/ui renders a state struct; modes import ui, never the reverse (OVERVIEW.md)"
             - pkg: github.com/hk9890/task-manager-ui/internal/app
               desc: "internal/ui renders a state struct; the shell imports ui, never the reverse (OVERVIEW.md)"
+        mode-no-shell:
+          files:
+            - "${base-path}/internal/mode/**"
+          deny:
+            - pkg: github.com/hk9890/task-manager-ui/internal/app$
+              desc: "a mode emits shell contracts and never imports the shell (docs/CODING.md#core-architectural-rules, rule 8)"
+            - pkg: github.com/hk9890/task-manager-ui/internal/app/
+              desc: "a mode emits shell contracts and never imports the shell (docs/CODING.md#core-architectural-rules, rule 8)"
