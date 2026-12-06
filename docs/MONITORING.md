@@ -43,6 +43,9 @@ Implemented behavior:
   are pruned from the state directory; the current session's file is never
   deleted regardless of age; errors from individual prune operations are
   silently ignored so that cleanup never aborts startup
+- the state directory also holds `sessions/`: the agent conversations of each store, one
+  `<hash of the store directory>.json` file each, mode 0600 (`internal/agentsession`). The log
+  prune does not touch it; a conversation older than 30 days is dropped when the file is read
 - stderr mirroring for warnings/errors and debug-prefix compatibility
 - stderr-only fallback with a single warning if the persistent sink is
   unavailable
@@ -144,6 +147,12 @@ suppressed for the interactive session.
   read of `tasks.PublishStatus` failed (`Model.applySync`, `internal/mode/storepicker/model.go`):
   a damaged publish state, or no machine ID. No toast and no sync line; the store list does not
   change. Each open or reload of the picker reads it again and logs again.
+- `agent sessions not loaded` (WARN, with `error`) — the session file of the store could not be
+  read or parsed when the agent window opened (`internal/app/agentwindow.go`). The window opens
+  with no stored conversation; `/sessions` lists none.
+- `agent sessions not saved` (WARN, with `error`) — a conversation could not be written to the
+  session file (`internal/app/agentwindow.go`). The window still shows it; it is gone after a
+  restart.
 - `issue write failed` (WARN, with `error`, `cause`, and `issue` where one is known) — the
   store refused a write or could not take it (`Model.logWriteFailure`, `internal/app/model.go`):
   an issue editor save, a comment delete, or the agent link label written or removed. The screen

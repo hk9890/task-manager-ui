@@ -840,6 +840,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, batchCmds(modeCmd, m.handleAgentAnswered(msg))
 	case conversationStartedMsg:
 		return m, batchCmds(modeCmd, m.handleConversationStarted(msg))
+	case conversationPromptedMsg:
+		return m, batchCmds(modeCmd, m.handleConversationPrompted(msg))
 	case conversationAnsweredMsg:
 		return m, batchCmds(modeCmd, m.handleConversationAnswered(msg))
 	case agentResumedMsg:

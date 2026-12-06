@@ -60,9 +60,14 @@ The model is intentionally small and only covers app-shell concerns:
     action for any other. Startup warns by name for a definition nothing can
     start; override a built-in instead of appending a new action.
 - `Agent.Intents`
-  - The `Start new` entries of the agent dialog that `launch_agent` opens in Detail, in menu
-    order. An intent starts an agent through the agent host, without the focus, with its `prompt` as the
-    first prompt, and labels the issue `agent-session:<session>`.
+  - The `Start new` entries of the agent dialog that the `agent` button of the Detail ID line
+    opens, in menu order. An intent starts an agent through the agent host, without the focus,
+    with its `prompt` as the first prompt, and labels the issue `agent-session:<session>`.
+  - Each intent is also the slash command `/<name>` of the agent window that `launch_agent`
+    opens on every screen. The words typed after the command are appended to the prompt. The
+    placeholders name the selected issue, and stay unfilled with no issue on screen. The command
+    may change the issues: it labels every issue of the window's context, not only the selected
+    one.
   - Defaults to `implement` and `review`, each a short prompt that names `{{issue.id}}`.
   - Each intent has a `name` (required, unique) and a `prompt` (required, one line: revier
     submits a prompt as one line). The prompt takes the

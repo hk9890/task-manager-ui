@@ -408,13 +408,23 @@ func (m *Model) liveAgentOf(c *conversation) (agent.Agent, bool) {
 	return agent.Agent{}, false
 }
 
-// The messages of a conversation's work in the background.
+// The messages of a conversation's work in the background. A start and a
+// prompt are unscoped, as every agent start is, and carry the epoch of the
+// store they began on; the wait for the answer is scoped.
 type (
 	conversationStartedMsg struct {
 		conv    *conversation
 		agent   agent.Agent
 		err     error
 		linkErr error
+		epoch   int
+	}
+	conversationPromptedMsg struct {
+		conv      *conversation
+		agent     agent.Agent
+		err       error
+		stillIdle bool
+		epoch     int
 	}
 	conversationAnsweredMsg struct {
 		conv      *conversation
@@ -422,7 +432,6 @@ type (
 		stoppedOn agent.Status
 		reply     string
 		err       error
-		stillIdle bool
 	}
 )
 
@@ -448,7 +457,7 @@ func (m *Model) sendPrompt(shown, prompt string, mayChange bool) tea.Cmd {
 	if !slices.Contains(m.agentConvs, c) {
 		m.agentConvs = slices.Insert(m.agentConvs, 0, c)
 	}
-	host, repo, root, ctx := m.services.Agents, m.services.Repo, m.services.ProjectRoot, m.ctx
+	host, repo, root, epoch := m.services.Agents, m.services.Repo, m.services.ProjectRoot, m.storeEpoch
 	full := conversationPrompt(w.chips, prompt, mayChange, c.agent.Ref == "" && c.kept.Session == "")
 	c.busy = true
 	m.agentStarts++
@@ -461,22 +470,22 @@ func (m *Model) sendPrompt(shown, prompt string, mayChange bool) tea.Cmd {
 			m.note("The agent is " + agent.StatusWord(live.Status) + ": not sent. /focus brings it to the front.")
 			return save
 		}
-		return batchCmds(save, func() tea.Msg { return promptAndRead(ctx, host, c, live, full) })
+		return batchCmds(save, func() tea.Msg { return promptAgent(host, c, live, full, epoch) })
 	}
 	if c.kept.Session != "" {
 		session := c.kept.Session
 		return batchCmds(save, func() tea.Msg {
 			resumed, err := host.Resume(context.Background(), root, session)
 			if err != nil {
-				return conversationAnsweredMsg{conv: c, err: fmt.Errorf("resume: %w", err)}
+				return conversationPromptedMsg{conv: c, err: fmt.Errorf("resume: %w", err), epoch: epoch}
 			}
-			return promptAndRead(ctx, host, c, resumed, full)
+			return promptAgent(host, c, resumed, full, epoch)
 		})
 	}
 	links := linkTargets(w.chips, mayChange)
 	return batchCmds(save, func() tea.Msg {
 		started, err := host.Start(context.Background(), agent.Spec{Root: root, Prompt: full})
-		msg := conversationStartedMsg{conv: c, agent: started, err: err}
+		msg := conversationStartedMsg{conv: c, agent: started, err: err, epoch: epoch}
 		if started.Session != "" {
 			msg.linkErr = linkIssues(repo, started.Session, links)
 		}
@@ -524,13 +533,10 @@ func linkIssues(repo repository.Repository, session string, ids []string) error 
 	return errors.Join(errs...)
 }
 
-// promptAndRead sends a follow-up and reads the answer of its turn. An agent
-// that took the text and did not start on it has no turn to wait for.
-func promptAndRead(ctx context.Context, host agent.Host, c *conversation, a agent.Agent, prompt string) tea.Msg {
-	if err := host.Prompt(context.Background(), a, prompt); err != nil {
-		return conversationAnsweredMsg{conv: c, agent: a, err: err, stillIdle: errors.Is(err, agent.ErrStillIdle)}
-	}
-	return waitAndRead(ctx, host, c, a)
+// promptAgent sends a follow-up, on no store's context, as a start does.
+func promptAgent(host agent.Host, c *conversation, a agent.Agent, prompt string, epoch int) tea.Msg {
+	err := host.Prompt(context.Background(), a, prompt)
+	return conversationPromptedMsg{conv: c, agent: a, err: err, stillIdle: errors.Is(err, agent.ErrStillIdle), epoch: epoch}
 }
 
 func waitAndRead(ctx context.Context, host agent.Host, c *conversation, a agent.Agent) tea.Msg {
@@ -569,10 +575,15 @@ func conversationPrompt(chips []contextChip, request string, mayChange, first bo
 
 // handleConversationStarted records the agent a first prompt started, and
 // waits for its answer.
+// A start or a prompt of the store the operator left is not followed: its
+// conversation belongs to that store, and no wait runs on it.
 func (m *Model) handleConversationStarted(msg conversationStartedMsg) tea.Cmd {
+	m.agentStarts = max(m.agentStarts-1, 0)
 	c := msg.conv
+	if msg.epoch != m.storeEpoch {
+		return nil
+	}
 	if msg.agent.Session == "" {
-		m.agentStarts = max(m.agentStarts-1, 0)
 		c.busy = false
 		m.noteOn(c, fmt.Sprintf("Could not start an agent: %v", msg.err))
 		return m.saveConversations()
@@ -584,20 +595,50 @@ func (m *Model) handleConversationStarted(msg conversationStartedMsg) tea.Cmd {
 	added := m.addStartedAgent(msg.agent)
 	reload := m.reloadAfterLink(c.kept.IssueIDs...)
 	if msg.err != nil {
-		m.agentStarts = max(m.agentStarts-1, 0)
 		c.busy = false
 		m.noteOn(c, fmt.Sprintf("Started %s, but the prompt failed: %v", displaytext.OneLine(msg.agent.Title()), msg.err))
 		return batchCmds(added, reload, m.saveConversations())
 	}
-	ctx, host, a := m.ctx, m.services.Agents, msg.agent
-	return batchCmds(added, reload, m.saveConversations(), m.scoped(func() tea.Msg { return waitAndRead(ctx, host, c, a) }))
+	return batchCmds(added, reload, m.saveConversations(), m.waitForConversation(c, msg.agent))
+}
+
+// handleConversationPrompted waits for the answer to a follow-up the agent
+// took. An agent that took the text and did not start on it has no turn to
+// wait for.
+func (m *Model) handleConversationPrompted(msg conversationPromptedMsg) tea.Cmd {
+	m.agentStarts = max(m.agentStarts-1, 0)
+	c := msg.conv
+	if msg.epoch != m.storeEpoch {
+		return nil
+	}
+	if msg.agent.Ref != "" {
+		c.agent = msg.agent
+	}
+	switch {
+	case msg.stillIdle:
+		c.busy = false
+		m.noteOn(c, "The agent took the text but did not start on it: check its tab (/focus).")
+		return m.saveConversations()
+	case msg.err != nil:
+		c.busy = false
+		m.noteOn(c, fmt.Sprintf("Not sent: %v", msg.err))
+		return m.saveConversations()
+	}
+	return m.waitForConversation(c, msg.agent)
+}
+
+// waitForConversation waits for the agent's turn and reads its answer, on the
+// store's context and scoped: a store switch ends the wait and drops the
+// answer.
+func (m *Model) waitForConversation(c *conversation, a agent.Agent) tea.Cmd {
+	ctx, host := m.ctx, m.services.Agents
+	return m.scoped(func() tea.Msg { return waitAndRead(ctx, host, c, a) })
 }
 
 // handleConversationAnswered puts the answer in the transcript, and reports it
 // in a toast when the window does not show the conversation.
 func (m *Model) handleConversationAnswered(msg conversationAnsweredMsg) tea.Cmd {
 	c := msg.conv
-	m.agentStarts = max(m.agentStarts-1, 0)
 	c.busy = false
 	if msg.agent.Ref != "" {
 		c.agent = msg.agent
@@ -605,9 +646,6 @@ func (m *Model) handleConversationAnswered(msg conversationAnsweredMsg) tea.Cmd 
 	label := displaytext.OneLine(c.agent.Title())
 	var report string
 	switch {
-	case msg.stillIdle:
-		m.noteOn(c, "The agent took the text but did not start on it: check its tab (/focus).")
-		report = label + " did not start on the prompt"
 	case msg.err != nil:
 		m.noteOn(c, fmt.Sprintf("No answer: %v", msg.err))
 		report = fmt.Sprintf("%s did not answer: %v", label, msg.err)

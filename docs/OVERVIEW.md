@@ -39,6 +39,8 @@ internal/
                             the shell too
     modal/ toaster/ overlay/ loading/ scroll/ fatalerror/   shared shell primitives
     selectmenu/             the menu a drag selection opens at the release cell; an overlay
+    agentwindow/            the agent window: the context chips, the transcript, the prompt line
+                            and the slash-command list; an overlay
   domain/                 issue, query, mutation, catalog and error models
   repository/             the Repository interface, plus shared errors and types
     taskmgr/                production backend: in-process adapter over the SDK
@@ -58,6 +60,8 @@ internal/
   agent/                  the agent Host: start, list, focus, resume, wait on, read and close
                           the coding agents of a project. Standard library only
     revier/                 the Host over the revier command line
+  agentsession/           the agent conversations of a store, kept in one file per store under
+                          the state dir. Standard library only
   logging/                the single logging entrypoint: session IDs, JSON Lines sink, stderr mirroring
   testing/                repository fakes, the UI test harness, and repofixture — the writer for
                           the `--repo-file` JSONL that filestorage only reads

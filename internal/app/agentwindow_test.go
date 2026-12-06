@@ -119,6 +119,25 @@ func TestOnTheBoardTheContextIsTheQueryResult(t *testing.T) {
 	}
 }
 
+// A start or a follow-up of the store the operator left is not followed: no
+// wait runs, and nothing is added to the new store's agents.
+func TestAConversationOfAStoreLeftIsNotFollowed(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	m = pressKey(t, m, "alt+i")
+	c := m.agentWin.conv
+	stale := m.storeEpoch - 1
+
+	m = send(t, m, conversationStartedMsg{conv: c, agent: startedOnTab9(), epoch: stale})
+	m = send(t, m, conversationPromptedMsg{conv: c, agent: startedOnTab9(), epoch: stale})
+
+	if got := hostCalls(client, "Wait", "Read"); len(got) != 0 {
+		t.Errorf("calls = %+v, want no wait and no read", got)
+	}
+	if c.kept.Session != "" || len(m.liveAgents) != 0 {
+		t.Errorf("session %q, live agents %+v; want none taken from the store left", c.kept.Session, m.liveAgents)
+	}
+}
+
 // The query result and the issue under the cursor overlap: the prompt and
 // the kept conversation name each issue once.
 func TestTheContextNamesEachIssueOnce(t *testing.T) {
