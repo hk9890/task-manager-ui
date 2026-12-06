@@ -196,9 +196,9 @@ func commandList(s State, width, rows int) []string {
 
 func promptLine(s State, width int) string {
 	accent := lipgloss.NewStyle().Bold(true).Foreground(styles.QueryAccentColor)
-	mode := lipgloss.NewStyle().Foreground(styles.AgentRunningColor).Render("answers only")
+	mode := lipgloss.NewStyle().Foreground(styles.TextMutedColor).Render("answers only")
 	if s.MayChange {
-		mode = lipgloss.NewStyle().Foreground(styles.AgentAttentionColor).Render("may change the issues")
+		mode = lipgloss.NewStyle().Foreground(styles.TextPrimaryColor).Bold(true).Render("may change the issues")
 	}
 	cursor := lipgloss.NewStyle().Reverse(true).Render(" ")
 	room := width - lipgloss.Width(mode) - 6

@@ -58,12 +58,30 @@ func TestOverviewMapsEveryInternalPackage(t *testing.T) {
 		if _, ok := unmappedPackages[pkg]; ok {
 			continue
 		}
-		name := regexp.QuoteMeta(filepath.Base(pkg))
-		if !regexp.MustCompile(`(^|[^A-Za-z0-9_-])` + name + `([^A-Za-z0-9_-]|$)`).MatchString(layout) {
+		if !mapsPackage(layout, pkg) {
 			t.Errorf("%s is not in the package map of docs/OVERVIEW.md: add a line for it to the layout block "+
 				"(docs/REVIEWING.md, \"What must land in the same PR\"), or exempt it in unmappedPackages with the reason", pkg)
 		}
 	}
+}
+
+// mapsPackage reports whether the layout names pkg: as a directory, "name/",
+// or as a word on the line of its parent directory, as "shared/ issuerow,
+// markdown" names the shared packages.
+func mapsPackage(layout, pkg string) bool {
+	edge := `(^|[^A-Za-z0-9_-])`
+	name := regexp.QuoteMeta(filepath.Base(pkg))
+	if regexp.MustCompile(edge + name + `/`).MatchString(layout) {
+		return true
+	}
+	parent := regexp.MustCompile(edge + regexp.QuoteMeta(filepath.Base(filepath.Dir(pkg))) + `/`)
+	word := regexp.MustCompile(edge + name + `([^A-Za-z0-9_/-]|$)`)
+	for _, line := range strings.Split(layout, "\n") {
+		if parent.MatchString(line) && word.MatchString(line) {
+			return true
+		}
+	}
+	return false
 }
 
 // layoutBlock is the first fenced block after the "## Repository layout"
