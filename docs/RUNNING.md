@@ -128,19 +128,31 @@ must report `changed: false`.
   one, `alt+d` asks before it deletes, and the `add`, `edit` and `delete` buttons do the same on a
   click.
 - **External tools** — `alt+v`, `alt+p` and `alt+l` from detail leave the app alive with the
-  expected toast. `alt+i` opens the agent dialog, and an intent under `Start new` shows `Starting an agent to …`
-  and then `Started <agent name> on <id>`, with the label `agent-session:<session>` on the issue. Drive it
-  with a fake `revier` first on `PATH`, such as `fakeRevier` in
+  expected toast.
+- **Agent window** — drive it with a fake `revier` first on `PATH`, such as `fakeRevier` in
   `internal/agent/revier/revier_integration_test.go`: against this project's own store, a real
-  one starts a real agent on the issue.
+  one starts a real agent on the issue. The fake must answer `agent new`, `agent prompt`,
+  `agent wait` and `agent read`.
+  - `alt+i` on Board, Docs, the Agents tab, the store search and Detail opens the window over the
+    screen, with the context chips of that screen; the `agent alt+i` button of the tab line does
+    the same.
+  - A question and `enter` start an agent: the question and then the answer of `agent read` land
+    in the transcript, with no JSON status line.
+  - A second question goes to the same agent through `revier agent prompt`, not `agent new`.
+  - `esc` hides the window while the agent works; its answer then shows the toast
+    `<agent> answered · alt+i to read`, and `alt+i` opens that conversation.
+  - `/implement` on an open issue labels it `agent-session:<session>`; on a closed issue it is
+    off.
+  - `/new` starts an empty conversation; `/sessions` lists the earlier one, and `enter` on it
+    opens it again.
 - **Live agents** — the app runs `revier` itself every few seconds, so put a fake `revier` first on
   `PATH` for every run, never the real one: `alt+i` would focus or start a real agent.
   Make its `status` print `project` and `path` lines for the project root and its
   `list --json` print an agent whose `.state.session` wrote a comment on an In
   Progress issue, as `fakeRevier` in `internal/agent/revier/revier_integration_test.go` does. The card
-  carries the agent mark, Detail lists the agent under `Agents`. `alt+i`
-  opens the agent dialog; its Close and Resume entries run `revier agent close` and
-  `revier agent new --resume`, so the fake must answer both. `shift+tab` from Board opens the
+  carries the agent mark, Detail lists the agent under `Agents`. In the agent window, `/close`
+  runs `revier agent close`, and a prompt to a gone conversation runs `revier agent new --resume`
+  first, so the fake must answer both. `shift+tab` from Board opens the
   Agents tab: the agent stands under `Linked`, one with no link under `Not linked`, each with
   the `.state.name` the fake gives; `enter`, `alt+x` and `alt+o` act on the selected one.
 

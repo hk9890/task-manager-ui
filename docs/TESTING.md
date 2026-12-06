@@ -258,9 +258,10 @@ the real catalog reads and writes the registry of whoever runs the suite. The SD
 itself is tested against a real registry in `internal/storecatalog/taskmgr`, under a
 `TASKMGR_HOME` of the test's own.
 
-An agent host is one more: a test that polls, starts or focuses an agent takes `FakeAgentHost`
-(`internal/testing/fakes/agent_host.go`), because the real revier starts and focuses real agents.
-The exec path of `revier.NewHost` is Tier 2: `internal/agent/revier/revier_integration_test.go`
+An agent host is one more: a test that polls, starts, prompts or focuses an agent takes
+`FakeAgentHost` (`internal/testing/fakes/agent_host.go`), because the real revier starts and
+focuses real agents. `Services.AgentSessions` is the directory of the kept agent conversations;
+empty keeps none, and a test that keeps them points it at `t.TempDir()`. The exec path of `revier.NewHost` is Tier 2: `internal/agent/revier/revier_integration_test.go`
 puts a fake `revier` script first on `PATH`.
 
 The system clipboard is the last: a shell test replaces `Model.copyText` to read the text a

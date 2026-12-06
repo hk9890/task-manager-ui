@@ -24,7 +24,8 @@ type LauncherDefinition struct {
 
 // Agent configures the agents the shell starts on an issue.
 type Agent struct {
-	// Intents are the Start new entries of the agent dialog, in menu order.
+	// Intents are the slash commands /<name> of the agent window, in list
+	// order.
 	Intents []Intent `yaml:"intents"`
 }
 
@@ -112,6 +113,8 @@ func defaultIntents() []Intent {
 	return []Intent{
 		{Name: "implement", Prompt: "Implement taskmgr issue {{issue.id}}. Read it with taskmgr first."},
 		{Name: "review", Prompt: "Review the work done on taskmgr issue {{issue.id}} and report what is missing."},
+		{Name: "groom", Prompt: "Groom the taskmgr issues in the context: find duplicates, split ones that hold two changes, " +
+			"and sharpen their acceptance criteria. Change them with taskmgr."},
 	}
 }
 

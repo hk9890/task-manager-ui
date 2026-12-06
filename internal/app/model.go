@@ -164,20 +164,16 @@ type Model struct {
 	showHelp   bool
 	helpOffset int
 
-	// The action modal carries the store form, the comment delete question,
-	// the agent close question, the ask question or the focus offer of an
-	// agent that asks. commentDelete is the comment the delete question is
-	// about, and empty while another is open. agentClose, agentAsk and
-	// agentFocusOffer are what their question is about, and nil while another
-	// is open.
+	// The action modal carries the store form, the comment delete question
+	// or the agent close question. commentDelete is the comment the delete
+	// question is about, and empty while another is open. agentClose is the
+	// agent the close question is about, and nil while another is open.
 	actionModal     modal.Model
 	showActionModal bool
 	storeForm       storeForm
 	storeSubmits    int // the store form submits so far; numbers each one
 	commentDelete   commentDelete
 	agentClose      *agent.Agent
-	agentAsk        *agentAsk
-	agentFocusOffer *agent.Agent
 
 	// agentWin is the agent window, and agentConvs the agent conversations
 	// of the store, the newest first, read from the session file once
@@ -238,8 +234,8 @@ type Model struct {
 	agentPollErr    error
 	agentPollStale  bool
 
-	// agentStarts is the starts of an agent in flight, from an intent or the
-	// selection menu's ask, and agentResumes the sessions a resume is in
+	// agentStarts is the prompts of the agent window in flight, a start or a
+	// prompt after an optional resume, and agentResumes the sessions a resume is in
 	// flight for. A start or a resume waits for the agent's harness, which
 	// takes seconds, so the header spinner turns while either is not empty.
 	// Neither is cleared by a store switch: the result of each still comes.
@@ -395,8 +391,6 @@ func (m *Model) bindStore(services Services) {
 	m.storeForm = storeForm{}
 	m.commentDelete = commentDelete{}
 	m.agentClose = nil
-	m.agentAsk = nil
-	m.agentFocusOffer = nil
 	m.fatalErrTitle, m.fatalErrBody = "", ""
 	// Board is initialised eagerly — by Init at startup, by switchStore after a
 	// switch — so it starts marked done and a later switch back to it does not
@@ -842,12 +836,6 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, batchCmds(modeCmd, m.scheduleAgentPoll(), m.pollAgentsCmd())
 	case agentsListedMsg:
 		return m, batchCmds(modeCmd, m.applyAgentList(msg))
-	case agentStartedMsg:
-		return m, batchCmds(modeCmd, m.handleAgentStarted(msg))
-	case agentAskStartedMsg:
-		return m, batchCmds(modeCmd, m.handleAgentAskStarted(msg))
-	case agentAnsweredMsg:
-		return m, batchCmds(modeCmd, m.handleAgentAnswered(msg))
 	case conversationStartedMsg:
 		return m, batchCmds(modeCmd, m.handleConversationStarted(msg))
 	case conversationPromptedMsg:
@@ -1025,7 +1013,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case mode.ActionDeleteComment:
 			return m, batchCmds(modeCmd, m.confirmCommentDelete())
 		case mode.ActionLaunchAgent:
-			return m, batchCmds(modeCmd, m.openAgentDialog())
+			return m, batchCmds(modeCmd, m.openAgentWindow(""))
 		case mode.ActionOpenAgent:
 			return m, batchCmds(modeCmd, m.openAgent(msg.Agent))
 		case mode.ActionCloseAgent:
@@ -1434,8 +1422,6 @@ func (m Model) handleOverlayMessage(msg tea.Msg, modeCmd tea.Cmd) (tea.Model, te
 			m.storeForm = storeForm{}
 			m.commentDelete = commentDelete{}
 			m.agentClose = nil
-			m.agentAsk = nil
-			m.agentFocusOffer = nil
 			return m, modeCmd
 		}
 
@@ -1443,10 +1429,6 @@ func (m Model) handleOverlayMessage(msg tea.Msg, modeCmd tea.Cmd) (tea.Model, te
 			switch {
 			case m.agentClose != nil:
 				return m, batchCmds(modeCmd, m.confirmAgentClose())
-			case m.agentAsk != nil:
-				return m, batchCmds(modeCmd, m.submitAgentAsk(submit.Values))
-			case m.agentFocusOffer != nil:
-				return m, batchCmds(modeCmd, m.confirmAgentFocus())
 			}
 			// No store form is open: the modal is the comment delete question.
 			if m.storeForm.kind == 0 {

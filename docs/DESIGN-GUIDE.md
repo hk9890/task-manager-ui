@@ -206,7 +206,7 @@ terminal following wcwidth draws as one. The frame is then built a cell wider th
 - A divider inside a list is `styles.ListDivider`: after the selection gutter, the text in
   `TextMutedColor`, a space, and a `styles.Rule` that ends one cell short of the edge. The age
   divider of a board column is one, and so is a group head of the Dependencies pane and of the
-  Details pane of Detail, a group of the Agents tab, and a heading of the agent dialog. A heading
+  Details pane of Detail, a group of the Agents tab, and the head of the list in the agent window. A heading
   inside a pane of text is `styles.GroupHeading`: bold, `TextMutedColor`, no rule. `Last message`
   in the Agent pane is one.
 - Inside a pane every line of text starts after the 2-cell selection gutter, in the column of the
@@ -283,15 +283,24 @@ click runs the row, no first click selects it.
   tab](#the-agents-tab) with that agent selected (`ActionSelectAgent`, `Model.selectAgent`,
   `internal/app/agents.go`). The request names the agent by its session
   (`mode.RequestAgentCmd`), so the click acts on the row that is drawn.
-- The keyboard path to the agent is the agent dialog (`launch_agent`), and the tab cycle to the
-  Agents tab. Every new action in the pane needs a key or a menu entry that does the same, as a
-  button in a pane does.
+- The keyboard path to the agent is the tab cycle to the Agents tab, where `launch_agent` opens
+  the agent's conversation in [the agent window](#the-agent-window). Every new action in the pane
+  needs a key or a menu entry that does the same, as a button in a pane does.
 - Under the pointer the row draws the hover band, `styles.RowHighlight` with `RowHoverBgColor`,
   across the inner width of the pane, as a reference row of the Dependencies pane does.
 - `HitTest` reports `FocusPaneDetails` and the session in `Hit.Agent` on such a row only, read
   through `detailsPaneLines`, the lines `RenderDetailsPane` draws. Every other line of the pane,
   its border and the pane in skeleton state report nothing.
 - The wheel over the pane scrolls nothing.
+- The Agents group is each linked agent's status word — `running`, `idle`, `needs you`, `gone`
+  (`agent.StatusWord`) — padded to the longest in the group, then its title
+  (`agent.Agent.Title`). The pane width cuts a long title, never the status. What it does is on
+  the Agents tab. A live agent whose session wrote a comment on the issue is in the group on an
+  In Progress issue only (`linkedAgents`), as on the board and the Agents tab; a link label links
+  it on an issue of any status. A link label no live agent holds is `gone` after a poll that
+  answered, on an issue last updated before that poll began. Before the first answer and after a
+  failed poll the live agents are not known, so such a label draws no row (`agent.Linked`). The
+  Labels group leaves the link labels out.
 
 ## The screen margin
 
@@ -366,14 +375,21 @@ and the key legend below (`Model.renderFooter`).
 - When the bar does not fit, the version goes first. Then the store's name is cut down to
   `storeLabelFloor`, then the buttons go from the right, and the store button, when it stands
   alone, is cut to the room that is left (`Model.barCells`).
-- The tab line holds the spinner cell and the view tabs, and nothing else. A screen narrower than
-  the tabs cuts the line at its edge with `…` (`Model.renderTabs`). Do not repeat there
+- The tab line holds the spinner cell, the view tabs and, at its right end, the `agent` button.
+  A screen narrower than the tabs cuts the line at its edge with `…` (`Model.renderTabs`). The
+  `agent` button is the one exception to a line of tabs alone, and the operator approved it. It
+  cannot stand on the menu bar, because a menu-bar button is not about the selected row, and the
+  agent window takes what the screen shows as its context. It is drawn as a menu-bar button is,
+  ends one cell short of the screen's edge, and shows the `launch_agent` key
+  (`Model.agentTabButton`). It is drawn, and takes a click, only where it fits right of the tabs
+  (`Model.agentTabButtonFits`, `Model.agentTabButtonAt`). Nothing else goes there. Do not repeat there
   what the screen already says: on Board and Docs the active tab is the surface, and the
   highlighted row is the selection. The store search lights no tab.
 - Detail does not draw the tab line: it is a drill-in and would light no tab, so the body has the
   row. The spinner stands there in the menu bar's first cell, the gutter in front of the store
   button's label, which is the column it has on the tab line (`Model.renderMenuBar`). The glyph
-  is one cell, so no button moves and `barCell.covers` still holds.
+  is one cell, so no button moves and `barCell.covers` still holds. The `agent` button of Detail
+  is the one on the ID line of the Content pane ([A button in a pane](#a-button-in-a-pane)).
 - Size a surface from its own header height, `browseHeaderRows` or `detailHeaderRows`, never from
   the header on screen: a resize in Detail must not give the board the row Detail has more
   (`applyWorkspaceSizeToBrowseModes`, `detailViewportHeight`). `Model.workspaceSize` stays the
@@ -415,8 +431,10 @@ and the key legend below (`Model.renderFooter`).
   one label in `tabLabels` (`internal/app/render.go`). The controller must satisfy `mode.Browse`;
   registering it there is what wires forwarding, sizing, loading state and auto-refresh at once.
   Adding it anywhere else puts the strip and the cycle order out of step.
-- `tab` / `shift+tab` belong to the tabs everywhere except inside a modal and the issue editor,
-  each of which takes keys before the shell switch and moves between its fields with them. From
+- `tab` / `shift+tab` belong to the tabs everywhere except inside a modal, the issue editor and
+  the agent window, each of which takes keys before the shell switch. A modal and the issue
+  editor move between their fields with them; the agent window completes a slash command with
+  `tab`, and drops `shift+tab`. From
   the store search and from Detail they leave it for a tab, although Detail does not draw the
   strip. A browse surface must not claim either key.
 
@@ -478,7 +496,7 @@ store's project. It draws the list head of the board — the rule and the query 
   an agent that poll did not see. Until the next poll such a label draws no row. While the
   selected row is withheld so, no row is selected: the row at its place may be an idle agent the
   close key closes without a question.
-  The Details pane and the agent dialog of Detail follow the same rule: a closed issue has no
+  The Details pane of Detail follows the same rule: a closed issue has no
   `gone` agent (`linkedAgents`, `internal/mode/detail/model.go`), because the store refuses the
   unlink of its label.
 - A row is two lines. The first is the agent's title (`agent.Agent.Title`: the harness's name, or
@@ -521,7 +539,13 @@ store's project. It draws the list head of the board — the rule and the query 
   while it is in flight starts nothing (`Model.resumeAgent`). `close_agent` closes it, and asks
   first when it is running or needs you (`ActionCloseAgent`, `Model.requestAgentClose`). On a gone
   one it unlinks the agent without a host call (`Model.unlinkGoneAgent`), and a success toast says
-  `Unlinked <title>`. A close unlinks the agent, as the agent dialog's does. `open_issue` opens the
+  `Unlinked <title>`. A close that succeeds unlinks the agent: its link label leaves every open
+  issue that carries it (`Model.closeAgent`), so it is no `gone` row afterwards. A closed issue
+  keeps the label, because the store refuses the change, and a removal that fails raises an error
+  toast that names the issue. A close or an unlink that succeeds takes the agent off the Details
+  pane and the Agents tab at once (`Model.dropAgent`), before the reload drops its label: until
+  then the label would draw it `gone`, and Enter would resume the agent just closed. An agent that
+  ends by itself keeps its label, is `gone`, and can be resumed or unlinked. `open_issue` opens the
   linked issue in Detail, and Escape there returns to the tab; on an agent linked to none it raises
   the toast an empty selection raises. The legend names the keys that act on the selected row as
   they act on it: `open_detail` as `resume` and `close_agent` as `unlink` on a gone row,
@@ -779,7 +803,7 @@ picker, the configuration screen and the issue editor included, and `Model.activ
   a `helpscreen.Entry`, with the key read from `config.ResolvedKeyBindings`; spell a key out only
   when no binding names it — the query's keys, the scope key of the store search, the pane keys
   and `enter` in Detail, `y` and `n` in a dialog, the keys that step a value on the configuration
-  screen, the keys that move in the issue editor, the mouse. An entry names a key
+  screen, the keys that move in the issue editor, the keys of the agent window, the mouse. An entry names a key
   and what it does, nothing else. A key with several bindings names them joined by `, `; ` / `
   joins only the two keys of a pair of directions.
 - A new action in `internal/config/keybindings.go` takes an entry in `helpSections`:
@@ -935,6 +959,10 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   screen coordinates ([The screen margin](#the-screen-margin)). It routes in the keyboard's
   order — help or a dialog, surface above the shell, header, active surface — and hands the
   surface a `mode.MouseMsg` in that surface's own coordinates. A mode never sees the raw event.
+- The agent window takes every event while it is up and no action modal stands over it, before
+  `Model.handleMouse` (`Model.update`): the wheel scrolls its transcript three rows a notch
+  (`Model.agentWindowMouse`), as `pgup` and `pgdown` scroll it, and a drag selects text as it does
+  anywhere (`mouseHeld`). A click does nothing else there.
 - Help or an open dialog takes the event and the surface below gets a `mode.MouseLeave`. Help
   scrolls three lines a wheel notch (`helpWheelLines`) and no more than `helpscreen.PageRows`, so a
   body of a few rows skips no line, as it scrolls on the detail scroll keys (`Model.scrollHelp`);
@@ -996,28 +1024,20 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   - Its hint, `shift+drag if not copied`, is the note on its bottom border, cut with `…` on a
     narrow screen.
   - Its title says sent, not copied: OSC 52 has no reply.
-  - It offers a quote of the text in a new comment on the selected issue, an agent asked about the
-    text, a store search for the text on one line, and close. The quote and the ask go to the issue
-    their label names, taken when the menu opens. Quote and search read the text without the screen's chrome (`quotable`): the border
+  - It offers a quote of the text in a new comment on the selected issue, `Ask the agent about
+    it`, a store search for the text on one line, and close. The quote goes to the issue its
+    label names, taken when the menu opens. Quote, ask and search read the text without the screen's chrome (`quotable`): the border
     rows at the top and the bottom, the leading columns that hold a side border `│`, the gutter or
     a space on every line, and the trailing side borders. A tree or a table drawn in the text keeps
     its glyphs; the clipboard keeps the box as drawn. The search runs once, at once
     (`search.Model.SetQuery`). Quote, ask and search are off on the picker, the configuration
     screen, the issue editor, help and under a dialog, where each would leave the surface with work
-    on it, and for a box of chrome alone. Ask is off without an agent host, and on a closed issue,
-    where the store refuses the link label; there its label says so
-    (`Ask an agent: off, <id> is closed`). A host that is there but fails, such as revier missing
-    from the `PATH`, fails the start with an error toast.
-  - Ask opens the ask question in the action modal: one line for the instruction, and `Ask`
-    (`Model.openAgentAsk`, `internal/app/askagent.go`). An empty line asks nothing. The agent
-    starts without the focus and is linked as an intent's agent is. An info toast says it works in
-    the background; when its turn ends the shell polls the agents, reloads the issue (on a watched
-    store the watch does it) and reports the status line its reply ends with
-    (`Model.handleAgentAnswered`): `done` a success toast, `failed` an error toast, `question` the
-    focus offer, and a reply without one an info toast that it finished. A turn that ends with the
-    agent waiting for the operator is the focus offer too, whatever the reply says. The agent stays
-    open. A store switch before the start returns still reports the start, and the toast says no
-    answer comes: the wait belongs to the store the start began on.
+    on it, and for a box of chrome alone. Ask is off without an agent host
+    (`Model.selectionActions`).
+  - Ask opens [the agent window](#the-agent-window) with the text as a `selection` chip, on one
+    line (`Model.openAgentWindow`). With the window up on a conversation, the chip joins that
+    conversation, so the next prompt asks about the text. Quote and search hide the window first:
+    each leaves for a surface that takes the keys, and the window takes every key while it is up.
   - Up and down move over the entries that are on, Enter or a click runs one, Escape or a click
     outside closes it, and quit quits. A click outside does nothing else. Every other key, paste and mouse event is
     dropped while it is up, and a resize that changes the screen's size closes it.
@@ -1031,74 +1051,110 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   (`overlay.Bottom`), so it closes above the bottom border of a column, and stands one blank cell
   clear of the text on each side. Both are placed on the screen, so the margin stays blank around
   them.
-- A modal, the selection menu and the agent dialog stand in a ring of one blank cell
+- A modal, the selection menu and the agent window stand in a ring of one blank cell
   (`overlay.Config.Halo`), so their border never touches a line of the screen under it.
-- The action modal, the toast, the selection menu and the agent dialog are the only overlays. Help
+- The action modal, the toast, the selection menu and the agent window are the only overlays. Help
   is a full screen ([Surfaces above the shell](#surfaces-above-the-shell)).
-- The agent dialog is the selection menu's overlay (`selectionMenu`, drawn by
-  `internal/ui/selectmenu`) with other entries: `launch_agent` and the `agent` button open it in
-  Detail (`Model.openAgentDialog`, `internal/app/agents.go`). It is centred over the screen as it
-  was when it opened, titled `Agents on <id>` in its top border, and takes keys and the mouse as the selection menu
-  does. The issue and its agents are taken when it opens. Its entries, in order:
-  - `Focus <title>` and `Close <title>` for each live linked agent, `Resume <title>` and
-    `Unlink <title>` for each gone one. Unlink removes the link label from every open issue
-    without a host call (`Model.unlinkGoneAgent`). A closed issue lists no gone agent, so no
-    Unlink is offered where the store would refuse it. A close of an agent that is running or needs you asks first and then forces the close; an
-    idle one closes at once. A close that succeeds unlinks the agent: its link label leaves every
-    open issue that carries it (`Model.closeAgent`), so it is no `gone` row afterwards. A close or
-    an unlink that succeeds takes the agent off the Details pane and the Agents tab at once
-    (`Model.dropAgent`), before the reload drops its label: until then the label would draw it
-    `gone`, and Enter would resume the agent just closed. A closed
-    issue keeps the label, because the store refuses the change. A removal that fails raises an
-    error toast that names the issue. An agent that ends by itself keeps its label, is `gone` and
-    can be resumed or unlinked. A resume reopens the conversation and brings it to the front.
-  - The heading `Start new`, then one entry per configured intent. A heading is a
-    `styles.ListDivider` and takes no cursor and no click (`selectmenu.Entry.Heading`). On a closed
-    issue the store refuses the link label: the heading reads `Start new: off, the issue is closed`
-    and the intents are off. Without an intent the part is left out.
-  - Cancel, which closes the dialog. It is not named Close, so it does not read as the close of
-    an agent. The dialog has no hint, so its bottom border is plain.
-
-  The cursor opens on the first entry that is on. An intent starts the agent through the agent
-  host without the focus, so the operator stays in taskmgr-ui, and raises an info toast at once, because a start takes as long as the agent takes to
-  start; a start that fails, and a label that is not written, raise an error toast
-  (`Model.handleAgentStarted`). A start that fails after the agent has its session, at the prompt,
-  still links the agent. A store switch does not drop the toast of a start, and each
-  toast names the issue. Every toast and dialog entry names an agent by `agent.Agent.Title`, as its row does; the link label goes to the store the start began on. Without an agent host or the project path, and without a
-  linked agent and an intent both, the key raises a warning toast instead of the dialog.
-- The Agents group of the Details pane is each linked agent's status word — `running`, `idle`,
-  `needs you`, `gone` (`agent.StatusWord`) — padded to the longest in the group, then its title
-  (`agent.Agent.Title`). The pane width cuts a long title, never the status. What it does is on
-  the Agents tab. A live agent whose session wrote a comment on the issue is in the group on an
-  In Progress issue only (`linkedAgents`), as on the board and the Agents tab; a link label links
-  it on an issue of any status. A link label no live agent holds is `gone` after a poll that answered, on an issue last updated before that poll began. Before the first answer
-  and after a failed poll the live agents are not known, so such a label draws no row and the
-  agent dialog offers no resume (`agent.Linked`). The Labels group leaves the link labels out.
-- The action modal carries five things: the store form of the picker (`Model.openStoreForm`),
-  the yes or no before a comment is deleted (`Model.confirmCommentDelete`), the yes or no
-  before a busy agent is closed (`Model.requestAgentClose`), the ask question of the selection
-  menu (`Model.openAgentAsk`), and the offer to bring an agent that asks to the front
-  (`Model.offerAgentFocus`). The delete and close questions have no input, a
-  `modal.ButtonDanger` confirm, and take `y` and `n`. A `modal.ButtonDanger` modal opens with the
-  focus on Cancel (`modal.NewWithKeys`), so Enter alone deletes or closes nothing; `y` confirms.
-  The focus offer has no input either.
-  `handleOverlayMessage` tells them apart by `agentClose`, `agentAsk`, `agentFocusOffer` and
-  `storeForm.kind`. The focus offer opens only on Detail with no overlay, menu or drag open: no
-  key typed there is text. Board, Docs, Agents and the store search take a typed key as query text
-  with no prefix, so anywhere else a warning toast names the agent dialog and the Agents tab
-  instead; on the Agents tab the agent's row says `needs you` and comes first. A new field of an issue is a row of the issue editor, never a modal.
+- The action modal carries three things: the store form of the picker (`Model.openStoreForm`),
+  the yes or no before a comment is deleted (`Model.confirmCommentDelete`), and the yes or no
+  before a busy agent is closed (`Model.requestAgentClose`). The delete and close questions have
+  no input, a `modal.ButtonDanger` confirm, and take `y` and `n`. A `modal.ButtonDanger` modal
+  opens with the focus on Cancel (`modal.NewWithKeys`), so Enter alone deletes or closes nothing;
+  `y` confirms. `handleOverlayMessage` tells them apart by `agentClose` and `storeForm.kind`. A
+  new field of an issue is a row of the issue editor, never a modal.
 - A toast carries an identity: `toaster.Model.Show` bumps `seq`, and a scheduled `DismissMsg` carries
   the `seq` it was scheduled for. Compare it on receipt, so a stale timer cannot dismiss the toast
   that replaced it.
-- The done and failed report of an asked agent is a report toast (`Model.showReport`,
-  `toaster.Model.ShowReport`): its message wraps at spaces over up to three lines instead of
-  being cut at the box. A report that does not fit them is cut with `…` and is held
-  (`toaster.Model.Held`): no timer hides it, the next toast replaces it, and the first Escape
-  hides it and does nothing else. Every other toast is cut to one line per line feed and
-  closes after three seconds.
+- A toast is cut to one line per line feed and closes after three seconds.
 - A toast draws at most `maxMessageLines` lines (`internal/ui/toaster/toaster.go`): a line feed
   in a path or an error text is a line of the box. `capLines` gives the last of them to the cut
   mark, a line that holds only `…`.
+
+## The agent window
+
+The agent window (`internal/app/agentwindow.go`, drawn by `internal/ui/agentwindow`) is a
+conversation with one coding agent, over the live screen
+([decision 0009](decisions/0009-the-agent-window-holds-a-conversation-through-the-agent-host.md)).
+
+- `launch_agent` opens it on Board, Docs, the Agents tab, the store search and Detail; it does
+  nothing on the store picker, the configuration screen, the issue editor and with no store open.
+  The `agent` button of the tab line, the `agent` button on the ID line of Detail
+  (`mode.ActionLaunchAgent`) and `Ask the agent about it` of the selection menu open it too.
+  Without an agent host, or without an accessible project path, a warning toast says why instead
+  (`Model.agentsOff`).
+- It is drawn centred over the screen in a ring of one blank cell, at most `maxWidth` cells wide
+  (`agentwindow.Size`), under the action modal and the toast (`Model.withAgentWindow`). It is not
+  counted in `Model.overlayOpen`, so the auto refresh and the store watch go on under it. While it
+  is up it takes every key and paste; quit still quits, and `toggle_help` opens help while the
+  window stays.
+- Its top border is `Agent · new conversation`, or `Agent · ` and the agent's title. Its first row
+  is the context: `context`, muted, then one chip per part, in `TextSecondaryColor` on
+  `RowSelectedBgColor`, and the agent's status word at the right end in the colour of
+  `styles.AgentStatusStyle` — `new` before a first prompt, `running` while a prompt waits for its
+  answer. Chips that do not fit end in a muted `…`; with none the row says `none`. A rule, the
+  transcript, a rule and the prompt line follow. The bottom border names the keys.
+- The chips are what the screen shows when the window opens (`Model.screenContext`). On Detail
+  and on a list: the selected issue, `issue <id>`. On Board with a query: also the open issues the
+  query leaves, at most `boardContextLimit`, as one `query` chip that counts them. On the Agents
+  tab: the selected agent, `agent <title>`, and its issue. With a selection: the text,
+  `selection · <n> chars`. `alt+d` drops the last chip.
+- The window opens on a conversation in this order (`Model.openAgentWindow`): the one whose answer
+  a toast announced; the one it hid, while the context is the same; on the Agents tab, the one the
+  selected agent holds (`Model.conversationOfAgent`); the last stored one on the issue, when the
+  context is one issue (`Model.conversationFor`); with none stored there but a link label of an
+  agent on the issue, a conversation on that agent, so a follow-up goes to it while it is live and
+  the next prompt resumes it when it is gone; else a new one. A selection opens a new one, except while the
+  window is up on a conversation: there its chip joins that conversation.
+- The prompt line is the query line's glyph (`styles.Glyphs.Prompt`) in `QueryAccentColor`, bold, the text with a reverse
+  cursor, cut from the front, and the mode word at the right end. `enter` sends the line, `up`
+  and `down` walk the lines sent, `backspace`, `ctrl+u` and `ctrl+w` edit, and a paste is typed
+  on one line.
+- `alt+e` switches the mode word between `answers only`, `TextMutedColor`, the default, and
+  `may change the issues`, bold in `TextPrimaryColor`. The switch changes the wording of the
+  prompt only (`conversationPrompt`) and the links: an answers-only prompt links the selected
+  issue, one that may change them links every open issue of the context (`linkTargets`). A
+  closed issue gets no link, because the store refuses the label.
+- A line that starts with `/` and holds no space shows the command list over the bottom of the
+  transcript (`Model.matchingCommands`): a `styles.ListDivider` head, then a row per command
+  that starts with the line, the name and its help in `TextMutedColor`, the cursor's row on the
+  selection band. `up` and `down` move the cursor, `tab` completes the name, and `enter` runs
+  what is typed, so a lone `/` runs nothing.
+- The commands are one per configured intent, `/<name>` (by default `/implement`, `/review` and
+  `/groom`), and then `/new`, `/sessions`, `/focus`
+  and `/close` (`config.AgentWindowCommands`). An intent's help is its prompt. An intent sends its
+  prompt, the placeholders filled from the selected issue and the rest of the line added, and may
+  change the issues whatever the switch says; on a closed issue it is refused. `/new` starts a new
+  conversation, answers only. `/focus` brings the live agent to the front. `/close` hides the
+  window and closes the agent as `close_agent` does on [the Agents tab](#the-agents-tab).
+- `/sessions` lists the stored conversations of the store, newest first, in the place of the
+  command list. `enter` resumes one, the `close_agent` key closes its live agent or unlinks a
+  gone one (`Model.pickerKey`), and Escape goes back. A command or a prompt that cannot run adds a
+  muted note to the transcript and sends nothing.
+- The transcript is the turns of the conversation: `you:` bold in `QueryAccentColor`, `agent:` bold
+  in `TextSecondaryColor`, the text wrapped at spaces beside them, and a note muted with no label.
+  An answer is drawn without the JSON status line it ends with (`withoutStatusLine`). An empty
+  transcript draws a muted hint, and `… working` stands at the end while a prompt waits. It shows
+  its end; `pgup`, `pgdown` and the wheel scroll it.
+- The first prompt starts an agent through the agent host, unscoped and tagged with the store
+  epoch, as every start is. A later one goes to the same agent (`agent.Host.Prompt`), after a gone
+  session is resumed. A follow-up is refused, with a note, while the last prompt waits, while the
+  agent is running or needs you (`/focus` brings it to the front), while the agents of the project
+  are not known yet, and while its resume is in flight (`Model.sendPrompt`). The wait for the
+  answer and its read are scoped to the store (`Model.waitForConversation`): a store switch drops
+  them, and a start or a prompt of the store left raises a toast instead (`Model.reportLeftStore`).
+  When the window opens on a conversation whose last prompt has no answer, because a store switch
+  dropped the wait, and the agent is idle, one scoped `Host.Read` fills in the answer.
+- Escape hides the window; the agent keeps working. An answer that comes while the window is
+  hidden, or shows another conversation, raises a report, the key hint first:
+  `<key> to read · <title> answered: <summary>` (`did not answer` or `waits for you` where it says
+  so). It is a success toast when the agent is done, an error toast when it failed or did not
+  answer, and a warning toast when it asks a question or waits for you. `Model.showReport` draws
+  it: it wraps over up to three lines, and one cut to fit them stays until Escape or the next
+  toast. The next `launch_agent` opens that conversation (`agentWindow.unread`).
+- The conversations of a store are kept on this machine (`internal/agentsession`,
+  [decision 0010](decisions/0010-taskmgr-ui-keeps-the-agent-conversations-of-a-store-on-this-machine.md)).
+  A store switch empties the window, and its next open reads the conversations of the new store
+  (`Model.bindStore`, `Model.loadConversations`).
 
 ## Width and height
 
@@ -1152,7 +1208,7 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 - The shell says work is in flight with the spinner cell in front of the tabs
   (`Model.headerSpinnerCell`), drawn while `Model.workInFlight` reports a surface loading, the
   Agents tab waiting for the first answer of the agent host (`agents.Model.WaitsForHost`), or an
-  agent start or resume in flight: each waits for the agent's harness, which takes seconds; idle
+  agent start, prompt or resume in flight: each waits for the agent's harness, which takes seconds; idle
   draws nothing.
   In Detail, which has no tab line, the glyph stands in the menu bar's first cell
   ([The shell chrome](#the-shell-chrome)).

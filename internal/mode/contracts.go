@@ -199,8 +199,7 @@ const (
 	ActionDeleteComment Action = "delete_comment"
 
 	// ActionLaunchAgent is the agent button of the Content pane's ID line: it
-	// opens the agent dialog of the issue, which acts on its agents and starts
-	// new ones.
+	// opens the agent window on the issue.
 	ActionLaunchAgent Action = "launch_agent"
 
 	// ActionOpenAgent is Enter on a row of the Agents tab: the shell brings

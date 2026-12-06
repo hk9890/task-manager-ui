@@ -729,6 +729,7 @@ agent:
 	want := []Intent{
 		Default().Agent.Intents[0],
 		{Name: "review", Prompt: "Review {{issue.id}} hard."},
+		Default().Agent.Intents[2],
 		{Name: "plan", Prompt: "Plan {{issue.id}}."},
 	}
 	if got := result.Config.Agent.Intents; !reflect.DeepEqual(got, want) {
@@ -743,7 +744,7 @@ func TestLoad_RejectsAnIntentItCannotStart(t *testing.T) {
 	}{
 		"no name":        {"agent:\n  intents:\n    - prompt: go\n", "agent.intents[0].name is required"},
 		"duplicate name": {"agent:\n  intents:\n    - name: a\n      prompt: x\n    - name: a\n      prompt: y\n", `duplicate name "a"`},
-		"no prompt":      {"agent:\n  intents:\n    - name: plan\n", `agent.intents[2].prompt is required for intent "plan"`},
+		"no prompt":      {"agent:\n  intents:\n    - name: plan\n", `agent.intents[3].prompt is required for intent "plan"`},
 		"two lines":      {"agent:\n  intents:\n    - name: plan\n      prompt: |\n        one\n        two\n", `prompt for intent "plan" must be one line`},
 		"two words":      {"agent:\n  intents:\n    - name: fix bug\n      prompt: go\n", `name "fix bug" must be one word`},
 		"a command name": {"agent:\n  intents:\n    - name: close\n      prompt: go\n", `name "close" is a command of the agent window`},

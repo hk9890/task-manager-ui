@@ -19,8 +19,7 @@ import (
 // The release has already sent the text to the clipboard; the menu offers
 // what else to do with it. It stands over the screen the drag froze, box
 // included, and holds every key and mouse event until it closes: each would
-// change the screen it stands over. The agent dialog (agents.go) is the
-// same menu over the screen as it was when the menu opened.
+// change the screen it stands over.
 type selectionMenu struct {
 	title    string
 	hint     string

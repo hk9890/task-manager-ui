@@ -661,7 +661,8 @@ func (m *Model) focusPane() detail.FocusPane {
 
 // focusStops is the panes left and right walk, in that order. The comments are
 // a stop of their own while the issue has one. The Details pane is no stop:
-// its agent rows take a click, and the agent dialog is their keyboard path.
+// its agent rows take a click. Their keyboard path is the Agents tab, where
+// launch_agent opens the agent's conversation in the agent window.
 func (m *Model) focusStops() []detail.FocusPane {
 	stops := []detail.FocusPane{detail.FocusPaneDependencies, detail.FocusPaneContent}
 	if len(m.Detail.Comments) > 0 {

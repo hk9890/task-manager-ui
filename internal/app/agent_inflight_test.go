@@ -2,8 +2,7 @@ package app
 
 // The live agents against the work the app does on them: a poll that began
 // before a start or a close, the reload key of the Agents tab, a resume or a
-// close that outlives a store switch, and where the question of an asking
-// agent may open.
+// close that outlives a store switch.
 
 import (
 	"context"
@@ -15,9 +14,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
+	"github.com/hk9890/task-manager-ui/internal/agentsession"
 	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/domain"
-	"github.com/hk9890/task-manager-ui/internal/mode"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/issuerow"
@@ -44,7 +43,8 @@ func TestAPollInFlightAtAStartDoesNotDrawTheNewAgentGone(t *testing.T) {
 	if err := m.services.Repo.UpdateIssue(m.ctx, "tm-1", domain.UpdateIssueInput{AddLabels: []string{"agent-session:s-9"}}); err != nil {
 		t.Fatalf("fixture: %v", err)
 	}
-	m = send(t, m, agentStartedMsg{epoch: m.storeEpoch, issueID: "tm-1", agent: startedOnTab9()})
+	conv := &conversation{kept: agentsession.Session{IssueIDs: []string{"tm-1"}}}
+	m = send(t, m, conversationStartedMsg{epoch: m.storeEpoch, conv: conv, agent: startedOnTab9()})
 	client.Agents = []agent.Agent{startedOnTab9()}
 	for _, msg := range stale {
 		m = updateOnly(m, msg)
@@ -197,27 +197,6 @@ func TestACloseIsReportedAfterAStoreSwitch(t *testing.T) {
 	}
 	if labels := labelsIn(t, first, "tm-1"); len(labels) != 0 {
 		t.Errorf("labels of tm-1 in the store the close began on = %v, want none", labels)
-	}
-}
-
-// On the board a typed key is query text: the question of an asking agent
-// would take it, so a toast names it there instead.
-func TestTheFocusOfferIsAToastOnTheBoard(t *testing.T) {
-	m, _ := askedShell(t, `{"status":"question","summary":"which file?"}`)
-	for range 2 {
-		m = pressKey(t, m, "esc")
-	}
-	if m.active != mode.Board || m.overlayOpen() {
-		t.Fatalf("fixture is on %q with an overlay %v, want the board", m.active, m.overlayOpen())
-	}
-
-	m = updateOnly(m, agentAnsweredMsg{issueID: "tm-1", agent: startedOnTab9(), stoppedOn: agent.NeedsYou})
-
-	if m.showActionModal {
-		t.Fatal("the focus offer opened a question on the board")
-	}
-	if view := m.toast.View(); !strings.Contains(view, "Agents tab") {
-		t.Errorf("toast = %q, want it to point to the Agents tab", view)
 	}
 }
 

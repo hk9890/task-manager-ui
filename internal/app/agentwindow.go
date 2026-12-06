@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -90,26 +91,44 @@ func (m *Model) openAgentWindow(selected string) tea.Cmd {
 	if selected == "" && w.unread != nil {
 		w.showSaved(w.unread)
 		w.visible, w.picker, w.unread, w.scroll, w.input = true, nil, nil, 0, ""
-		return nil
+		return m.catchUp(w.conv)
 	}
 	chips, primary := m.screenContext(selected)
 	// The window hidden on the same context shows the same conversation again.
 	if w.conv != nil && selected == "" && sameChips(w.chips, chips) {
 		w.visible, w.picker = true, nil
-		return nil
+		return m.catchUp(w.conv)
 	}
 	w.visible, w.scroll, w.picker, w.input, w.cmdCursor = true, 0, nil, "", 0
 	w.chips, w.primary = chips, primary
+	w.conv = m.conversationFor(w.chips, selected != "")
 	if m.active == mode.Agents {
 		if row, ok := m.agents.SelectedRow(); ok {
 			w.conv = m.conversationOfAgent(row.Agent)
-			w.mayChange = w.conv.kept.MayChange
-			return nil
 		}
 	}
-	w.conv = m.conversationFor(w.chips, selected != "")
 	w.mayChange = w.conv.kept.MayChange
-	return nil
+	return m.catchUp(w.conv)
+}
+
+// catchUp reads the answer a conversation missed: its last turn is a prompt
+// with no answer, no wait runs for it, and its agent is idle — a store switch
+// ended the wait. One scoped read fills the answer in.
+func (m *Model) catchUp(c *conversation) tea.Cmd {
+	turns := c.kept.Turns
+	if c.busy || len(turns) == 0 || turns[len(turns)-1].Role != agentsession.RoleYou {
+		return nil
+	}
+	live, ok := m.liveAgentOf(c)
+	if !ok || live.Status != agent.Idle {
+		return nil
+	}
+	c.busy = true
+	ctx, host := m.ctx, m.services.Agents
+	return m.scoped(func() tea.Msg {
+		reply, err := host.Read(ctx, live)
+		return conversationAnsweredMsg{conv: c, agent: live, stoppedOn: agent.Idle, reply: reply, err: err}
+	})
 }
 
 func sameChips(a, b []contextChip) bool {
@@ -180,22 +199,41 @@ func (w *agentWindow) primaryOf() *domain.IssueDetail {
 	return nil
 }
 
-// openAgentWindowFromBar is the menu bar's agent button: the window on what
+// openAgentWindowFromBar is the tab line's agent button: the window on what
 // the screen shows, as the key opens it.
 func (m *Model) openAgentWindowFromBar() tea.Cmd {
 	return m.openAgentWindow("")
 }
 
-// conversationFor is the conversation the window opens on: the last one on
-// the one issue in the context, or a new one.
+// conversationFor is the conversation the window opens on: the last one kept
+// on the one issue in the context; else one on the agent the issue's link
+// label names, live first, so a follow-up goes to it or resumes it; else a
+// new one.
 func (m *Model) conversationFor(chips []contextChip, fresh bool) *conversation {
-	if !fresh && len(chips) == 1 && len(chips[0].issueIDs) == 1 {
-		id := chips[0].issueIDs[0]
-		for _, c := range m.agentConvs {
-			if len(c.kept.IssueIDs) == 1 && c.kept.IssueIDs[0] == id {
-				return c
-			}
+	if fresh || len(chips) != 1 || len(chips[0].issueIDs) != 1 {
+		return &conversation{}
+	}
+	id := chips[0].issueIDs[0]
+	for _, c := range m.agentConvs {
+		if len(c.kept.IssueIDs) == 1 && c.kept.IssueIDs[0] == id {
+			return c
 		}
+	}
+	if m.detail.Detail.Summary.ID != id {
+		return &conversation{}
+	}
+	linked := slices.SortedFunc(slices.Values(m.detail.LinkedAgents()), func(a, b agent.Agent) int {
+		return agent.Rank(a.Status) - agent.Rank(b.Status)
+	})
+	for _, a := range linked {
+		if a.Session == "" {
+			continue
+		}
+		c := &conversation{kept: agentsession.Session{Session: a.Session, Title: a.Title(), IssueIDs: []string{id}}}
+		if a.Status != agent.Gone {
+			c.agent = a
+		}
+		return c
 	}
 	return &conversation{}
 }
@@ -296,6 +334,12 @@ func (m Model) agentWindowKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	w := &m.agentWin
 	if m.keys.Match(config.ShellContext, config.ShellActionQuit, msg) {
 		cmd := m.quit()
+		return m, cmd
+	}
+	// Help opens over the window, as from any surface; Escape there returns
+	// to the window.
+	if m.keys.Match(config.ShellContext, config.ShellActionHelp, msg) {
+		cmd := m.openHelp()
 		return m, cmd
 	}
 	if w.picker != nil {
@@ -412,8 +456,26 @@ func (w *agentWindow) showSaved(c *conversation) {
 	}
 }
 
+// pickerKey moves in the /sessions list, resumes the entry on Enter, and with
+// the close_agent key closes its agent, or unlinks a gone one from the
+// issues that carry its label.
 func (m Model) pickerKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	w := &m.agentWin
+	if m.keys.Match(config.BoardContext, config.BoardActionCloseAgent, msg) && len(w.picker) > 0 {
+		c := w.picker[min(w.cmdCursor, len(w.picker)-1)]
+		w.picker = nil
+		if live, ok := m.liveAgentOf(c); ok {
+			w.visible = false
+			cmd := m.requestAgentClose(live)
+			return m, cmd
+		}
+		if c.kept.Session == "" {
+			m.note("This conversation has no agent to close or unlink.")
+			return m, nil
+		}
+		cmd := m.unlinkGoneAgent(agent.GoneAgent(c.kept.Session))
+		return m, cmd
+	}
 	switch msg.Keystroke() {
 	case "esc":
 		w.picker = nil
@@ -715,7 +777,7 @@ func (m *Model) handleConversationStarted(msg conversationStartedMsg) tea.Cmd {
 	m.agentStarts = max(m.agentStarts-1, 0)
 	c := msg.conv
 	if msg.epoch != m.storeEpoch {
-		return m.reportLeftStore("start", msg.agent, msg.err)
+		return m.reportLeftStore("start", msg.agent, msg.err, msg.linkErr)
 	}
 	if msg.agent.Session == "" {
 		c.busy = false
@@ -747,10 +809,14 @@ func (m *Model) handleConversationStarted(msg conversationStartedMsg) tea.Cmd {
 // reportLeftStore reports a start or a prompt of a conversation of the store
 // the operator left: a store switch drops no report of a start (CODING.md,
 // Switching stores). Its answer is not waited for.
-func (m *Model) reportLeftStore(what string, a agent.Agent, err error) tea.Cmd {
+func (m *Model) reportLeftStore(what string, a agent.Agent, err, linkErr error) tea.Cmd {
 	label := displaytext.OneLine(a.Title())
 	if err != nil {
 		return m.showToast(fmt.Sprintf("The agent %s in the store you left failed: %v", what, err), toaster.StyleError)
+	}
+	if linkErr != nil {
+		m.logWriteFailure("", linkErr)
+		return m.showToast(fmt.Sprintf("%s works in the store you left, but is not linked to every issue: %v", label, linkErr), toaster.StyleError)
 	}
 	return m.showToast(fmt.Sprintf("%s works in the store you left; its answer is not reported", label), toaster.StyleInfo)
 }
@@ -765,7 +831,7 @@ func (m *Model) handleConversationPrompted(msg conversationPromptedMsg) tea.Cmd 
 	}
 	c := msg.conv
 	if msg.epoch != m.storeEpoch {
-		return m.reportLeftStore("prompt", msg.agent, msg.err)
+		return m.reportLeftStore("prompt", msg.agent, msg.err, msg.linkErr)
 	}
 	var added tea.Cmd
 	if msg.agent.Ref != "" {
@@ -818,25 +884,33 @@ func (m *Model) handleConversationAnswered(msg conversationAnsweredMsg) tea.Cmd 
 		}
 	}
 	label := displaytext.OneLine(c.agent.Title())
-	var report string
+	report, style := label+" answered", toaster.StyleSuccess
 	switch {
 	case msg.err != nil:
 		m.noteOn(c, fmt.Sprintf("No answer: %v", msg.err))
-		report = fmt.Sprintf("%s did not answer: %v", label, msg.err)
+		report, style = fmt.Sprintf("%s did not answer: %v", label, msg.err), toaster.StyleError
 	case msg.stoppedOn == agent.NeedsYou:
 		m.noteOn(c, "The agent waits for you in its tab: /focus brings it to the front.")
-		report = label + " waits for you"
+		report, style = label+" waits for you", toaster.StyleWarn
 	default:
-		parsed, _ := parseAskReport(msg.reply)
+		parsed, _ := parseStatusReport(msg.reply)
 		c.kept.Turns = append(c.kept.Turns, agentsession.Turn{Role: agentsession.RoleAgent, Text: withoutStatusLine(msg.reply), At: time.Now()})
-		report = withSummary(label+" answered", parsed.Summary)
+		report = withSummary(report, parsed.Summary)
+		switch parsed.Status {
+		case reportFailed:
+			style = toaster.StyleError
+		case reportQuestion:
+			style = toaster.StyleWarn
+		}
 	}
 	c.kept.Updated = time.Now()
 	cmds := []tea.Cmd{m.saveConversations(), m.pollAgentsAgain(), m.reloadAfterLink(c.kept.IssueIDs...)}
 	if !m.agentWin.visible || m.agentWin.conv != c {
 		m.agentWin.unread = c
+		// The key comes first: a report too long for the box is cut at its
+		// end, never the key to read it.
 		key := m.keys.DisplayPrimary(config.ShellContext, config.ShellActionLaunchAgent)
-		cmds = append(cmds, m.showToast(report+" · "+key+" to read", toaster.StyleInfo))
+		cmds = append(cmds, m.showReport(key+" to read · "+report, style))
 	}
 	return batchCmds(cmds...)
 }
@@ -850,7 +924,7 @@ func (m *Model) noteOn(c *conversation, text string) {
 func withoutStatusLine(reply string) string {
 	lines := strings.Split(strings.TrimRight(displaytext.Lines(reply), "\n "), "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
-		if _, ok := parseAskReport(lines[i]); ok {
+		if _, ok := parseStatusReport(lines[i]); ok {
 			lines = append(lines[:i], lines[i+1:]...)
 			break
 		}
@@ -901,7 +975,8 @@ func (m Model) agentWindowState() agentwindow.State {
 			s.Commands = append(s.Commands, agentwindow.Command{Name: when, Help: displaytext.OneLine(p.kept.Title + "  " + strings.Join(p.kept.IssueIDs, " "))})
 		}
 		s.CommandCursor = w.cmdCursor
-		s.ListTitle = "conversations of this store · enter resume · esc back"
+		s.ListTitle = "conversations of this store · enter resume · " +
+			m.keys.DisplayPrimary(config.BoardContext, config.BoardActionCloseAgent) + " close or unlink · esc back"
 		return s
 	}
 	s.Commands = m.matchingCommands()
@@ -911,9 +986,66 @@ func (m Model) agentWindowState() agentwindow.State {
 
 // withAgentWindow draws the window over view, in the middle of the screen.
 func (m Model) withAgentWindow(view string) string {
-	if !m.agentWin.visible {
+	if !m.agentWin.visible || m.showHelp {
 		return view
 	}
 	return overlay.Place(overlay.Config{Width: m.width, Height: m.height, Position: overlay.Center, Halo: true},
 		agentwindow.Render(m.agentWindowState()), view)
+}
+
+// reloadAfterLink reloads the browse surfaces, and Detail when it shows an
+// issue a link label was written to or removed from, on a store that is not
+// watched: on a watched one the watch reloads after a write.
+func (m *Model) reloadAfterLink(issueIDs ...string) tea.Cmd {
+	if m.storeWatched() {
+		return nil
+	}
+	m.markBrowseSurfacesDirty()
+	reload := m.maybeAutoRefreshActiveSurfaceCmd()
+	if issueID := m.detail.Detail.Summary.ID; slices.Contains(issueIDs, issueID) {
+		reload = batchCmds(reload, m.reloadDetailAfterMutationCmd(issueID))
+	}
+	return reload
+}
+
+// The statuses an agent reports on the last line of its answer.
+const (
+	reportDone     = "done"
+	reportFailed   = "failed"
+	reportQuestion = "question"
+)
+
+// statusReport is the JSON line an agent ends its answer with.
+type statusReport struct {
+	Status  string `json:"status"`
+	Summary string `json:"summary"`
+}
+
+func withSummary(head, summary string) string {
+	if summary = strings.TrimSpace(summary); summary == "" {
+		return head
+	}
+	return head + ": " + summary
+}
+
+// parseStatusReport reads the status line of an answer: the last line that
+// is a JSON object with a known status. A fence or backticks around it are
+// allowed.
+func parseStatusReport(reply string) (statusReport, bool) {
+	lines := strings.Split(reply, "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := strings.Trim(strings.TrimSpace(lines[i]), "`")
+		if !strings.HasPrefix(line, "{") {
+			continue
+		}
+		var report statusReport
+		if json.Unmarshal([]byte(line), &report) != nil {
+			continue
+		}
+		switch report.Status {
+		case reportDone, reportFailed, reportQuestion:
+			return report, true
+		}
+	}
+	return statusReport{}, false
 }

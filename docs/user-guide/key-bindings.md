@@ -10,7 +10,7 @@ overridden through runtime config.
 
 Outside a dialog no action is on a bare letter, digit or symbol key: on the
 Board, Docs and Agents tabs and in the store search those keys type into the filter or
-the query, and in the issue editor into the field. The actions sit on `alt+`
+the query, in the issue editor into the field, and in the agent window into the prompt. The actions sit on `alt+`
 chords and on keys that print nothing.
 
 - `ctrl+c` — quit
@@ -29,9 +29,9 @@ chords and on keys that print nothing.
 - `alt+v` — launch `nvim` action in detail mode
 - `alt+p` — launch `opencode` action in detail mode
 - `alt+l` — launch `shell-command` action in detail mode
-- `alt+i` — in detail mode, open the agent dialog of the issue, `Agents on <id>`. It lists every agent linked to the issue first: `Focus` or `Close` a live one, `Resume` or `Unlink` a gone one. A close of an agent that is running or waits for you asks first, then closes it with force. Under `Start new` come `implement`, `review` and the intents of your config: choosing one starts a revier agent with that intent's prompt and leaves the focus in taskmgr-ui, and labels the issue `agent-session:<session>`. A start that fails shows the error. On a closed issue the store takes no label, so the `Start new` entries are off
+- `alt+i` — open the [agent window](#agent-window) on what the screen shows: on the Board, Docs and Agents tabs, in the store search and in detail mode. It does not open on the store picker, the configuration screen, the issue editor, or with no store open
 
-`alt+v`, `alt+p`, `alt+l` and `alt+i` run in the store's project directory. When that
+`alt+v`, `alt+p`, `alt+l` and the agents of `alt+i` run in the store's project directory. When that
 directory is gone — the project was moved or deleted — they are refused with a
 message, and the detail footer reads `launchers off`.
 
@@ -41,18 +41,90 @@ linked agent under `Agents` with its status: `running`, `idle`, `needs you`, or
 `gone` for a labelled agent that no longer runs. A closed issue shows no `gone`
 agent, as on the Agents tab. What it does is on the Agents tab.
 
-A close from the agent dialog or the Agents tab removes the agent's label from
-its open issues, so the issue is no longer linked. An agent that ends by itself
-keeps its label: it shows as `gone`, and you can resume it or unlink it. Unlink
-removes the label from its open issues and starts nothing. `Cancel` closes the
-dialog.
-
-In the agent dialog `up` and `down` move, `enter` or a click
-runs the entry, and `esc` or a click outside closes the menu.
+A close from the agent window or the Agents tab removes the agent's label from
+its open issues, so the issue is no longer linked. A close of an agent that is
+running or waits for you asks first, then closes it with force. An agent that
+ends by itself keeps its label: it shows as `gone`, and you can resume it or
+unlink it. Unlink removes the label from its open issues and starts nothing.
 
 A terminal must send `alt` as an escape prefix for the `alt+` keys to arrive.
 Most do; on macOS, turn on "Use Option as Meta key" (Terminal) or set the Option
 key to `Esc+` (iTerm2). Every action can be rebound in the config.
+
+## Agent Window
+
+`alt+i`, or the `agent` button at the right end of the tab line, opens a window
+over the screen where you talk to one coding agent. The button is drawn where
+the tab line has room for it. The screen under the window stays live: it
+refreshes while the window is up.
+
+The window shows the context it gives the agent at the top, as chips:
+
+- in detail mode: the issue
+- on the Board: the issue under the cursor; with a filter, also the open issues
+  the filter leaves, at most 20
+- on the Agents tab: the selected agent, with its conversation, and its issue
+- from the selection menu: the selected text
+
+Under the chips is the transcript of the conversation, and at the bottom the
+prompt line. The first prompt starts a revier agent; each later prompt goes to
+the same agent. A prompt is refused while the agent runs or waits for you, and
+while taskmgr-ui does not know the agents of the project yet. A `gone` agent is
+resumed first. The answer goes in the transcript. When the window is hidden, a
+toast says `alt+i to read · <agent> answered: <summary>`, and `alt+i` opens that
+conversation. It is a success toast when the agent is done, an error toast when
+it failed or did not answer, and a warning toast when it asks a question or
+waits for you. A long
+toast wraps over up to three lines; one cut to fit them stays until `esc`.
+
+`alt+i` on an issue with no conversation of its own, but with an agent linked
+to it, opens a conversation on that agent: a prompt goes to it, after a resume
+when it is `gone`.
+
+A prompt is either answers only or may change the issues; `alt+e` switches.
+The agent is linked to issues by an `agent-session:<session>` label. An answers-only
+prompt links the selected issue only. A prompt that may change the issues links
+every open issue of the context. A closed issue gets no link, and on a closed
+issue the intent commands are off.
+
+Type `/` to list the commands:
+
+- `/implement`, `/review`, `/groom` and every intent of your config — send the intent's
+  prompt, with the issue filled in; text after the command is added to it. An
+  intent may change the issues
+- `/new` — start a new conversation
+- `/sessions` — list the conversations of this store
+- `/focus` — bring the agent of the conversation to the front
+- `/close` — close the agent of the conversation
+
+The keys of the window:
+
+- `enter` — send the prompt, or run the command typed
+- `/` — first in the prompt: show the command list
+- `tab` — complete the selected command
+- `up`, `down` — move in the command list; without the list, the previous or the next prompt
+- `pgup`, `pgdown` — scroll the transcript; the wheel scrolls it too
+- `alt+e` — switch between answers only and may change the issues
+- `alt+d` — drop the last context chip
+- `backspace`, `ctrl+w`, `ctrl+u` — delete a character, a word, the prompt
+- `esc` — hide the window; the agent keeps working
+- `alt+h` — open the help screen; the window stays
+
+In the `/sessions` list:
+
+- `up`, `down` — move
+- `enter` — open the selected conversation; the next prompt goes to its agent, after a resume when it is gone
+- `alt+x` — close the agent of the conversation; on a `gone` agent, unlink it
+- `esc` — back to the conversation
+
+While the window is up it takes every key and every paste; `ctrl+c` still
+quits. A drag selects text inside the window. The keys of the window are built
+in and cannot be rebound; `alt+x` follows the Agents tab's `close_agent`,
+`alt+h` the help key, and `alt+i` its own binding.
+
+taskmgr-ui keeps the conversations of each store on this machine, under
+`$XDG_STATE_HOME/taskmgr-ui/sessions/`, and drops one 30 days after its last
+prompt or answer.
 
 ## Filter
 
@@ -212,8 +284,8 @@ stands at the right end of its line. A pane too narrow for a button leaves it
 out; an ID line too narrow for both of its buttons drops `agent` first. The key
 still works.
 
-An agent is linked to an issue by an `agent-session:<session>` label, which starting it
-from the agent dialog or the selection menu writes. A live agent whose revier
+An agent is linked to an issue by an `agent-session:<session>` label, which a
+prompt in the agent window writes. A live agent whose revier
 session wrote a comment on the issue is linked too, but only while the issue is
 In Progress: in detail mode, on the board and on the Agents tab.
 taskmgr-ui asks `revier` for the live agents every few seconds while its
@@ -231,7 +303,7 @@ or after its priority where the column already says the status, green while the 
 When revier is not on the `PATH`, or the project is no revier project, the live
 agents are not known: no labelled agent is listed, none is offered for resume,
 and no card carries the mark. The Agents tab says which of the two it is. The
-agent dialog and Ask still open, and a start fails with an error toast.
+agent window still opens, and a start fails with a line in its transcript.
 
 A resume or a close of an agent runs to its end and is reported after a store
 switch too.
@@ -330,8 +402,8 @@ loads.
 `alt+h`, or the `help` button on the menu bar, opens help from any screen, the
 store picker and the configuration screen included. It is a full screen: every
 key in sections, by what the keys act on, with the keys as your config binds
-them. The keys of a dialog, of the issue editor and of the configuration screen
-each have a section.
+them. The keys of a dialog, of the issue editor, of the configuration screen
+and of the agent window each have a section.
 A description too long for the screen goes on in its column on the next line.
 When help is taller than the screen, its first row reads `… (N earlier)` and
 its last `… (N more)`: the lines above and below the screen, counted in lines,
@@ -382,7 +454,8 @@ instead.
   `enter` does: an issue, a doc or a search result opens in detail mode, a row of
   the detail Dependencies pane navigates to that issue, a store picker row opens
   that store.
-- **Click a view tab** — Board, Docs, Agents — to switch to it.
+- **Click a view tab** — Board, Docs, Agents — to switch to it. **Click `agent`**
+  at the right end of the tab line to open the agent window, as `alt+i` does.
 - **Click a button** on the menu bar, the first line — the name of the open store, `search`,
   `reload`, `config`, `help`, `quit` — to do what the key shown beside it does. The store's name
   opens the store picker. `reload` reloads the view on screen. `config` opens the configuration
@@ -409,21 +482,15 @@ instead.
   it. A terminal or multiplexer that ignores OSC 52 leaves the clipboard as it
   was: **hold `shift` and drag** there, and copy with the terminal.
 - The menu offers to quote the text in a new comment on the selected issue, to
-  ask an agent about it, to search the store for it, and to close. `up`/`down` and
+  ask the agent about it, to search the store for it, and to close. `up`/`down` and
   `enter` or a click choose; `esc` or a click outside closes it, and the click
   outside does nothing else. Quote, ask and search are off on screens where
-  they would drop work in progress, such as the issue editor. Ask is off on a
-  closed issue, which takes no label.
-- Ask an agent opens one line for your instruction. The agent starts in the
-  background, out of view, and changes the issue with taskmgr. When its turn
-  ends the issue is read again and a toast shows its summary, over up to three
-  lines. A summary longer than that is cut, and the toast stays until `esc` or
-  the next toast. When the agent
-  has a question, a dialog offers to bring it to the front, in detail mode with
-  nothing else open; anywhere else a toast says so, and you answer from the
-  agent dialog or the Agents tab, where the agent comes first as `needs you`. The agent stays
-  open, linked to the issue. Switch stores before its turn ends and no summary
-  comes.
+  they would drop work in progress, such as the issue editor. Ask is off
+  without an agent host.
+- Ask the agent about it opens the agent window with the text as a chip. Text
+  selected inside the window goes to the conversation on screen. Quote and
+  search hide the window first. Switch stores before the agent answers and no
+  answer comes.
 - Quote and search leave out the pane borders, the selection bar and the
   indent the screen adds; the clipboard gets the box as drawn. They are off
   for a box of borders alone. A resize during a drag drops the box and
@@ -443,8 +510,8 @@ instead.
 - Keybindings are context-specific. The same key may do different things in
   shell, board, detail, and modal contexts.
 - `tab`/`shift+tab` belong to the view tabs everywhere except in a modal and
-  in the issue editor, where they move between fields — each takes keys before
-  the shell sees them. From the store search and from detail they leave it for
+  in the issue editor, where they move between fields, and in the agent window,
+  where `tab` completes a command — each takes keys before the shell sees them. From the store search and from detail they leave it for
   a tab.
 - Modal `y`/`n` behavior exists in addition to the configurable modal keymap.
 - The startup-error screen also quits on `q`.

@@ -337,8 +337,8 @@ func TestTheAgentsTabLegendFollowsTheSelectedRow(t *testing.T) {
 }
 
 // Without a project path, or with one that is not accessible, the tab says
-// why it shows no agent, the host is not asked, and the agent dialog and Ask
-// start nothing.
+// why it shows no agent, the host is not asked, and the agent window does
+// not open.
 func TestAgentsAreOffWithoutAnAccessibleProjectPath(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "removed")
 	for _, tc := range []struct {
@@ -351,12 +351,8 @@ func TestAgentsAreOffWithoutAnAccessibleProjectPath(t *testing.T) {
 			m, client, _, _ := agentShellAt(t, tc.root, runningOnTab3())
 
 			m = pressKey(t, m, "alt+i")
-			if m.selMenu != nil || !strings.Contains(m.toast.View(), tc.toast) {
-				t.Errorf("alt+i opened the dialog %v, toast %q; want the toast %q", m.selMenu != nil, m.toast.View(), tc.toast)
-			}
-			m = applyMessages(t, m, runBatch(m.askAgent(agentAsk{issue: m.detail.Detail.Summary, text: "Ready first"}, "shorter")))
-			if !strings.Contains(m.toast.View(), tc.toast) {
-				t.Errorf("Ask: toast %q, want %q", m.toast.View(), tc.toast)
+			if m.agentWin.visible || !strings.Contains(m.toast.View(), tc.toast) {
+				t.Errorf("alt+i opened the window %v, toast %q; want the toast %q", m.agentWin.visible, m.toast.View(), tc.toast)
 			}
 
 			m = pressKey(t, m, "esc")
@@ -366,20 +362,6 @@ func TestAgentsAreOffWithoutAnAccessibleProjectPath(t *testing.T) {
 				t.Errorf("the host was called: %+v", calls)
 			}
 		})
-	}
-}
-
-// Ask without an agent host starts nothing and says so: the menu offers no
-// Ask then, so this is the guard behind it.
-func TestAskWithoutAHostSaysAgentsAreOff(t *testing.T) {
-	m, _, _, _ := agentShell(t)
-	m.services.Agents = nil
-	m = applyMessages(t, m, runBatch(m.askAgent(agentAsk{issue: m.detail.Detail.Summary, text: "Ready first"}, "shorter")))
-	if !strings.Contains(m.toast.View(), "No agent host: agents are off") {
-		t.Errorf("toast = %q, want agents off", m.toast.View())
-	}
-	if m.agentStarts != 0 {
-		t.Errorf("agent starts in flight = %d, want none", m.agentStarts)
 	}
 }
 

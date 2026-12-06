@@ -132,7 +132,7 @@ func TestHelpSectionsReadTheResolvedBindings(t *testing.T) {
 			entries[section.Title+": "+entry.Desc] = entry.Key
 		}
 	}
-	want := "Moving and opening, Filter and search, Tabs, Docs tab, Agents tab, Issue, Issue editor, Detail and launchers, Menu bar and stores, Dialogs, Configuration screen, Mouse, Selection menu and agent dialog"
+	want := "Moving and opening, Filter and search, Tabs, Docs tab, Agents tab, Issue, Issue editor, Detail and launchers, Agent window, Menu bar and stores, Dialogs, Configuration screen, Mouse, Selection menu"
 	if got := strings.Join(titles, ", "); got != want {
 		t.Errorf("sections:\n got %s\nwant %s", got, want)
 	}
@@ -153,7 +153,9 @@ func TestHelpSectionsReadTheResolvedBindings(t *testing.T) {
 		"Filter and search: in the search, switch between open issues and all of them":                "ctrl+t",
 		"Filter and search: filter the rows of a tab by title or ID; on the Agents tab also by the agent's name, its tab and what it does; every word must match": "type",
 		"Dialogs: the next field or button":                            "tab, down",
-		"Selection menu and agent dialog: the entry above / below":     "up / down",
+		"Selection menu: the entry above / below":                      "up / down",
+		"Agent window: drop the last context chip":                     "alt+d",
+		"Agent window: in /sessions, back to the conversation":         "esc",
 		"Dialogs: confirm, while a button has the focus":               "y",
 		"Dialogs: cancel the dialog":                                   "esc",
 		"Configuration screen: the setting above / below":              "up / down",
@@ -433,7 +435,7 @@ func TestTheHelpScreenScrollsOnReboundDetailKeys(t *testing.T) {
 // TestTheScrollKeysChangeNothingWhenTheHelpFits: in a terminal tall enough for
 // the whole help there is nowhere to scroll to.
 func TestTheScrollKeysChangeNothingWhenTheHelpFits(t *testing.T) {
-	m := newHelpShell(t, config.Default(), 110)
+	m := newHelpShell(t, config.Default(), 130)
 	whole := testui.View(m)
 	if !strings.Contains(whole, "shift+drag") || !strings.Contains(whole, "Moving and opening") {
 		t.Fatalf("fixture: the help screen is clipped at this height:\n%s", whole)

@@ -27,7 +27,7 @@ const helpWheelLines = 3
 // here are the ones no binding names: the query's own, the scope key of the
 // store search, the pane keys and enter in Detail, y and n in a dialog, the
 // keys that step a value on the configuration screen, the keys that move in
-// the issue editor, and the mouse. An action with several keys names them
+// the issue editor, the keys of the agent window, and the mouse. An action with several keys names them
 // joined by ", "; " / " joins only the two keys of a pair of directions.
 func helpSections(keys config.ResolvedKeyBindings) []helpscreen.Section {
 	either := func(context, action string) string {
@@ -102,7 +102,23 @@ func helpSections(keys config.ResolvedKeyBindings) []helpscreen.Section {
 			{Key: shell(config.ShellActionLaunchNvim), Desc: "launch nvim on the issue, in the background"},
 			{Key: shell(config.ShellActionLaunchOpencode), Desc: "launch opencode on the issue, in the background"},
 			{Key: shell(config.ShellActionLaunchShell), Desc: "launch the shell command on the issue, in the background"},
-			{Key: shell(config.ShellActionLaunchAgent), Desc: "the agents of the issue: focus or close a live one, resume or unlink a gone one, or start a new one"},
+		}},
+		{Title: "Agent window", Entries: []helpscreen.Entry{
+			{Key: shell(config.ShellActionLaunchAgent), Desc: "open the agent window on what the screen shows, from a tab, the search or Detail; after a toast of an answer, open that conversation"},
+			{Key: "enter", Desc: "send the prompt, or run the command typed"},
+			{Key: "/", Desc: "first in the prompt, list the commands: one per intent, /new, /sessions, /focus and /close"},
+			{Key: "tab", Desc: "complete the selected command"},
+			{Key: pair("up", "down"), Desc: "the command above / below in the list; without the list, the previous / next prompt"},
+			{Key: pair("pgup", "pgdown"), Desc: "scroll the transcript"},
+			{Key: "alt+e", Desc: "switch between answers only and may change the issues"},
+			{Key: "alt+d", Desc: "drop the last context chip"},
+			{Key: "backspace", Desc: "delete a character of the prompt"},
+			{Key: "ctrl+w", Desc: "delete a word of the prompt"},
+			{Key: "ctrl+u", Desc: "delete the prompt"},
+			{Key: "esc", Desc: "hide the window; the agent keeps working"},
+			{Key: "enter", Desc: "in /sessions, open the selected conversation; the next prompt goes to its agent, after a resume when it is gone"},
+			{Key: board(config.BoardActionCloseAgent), Desc: "in /sessions, close the agent of the selected conversation, or unlink a gone one"},
+			{Key: "esc", Desc: "in /sessions, back to the conversation"},
 		}},
 		{Title: "Menu bar and stores", Entries: []helpscreen.Entry{
 			{Key: shell(config.ShellActionStorePicker), Desc: "list the task stores on this machine and open one"},
@@ -128,14 +144,14 @@ func helpSections(keys config.ResolvedKeyBindings) []helpscreen.Section {
 		}},
 		{Title: "Mouse", Entries: []helpscreen.Entry{
 			{Key: "click", Desc: "select a row or a comment, switch to a tab, focus a pane or a field of the issue editor"},
-			{Key: "click", Desc: "press a button: on the menu bar, in a Detail pane, Save and Cancel in the issue editor"},
+			{Key: "click", Desc: "press a button: on the menu bar, agent on the tab line, in a Detail pane, Save and Cancel in the issue editor"},
 			{Key: "click", Desc: "an agent in the Details pane: select it on the Agents tab"},
 			{Key: "second click", Desc: "open the row; on the Agents tab, bring the agent to the front"},
-			{Key: "wheel", Desc: "move the selection, or scroll Detail text, the docs Preview, the Agent pane, the text of the issue editor and this screen"},
+			{Key: "wheel", Desc: "move the selection, or scroll Detail text, the docs Preview, the Agent pane, the text of the issue editor, the transcript of the agent window and this screen"},
 			{Key: "drag", Desc: "select a box of text; letting go sends it to the terminal clipboard and opens a menu"},
 			{Key: "shift+drag", Desc: "select text with the terminal instead"},
 		}},
-		{Title: "Selection menu and agent dialog", Entries: []helpscreen.Entry{
+		{Title: "Selection menu", Entries: []helpscreen.Entry{
 			{Key: pair("up", "down"), Desc: "the entry above / below"},
 			{Key: "enter", Desc: "run the entry"},
 			{Key: "click", Desc: "run the entry under it"},
