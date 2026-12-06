@@ -237,15 +237,15 @@ seams; named type + constructor for stateful wrappers.
 ## What the tools enforce
 
 `mise run quality` is the merge gate, and `mise run ci` its alias; the linux CI job runs exactly it,
-and `ci:portable` is the subset that runs on macOS too. `mise run quality:fast` is the ~15s pre-commit subset. Run `mise tasks` for
-the rest.
+and `ci:portable` is the subset that runs on macOS too. `mise run quality:fast` is the ~15s
+pre-commit subset. Run `mise tasks` for the rest.
 
 This table says where each rule is written. It does not restate the rules — open the source when you
 need the exact one.
 
 | Gate | Enforces | Rule lives in |
 |---|---|---|
-| `lint` | `staticcheck`, `errcheck`, `ineffassign`, `unused` and `govet`, plus the import bans in `depguard`: no `database/sql`, no orchestration or control-plane package directly under `internal/`, and no `internal/repository`, `internal/mode` or `internal/app` import from `internal/ui`. Test code and the `integration` tier are linted too | `.golangci.yml` |
+| `lint` | `staticcheck`, `errcheck`, `ineffassign`, `unused` and `govet`, plus the import bans in `depguard`: no `database/sql`, no orchestration or control-plane package directly under `internal/`, no `internal/repository`, `internal/mode` or `internal/app` import from `internal/ui`, and no `internal/app` import from `internal/mode`. Test code and the `integration` tier are linted too | `.golangci.yml` |
 | `vet` | the `go vet` suite | the toolchain |
 | `fmt:check` | `goimports -local github.com/hk9890/task-manager-ui` | `.mise.toml` |
 | `tidy:check` | a tidy `go.mod` / `go.sum` | the toolchain |

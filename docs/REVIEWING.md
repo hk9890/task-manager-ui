@@ -21,8 +21,8 @@ Everything else this file raises is a suggestion.
   `internal/mode/`: colour roles, the issue token vocabulary, glyphs, shared chrome, the selection
   bar, overlay placement, ANSI-aware width math. Nothing enforces it.
 - **The architectural rules** — [CODING.md](CODING.md)'s Core Architectural Rules. `depguard` in
-  `.golangci.yml` proves the import bans of rules 1 and 6 and the `internal/ui` boundary, by
-  import-path prefix only; every numbered rule still needs reading.
+  `.golangci.yml` proves the import bans of rules 1, 6 and 8 and the `internal/ui` boundary, by
+  import path only; every numbered rule still needs reading.
 - **Doc ownership and placement** — content put in the wrong file is governed by
   [DOCUMENTING.md](DOCUMENTING.md) and the `instruction-writing:writing-project-docs` skill. The
   citation and anchor gates prove that paths resolve and that fragments name headings, never that a
