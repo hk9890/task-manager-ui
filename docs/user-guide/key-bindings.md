@@ -64,7 +64,9 @@ The window shows the context it gives the agent at the top, as chips:
 - on the Board: the issue under the cursor; with a filter, also the open issues
   the filter leaves, at most 20
 - on the Agents tab: the selected agent, with its conversation, and its issue
-- from the selection menu: the selected text
+- from the selection menu: the selected text, in a new conversation; on the
+  Agents tab in the selected agent's conversation, and inside the window in
+  the conversation on screen
 
 Under the chips is the transcript of the conversation, and at the bottom the
 prompt line. The first prompt starts a revier agent; each later prompt goes to

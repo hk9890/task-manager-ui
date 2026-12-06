@@ -597,6 +597,7 @@ func (m *Model) submitAgentInput() tea.Cmd {
 		return nil
 	case "sessions":
 		w.picker = slices.Clone(m.agentConvs)
+		slices.SortStableFunc(w.picker, func(a, b *conversation) int { return b.kept.Updated.Compare(a.kept.Updated) })
 		if len(w.picker) == 0 {
 			w.picker = nil
 			m.note("No stored conversation in this store yet.")
@@ -1136,9 +1137,6 @@ func (m Model) agentWindowState() agentwindow.State {
 	}
 	for _, t := range c.kept.Turns {
 		s.Lines = append(s.Lines, agentwindow.Line{Role: t.Role, Text: displaytext.Lines(t.Text)})
-	}
-	if c.busy {
-		s.Lines = append(s.Lines, agentwindow.Line{Role: agentwindow.RoleNote, Text: "… working"})
 	}
 	if w.picker != nil {
 		for _, p := range w.picker {

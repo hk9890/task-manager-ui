@@ -1105,7 +1105,8 @@ conversation with one coding agent, over the live screen
   context is one issue (`Model.conversationFor`); with none stored there but a link label of an
   agent on the issue, a conversation on that agent, so a follow-up goes to it while it is live and
   the next prompt resumes it when it is gone; else a new one. A selection opens a new one, except while the
-  window is up on a conversation: there its chip joins that conversation.
+  window is up on a conversation, where its chip joins that conversation, and on the Agents tab,
+  where it joins the selected agent's conversation: a question about text there is about that agent.
 - The prompt line is the query line's glyph (`styles.Glyphs.Prompt`) in `QueryAccentColor`, bold, the text with a reverse
   cursor, cut from the front, and the mode word at the right end. `enter` sends the line, `up`
   and `down` walk the lines sent, `backspace`, `ctrl+u` and `ctrl+w` edit, and a paste is typed
@@ -1127,14 +1128,14 @@ conversation with one coding agent, over the live screen
   change the issues whatever the switch says; on a closed issue it is refused. `/new` starts a new
   conversation, answers only. `/focus` brings the live agent to the front. `/close` hides the
   window and closes the agent as `close_agent` does on [the Agents tab](#the-agents-tab).
-- `/sessions` lists the stored conversations of the store, newest first, in the place of the
+- `/sessions` lists the stored conversations of the store, the last changed first, in the place of the
   command list. `enter` resumes one, the `close_agent` key closes its live agent or unlinks a
   gone one (`Model.pickerKey`), and Escape goes back. A command or a prompt that cannot run adds a
   muted note to the transcript and sends nothing.
 - The transcript is the turns of the conversation: `you:` bold in `QueryAccentColor`, `agent:` bold
   in `TextSecondaryColor`, the text wrapped at spaces beside them, and a note muted with no label.
   An answer is drawn without the JSON status line it ends with (`withoutStatusLine`). An empty
-  transcript draws a muted hint, and `… working` stands at the end while a prompt waits. It shows
+  transcript draws a muted hint; while a prompt waits, the context row says `running`. It shows
   its end; `pgup`, `pgdown` and the wheel scroll it.
 - The first prompt starts an agent through the agent host, unscoped and tagged with the store
   epoch, as every start is. A later one goes to the same agent (`agent.Host.Prompt`), after a gone

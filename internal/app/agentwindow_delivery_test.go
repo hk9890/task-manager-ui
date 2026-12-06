@@ -137,6 +137,22 @@ func TestAnIntentLeavesTheSwitchAsItWas(t *testing.T) {
 	}
 }
 
+// /sessions lists the conversation that changed last first: a follow-up in
+// an older one moves it up.
+func TestSessionsListsTheLastChangedFirst(t *testing.T) {
+	m, _, _, _ := agentShell(t)
+	now := time.Now()
+	older := &conversation{kept: agentsession.Session{Title: "older", Created: now.Add(-2 * time.Hour), Updated: now}}
+	newer := &conversation{kept: agentsession.Session{Title: "newer", Created: now.Add(-time.Hour), Updated: now.Add(-time.Hour)}}
+	m.agentConvs, m.agentConvsLoaded = []*conversation{newer, older}, true
+	m = pressKey(t, m, "alt+i")
+	m = command(t, m, "/sessions")
+
+	if len(m.agentWin.picker) != 2 || m.agentWin.picker[0] != older {
+		t.Errorf("picker = %v, want the last changed conversation first", m.agentWin.picker)
+	}
+}
+
 // Up and down walk the history past a recalled slash command.
 func TestHistoryWalksPastASlashCommand(t *testing.T) {
 	m, _, _, _ := agentShell(t)
