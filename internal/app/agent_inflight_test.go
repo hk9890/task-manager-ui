@@ -44,7 +44,7 @@ func TestAPollInFlightAtAStartDoesNotDrawTheNewAgentGone(t *testing.T) {
 		t.Fatalf("fixture: %v", err)
 	}
 	conv := &conversation{kept: agentsession.Session{IssueIDs: []string{"tm-1"}}}
-	m = send(t, m, conversationStartedMsg{epoch: m.storeEpoch, conv: conv, agent: startedOnTab9()})
+	m = send(t, m, conversationStartedMsg{sent: sentPrompt{epoch: m.storeEpoch}, conv: conv, agent: startedOnTab9()})
 	client.Agents = []agent.Agent{startedOnTab9()}
 	for _, msg := range stale {
 		m = updateOnly(m, msg)

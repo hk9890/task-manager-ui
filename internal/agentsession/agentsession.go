@@ -31,6 +31,9 @@ type Turn struct {
 	Role string    `json:"role"`
 	Text string    `json:"text"`
 	At   time.Time `json:"at"`
+	// Sent marks a prompt the agent took: only a sent prompt waits for an
+	// answer.
+	Sent bool `json:"sent,omitempty"`
 }
 
 // The roles of a turn.
@@ -43,13 +46,16 @@ const (
 // Session is one conversation: the host session it holds, what it is about,
 // and its turns.
 type Session struct {
-	Session   string    `json:"session"`
-	Title     string    `json:"title"`
-	IssueIDs  []string  `json:"issue_ids,omitempty"`
-	MayChange bool      `json:"may_change,omitempty"`
-	Turns     []Turn    `json:"turns,omitempty"`
-	Created   time.Time `json:"created"`
-	Updated   time.Time `json:"updated"`
+	Session   string   `json:"session"`
+	Title     string   `json:"title"`
+	IssueIDs  []string `json:"issue_ids,omitempty"`
+	MayChange bool     `json:"may_change,omitempty"`
+	// ContextSent marks a conversation whose agent took a prompt with its
+	// context: later prompts leave the context out.
+	ContextSent bool      `json:"context_sent,omitempty"`
+	Turns       []Turn    `json:"turns,omitempty"`
+	Created     time.Time `json:"created"`
+	Updated     time.Time `json:"updated"`
 }
 
 type storeFile struct {
@@ -113,6 +119,26 @@ func SaveNewest(dir, storeDir string, gen int, sessions []Session) error {
 		return err
 	}
 	written[target] = gen
+	return nil
+}
+
+// Amend applies change to the kept conversation created at created, in the
+// file of the store at storeDir, one save at a time with SaveNewest. A
+// conversation of a store the app left meanwhile is amended so.
+func Amend(dir, storeDir string, created time.Time, change func(*Session)) error {
+	saveMu.Lock()
+	defer saveMu.Unlock()
+	sessions, err := Load(dir, storeDir, time.Now())
+	if err != nil {
+		return err
+	}
+	want := key(Session{Created: created})
+	for i := range sessions {
+		if key(sessions[i]) == want {
+			change(&sessions[i])
+			return Save(dir, storeDir, sessions)
+		}
+	}
 	return nil
 }
 

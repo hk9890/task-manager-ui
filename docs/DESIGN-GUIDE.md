@@ -1142,11 +1142,16 @@ conversation with one coding agent, over the live screen
   agent is running or needs you (`/focus` brings it to the front), while the agents of the project
   are not known yet, and while its resume is in flight (`Model.sendPrompt`). The wait for the
   answer and its read are scoped to the store (`Model.waitForConversation`): a store switch drops
-  them, and a start or a prompt of the store left raises a toast instead (`Model.reportLeftStore`).
-  When the window opens on a conversation whose last prompt has no answer, because a store switch
-  dropped the wait, and the agent is idle, one scoped `Host.Read` fills in the answer.
-- Escape hides the window; the agent keeps working. An answer that comes while the window is
-  hidden, or shows another conversation, raises a report, the key hint first:
+  them, and a start or a prompt of the store left raises a toast instead (`Model.reportLeftStore`),
+  and writes the agent's session into that store's file. Only what the agent took counts: a prompt
+  is marked sent, and the context delivered, when the start or the prompt succeeds; a prompt that
+  did not arrive leaves the context to go with the next one.
+  When the window opens on a conversation whose last sent prompt has no answer, because a store
+  switch dropped the wait, one scoped `Host.Read` fills in the answer when the agent is idle, and
+  a wait runs when it is still at work (`Model.catchUp`).
+- Escape hides the window; the agent keeps working. An answer, a failed start or a prompt that did
+  not arrive, while the window is hidden or shows another conversation, raises a report
+  (`Model.reportUnseen`), the key hint first:
   `<key> to read · <title> answered: <summary>` (`did not answer` or `waits for you` where it says
   so). It is a success toast when the agent is done, an error toast when it failed or did not
   answer, and a warning toast when it asks a question or waits for you. `Model.showReport` draws

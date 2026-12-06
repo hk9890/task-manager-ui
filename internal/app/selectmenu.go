@@ -58,8 +58,9 @@ func (m *Model) openSelectionMenu(selected textSelection, text string, release s
 // too without an agent host. They are off too for a box
 // that holds only the screen's chrome: it leaves them no text.
 //
-// The quote and the ask go to the issue their label names: a refresh under the menu can
-// move the selection before the entry is chosen.
+// The quote goes to the issue its label names: a refresh under the menu can
+// move the selection before the entry is chosen. The ask reads the screen's
+// context when it runs.
 func (m *Model) selectionActions(text string) []selectionAction {
 	canAct := len(quotable(text)) > 0 && !m.showHelp && !m.showActionModal && m.storeOpen &&
 		m.active != mode.StorePicker && m.active != mode.Config && m.active != mode.IssueEdit

@@ -289,8 +289,8 @@ func TestAConversationOfAStoreLeftIsNotFollowed(t *testing.T) {
 	c := m.agentWin.conv
 	stale := m.storeEpoch - 1
 
-	m = send(t, m, conversationStartedMsg{conv: c, agent: startedOnTab9(), epoch: stale})
-	m = send(t, m, conversationPromptedMsg{conv: c, agent: startedOnTab9(), epoch: stale})
+	m = send(t, m, conversationStartedMsg{conv: c, agent: startedOnTab9(), sent: sentPrompt{epoch: stale}})
+	m = send(t, m, conversationPromptedMsg{conv: c, agent: startedOnTab9(), sent: sentPrompt{epoch: stale}})
 
 	if got := hostCalls(client, "Wait", "Read"); len(got) != 0 {
 		t.Errorf("calls = %+v, want no wait and no read", got)

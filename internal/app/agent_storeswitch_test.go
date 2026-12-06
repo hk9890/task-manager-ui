@@ -84,7 +84,7 @@ func TestAnAgentStartIsReportedAndNotWaitedOnAfterAStoreSwitch(t *testing.T) {
 // A start of the store left that failed is reported as an error.
 func TestAFailedStartOfTheStoreLeftIsReported(t *testing.T) {
 	m, _, _, _ := agentShell(t)
-	m = send(t, m, conversationStartedMsg{conv: &conversation{}, epoch: m.storeEpoch - 1, err: errors.New("revier is down")})
+	m = send(t, m, conversationStartedMsg{conv: &conversation{}, sent: sentPrompt{epoch: m.storeEpoch - 1}, err: errors.New("revier is down")})
 	if view := m.toast.View(); !strings.Contains(view, "The agent start in the store you left failed: revier is down") {
 		t.Errorf("toast = %q, want the failed start reported", view)
 	}

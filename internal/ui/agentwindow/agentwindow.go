@@ -107,7 +107,8 @@ func contextLine(s State, width int) string {
 	if len(s.Chips) == 0 {
 		line += muted.Render("none")
 	}
-	room := width - lipgloss.Width(status) - 2
+	// The room keeps two cells for the " …" a chip that does not fit leaves.
+	room := width - lipgloss.Width(status) - 4
 	for _, c := range s.Chips {
 		next := chip.Render(" " + c + " ")
 		if lipgloss.Width(line)+lipgloss.Width(next)+1 > room {

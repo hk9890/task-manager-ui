@@ -511,7 +511,7 @@ func TestASessionTheStoreRefusesIsReportedWithTheStartError(t *testing.T) {
 func TestALinkOnAnotherIssueDoesNotReloadDetail(t *testing.T) {
 	m, _, _, _ := agentShell(t)
 	c := &conversation{kept: agentsession.Session{IssueIDs: []string{"tm-other"}}}
-	m.handleConversationStarted(conversationStartedMsg{conv: c, agent: startedOnTab9(), epoch: m.storeEpoch})
+	m.handleConversationStarted(conversationStartedMsg{conv: c, agent: startedOnTab9(), sent: sentPrompt{epoch: m.storeEpoch}})
 	if m.detail.IsLoading() {
 		t.Fatal("a link on another issue reloaded Detail")
 	}
@@ -525,7 +525,7 @@ func TestTheLinkOfAStartedAgentReloadsTheIssue(t *testing.T) {
 		t.Fatal("fixture store is watched")
 	}
 	c := &conversation{kept: agentsession.Session{IssueIDs: []string{"tm-1"}}}
-	m.handleConversationStarted(conversationStartedMsg{conv: c, agent: startedOnTab9(), epoch: m.storeEpoch})
+	m.handleConversationStarted(conversationStartedMsg{conv: c, agent: startedOnTab9(), sent: sentPrompt{epoch: m.storeEpoch}})
 	if !m.detail.IsLoading() {
 		t.Fatal("the link of a started agent did not reload the issue")
 	}
@@ -590,7 +590,7 @@ func TestTheWindowReadsTheAnswerAConversationMissed(t *testing.T) {
 	m, client, _, _ := agentShell(t, idle)
 	client.Said = "The answer you missed."
 	missed := keptOn("s-1", "tm-1")
-	missed.Turns = []agentsession.Turn{{Role: agentsession.RoleYou, Text: "still there?"}}
+	missed.Turns = []agentsession.Turn{{Role: agentsession.RoleYou, Text: "still there?", Sent: true}}
 	m = withKept(t, m, missed)
 
 	m = pressKey(t, m, "alt+i")

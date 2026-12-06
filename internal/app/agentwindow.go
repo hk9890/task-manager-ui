@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -40,6 +41,9 @@ type contextChip struct {
 	closed bool
 	// sent marks a selected text a prompt carried already.
 	sent bool
+	// agent is the key of the agent of an agent chip: two agents may share
+	// a title.
+	agent string
 }
 
 // conversation is one agent conversation: what is kept of it, and the live
@@ -53,13 +57,16 @@ type conversation struct {
 // agentWindow is the window over the screen where the operator talks to one
 // agent.
 type agentWindow struct {
-	visible   bool
-	conv      *conversation
-	chips     []contextChip
-	primary   *domain.IssueDetail
-	input     string
-	history   []string
-	histPos   int
+	visible bool
+	conv    *conversation
+	chips   []contextChip
+	primary *domain.IssueDetail
+	input   string
+	history []string
+	histPos int
+	// recalled is true while the input is a line up or down brought back
+	// from the history: up and down then keep walking it.
+	recalled  bool
 	scroll    int
 	cmdCursor int
 	mayChange bool
@@ -114,13 +121,26 @@ func (m *Model) openAgentWindow(selected string) tea.Cmd {
 // catchUp reads the answer a conversation missed: its last turn is a prompt
 // with no answer, no wait runs for it, and its agent is idle — a store switch
 // ended the wait. One scoped read fills the answer in.
+//
+// Only a prompt the agent took counts: a prompt that never reached it has no
+// answer, and a read would show the one before. An agent still at work on
+// the prompt is waited for.
 func (m *Model) catchUp(c *conversation) tea.Cmd {
 	turns := c.kept.Turns
-	if c.busy || len(turns) == 0 || turns[len(turns)-1].Role != agentsession.RoleYou {
+	if c.busy || len(turns) == 0 {
+		return nil
+	}
+	if last := turns[len(turns)-1]; last.Role != agentsession.RoleYou || !last.Sent {
 		return nil
 	}
 	live, ok := m.liveAgentOf(c)
-	if !ok || live.Status != agent.Idle {
+	switch {
+	case !ok:
+		return nil
+	case live.Status == agent.Running:
+		c.busy = true
+		return m.waitForConversation(c, live)
+	case live.Status != agent.Idle:
 		return nil
 	}
 	c.busy = true
@@ -132,7 +152,9 @@ func (m *Model) catchUp(c *conversation) tea.Cmd {
 }
 
 func sameChips(a, b []contextChip) bool {
-	return slices.EqualFunc(a, b, func(x, y contextChip) bool { return x.label == y.label })
+	return slices.EqualFunc(a, b, func(x, y contextChip) bool {
+		return x.label == y.label && x.agent == y.agent && slices.Equal(x.issueIDs, y.issueIDs)
+	})
 }
 
 // screenContext is what the screen shows, as chips: the selected agent of
@@ -141,7 +163,7 @@ func sameChips(a, b []contextChip) bool {
 func (m *Model) screenContext(selected string) (chips []contextChip, primary *domain.IssueDetail) {
 	if m.active == mode.Agents {
 		if row, ok := m.agents.SelectedRow(); ok {
-			chips = append(chips, contextChip{label: "agent " + displaytext.OneLine(row.Agent.Title())})
+			chips = append(chips, contextChip{label: "agent " + displaytext.OneLine(row.Agent.Title()), agent: row.Agent.Key()})
 			if row.Issue != nil {
 				primary = &domain.IssueDetail{Summary: *row.Issue}
 				chips = append(chips, issueChip(*row.Issue))
@@ -317,7 +339,7 @@ var commandHelp = map[string]string{
 // that begins with a slash.
 func (m *Model) matchingCommands() []agentwindow.Command {
 	in := m.agentWin.input
-	if !strings.HasPrefix(in, "/") || strings.ContainsRune(in, ' ') {
+	if m.agentWin.recalled || !strings.HasPrefix(in, "/") || strings.ContainsRune(in, ' ') {
 		return nil
 	}
 	var out []agentwindow.Command
@@ -340,6 +362,12 @@ func (m Model) agentWindowKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// to the window.
 	if m.keys.Match(config.ShellContext, config.ShellActionHelp, msg) {
 		cmd := m.openHelp()
+		return m, cmd
+	}
+	// The answer toast names this key while the window shows another
+	// conversation too.
+	if m.keys.Match(config.ShellContext, config.ShellActionLaunchAgent, msg) && w.unread != nil {
+		cmd := m.openAgentWindow("")
 		return m, cmd
 	}
 	if w.picker != nil {
@@ -366,7 +394,7 @@ func (m Model) agentWindowKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			w.cmdCursor = max(w.cmdCursor-1, 0)
 		} else if w.histPos > 0 {
 			w.histPos--
-			w.input = w.history[w.histPos]
+			w.input, w.recalled = w.history[w.histPos], true
 		}
 		return m, nil
 	case "down":
@@ -374,9 +402,9 @@ func (m Model) agentWindowKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			w.cmdCursor = min(w.cmdCursor+1, len(matches)-1)
 		} else if w.histPos < len(w.history) {
 			w.histPos++
-			w.input = ""
+			w.input, w.recalled = "", false
 			if w.histPos < len(w.history) {
-				w.input = w.history[w.histPos]
+				w.input, w.recalled = w.history[w.histPos], true
 			}
 		}
 		return m, nil
@@ -404,11 +432,13 @@ func (m Model) agentWindowKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		trimmed := strings.TrimRight(w.input, " ")
 		w.input = trimmed[:strings.LastIndex(trimmed, " ")+1]
 	default:
-		if msg.Text != "" && !msg.Mod.Contains(tea.ModAlt) {
-			w.input += msg.Text
+		if msg.Text == "" || msg.Mod.Contains(tea.ModAlt) {
+			return m, nil
 		}
+		w.input += msg.Text
 	}
-	w.cmdCursor = 0
+	// An edit makes the line the operator's own again.
+	w.cmdCursor, w.recalled = 0, false
 	return m, nil
 }
 
@@ -462,35 +492,43 @@ func (m *Model) showSaved(c *conversation) tea.Cmd {
 	}
 	ctx, repo, ids := m.ctx, m.services.Repo, slices.Clone(c.kept.IssueIDs)
 	return m.scoped(func() tea.Msg {
-		msg := savedIssuesMsg{conv: c, closed: map[string]bool{}}
+		msg := savedIssuesMsg{conv: c, issues: map[string]domain.IssueDetail{}}
 		for _, id := range ids {
 			if issue, err := repo.Issue(ctx, id); err == nil {
-				msg.closed[id] = issue.Summary.Status == domain.StatusClosed
+				msg.issues[id] = issue
 			}
 		}
 		return msg
 	})
 }
 
-// savedIssuesMsg carries which issues of a kept conversation are closed.
+// savedIssuesMsg carries the issues of a kept conversation as the store holds
+// them now.
 type savedIssuesMsg struct {
 	conv   *conversation
-	closed map[string]bool
+	issues map[string]domain.IssueDetail
 }
 
-// handleSavedIssues marks the closed issues of the conversation on screen.
+// handleSavedIssues marks the closed issues of the conversation on screen,
+// and takes the selected one whole, so an intent fills every placeholder.
 func (m *Model) handleSavedIssues(msg savedIssuesMsg) {
 	w := &m.agentWin
 	if w.conv != msg.conv {
 		return
 	}
 	for i := range w.chips {
-		if len(w.chips[i].issueIDs) == 1 && msg.closed[w.chips[i].issueIDs[0]] {
+		if len(w.chips[i].issueIDs) != 1 {
+			continue
+		}
+		if issue, ok := msg.issues[w.chips[i].issueIDs[0]]; ok && issue.Summary.Status == domain.StatusClosed {
 			w.chips[i].closed = true
 		}
 	}
-	if w.primary != nil && msg.closed[w.primary.Summary.ID] {
-		w.primary.Summary.Status = domain.StatusClosed
+	if w.primary == nil {
+		return
+	}
+	if issue, ok := msg.issues[w.primary.Summary.ID]; ok {
+		w.primary = &issue
 	}
 }
 
@@ -509,6 +547,12 @@ func (m Model) pickerKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		if c.kept.Session == "" {
 			m.note("This conversation has no agent to close or unlink.")
+			return m, nil
+		}
+		// Until a poll answered, an agent not seen may still run: an unlink
+		// would take the labels of a live agent.
+		if !m.liveAgentsKnown {
+			m.note("Not unlinked: the agents of the project are not known yet. Try again in a few seconds.")
 			return m, nil
 		}
 		cmd := m.unlinkGoneAgent(agent.GoneAgent(c.kept.Session))
@@ -540,7 +584,7 @@ func (m *Model) submitAgentInput() tea.Cmd {
 	if text == "" {
 		return nil
 	}
-	w.input, w.cmdCursor, w.scroll = "", 0, 0
+	w.input, w.cmdCursor, w.scroll, w.recalled = "", 0, 0, false
 	w.history = append(w.history, text)
 	w.histPos = len(w.history)
 	if !strings.HasPrefix(text, "/") {
@@ -627,7 +671,7 @@ type (
 		agent   agent.Agent
 		err     error
 		linkErr error
-		epoch   int
+		sent    sentPrompt
 	}
 	conversationPromptedMsg struct {
 		conv      *conversation
@@ -635,7 +679,7 @@ type (
 		err       error
 		linkErr   error
 		stillIdle bool
-		epoch     int
+		sent      sentPrompt
 		// resumed is the session the prompt resumed first, or "".
 		resumed string
 	}
@@ -647,6 +691,18 @@ type (
 		err       error
 	}
 )
+
+// sentPrompt is what a prompt in flight carries back: the store it began on,
+// where its conversation is kept, and the selected texts it carried. Only a
+// prompt the agent took marks its turn sent, its context delivered and its
+// texts carried; one of a store the app left is marked in that store's file.
+type sentPrompt struct {
+	epoch   int
+	dir     string
+	store   string
+	created time.Time
+	texts   []string
+}
 
 // sendPrompt sends prompt to the agent of the window's conversation, shown in
 // the transcript as shown: it starts an agent on the first prompt, and sends a
@@ -674,7 +730,9 @@ func (m *Model) sendPrompt(shown, prompt string, mayChange bool) tea.Cmd {
 	}
 	now := time.Now()
 	c.kept.Turns = append(c.kept.Turns, agentsession.Turn{Role: agentsession.RoleYou, Text: shown, At: now})
-	c.kept.MayChange = mayChange
+	// The switch is kept, not an intent's own permission: the conversation
+	// opens again as the operator set it.
+	c.kept.MayChange = w.mayChange
 	if c.kept.Created.IsZero() {
 		c.kept.Created = now
 		c.kept.Title = shown
@@ -684,10 +742,13 @@ func (m *Model) sendPrompt(shown, prompt string, mayChange bool) tea.Cmd {
 	if !slices.Contains(m.agentConvs, c) {
 		m.agentConvs = slices.Insert(m.agentConvs, 0, c)
 	}
-	host, repo, root, epoch := m.services.Agents, m.services.Repo, m.services.ProjectRoot, m.storeEpoch
-	full := conversationPrompt(w.chips, prompt, mayChange, c.agent.Ref == "" && c.kept.Session == "")
-	for i := range w.chips {
-		w.chips[i].sent = w.chips[i].sent || w.chips[i].text != ""
+	host, repo, root := m.services.Agents, m.services.Repo, m.services.ProjectRoot
+	full := conversationPrompt(w.chips, prompt, mayChange, !c.kept.ContextSent)
+	sent := sentPrompt{epoch: m.storeEpoch, dir: m.services.AgentSessions, store: m.services.ActiveStorePath, created: c.kept.Created}
+	for _, chip := range w.chips {
+		if chip.text != "" && !chip.sent {
+			sent.texts = append(sent.texts, chip.text)
+		}
 	}
 	c.busy = true
 	m.agentStarts++
@@ -695,7 +756,7 @@ func (m *Model) sendPrompt(shown, prompt string, mayChange bool) tea.Cmd {
 
 	links := linkTargets(w.chips, mayChange)
 	if isLive {
-		return batchCmds(save, func() tea.Msg { return promptAgent(host, repo, c, live, full, links, epoch) })
+		return batchCmds(save, func() tea.Msg { return promptAgent(host, repo, c, live, full, links, sent) })
 	}
 	if c.kept.Session != "" {
 		session := c.kept.Session
@@ -706,21 +767,83 @@ func (m *Model) sendPrompt(shown, prompt string, mayChange bool) tea.Cmd {
 		return batchCmds(save, func() tea.Msg {
 			resumed, err := host.Resume(context.Background(), root, session)
 			if err != nil {
-				return conversationPromptedMsg{conv: c, err: fmt.Errorf("resume: %w", err), epoch: epoch, resumed: session}
+				return conversationPromptedMsg{conv: c, err: fmt.Errorf("resume: %w", err), sent: sent, resumed: session}
 			}
-			msg := promptAgent(host, repo, c, resumed, full, links, epoch)
+			msg := promptAgent(host, repo, c, resumed, full, links, sent)
 			msg.resumed = session
 			return msg
 		})
 	}
 	return batchCmds(save, func() tea.Msg {
 		started, err := host.Start(context.Background(), agent.Spec{Root: root, Prompt: full})
-		msg := conversationStartedMsg{conv: c, agent: started, err: err, epoch: epoch}
+		msg := conversationStartedMsg{conv: c, agent: started, err: err, sent: sent}
 		if started.Session != "" {
 			msg.linkErr = linkIssues(repo, started.Session, links)
 		}
 		return msg
 	})
+}
+
+// delivered marks what the agent took: the context, the last prompt, and the
+// selected texts it carried, also in the window when it shows c.
+func (m *Model) delivered(c *conversation, sent sentPrompt) {
+	markSent(&c.kept)
+	if m.agentWin.conv != c {
+		return
+	}
+	for i := range m.agentWin.chips {
+		if slices.Contains(sent.texts, m.agentWin.chips[i].text) {
+			m.agentWin.chips[i].sent = true
+		}
+	}
+}
+
+// markSent marks a kept conversation's context delivered and its last prompt
+// sent.
+func markSent(s *agentsession.Session) {
+	s.ContextSent = true
+	for i := len(s.Turns) - 1; i >= 0; i-- {
+		if s.Turns[i].Role == agentsession.RoleYou {
+			s.Turns[i].Sent = true
+			return
+		}
+	}
+}
+
+// keepInLeftStore writes what a start or a prompt of a store the app left
+// brought into that store's file: the agent's session, and that the agent
+// took the prompt. Back in that store, the conversation goes on with this
+// agent, and the window reads the answer it missed.
+func keepInLeftStore(sent sentPrompt, session string, took bool, logger *slog.Logger) tea.Cmd {
+	if sent.dir == "" || sent.store == "" {
+		return nil
+	}
+	return func() tea.Msg {
+		err := agentsession.Amend(sent.dir, sent.store, sent.created, func(s *agentsession.Session) {
+			if session != "" {
+				s.Session = session
+			}
+			if took {
+				markSent(s)
+			}
+		})
+		if err != nil {
+			logger.Warn("agent sessions not saved", "error", err)
+		}
+		return nil
+	}
+}
+
+// reportUnseen reports in the transcript, and in a toast too when the window
+// does not show the conversation: the toast names the key that opens it.
+func (m *Model) reportUnseen(c *conversation, note, report string, style toaster.Style) tea.Cmd {
+	m.noteOn(c, note)
+	if m.agentWin.visible && m.agentWin.conv == c {
+		return nil
+	}
+	m.agentWin.unread = c
+	key := m.keys.DisplayPrimary(config.ShellContext, config.ShellActionLaunchAgent)
+	return m.showReport(key+" to read · "+report, style)
 }
 
 // chipIssueIDs is the issues of the chips, each once, in chip order.
@@ -765,9 +888,9 @@ func linkIssues(repo repository.Repository, session string, ids []string) error 
 
 // promptAgent sends a follow-up, on no store's context, as a start does, and
 // links the agent to the issues a prompt that may change them is about.
-func promptAgent(host agent.Host, repo repository.Repository, c *conversation, a agent.Agent, prompt string, links []string, epoch int) conversationPromptedMsg {
+func promptAgent(host agent.Host, repo repository.Repository, c *conversation, a agent.Agent, prompt string, links []string, sent sentPrompt) conversationPromptedMsg {
 	err := host.Prompt(context.Background(), a, prompt)
-	msg := conversationPromptedMsg{conv: c, agent: a, err: err, stillIdle: errors.Is(err, agent.ErrStillIdle), epoch: epoch}
+	msg := conversationPromptedMsg{conv: c, agent: a, err: err, stillIdle: errors.Is(err, agent.ErrStillIdle), sent: sent}
 	if err == nil && a.Session != "" && len(links) > 0 {
 		msg.linkErr = linkIssues(repo, a.Session, links)
 	}
@@ -816,9 +939,11 @@ func conversationPrompt(chips []contextChip, request string, mayChange, first bo
 func (m *Model) handleConversationStarted(msg conversationStartedMsg) tea.Cmd {
 	m.agentStarts = max(m.agentStarts-1, 0)
 	c := msg.conv
-	if msg.epoch != m.storeEpoch {
-		return m.reportLeftStore("start", msg.agent, msg.err, msg.linkErr)
+	if msg.sent.epoch != m.storeEpoch {
+		keep := keepInLeftStore(msg.sent, msg.agent.Session, msg.err == nil && msg.agent.Session != "", m.logger())
+		return batchCmds(keep, m.reportLeftStore("start", msg.agent, msg.err, msg.linkErr))
 	}
+	label := displaytext.OneLine(msg.agent.Title())
 	if msg.agent.Session == "" {
 		c.busy = false
 		err := msg.err
@@ -828,8 +953,8 @@ func (m *Model) handleConversationStarted(msg conversationStartedMsg) tea.Cmd {
 		if msg.agent.Ref != "" {
 			c.agent = msg.agent
 		}
-		m.noteOn(c, fmt.Sprintf("Could not start an agent: %v", err))
-		return m.saveConversations()
+		report := m.reportUnseen(c, fmt.Sprintf("Could not start an agent: %v", err), fmt.Sprintf("Could not start an agent: %v", err), toaster.StyleError)
+		return batchCmds(report, m.saveConversations())
 	}
 	c.agent, c.kept.Session = msg.agent, msg.agent.Session
 	if msg.linkErr != nil {
@@ -840,9 +965,11 @@ func (m *Model) handleConversationStarted(msg conversationStartedMsg) tea.Cmd {
 	reload := m.reloadAfterLink(c.kept.IssueIDs...)
 	if msg.err != nil {
 		c.busy = false
-		m.noteOn(c, fmt.Sprintf("Started %s, but the prompt failed: %v", displaytext.OneLine(msg.agent.Title()), msg.err))
-		return batchCmds(added, reload, m.saveConversations())
+		report := m.reportUnseen(c, fmt.Sprintf("Started %s, but the prompt failed: %v", label, msg.err),
+			fmt.Sprintf("%s started, but the prompt failed: %v", label, msg.err), toaster.StyleError)
+		return batchCmds(added, reload, report, m.saveConversations())
 	}
+	m.delivered(c, msg.sent)
 	return batchCmds(added, reload, m.saveConversations(), m.waitForConversation(c, msg.agent))
 }
 
@@ -870,8 +997,9 @@ func (m *Model) handleConversationPrompted(msg conversationPromptedMsg) tea.Cmd 
 		delete(m.agentResumes, msg.resumed)
 	}
 	c := msg.conv
-	if msg.epoch != m.storeEpoch {
-		return m.reportLeftStore("prompt", msg.agent, msg.err, msg.linkErr)
+	if msg.sent.epoch != m.storeEpoch {
+		keep := keepInLeftStore(msg.sent, "", msg.err == nil, m.logger())
+		return batchCmds(keep, m.reportLeftStore("prompt", msg.agent, msg.err, msg.linkErr))
 	}
 	var added tea.Cmd
 	if msg.agent.Ref != "" {
@@ -884,17 +1012,20 @@ func (m *Model) handleConversationPrompted(msg conversationPromptedMsg) tea.Cmd 
 		m.logWriteFailure("", msg.linkErr)
 		m.noteOn(c, fmt.Sprintf("Not linked to every issue: %v", msg.linkErr))
 	}
+	label := displaytext.OneLine(c.agent.Title())
 	switch {
 	case msg.stillIdle:
 		c.busy = false
-		m.noteOn(c, "The agent took the text but did not start on it: check its tab (/focus).")
-		return batchCmds(added, m.saveConversations())
+		report := m.reportUnseen(c, "The agent took the text but did not start on it: check its tab (/focus).",
+			label+" did not start on the prompt", toaster.StyleWarn)
+		return batchCmds(added, report, m.saveConversations())
 	case msg.err != nil:
 		c.busy = false
-		m.noteOn(c, fmt.Sprintf("Not sent: %v", msg.err))
-		return batchCmds(added, m.saveConversations())
+		report := m.reportUnseen(c, fmt.Sprintf("Not sent: %v", msg.err), fmt.Sprintf("Not sent to %s: %v", label, msg.err), toaster.StyleError)
+		return batchCmds(added, report, m.saveConversations())
 	}
-	return batchCmds(added, m.reloadAfterLink(c.kept.IssueIDs...), m.waitForConversation(c, msg.agent))
+	m.delivered(c, msg.sent)
+	return batchCmds(added, m.saveConversations(), m.reloadAfterLink(c.kept.IssueIDs...), m.waitForConversation(c, msg.agent))
 }
 
 // waitForConversation waits for the agent's turn and reads its answer, on the
