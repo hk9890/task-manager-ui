@@ -185,6 +185,10 @@ type Model struct {
 	agentWin         agentWindow
 	agentConvs       []*conversation
 	agentConvsLoaded bool
+	// agentConvsUnreadable is true when the session file did not read: the
+	// window then saves nothing over it. agentSaveGen numbers the saves.
+	agentConvsUnreadable bool
+	agentSaveGen         int
 	// agentButtonHover is true while the pointer is on the agent button of
 	// the tab line.
 	agentButtonHover bool
@@ -374,7 +378,7 @@ func (m *Model) bindStore(services Services) {
 	m.agentPollOwed = false
 	m.agentPollStartedAt, m.liveAgentsPolledAt = time.Time{}, time.Time{}
 	m.liveAgents, m.liveAgentsKnown, m.agentPollErr, m.agentPollStale = nil, false, nil, false
-	m.agentWin, m.agentConvs, m.agentConvsLoaded = agentWindow{}, nil, false
+	m.agentWin, m.agentConvs, m.agentConvsLoaded, m.agentConvsUnreadable = agentWindow{}, nil, false, false
 	m.agents.SetAgents(nil, false, time.Time{}, m.agentsAbsent(nil), nil)
 	m.applyWorkspaceSizeToBrowseModes()
 

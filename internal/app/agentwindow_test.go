@@ -5,12 +5,16 @@ package app
 // to the same agent, and the conversations of a store are kept.
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/agentsession"
+	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
@@ -116,6 +120,101 @@ func TestOnTheBoardTheContextIsTheQueryResult(t *testing.T) {
 	m = pressKey(t, m, "alt+d")
 	if len(m.agentWin.chips) != 1 {
 		t.Errorf("chips after alt+d = %+v, want one", m.agentWin.chips)
+	}
+}
+
+// The end of a turn is the agent's status until the next poll answers: a poll
+// begun during the turn, or the start, said running, and a follow-up must not
+// be refused for it.
+func TestTheEndOfATurnReplacesARunningStatus(t *testing.T) {
+	m, _, _, _ := agentShell(t)
+	m = pressKey(t, m, "alt+i")
+	running := startedOnTab9()
+	running.Status = agent.Running
+	c := m.agentWin.conv
+	c.kept.Session, c.agent, c.busy = running.Session, running, true
+	m.liveAgents, m.liveAgentsKnown = []agent.Agent{running}, true
+
+	m = updateOnly(m, conversationAnsweredMsg{conv: c, agent: running, stoppedOn: agent.Idle, reply: "Done."})
+
+	if live, ok := m.liveAgentOf(c); !ok || live.Status != agent.Idle {
+		t.Errorf("liveAgentOf = %+v, %v; want the agent idle", live, ok)
+	}
+}
+
+// A lone slash and Enter run no command: only tab completes one.
+func TestASlashAloneRunsNothing(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	m = pressKey(t, m, "alt+i")
+	m = typeInto(t, m, "/")
+	m = pressKey(t, m, "enter")
+	if got := startCalls(client); len(got) != 0 {
+		t.Errorf("Start calls = %+v, want none", got)
+	}
+	testui.AssertContainsAll(t, plainShell(m), "No command /.")
+}
+
+// On a closed issue a question links nothing, and an intent starts nothing.
+func TestAClosedIssueTakesQuestionsAndNoIntent(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	client.Started = startedOnTab9()
+	m.detail.Detail.Summary.Status = domain.StatusClosed
+
+	m = pressKey(t, m, "alt+i")
+	m = typeInto(t, m, "/implement")
+	m = pressKey(t, m, "enter")
+	if got := startCalls(client); len(got) != 0 {
+		t.Fatalf("Start calls = %+v, want none for an intent on a closed issue", got)
+	}
+	m = typeInto(t, m, "why was it closed?")
+	m = pressKey(t, m, "enter")
+	if got := startCalls(client); len(got) != 1 {
+		t.Fatalf("Start calls = %+v, want the question started", got)
+	}
+	if labels := labelsIn(t, m.services.Repo, "tm-1"); len(labels) != 0 {
+		t.Errorf("labels of tm-1 = %v, want none on a closed issue", labels)
+	}
+}
+
+// alt+i on the same screen after esc shows the same conversation, as the
+// toast of its answer says.
+func TestAltIAfterEscShowsTheSameConversation(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	client.Started = startedOnTab9()
+	client.Said = "Kept in view."
+	m = pressKey(t, m, "esc")
+	m = typeInto(t, m, "ready")
+	m = pressKey(t, m, "alt+i")
+	m = typeInto(t, m, "which is easiest?")
+	m = pressKey(t, m, "enter")
+	m = pressKey(t, m, "esc")
+	m = pressKey(t, m, "alt+i")
+	testui.AssertContainsAll(t, plainShell(m), "which is easiest?", "Kept in view.")
+}
+
+// A session file that does not read is not written over.
+func TestAnUnreadableSessionFileIsNotOverwritten(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	client.Started = startedOnTab9()
+	dir := t.TempDir()
+	m.services.AgentSessions, m.services.ActiveStorePath = dir, "/stores/demo"
+	if err := agentsession.Save(dir, "/stores/demo", nil); err != nil {
+		t.Fatal(err)
+	}
+	files, _ := filepath.Glob(filepath.Join(dir, "*.json"))
+	if len(files) != 1 {
+		t.Fatalf("fixture: files %v", files)
+	}
+	if err := os.WriteFile(files[0], []byte("{broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	m = pressKey(t, m, "alt+i")
+	m = typeInto(t, m, "hello")
+	m = pressKey(t, m, "enter")
+
+	if data, _ := os.ReadFile(files[0]); string(data) != "{broken" {
+		t.Errorf("the session file was overwritten: %q", data)
 	}
 }
 

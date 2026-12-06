@@ -74,6 +74,23 @@ func TestTheSessionFileIsTheOperatorsAlone(t *testing.T) {
 	}
 }
 
+// Saves run in the background in no order: an older snapshot is not written
+// over a newer one.
+func TestSaveNewestDropsAnOlderSnapshot(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	if err := SaveNewest(dir, "/stores/a", 2, []Session{{Session: "newer", Updated: now}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveNewest(dir, "/stores/a", 1, []Session{{Session: "older", Updated: now}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(dir, "/stores/a", now)
+	if err != nil || len(got) != 1 || got[0].Session != "newer" {
+		t.Fatalf("Load = %+v, %v; want the newer snapshot", got, err)
+	}
+}
+
 func TestAStoreWithNoFileHasNoConversation(t *testing.T) {
 	got, err := Load(t.TempDir(), "/stores/none", time.Now())
 	if err != nil || got != nil {

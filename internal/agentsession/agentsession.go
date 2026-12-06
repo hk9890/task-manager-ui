@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 )
 
@@ -85,6 +86,28 @@ func Load(dir, storeDir string, now time.Time) ([]Session, error) {
 		}
 	}
 	return kept, nil
+}
+
+var (
+	saveMu  sync.Mutex
+	written = map[string]int{}
+)
+
+// SaveNewest is Save for the snapshot numbered gen, one save at a time: a
+// snapshot older than one already written for the store is dropped. Saves
+// run in the background, in no order.
+func SaveNewest(dir, storeDir string, gen int, sessions []Session) error {
+	saveMu.Lock()
+	defer saveMu.Unlock()
+	target := path(dir, storeDir)
+	if gen <= written[target] {
+		return nil
+	}
+	if err := Save(dir, storeDir, sessions); err != nil {
+		return err
+	}
+	written[target] = gen
+	return nil
 }
 
 // Save writes the conversations of the store at storeDir to dir, readable by

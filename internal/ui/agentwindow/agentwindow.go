@@ -86,9 +86,9 @@ func Render(s State) string {
 	for len(body) < rows {
 		body = append(body, "")
 	}
-	if list := commandList(s, inner); len(list) > 0 {
+	if list := commandList(s, inner, rows); len(list) > 0 {
 		cut := max(len(body)-len(list), 0)
-		body = append(body[:cut], list[max(len(list)-rows, 0):]...)
+		body = append(body[:cut], list...)
 	}
 	content = append(content, body...)
 	content = append(content, styles.Rule(inner), promptLine(s, inner))
@@ -161,7 +161,15 @@ func transcript(s State, width int) []string {
 	return out
 }
 
-func commandList(s State, width int) []string {
+// TranscriptLines is how many rows the transcript of s takes, wrapped.
+func TranscriptLines(s State) int {
+	w, _ := Size(s.Width, s.Height)
+	return len(transcript(s, w-2))
+}
+
+// commandList is the list's title and as many entries as rows leave, scrolled
+// so the cursor's entry is drawn.
+func commandList(s State, width, rows int) []string {
 	if len(s.Commands) == 0 {
 		return nil
 	}
@@ -171,7 +179,12 @@ func commandList(s State, width int) []string {
 	}
 	lines := []string{styles.ListDivider(width, title)}
 	help := lipgloss.NewStyle().Foreground(styles.TextMutedColor)
+	room := max(rows-1, 1)
+	first := min(max(s.CommandCursor-room+1, 0), max(len(s.Commands)-room, 0))
 	for i, c := range s.Commands {
+		if i < first || i >= first+room {
+			continue
+		}
 		selected := i == s.CommandCursor
 		_, gutter := styles.SelectionPrefix(selected, true)
 		row := gutter + c.Name + strings.Repeat(" ", max(14-lipgloss.Width(c.Name), 1)) + help.Render(c.Help)
