@@ -89,9 +89,9 @@ func (m *Model) openAgentWindow(selected string) tea.Cmd {
 	}
 	// An answer a toast announced comes first: the toast points to this key.
 	if selected == "" && w.unread != nil {
-		w.showSaved(w.unread)
+		read := m.showSaved(w.unread)
 		w.visible, w.picker, w.unread, w.scroll, w.input = true, nil, nil, 0, ""
-		return m.catchUp(w.conv)
+		return batchCmds(read, m.catchUp(w.conv))
 	}
 	chips, primary := m.screenContext(selected)
 	// The window hidden on the same context shows the same conversation again.
@@ -445,7 +445,10 @@ func (m *Model) agentWindowPaste(msg tea.PasteMsg) {
 // showSaved puts the conversation c on screen with the context it was kept
 // with: a conversation on one issue has that issue as its selected one, so an
 // intent fills its placeholders.
-func (w *agentWindow) showSaved(c *conversation) {
+// The issues are read again, scoped, so a closed one takes no link and no
+// intent, as on screen (savedIssuesMsg).
+func (m *Model) showSaved(c *conversation) tea.Cmd {
+	w := &m.agentWin
 	w.conv, w.chips, w.primary, w.mayChange = c, nil, nil, c.kept.MayChange
 	for _, id := range c.kept.IssueIDs {
 		w.chips = append(w.chips, contextChip{label: "saved · issue " + displaytext.OneLine(id), issueIDs: []string{id}})
@@ -453,6 +456,41 @@ func (w *agentWindow) showSaved(c *conversation) {
 	if len(c.kept.IssueIDs) == 1 {
 		w.chips[0].issue = true
 		w.primary = &domain.IssueDetail{Summary: domain.IssueSummary{ID: c.kept.IssueIDs[0]}}
+	}
+	if len(c.kept.IssueIDs) == 0 {
+		return nil
+	}
+	ctx, repo, ids := m.ctx, m.services.Repo, slices.Clone(c.kept.IssueIDs)
+	return m.scoped(func() tea.Msg {
+		msg := savedIssuesMsg{conv: c, closed: map[string]bool{}}
+		for _, id := range ids {
+			if issue, err := repo.Issue(ctx, id); err == nil {
+				msg.closed[id] = issue.Summary.Status == domain.StatusClosed
+			}
+		}
+		return msg
+	})
+}
+
+// savedIssuesMsg carries which issues of a kept conversation are closed.
+type savedIssuesMsg struct {
+	conv   *conversation
+	closed map[string]bool
+}
+
+// handleSavedIssues marks the closed issues of the conversation on screen.
+func (m *Model) handleSavedIssues(msg savedIssuesMsg) {
+	w := &m.agentWin
+	if w.conv != msg.conv {
+		return
+	}
+	for i := range w.chips {
+		if len(w.chips[i].issueIDs) == 1 && msg.closed[w.chips[i].issueIDs[0]] {
+			w.chips[i].closed = true
+		}
+	}
+	if w.primary != nil && msg.closed[w.primary.Summary.ID] {
+		w.primary.Summary.Status = domain.StatusClosed
 	}
 }
 
@@ -484,10 +522,12 @@ func (m Model) pickerKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "down":
 		w.cmdCursor = min(w.cmdCursor+1, max(len(w.picker)-1, 0))
 	case "enter":
+		var read tea.Cmd
 		if len(w.picker) > 0 {
-			w.showSaved(w.picker[min(w.cmdCursor, len(w.picker)-1)])
+			read = m.showSaved(w.picker[min(w.cmdCursor, len(w.picker)-1)])
 		}
 		w.picker, w.scroll, w.cmdCursor = nil, 0, 0
+		return m, read
 	}
 	return m, nil
 }

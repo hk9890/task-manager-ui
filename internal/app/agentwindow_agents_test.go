@@ -601,6 +601,31 @@ func TestTheWindowReadsTheAnswerAConversationMissed(t *testing.T) {
 	testui.AssertContainsAll(t, plainShell(m), "still there?", "The answer you missed.")
 }
 
+// A conversation /sessions opens again knows which of its issues are closed:
+// an intent on a closed one is refused, as on screen.
+func TestAReopenedConversationRefusesAnIntentOnAClosedIssue(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	client.Started = startedOnTab9()
+	if err := m.services.Repo.CloseIssue(m.ctx, "tm-1", domain.CloseIssueInput{Reason: "done"}); err != nil {
+		t.Fatalf("fixture: %v", err)
+	}
+	m = withKept(t, m, keptOn("s-gone", "tm-1"))
+	m = pressKey(t, m, "esc")
+	m = pressKey(t, m, "alt+i")
+	m = command(t, m, "/new")
+	m = command(t, m, "/sessions")
+	m = pressKey(t, m, "enter")
+	m = command(t, m, "/implement")
+
+	if got := startCalls(client); len(got) != 0 {
+		t.Errorf("Start calls = %+v, want none on a closed issue", got)
+	}
+	if got := hostCalls(client, "Resume", "Prompt"); len(got) != 0 {
+		t.Errorf("calls = %+v, want none on a closed issue", got)
+	}
+	testui.AssertContainsAll(t, plainShell(m), "is closed")
+}
+
 // The help key opens help over the window; Escape returns to the window.
 func TestHelpOpensOverTheAgentWindow(t *testing.T) {
 	m, _, _, _ := agentShell(t)

@@ -140,7 +140,7 @@ must report `changed: false`.
     in the transcript, with no JSON status line.
   - A second question goes to the same agent through `revier agent prompt`, not `agent new`.
   - `esc` hides the window while the agent works; its answer then shows the toast
-    `<agent> answered · alt+i to read`, and `alt+i` opens that conversation.
+    `alt+i to read · <agent> answered: <summary>`, and `alt+i` opens that conversation.
   - `/implement` on an open issue labels it `agent-session:<session>`; on a closed issue it is
     off.
   - `/new` starts an empty conversation; `/sessions` lists the earlier one, and `enter` on it

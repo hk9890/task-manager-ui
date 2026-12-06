@@ -1087,7 +1087,8 @@ conversation with one coding agent, over the live screen
   counted in `Model.overlayOpen`, so the auto refresh and the store watch go on under it. While it
   is up it takes every key and paste; quit still quits, and `toggle_help` opens help while the
   window stays.
-- Its top border is `Agent · new conversation`, or `Agent · ` and the agent's title. Its first row
+- Its top border is `Agent · new conversation`, or `Agent · ` and the agent's title, or, with no
+  agent title, the conversation's first prompt. Its first row
   is the context: `context`, muted, then one chip per part, in `TextSecondaryColor` on
   `RowSelectedBgColor`, and the agent's status word at the right end in the colour of
   `styles.AgentStatusStyle` — `new` before a first prompt, `running` while a prompt waits for its

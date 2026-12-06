@@ -489,8 +489,8 @@ instead.
   without an agent host.
 - Ask the agent about it opens the agent window with the text as a chip. Text
   selected inside the window goes to the conversation on screen. Quote and
-  search hide the window first. Switch stores before the agent answers and no
-  answer comes.
+  search hide the window first. Switch stores before the agent answers and the
+  answer shows when you come back to the store and open that conversation.
 - Quote and search leave out the pane borders, the selection bar and the
   indent the screen adds; the clipboard gets the box as drawn. They are off
   for a box of borders alone. A resize during a drag drops the box and
