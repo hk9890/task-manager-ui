@@ -31,16 +31,17 @@ carries its `vX.Y.Z` section of this file as its notes.
   `/sessions` lists the conversations of the store: `enter` opens one and
   resumes a `gone` agent, and `alt+x` closes the agent or unlinks a `gone` one.
 - **An intent now links every open issue of the window's context**, not only
-  the selected issue: on the Board with a filter, up to 20 issues get the
-  `agent-session:<session>` label.
+  the selected issue: on the Board with a filter, the issue under the cursor
+  and up to 20 open issues the filter leaves get the `agent-session:<session>`
+  label.
 - **A plain prompt only asks for an answer.** `alt+e` lets the agent change the
   issues as well.
 - **Ask the agent about a selection now opens the agent window.** The selection
   menu entry, now `Ask the agent about it`, puts the selected text in the
   window as context instead of opening a one-line instruction. The prompt there
-  only answers until you press `alt+e`. When the agent asks a question, a
-  warning toast says so, instead of a dialog that offered to bring the agent to
-  the front.
+  only answers until you press `alt+e`. When the agent asks a question
+  while the window is hidden, a warning toast says so, instead of a dialog that
+  offered to bring the agent to the front.
 - **Conversations are kept.** taskmgr-ui keeps the conversations of each store
   under `$XDG_STATE_HOME/taskmgr-ui/sessions/` and drops one 30 days after its
   last prompt or answer.
