@@ -6,6 +6,65 @@ history readable from a checkout with no network.
 Each [GitHub release](https://github.com/hk9890/task-manager-ui/releases)
 carries its `vX.Y.Z` section of this file as its notes.
 
+## v0.24.0
+
+- **Action required: an agent intent name must be one word.** Startup and
+  `--check-config` now refuse an `agent.intents` entry whose `name` is not one
+  word of `a-z`, `0-9` and `-`, or is `new`, `sessions`, `focus` or `close`.
+  Rename that intent in your config.
+- **Action required: `enter` no longer confirms a delete or a close.** The
+  question before a comment is deleted, and the question before a busy agent
+  is closed, now open with the focus on `Cancel`. One `enter` no longer deletes
+  the comment or force-closes the agent. Press `y` to confirm.
+- **New: the agent window.** `alt+i`, or the `agent` button at the right end of
+  the tab line, opens a window where you talk to one coding agent. It opens on
+  the Board, Docs, the Agents tab, the store search and in Detail, not only in
+  Detail. The window takes its context from the screen: the issue in Detail,
+  the issue under the cursor and the open issues a filter leaves on the Board,
+  or the selected agent on the Agents tab. The first prompt starts an agent,
+  and each later prompt goes to the same agent. The answer shows in the window,
+  or in a toast when the window is hidden.
+- **The agent dialog of Detail is gone; its entries are commands of the
+  window.** Type `/` to list them. `/implement`, `/review`, the new `/groom` and
+  the intents of your config start or prompt an agent, and text typed after the
+  command is added to the prompt. `/focus` and `/close` act on the agent.
+  `/sessions` lists the conversations of the store: `enter` opens one and
+  resumes a `gone` agent, and `alt+x` closes the agent or unlinks a `gone` one.
+- **An intent now links every open issue of the window's context**, not only
+  the selected issue: on the Board with a filter, up to 20 issues get the
+  `agent-session:<session>` label.
+- **A plain prompt only asks for an answer.** `alt+e` lets the agent change the
+  issues as well.
+- **Ask the agent about a selection now opens the agent window.** The selection
+  menu entry, now `Ask the agent about it`, puts the selected text in the
+  window as context instead of opening a one-line instruction. The prompt there
+  only answers until you press `alt+e`. When the agent asks a question, a
+  warning toast says so, instead of a dialog that offered to bring the agent to
+  the front.
+- **Conversations are kept.** taskmgr-ui keeps the conversations of each store
+  under `$XDG_STATE_HOME/taskmgr-ui/sessions/` and drops one 30 days after its
+  last prompt or answer.
+- **Fixed: the Catppuccin Latte theme on 256 and 16 colours.** Red showed as
+  grey, so `P0`, the bug type, `BLK` and every error were quieter than `P1`. On
+  16 colours the selection bar, the active tab and the active search button
+  were drawn in their own background colour. Each now shows.
+- **Fixed: a page key or the wheel in Detail scrolled the selection out of
+  view.** After `pgdown`, `pgup`, `home` or `end` in Dependencies, or `pgdown`,
+  `pgup` or the wheel with the comments focused, `enter` opened or edited, and
+  `alt+d` deleted, a row that was not drawn. The selection now moves with the
+  pane. `pgup` on the comments under a long description, and `pgdown` and
+  `pgup` on a one-row Dependencies pane, no longer do nothing.
+- **Fixed: comments written in the same second** now show the last-written
+  first, and one comment is counted as `1 comment`, not `1 comments`.
+- **Fixed: a narrow or short window.** Under 24 columns the Board ran off the
+  screen and lost its right border, and the tab line was cut mid-word. Both now
+  fit any width. On a terminal too short to show a whole issue, a Board column
+  still counts the issues out of view. In Detail, a narrow Dependencies or
+  Details pane no longer loses the right corner of its border.
+- **Fixed: the store form lost its errors.** A create the store refused, and an
+  empty name or prefix, showed only in a toast, which cut the reason or which
+  the form hid. The reason now shows in the form, wrapped.
+
 ## v0.23.0
 
 - **Every screen has a calmer, consistent look.** The Board, Docs, the store
