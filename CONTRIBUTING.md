@@ -25,8 +25,8 @@ mise run ci          # the merge gate
 ```
 
 `mise run ci` is exactly what the linux CI job runs, so a green run locally is the signal that
-predicts CI. Run `mise run quality:fast` (~15s) while you iterate — the ci subset without integration tests or
-coverage.
+predicts CI. Run `mise run quality:fast` (~15s) while you iterate — a subset of the gate; `mise tasks`
+says what each runs.
 
 ## Propose a change
 

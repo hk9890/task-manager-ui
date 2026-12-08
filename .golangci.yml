@@ -18,8 +18,9 @@ linters:
     - depguard
   settings:
     depguard:
-      # The import rules between the layers that docs/CODING.md names. Each
-      # desc says what the rule bans and why.
+      # The import rules of the project: between the layers that docs/CODING.md
+      # names, and the ban on database/sql. Each desc says what the rule bans
+      # and why.
       rules:
         no-direct-sql:
           deny:

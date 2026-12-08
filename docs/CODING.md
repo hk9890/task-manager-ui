@@ -123,8 +123,9 @@ mise run quality     # the merge gate; see What the tools enforce
 
 ## Layers
 
-The packages under `internal/` stand in these layers. `.golangci.yml` holds the import rules between
-them: each `depguard` rule says what it bans and why.
+The layers of `internal/`; the other packages there stand in none. `.golangci.yml` holds the
+import rules of the project, between these layers and beyond them: each `depguard` rule says what
+it bans and why.
 
 | Layer | What goes in it |
 |---|---|
@@ -262,7 +263,7 @@ need the exact one.
 
 | Gate | Enforces | Rule lives in |
 |---|---|---|
-| `lint` | `staticcheck`, `errcheck`, `ineffassign`, `unused` and `govet`, plus the import rules between the [layers](#layers) in `depguard`. Test code and the `integration` tier are linted too | `.golangci.yml` |
+| `lint` | `staticcheck`, `errcheck`, `ineffassign`, `unused` and `govet`, plus the import rules in `depguard` ([Layers](#layers)). Test code and the `integration` tier are linted too | `.golangci.yml` |
 | `vet` | the `go vet` suite | the toolchain |
 | `fmt:check` | `goimports -local github.com/hk9890/task-manager-ui` | `.mise.toml` |
 | `tidy:check` | a tidy `go.mod` / `go.sum` | the toolchain |

@@ -57,7 +57,7 @@ mise run test:coverage       # unit + integration tests with the coverage-thresh
 mise run test:coverage:report # per-file coverage, least covered first; no threshold, gates nothing
 mise run test:coverage:uncovered # the line ranges no test executes; no threshold, gates nothing
 mise run quality             # the merge gate, and exactly what the linux CI job runs; ci is its alias
-mise run quality:fast        # ~15s pre-commit subset; quality adds format, tidy, build, release check, scripts, integration and coverage
+mise run quality:fast        # ~15s pre-commit subset of quality
 ```
 
 Run `mise tasks` to see the full list.
@@ -76,7 +76,7 @@ go test ./internal/repository/taskmgr/... -v
 ## When to Run Which Gate
 
 - **Per-commit / pre-push (local dev):** `mise run quality:fast` is sufficient.
-- **End-of-change validation (closing an epic, acceptance review, before declaring "done"):** `mise run quality` is required — it adds integration tests, which exercise real OS seams invisible to the unit suite, plus formatting, tidy, build, release, script and coverage checks. `quality:fast` is not a substitute.
+- **End-of-change validation (closing an epic, acceptance review, before declaring "done"):** `mise run quality` is required: `quality:fast` leaves out the integration tests, which exercise real OS seams invisible to the unit suite, and most other checks of the gate. `quality:fast` is not a substitute.
 
 ## Render-regression guards
 
