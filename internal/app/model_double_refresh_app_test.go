@@ -20,8 +20,6 @@ package app
 import (
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
@@ -33,33 +31,6 @@ import (
 // FakeRepo which fanned out into 5 sub-calls (ReadyExplain + 3×Query + CountIssues).
 func countBoardRepositoryCalls(gw *fakes.TrackedRepository, start int) int {
 	return gw.CallCountSince(start, fakes.MethodDashboard)
-}
-
-// expandCmds recursively expands a tea.Cmd (which may return a BatchMsg) into
-// the set of individual leaf Cmds. This lets us inspect whether a second batch
-// of repository calls was produced without actually executing them.
-func expandCmds(cmd tea.Cmd) []tea.Cmd {
-	if cmd == nil {
-		return nil
-	}
-	var out []tea.Cmd
-	queue := []tea.Cmd{cmd}
-	for len(queue) > 0 {
-		c := queue[0]
-		queue = queue[1:]
-		if c == nil {
-			continue
-		}
-		msg := c()
-		if batch, ok := msg.(tea.BatchMsg); ok {
-			queue = append(queue, batch...)
-		} else {
-			// Re-wrap the already-invoked result so callers can still use it.
-			captured := msg
-			out = append(out, func() tea.Msg { return captured })
-		}
-	}
-	return out
 }
 
 // TestAppRapidMutationsDoNotEnqueueConcurrentRefreshes guards the EXISTING

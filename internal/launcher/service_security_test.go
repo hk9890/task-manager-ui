@@ -59,7 +59,10 @@ func assertLiteralArg(t *testing.T, args []string, expected, sideEffectPath stri
 	if sideEffectPath != "" {
 		if _, err := os.Stat(sideEffectPath); err == nil {
 			t.Errorf("side-effect file %q was created — injection occurred", sideEffectPath)
-			os.Remove(sideEffectPath) // clean up so repeated runs don't false-negative
+			// Clean up so repeated runs don't false-negative.
+			if err := os.Remove(sideEffectPath); err != nil {
+				t.Errorf("remove side-effect file: %v", err)
+			}
 		}
 	}
 }

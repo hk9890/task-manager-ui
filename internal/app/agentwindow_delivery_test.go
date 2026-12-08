@@ -25,7 +25,7 @@ func TestAPromptThatNeverArrivedIsNotCaughtUp(t *testing.T) {
 	lost.Turns = []agentsession.Turn{{Role: agentsession.RoleYou, Text: "lost on the way"}}
 	m = withKept(t, m, lost)
 
-	m = pressKey(t, m, "alt+i")
+	pressKey(t, m, "alt+i")
 
 	if got := hostCalls(client, "Read"); len(got) != 0 {
 		t.Errorf("Read calls = %+v, want none for a prompt never sent", got)
@@ -59,7 +59,7 @@ func TestTheContextGoesAgainAfterAFailedFirstPrompt(t *testing.T) {
 	m = command(t, m, "first")
 	client.StartErr = nil
 
-	m = command(t, m, "try again")
+	command(t, m, "try again")
 
 	prompts := hostCalls(client, "Prompt", "Resume")
 	if len(prompts) == 0 {

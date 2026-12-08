@@ -433,7 +433,7 @@ func TestDragCopiesTheTextUnderTheBoxInsideTheMargin(t *testing.T) {
 		t.Fatalf("drawing the box moved text on the screen:\n%s", got)
 	}
 
-	m = send(t, m, testui.Release(x+len(title)-1, y))
+	send(t, m, testui.Release(x+len(title)-1, y))
 	if len(*copied) != 1 || (*copied)[0] != title {
 		t.Fatalf("copied %q, want %q", *copied, title)
 	}
@@ -462,7 +462,7 @@ func TestDragCopiesTheTextUnderTheBoxInsideTheMargin(t *testing.T) {
 	if boxed != 29-y {
 		t.Fatalf("the box covers %d rows, want the %d from the title's row to the last row of the screen", boxed, 29-y)
 	}
-	m = send(t, m, testui.Release(159, 29))
+	send(t, m, testui.Release(159, 29))
 	if len(*copied) != 1 || !strings.HasPrefix((*copied)[0], title) {
 		t.Fatalf("copied %q, want the text from the title to the corner of the screen", *copied)
 	}

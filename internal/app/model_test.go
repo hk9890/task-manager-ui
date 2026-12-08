@@ -70,7 +70,7 @@ func TestModelInitDoesNotPreloadSearch(t *testing.T) {
 	}
 
 	m := mustNewModel(t, services)
-	m = applyMessages(t, m, runBatch(m.Init()))
+	applyMessages(t, m, runBatch(m.Init()))
 
 	if gw.HasCall(fakes.MethodSearch) {
 		t.Fatalf("expected no Search call during startup; got calls=%#v", gw.Calls())

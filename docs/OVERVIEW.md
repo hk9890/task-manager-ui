@@ -21,7 +21,7 @@ internal/
                           browse surface that is not a tab. rowlist/ is the list code those
                           two share. agents/ is the tab of the project's agents, linked to
                           an issue or not
-  ui/                     rendering: a state struct in, a string out; reads no repository (DESIGN-GUIDE.md)
+  ui/                     rendering: a state struct in, a string out (DESIGN-GUIDE.md)
     styles/                 every colour role, the themes, the glyph sets, the key legend, the
                             shared FormSection chrome and Screen, the chrome of the full screens
     shared/                 issuerow, markdown, renderhelpers, textutil — reused across modes
@@ -53,15 +53,15 @@ internal/
                           implementation over tasks.Stores
   dashboard/              Compose: dashboard.Inputs in, dashboard.Columns out
   displaytext/            OneLine and Lines: make a path, a name or an error text from outside
-                          safe to draw. Standard library only, so every layer may import it
+                          safe to draw
   config/                 config model, defaults, YAML loading, keybinding resolution, and Set,
                           the one writer of the config file (set.go)
   launcher/               external tool launch actions and the process runner
   agent/                  the agent Host: start, list, focus, resume, prompt, wait on, read and close
-                          the coding agents of a project. Standard library only
+                          the coding agents of a project
     revier/                 the Host over the revier command line
   agentsession/           the agent conversations of a store, kept in one file per store under
-                          the state dir. Standard library only
+                          the state dir
   logging/                the single logging entrypoint: session IDs, JSON Lines sink, stderr mirroring
   testing/                repository fakes, the UI test harness, and repofixture — the writer for
                           the `--repo-file` JSONL that filestorage only reads
@@ -82,7 +82,7 @@ rg -n '^func HitTest' internal/ui/                         # what each renderer 
 rg -n '^\t\w+Color = ' internal/ui/styles/theme.go          # every colour role, and the colour each theme gives it
 rg -n '^\t"[a-z-]+": +\{?' internal/ui/styles/glyphs.go internal/ui/styles/theme.go   # every glyph set and theme name
 rg -n '<config-key>' internal/config/                      # where a config key is read
-rg -n 'files:|pkg:' .golangci.yml                         # the import bans CI enforces (depguard)
+rg -n 'files:|pkg:|allow:' .golangci.yml                  # the import rules (depguard)
 ```
 
 ## External resources

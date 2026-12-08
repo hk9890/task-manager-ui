@@ -21,8 +21,8 @@ Everything else this file raises is a suggestion.
   `internal/mode/`: colour roles, the issue token vocabulary, glyphs, shared chrome, the selection
   bar, overlay placement, ANSI-aware width math. Nothing enforces it.
 - **The architectural rules** — [CODING.md](CODING.md)'s Core Architectural Rules. `depguard` in
-  `.golangci.yml` proves the import bans of rules 1 and 6 and the `internal/ui` boundary, by
-  import-path prefix only; every numbered rule still needs reading.
+  `.golangci.yml` holds the import rules ([CODING.md](CODING.md#layers)) and sees direct imports
+  only; every numbered rule still needs reading.
 - **Doc ownership and placement** — content put in the wrong file is governed by
   [DOCUMENTING.md](DOCUMENTING.md) and the `instruction-writing:writing-project-docs` skill. The
   citation and anchor gates prove that paths resolve and that fragments name headings, never that a
@@ -94,4 +94,5 @@ How finished code must look. Each rule is a condition to check on the diff, with
 ## Not a finding
 
 - Anything `mise run ci` already rejects. Report only what a green gate would still ship broken.
-- Style the narrow lint scope accepts ([CODING.md](CODING.md)) is a suggestion, never a blocker.
+- Style that `lint` accepts ([CODING.md](CODING.md#what-the-tools-enforce)) is a suggestion, never a
+  blocker.

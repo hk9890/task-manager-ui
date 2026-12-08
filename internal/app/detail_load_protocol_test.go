@@ -100,8 +100,7 @@ func TestRepeatedDetailRefreshIsSuppressedWhileOneIsInFlight(t *testing.T) {
 	}
 
 	// Press r again without letting the first response land.
-	next, second := m.Update(reload)
-	m = next.(Model)
+	_, second := m.Update(reload)
 	if second != nil {
 		if msgs := runBatch(second); len(msgs) > 0 {
 			t.Errorf("a second reload dispatched work while the first was in flight: %d messages", len(msgs))

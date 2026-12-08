@@ -17,12 +17,12 @@ Repository-specific implementation constraints, for a change under `cmd/`, `inte
 
 ```bash
 mise run build       # the binary, with version metadata injected
-mise run ci          # the merge gate; see What the tools enforce
+mise run quality     # the merge gate; see What the tools enforce
 ```
 
 ## Core Architectural Rules
 
-1. **No direct SQL.** All issue reads and writes go through `repository.Repository`. No `database/sql` and no direct database access in the primary product path.
+1. **No direct SQL.** All issue reads and writes go through `repository.Repository`; nothing in the product reaches a database directly.
 
 2. **SDK surfaces only.** Reach a store through the task-manager Go SDK (`github.com/hk9890/task-manager/sdk/tasks`), in-process ([decision 0001](decisions/0001-taskmgr-ui-opens-a-store-in-process-through-the-task-manager-go-sdk.md)).
 
@@ -120,6 +120,24 @@ mise run ci          # the merge gate; see What the tools enforce
 9. **Selection/detail sync is event-driven, not polled.** Browse modes emit `SelectionChangedMsg` when selection changes; app reacts by updating shared selection state and (when needed) issuing detail loads. Do not reintroduce polling-based synchronization loops.
 
 10. **Repository mapping is typed and operation-scoped.** `internal/repository/taskmgr` maps the SDK's typed model onto taskmgr-ui's domain types through explicit converters (see `convert.go`). Avoid `map[string]any`/generic map decoding paths for primary read flows.
+
+## Layers
+
+The layers of `internal/`; the other packages there stand in none. `.golangci.yml` holds the
+import rules of the project, between these layers and beyond them: each `depguard` rule says what
+it bans and why.
+
+| Layer | What goes in it |
+|---|---|
+| `internal/app` | the shell: mode lifecycle, routing, and selection and detail coordination (rule 8) |
+| `internal/mode` | the feature models of the surfaces, and the shell contracts they emit |
+| `internal/ui` | the renderers: a state struct in, a string out |
+| `internal/repository` | the `Repository` interface and its backends: every issue read and write (rule 1) |
+| `internal/displaytext`, `internal/agent`, `internal/agentsession` | shared leaves: text cleaning, the agent host seam, the kept conversations |
+
+Add an import rule as a `depguard` rule in `.golangci.yml`. Prove it fires with a throwaway import
+before you merge it: an import that closes a cycle fails type-checking first and proves nothing, so
+put the probe in a new package under the directory the rule covers.
 
 ## CLI startup semantics
 
@@ -236,18 +254,20 @@ seams; named type + constructor for stateful wrappers.
 
 ## What the tools enforce
 
-`mise run ci` is the merge gate; the linux CI job runs exactly it, and `ci:portable` is the subset
-that runs on macOS too. `mise run quality:fast` is the ~15s pre-commit subset. Run `mise tasks` for
-the rest.
+`mise run quality` is the merge gate, and `mise run ci` its alias; the linux CI job runs exactly it,
+and `ci:portable` is the subset that runs on macOS too. `mise run quality:fast` is the ~15s
+pre-commit subset. Run `mise tasks` for the rest.
 
 This table says where each rule is written. It does not restate the rules — open the source when you
 need the exact one.
 
 | Gate | Enforces | Rule lives in |
 |---|---|---|
-| `lint` | `staticcheck` and `errcheck`, deliberately narrow, plus the import bans in `depguard`: no `database/sql`, no orchestration or control-plane package directly under `internal/`, and no `internal/repository`, `internal/mode` or `internal/app` import from `internal/ui`. Non-test packages only | `.golangci.yml` |
-| `vet` | the `go vet` suite | the toolchain |
-| `fmt:check` | `goimports -local github.com/hk9890/task-manager-ui`, and a tidy `go.mod` / `go.sum` | `.mise.toml` |
+| `lint` | `staticcheck`, `errcheck`, `ineffassign`, `unused` and `govet`, plus the import rules in `depguard` ([Layers](#layers)). Test code and the `integration` tier are linted too | `.golangci.yml` |
+| `vet` | the `go vet` suite, under every build tag | the toolchain |
+| `fmt:check` | `goimports -local github.com/hk9890/task-manager-ui` | `.mise.toml` |
+| `tidy:check` | a tidy `go.mod` / `go.sum` | the toolchain |
+| `release:check` | a valid GoReleaser config | `.goreleaser.yaml` |
 | `scripts:check` | shell syntax under `scripts/` and `.claude/hooks/` | `.mise.toml` |
 | `test` | the unit tier | [TESTING.md](TESTING.md) |
 | `test:coverage` | the unit + integration tiers against a coverage floor — 75 locally, 69 in CI | `.mise.toml`, `.github/workflows/ci.yml` |
@@ -255,11 +275,6 @@ need the exact one.
 
 The four hygiene scans are ordinary Go tests, tagged `//go:build integration` because they shell
 out to `git` — absent `git` would otherwise fail every unit test in the package.
-
-Add an import ban as a `depguard` rule in `.golangci.yml`. A `deny` entry matches by import-path
-prefix, so end it with `$` to ban one package and keep its subpackages. Prove the rule fires with a
-throwaway import before you merge it: an import that closes a cycle fails type-checking first and
-proves nothing.
 
 **Tool versions** are pinned in `.mise.toml` under `[tools]` with no leading `v`. `mise` puts them on
 `PATH`, and CI activates `mise` through `jdx/mise-action`, so no separate global install is needed.

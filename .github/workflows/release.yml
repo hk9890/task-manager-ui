@@ -25,19 +25,22 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Go from go.mod policy
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - name: Install mise (handles Go toolchain via .mise.toml)
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          go-version-file: go.mod
+          version: 2026.10.10
+          # This job signs and publishes: it restores no cache that a pull
+          # request could have written.
+          cache: false
 
       - name: Build
-        run: go build ./cmd/taskmgr-ui
+        run: mise run build
 
       - name: Vet
-        run: go vet ./...
+        run: mise run vet
 
       - name: Test
-        run: go test ./...
+        run: mise run test
 
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
@@ -58,11 +61,8 @@ jobs:
         run: scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
 
       - name: Run GoReleaser
-        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        with:
-          distribution: goreleaser
-          version: "v2.18.3"
-          args: release --clean --release-notes ${{ runner.temp }}/release-notes.md
+        # The goreleaser of the .mise.toml pin, which release:check also runs.
+        run: goreleaser release --clean --release-notes "$RUNNER_TEMP/release-notes.md"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

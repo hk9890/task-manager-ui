@@ -38,7 +38,7 @@ jobs:
 
       - name: Merge gate (linux)
         if: matrix.os == 'ubuntu-latest'
-        run: mise run ci
+        run: mise run quality
 
       - name: Merge gate (macOS)
         if: matrix.os == 'macos-latest'

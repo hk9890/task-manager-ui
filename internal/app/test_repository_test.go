@@ -17,7 +17,6 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
-	"github.com/hk9890/task-manager-ui/internal/repository"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
@@ -87,15 +86,6 @@ func seedIssueDetail(g *fakes.TrackedRepository, d domain.IssueDetail) {
 	})
 }
 
-// seedCatalogs seeds catalog data into the repository.
-func seedCatalogs(g *fakes.TrackedRepository, statuses []domain.StatusOption, types []domain.TypeOption, labels []domain.LabelOption) {
-	g.Memory.SeedCatalogs(repository.Catalogs{
-		Statuses: statuses,
-		Types:    types,
-		Labels:   labels,
-	})
-}
-
 // issueState fetches the current state of an issue from the memory repo.
 // Returns nil if not found.
 func issueState(g *fakes.TrackedRepository, id string) *domain.IssueDetail {
@@ -104,21 +94,6 @@ func issueState(g *fakes.TrackedRepository, id string) *domain.IssueDetail {
 		return nil
 	}
 	return &d
-}
-
-// seedDepBlocked seeds id as dep-blocked by a fresh open blocker so that it
-// appears in the NotReady (dep-blocked) column of the board. Use this for issues
-// that the old FakeRepo placed in ReadyExplainResponse.Blocked.
-func seedDepBlocked(g *fakes.TrackedRepository, id, title string, issueType string, priority int, extra ...func(*memoryrepo.Issue)) {
-	blockerID := id + "-blocker"
-	// Status "deferred": not "closed" so depStateLocked treats it as an open dep,
-	// but not "open" so the blocker itself won't appear in the Ready lane.
-	g.Memory.Seed(memoryrepo.Issue{ID: blockerID, Title: "blocker for " + id, Status: "deferred"})
-	iss := memoryrepo.Issue{ID: id, Title: title, Status: "open", Type: issueType, Priority: priority, DependsOn: []string{blockerID}}
-	for _, fn := range extra {
-		fn(&iss)
-	}
-	g.Memory.Seed(iss)
 }
 
 // seedReady seeds an open issue with no deps so it appears in the Ready column.

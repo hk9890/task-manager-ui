@@ -2,38 +2,84 @@ version: "2"
 
 run:
   timeout: 5m
-  tests: false
+  # The integration tests sit behind this tag; without it the linter never
+  # sees them.
+  build-tags:
+    - integration
 
 linters:
   default: none
   enable:
     - staticcheck
     - errcheck
+    - ineffassign
+    - unused
+    - govet
     - depguard
   settings:
     depguard:
+      # The import rules of the project: between the layers that docs/CODING.md
+      # names, and the ban on database/sql. Each desc says what the rule bans
+      # and why. A deny path is a prefix: `<path>$` bans one package, and
+      # `<path>$` with `<path>/` bans a package and its subtree.
       rules:
         no-direct-sql:
           deny:
-            - pkg: database/sql
-              desc: "issue reads and writes go through repository.Repository (CODING.md Core Architectural Rule 1)"
-        no-orchestration:
-          deny:
-            - pkg: github.com/hk9890/task-manager-ui/internal/orchestration
-              desc: "a launcher starts one process and returns (CODING.md Core Architectural Rule 6)"
-            - pkg: github.com/hk9890/task-manager-ui/internal/controlplane
-              desc: "a launcher starts one process and returns (CODING.md Core Architectural Rule 6)"
-            - pkg: github.com/hk9890/task-manager-ui/internal/control-plane
-              desc: "a launcher starts one process and returns (CODING.md Core Architectural Rule 6)"
-            - pkg: github.com/hk9890/task-manager-ui/internal/control_plane
-              desc: "a launcher starts one process and returns (CODING.md Core Architectural Rule 6)"
+            - pkg: database/sql$
+              desc: "no database/sql: every issue read and write goes through repository.Repository and the task-manager SDK, so no code reaches a database itself"
+            - pkg: database/sql/
+              desc: "no database/sql driver: every issue read and write goes through repository.Repository and the task-manager SDK, so no code reaches a database itself"
         ui-renders-only:
           files:
-            - "**/internal/ui/**"
+            - "${base-path}/internal/ui/**"
           deny:
-            - pkg: github.com/hk9890/task-manager-ui/internal/repository
-              desc: "internal/ui renders a state struct and reads no repository (OVERVIEW.md)"
-            - pkg: github.com/hk9890/task-manager-ui/internal/mode
-              desc: "internal/ui renders a state struct; modes import ui, never the reverse (OVERVIEW.md)"
-            - pkg: github.com/hk9890/task-manager-ui/internal/app
-              desc: "internal/ui renders a state struct; the shell imports ui, never the reverse (OVERVIEW.md)"
+            - pkg: github.com/hk9890/task-manager-ui/internal/repository$
+              desc: "no repository in internal/ui: a renderer takes a state struct and returns a string, so it never reads the store"
+            - pkg: github.com/hk9890/task-manager-ui/internal/repository/
+              desc: "no repository backend in internal/ui: a renderer takes a state struct and returns a string, so it never reads the store"
+            - pkg: github.com/hk9890/task-manager-ui/internal/mode$
+              desc: "no mode in internal/ui: the modes import the renderers, and a renderer takes its state from the caller, never from a mode"
+            - pkg: github.com/hk9890/task-manager-ui/internal/mode/
+              desc: "no mode in internal/ui: the modes import the renderers, and a renderer takes its state from the caller, never from a mode"
+            - pkg: github.com/hk9890/task-manager-ui/internal/app$
+              desc: "no shell in internal/ui: the shell imports the renderers, and a renderer takes its state from the caller, never from the shell"
+            - pkg: github.com/hk9890/task-manager-ui/internal/app/
+              desc: "no shell in internal/ui: the shell imports the renderers, and a renderer takes its state from the caller, never from the shell"
+        mode-no-shell:
+          files:
+            - "${base-path}/internal/mode/**"
+          deny:
+            - pkg: github.com/hk9890/task-manager-ui/internal/app$
+              desc: "no shell in internal/mode: a mode emits shell contracts and the shell coordinates the modes, so the shell imports the modes and never the reverse"
+            - pkg: github.com/hk9890/task-manager-ui/internal/app/
+              desc: "no shell in internal/mode: a mode emits shell contracts and the shell coordinates the modes, so the shell imports the modes and never the reverse"
+        # displaytext imports the standard library only, so the packages that
+        # read a string from outside and the ones that draw it can both use it.
+        displaytext-stdlib-only:
+          list-mode: strict
+          files:
+            - "${base-path}/internal/displaytext/**"
+            - "!$test"
+          allow:
+            - $gostd
+        # agent imports the standard library only: it is the seam to the agent
+        # host that the core and each implementation import, so the core reads
+        # no implementation's details. The rule covers the package itself: an
+        # implementation in a subdirectory (agent/revier) and an external test
+        # import it, and stay outside.
+        agent-stdlib-only:
+          list-mode: strict
+          files:
+            - "${base-path}/internal/agent/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+        # agentsession imports the standard library only: it reads and writes
+        # the files of the kept conversations, which needs no layer.
+        agentsession-stdlib-only:
+          list-mode: strict
+          files:
+            - "${base-path}/internal/agentsession/**"
+            - "!$test"
+          allow:
+            - $gostd

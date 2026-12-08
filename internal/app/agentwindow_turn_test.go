@@ -32,7 +32,7 @@ func TestAPromptWaitsForTheTurnAndReadsTheAnswer(t *testing.T) {
 	client.Said = "Shortened."
 
 	m = pressKey(t, m, "alt+i")
-	m = command(t, m, "make the title shorter")
+	command(t, m, "make the title shorter")
 
 	got := hostCalls(client, "Wait", "Read", "Focus", "Close")
 	want := []fakes.AgentHostCall{{Method: "Wait", Arg: "demo:home:9"}, {Method: "Read", Arg: "demo:home:9"}}

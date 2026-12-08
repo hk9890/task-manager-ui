@@ -127,7 +127,7 @@ func TestHoverIsOneSurfaceBelowTheSelectionWhereTheTerminalCanDrawIt(t *testing.
 		}
 		// The 16 colours draw the selection in the grey next to the
 		// terminal's background.
-		var selection color.Color = lipgloss.Color(flavor.Surface1().Hex)
+		selection := lipgloss.Color(flavor.Surface1().Hex)
 		if profile == colorprofile.ANSI {
 			selection = ansi.BrightBlack
 			if lightThemes[theme] {

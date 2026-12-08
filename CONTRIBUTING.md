@@ -24,9 +24,9 @@ Run `mise tasks` to list every available task.
 mise run ci          # the merge gate
 ```
 
-`mise run ci` is exactly what the linux CI job runs, so a green run locally is the signal that
-predicts CI. Run `mise run quality:fast` (~15s) while you iterate — the ci subset without integration tests or
-coverage.
+`mise run ci`, an alias of `mise run quality`, is exactly what the linux CI job runs, so a green run
+locally is the signal that predicts CI. Run `mise run quality:fast` (~15s) while you iterate — a
+subset of the gate; `mise tasks` says what each runs.
 
 ## Propose a change
 

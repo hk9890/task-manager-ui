@@ -233,7 +233,7 @@ func TestAKeyWhileBlurredTakesTheFocusBack(t *testing.T) {
 // is blurred too, so the focus-in after a long blur asks again at once.
 func TestTheNoProjectWaitCountsDownWhileBlurred(t *testing.T) {
 	m, client, _, _ := agentShell(t)
-	client.ListErr = noProject
+	client.ListErr = errNoProject
 	m = send(t, m, agentPollTickMsg{})
 	if m.projectLookupWait != projectRetryTicks {
 		t.Fatalf("fixture: wait = %d, want %d", m.projectLookupWait, projectRetryTicks)
@@ -340,7 +340,7 @@ func TestAFailingPollLogsOncePerFailure(t *testing.T) {
 
 	m, client, _, log = agentShell(t)
 	log.Reset()
-	client.ListErr = noProject
+	client.ListErr = errNoProject
 	m = send(t, send(t, m, agentPollTickMsg{}), agentPollTickMsg{})
 	if got := strings.Count(log.String(), "level=DEBUG msg=\"project is not a revier project"); got != 1 || strings.Contains(log.String(), "level=WARN") {
 		t.Errorf("two polls outside a revier project logged:\n%s", log)
@@ -350,9 +350,9 @@ func TestAFailingPollLogsOncePerFailure(t *testing.T) {
 	}
 }
 
-// noProject is the error of a host asked about a root that is no project of
+// errNoProject is the error of a host asked about a root that is no project of
 // its own.
-var noProject = fmt.Errorf("not a revier project (%w)", agent.ErrNoProject)
+var errNoProject = fmt.Errorf("not a revier project (%w)", agent.ErrNoProject)
 
 // Outside a project of the host every poll fails. After such a failure the
 // poll runs again only after projectRetryTicks ticks, and at once after a
@@ -360,7 +360,7 @@ var noProject = fmt.Errorf("not a revier project (%w)", agent.ErrNoProject)
 // Any other failure is tried again on the next tick.
 func TestAPollOutsideAProjectWaitsBeforeItRunsAgain(t *testing.T) {
 	m, client, _, _ := agentShell(t)
-	client.ListErr = noProject
+	client.ListErr = errNoProject
 	before := len(callsOf(client, "List"))
 
 	m = send(t, m, agentPollTickMsg{})

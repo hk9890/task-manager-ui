@@ -9,10 +9,9 @@ reserved keys to the surfaces), and text cut only through `textutil`
 (`internal/ui/shared/textutil/cut_rule_test.go`). The rest is held at review
 ([REVIEWING.md](REVIEWING.md)).
 
-[CODING.md](CODING.md)'s rule 8 owns the `internal/ui/` and `internal/mode/` boundary. `modal` and
-`toaster` are the exception to it — they carry Bubble Tea state of their own. `loading` is stateless
-but owns a message and a command (`TickMsg`, `SpinnerTickCmd`); the frame counter lives in the
-shell. Every other package is pure.
+`modal` and `toaster` are the exception to the pure renderer of [CODING.md](CODING.md#layers) —
+they carry Bubble Tea state of their own. `loading` is stateless but owns a message and a command
+(`TickMsg`, `SpinnerTickCmd`); the frame counter lives in the shell. Every other package is pure.
 
 ## Colour roles
 

@@ -39,6 +39,12 @@ contract, the architectural rules, and which doc outranks it inside each area.
 key, a glyph, or a colour.** It is the interaction law; it names the rules that are gated, and the
 rest is held at review.
 
+### Go tooling
+
+**MUST call the Skill tool with `go-dev:go-standard` before editing `.mise.toml`, `.golangci.yml`,
+`.goreleaser.yaml` or a file under `.github/workflows/`.** It owns the tooling standard these files
+meet, with the reason for each rule.
+
 ### Runtime config, keybindings, launcher templates
 
 **MUST read [docs/CONFIGURATION.md](docs/CONFIGURATION.md) before editing `internal/config/`, and

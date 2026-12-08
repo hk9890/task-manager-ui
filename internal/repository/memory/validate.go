@@ -111,14 +111,6 @@ func typeNames(catalogs repository.Catalogs) string {
 	return strings.Join(names, ", ")
 }
 
-func catalogNames[T any](options []T, name func(T) string) string {
-	parts := make([]string, len(options))
-	for i, option := range options {
-		parts[i] = name(option)
-	}
-	return strings.Join(parts, ", ")
-}
-
 // fieldViolation is one broken constraint and the field whose inputs it reads.
 // The field is what tells a write whether the violation is its own.
 type fieldViolation struct {
