@@ -8,6 +8,8 @@ goreleaser = "2.18.3"
 
 [env]
 CGO_ENABLED = "0"
+# A toolchain line in go.mod above the pin would make Go download another version.
+GOTOOLCHAIN = "local"
 
 [tasks.build]
 description = "Build the taskmgr-ui binary"
@@ -24,7 +26,13 @@ go build -ldflags "-s -w \
 
 [tasks.fmt]
 description = "Format Go source (goimports)"
-run = "git ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' | xargs -r goimports -local github.com/hk9890/task-manager-ui -w"
+# The file list: tracked and new .go files, without vendor/, testdata/ and
+# files deleted but not staged; quotePath=false keeps non-ASCII names as
+# they are. fmt:check uses the same list.
+run = '''
+FILES=$(git -c core.quotePath=false ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**') || { echo "git ls-files failed"; exit 1; }
+printf '%s\n' "$FILES" | while IFS= read -r f; do [ ! -e "$f" ] || printf '%s\n' "$f"; done | xargs -r goimports -local github.com/hk9890/task-manager-ui -w
+'''
 
 [tasks.vet]
 description = "go vet, every build tag"
@@ -157,16 +165,18 @@ description = "Fast pre-commit gate (NO integration tests; ~15s)"
 depends = ["vet", "lint", "test"]
 
 [tasks.quality]
+# test:integration runs the unit tests too: the tag adds the tagged files.
 description = "The merge gate: fmt + vet + lint + tidy + build + release check + scripts + unit and integration tests + coverage. The linux CI job runs it."
-depends = ["fmt:check", "vet", "lint", "tidy:check", "build", "release:check", "scripts:check", "test", "test:integration", "test:coverage"]
+depends = ["fmt:check", "vet", "lint", "tidy:check", "build", "release:check", "scripts:check", "test:integration", "test:coverage"]
 
 [tasks."fmt:check"]
 description = "Fail if any file is not formatted"
-run = """
+run = '''
+FILES=$(git -c core.quotePath=false ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**') || { echo "git ls-files failed"; exit 1; }
 # 2>&1 folds goimports' own diagnostics into $OUT so a broken run cannot pass.
-OUT=$(git ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**' | xargs -r goimports -local github.com/hk9890/task-manager-ui -l 2>&1) || { echo "goimports failed:"; echo "$OUT"; exit 1; }
+OUT=$(printf '%s\n' "$FILES" | while IFS= read -r f; do [ ! -e "$f" ] || printf '%s\n' "$f"; done | xargs -r goimports -local github.com/hk9890/task-manager-ui -l 2>&1) || { echo "goimports failed:"; echo "$OUT"; exit 1; }
 if [ -n "$OUT" ]; then echo "unformatted:"; echo "$OUT"; exit 1; fi
-"""
+'''
 
 [tasks."tidy:check"]
 description = "Fail if go.mod or go.sum is not tidy"

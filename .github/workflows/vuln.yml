@@ -9,13 +9,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths:
-      - "**/go.mod"
-      - "**/go.sum"
-      # The Go pin: govulncheck also checks the standard library of that Go.
-      - "**/.mise.toml"
-      - "**/mise.toml"
-      - "**/.config/mise.toml"
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:

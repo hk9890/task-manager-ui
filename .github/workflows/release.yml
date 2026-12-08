@@ -29,6 +29,9 @@ jobs:
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: 2026.10.10
+          # This job signs and publishes: it restores no cache that a pull
+          # request could have written.
+          cache: false
 
       - name: Build
         run: mise run build
@@ -58,11 +61,8 @@ jobs:
         run: scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
 
       - name: Run GoReleaser
-        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        with:
-          distribution: goreleaser
-          version: "v2.18.3"
-          args: release --clean --release-notes ${{ runner.temp }}/release-notes.md
+        # The goreleaser of the .mise.toml pin, which release:check also runs.
+        run: goreleaser release --clean --release-notes "$RUNNER_TEMP/release-notes.md"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
