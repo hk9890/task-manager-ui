@@ -94,4 +94,5 @@ How finished code must look. Each rule is a condition to check on the diff, with
 ## Not a finding
 
 - Anything `mise run ci` already rejects. Report only what a green gate would still ship broken.
-- Style the narrow lint scope accepts ([CODING.md](CODING.md)) is a suggestion, never a blocker.
+- Style that `lint` accepts ([CODING.md](CODING.md#what-the-tools-enforce)) is a suggestion, never a
+  blocker.
