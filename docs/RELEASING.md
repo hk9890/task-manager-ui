@@ -84,7 +84,7 @@ that is now fixed. State the symptom; the cause belongs in the commit message.
 ## Local fallback
 
 When Actions can't be used. Needs the `goreleaser` that `.mise.toml` pins (`mise install`),
-a clean tree on the tagged commit, and `mise run quality` green there — that run substitutes
+a clean tree on the tagged commit, and `mise run ci` green there — that run substitutes
 for the CI provenance.
 
 ```bash

@@ -175,7 +175,7 @@ run = '''
 FILES=$(git -c core.quotePath=false ls-files -co --exclude-standard -- '*.go' ':!:vendor/' ':(exclude,glob)**/testdata/**') || { echo "git ls-files failed"; exit 1; }
 # 2>&1 folds goimports' own diagnostics into $OUT so a broken run cannot pass.
 OUT=$(printf '%s\n' "$FILES" | while IFS= read -r f; do [ ! -e "$f" ] || printf '%s\0' "$f"; done | xargs -0 -r goimports -local github.com/hk9890/task-manager-ui -l 2>&1) || { echo "goimports failed:"; echo "$OUT"; exit 1; }
-if [ -n "$OUT" ]; then echo "unformatted:"; echo "$OUT"; exit 1; fi
+if [ -n "$OUT" ]; then echo "unformatted (run: mise run fmt):"; echo "$OUT"; exit 1; fi
 '''
 
 [tasks."tidy:check"]

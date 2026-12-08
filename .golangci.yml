@@ -20,7 +20,8 @@ linters:
     depguard:
       # The import rules of the project: between the layers that docs/CODING.md
       # names, and the ban on database/sql. Each desc says what the rule bans
-      # and why.
+      # and why. A deny path is a prefix: `<path>$` bans one package, and
+      # `<path>$` with `<path>/` bans a package and its subtree.
       rules:
         no-direct-sql:
           deny:
@@ -63,13 +64,14 @@ linters:
             - $gostd
         # agent imports the standard library only: it is the seam to the agent
         # host that the core and each implementation import, so the core reads
-        # no implementation's details. The implementations (agent/revier) are
-        # outside the rule.
+        # no implementation's details. The rule covers the package itself: an
+        # implementation in a subdirectory (agent/revier) and an external test
+        # import it, and stay outside.
         agent-stdlib-only:
           list-mode: strict
           files:
-            - "${base-path}/internal/agent/**"
-            - "!${base-path}/internal/agent/revier/**"
+            - "${base-path}/internal/agent/*.go"
+            - "!$test"
           allow:
             - $gostd
         # agentsession imports the standard library only: it reads and writes
@@ -78,5 +80,6 @@ linters:
           list-mode: strict
           files:
             - "${base-path}/internal/agentsession/**"
+            - "!$test"
           allow:
             - $gostd
