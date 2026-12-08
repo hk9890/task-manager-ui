@@ -131,7 +131,7 @@ it bans and why.
 |---|---|
 | `internal/app` | the shell: mode lifecycle, routing, and selection and detail coordination (rule 8) |
 | `internal/mode` | the feature models of the surfaces, and the shell contracts they emit |
-| `internal/ui` | the renderers: a state struct in, a string out ([DESIGN-GUIDE.md](DESIGN-GUIDE.md)) |
+| `internal/ui` | the renderers: a state struct in, a string out |
 | `internal/repository` | the `Repository` interface and its backends: every issue read and write (rule 1) |
 | `internal/displaytext`, `internal/agent`, `internal/agentsession` | shared leaves: text cleaning, the agent host seam, the kept conversations |
 
@@ -264,7 +264,7 @@ need the exact one.
 | Gate | Enforces | Rule lives in |
 |---|---|---|
 | `lint` | `staticcheck`, `errcheck`, `ineffassign`, `unused` and `govet`, plus the import rules in `depguard` ([Layers](#layers)). Test code and the `integration` tier are linted too | `.golangci.yml` |
-| `vet` | the `go vet` suite | the toolchain |
+| `vet` | the `go vet` suite, under every build tag | the toolchain |
 | `fmt:check` | `goimports -local github.com/hk9890/task-manager-ui` | `.mise.toml` |
 | `tidy:check` | a tidy `go.mod` / `go.sum` | the toolchain |
 | `release:check` | a valid GoReleaser config | `.goreleaser.yaml` |
