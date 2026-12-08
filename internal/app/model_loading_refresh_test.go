@@ -752,7 +752,7 @@ func TestModelWithNoAutoRefreshSuppressesFocusAndTickButKeepsManualBoardReload(t
 	mark = gw.CallCount()
 	next, cmd = m.Update(testui.Press("alt+r"))
 	m = next.(Model)
-	m = applyMessages(t, m, runBatch(cmd))
+	applyMessages(t, m, runBatch(cmd))
 
 	if !gw.HasCallSince(mark, fakes.MethodDashboard) {
 		t.Fatalf("expected manual reload to include board data refresh, calls=%#v", gw.Calls())

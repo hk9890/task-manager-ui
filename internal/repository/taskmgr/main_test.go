@@ -1,6 +1,7 @@
 package taskmgr
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -24,10 +25,16 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		panic("create scratch TASKMGR_HOME: " + err.Error())
 	}
-	os.Setenv("TASKMGR_HOME", filepath.Join(home, "taskmgr-home"))
-	os.Setenv("TASKMGR_DIR", "")
+	if err := os.Setenv("TASKMGR_HOME", filepath.Join(home, "taskmgr-home")); err != nil {
+		panic("set TASKMGR_HOME: " + err.Error())
+	}
+	if err := os.Setenv("TASKMGR_DIR", ""); err != nil {
+		panic("clear TASKMGR_DIR: " + err.Error())
+	}
 
 	code := m.Run()
-	os.RemoveAll(home)
+	if err := os.RemoveAll(home); err != nil {
+		fmt.Fprintln(os.Stderr, "remove scratch TASKMGR_HOME:", err)
+	}
 	os.Exit(code)
 }

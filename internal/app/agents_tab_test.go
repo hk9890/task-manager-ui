@@ -108,7 +108,7 @@ func TestTheAgentsTabResumesAGoneAgent(t *testing.T) {
 	testui.AssertContainsAll(t, plainShell(m), "Linked · 2", "Session s-gone-0  gone")
 
 	m = pressKey(t, m, "down")
-	m = pressKey(t, m, "enter")
+	pressKey(t, m, "enter")
 	want := []fakes.AgentHostCall{{Method: "Resume", Arg: "s-gone-0123"}, {Method: "Focus", Arg: "demo:home:5"}}
 	if got := hostCalls(client, "Resume", "Focus"); !reflect.DeepEqual(got, want) {
 		t.Errorf("calls = %+v, want %+v", got, want)

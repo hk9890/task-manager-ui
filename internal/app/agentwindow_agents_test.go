@@ -121,7 +121,7 @@ func TestAltIOpensTheConversationOfTheLinkedAgent(t *testing.T) {
 	m, client, _, _ := agentShell(t, idle)
 	m = pressKey(t, m, "alt+i")
 	m = typeInto(t, m, "status?")
-	m = pressKey(t, m, "enter")
+	pressKey(t, m, "enter")
 	if got := startCalls(client); len(got) != 0 {
 		t.Errorf("Start calls = %+v, want none", got)
 	}

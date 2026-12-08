@@ -361,9 +361,10 @@ func fencedLines(lines []string) map[int]bool {
 		}
 		if marker != "" {
 			fenced[i] = true
-			if open == "" {
+			switch open {
+			case "":
 				open = marker
-			} else if open == marker {
+			case marker:
 				open = ""
 			}
 			continue

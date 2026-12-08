@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
@@ -91,7 +90,7 @@ func TestScheduleDismissEmitsDismissMsgWithSeq(t *testing.T) {
 	t.Parallel()
 
 	const seq = 7
-	var cmd tea.Cmd = ScheduleDismiss(time.Millisecond, seq)
+	cmd := ScheduleDismiss(time.Millisecond, seq)
 	if cmd == nil {
 		t.Fatalf("ScheduleDismiss should return a non-nil cmd")
 	}

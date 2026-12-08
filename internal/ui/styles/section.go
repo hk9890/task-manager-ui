@@ -153,7 +153,7 @@ func buildFormTopBorder(title, rightTitle string, innerWidth int, borderStyle, t
 		rightWidth = lipgloss.Width(rightTitle)
 	}
 
-	dashes := 1
+	var dashes int
 	switch {
 	case title != "" && rightTitle != "":
 		dashes = innerWidth - leftWidth - rightWidth - 6

@@ -149,7 +149,7 @@ func TestStoreChangeReloadsTheBoardAlsoWhenTheTerminalIsNotFocused(t *testing.T)
 			}
 
 			mark = repo.CallCount()
-			m = applyMessages(t, m, []tea.Msg{tea.WindowSizeMsg{Width: 160, Height: 40}})
+			applyMessages(t, m, []tea.Msg{tea.WindowSizeMsg{Width: 160, Height: 40}})
 			if got := storeReads(repo, mark); got != 0 {
 				t.Errorf("store reads on a later message = %d, want 0: one change is one reload", got)
 			}
@@ -353,7 +353,7 @@ func TestOneCommentSubmitIsOneBoardRead(t *testing.T) {
 			mark := repo.CallCount()
 			m = applyMessages(t, m, []tea.Msg{issueeditmode.SubmitMsg{After: issueeditmode.Values{Text: "seen"}}})
 			if m.storeWatched() {
-				m = applyMessages(t, m, []tea.Msg{storeChangedMsg{}})
+				applyMessages(t, m, []tea.Msg{storeChangedMsg{}})
 			}
 
 			if got := repo.CallCountSince(mark, fakes.MethodAddComment); got != 1 {

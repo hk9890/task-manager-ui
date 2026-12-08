@@ -406,7 +406,7 @@ func TestGenerateSessionIDReturnsHexOnSuccess(t *testing.T) {
 	if _, err := strconv.ParseUint(id, 16, 64); err != nil {
 		// More than 64 bits: just verify every character is a hex digit.
 		for _, c := range id {
-			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			if !strings.ContainsRune("0123456789abcdefABCDEF", c) {
 				t.Fatalf("session ID %q contains non-hex character %q", id, c)
 			}
 		}
@@ -430,7 +430,7 @@ func TestGenerateSessionIDFallsBackToTimestampOnRandError(t *testing.T) {
 			t.Fatalf("expected non-empty fallback session ID")
 		}
 		for _, c := range id {
-			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			if !strings.ContainsRune("0123456789abcdefABCDEF", c) {
 				t.Fatalf("fallback session ID %q contains non-hex character %q", id, c)
 			}
 		}

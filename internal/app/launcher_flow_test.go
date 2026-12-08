@@ -45,7 +45,7 @@ func TestModelBuiltInLauncherHotkeysUseLauncherService(t *testing.T) {
 	m = applyMessages(t, m, runBatch(cmd))
 	next, cmd = m.Update(testui.Press("alt+l"))
 	m = next.(Model)
-	m = applyMessages(t, m, runBatch(cmd))
+	applyMessages(t, m, runBatch(cmd))
 
 	calls := fakeLauncher.Calls()
 	actions := make([]string, 0, len(calls))

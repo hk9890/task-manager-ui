@@ -103,7 +103,7 @@ func TestAnIntentCommandMayChangeTheIssue(t *testing.T) {
 	client.Started = startedOnTab9()
 	m = pressKey(t, m, "alt+i")
 	m = typeInto(t, m, "/implement keep it small")
-	m = pressKey(t, m, "enter")
+	pressKey(t, m, "enter")
 
 	specs := startCalls(client)
 	if len(specs) != 1 || !strings.Contains(specs[0].Prompt, "Implement taskmgr issue tm-1") ||
