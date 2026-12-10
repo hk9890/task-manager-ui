@@ -344,38 +344,6 @@ func githubHeadingSlug(heading string) string {
 	return b.String()
 }
 
-// fencedLines marks the lines that sit inside a ``` or ~~~ fence, opening and
-// closing markers included. A shell comment in a code block is not a heading,
-// and a sample link in one is not a link the reader can follow.
-func fencedLines(lines []string) map[int]bool {
-	fenced := make(map[int]bool)
-	open := ""
-	for i, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		marker := ""
-		switch {
-		case strings.HasPrefix(trimmed, "```"):
-			marker = "```"
-		case strings.HasPrefix(trimmed, "~~~"):
-			marker = "~~~"
-		}
-		if marker != "" {
-			fenced[i] = true
-			switch open {
-			case "":
-				open = marker
-			case marker:
-				open = ""
-			}
-			continue
-		}
-		if open != "" {
-			fenced[i] = true
-		}
-	}
-	return fenced
-}
-
 func isAllDigits(s string) bool {
 	if s == "" {
 		return false
