@@ -362,7 +362,7 @@ func TestTheButtonUnderThePointerIsLit(t *testing.T) {
 		ButtonEditComment:   {"edit", "enter"},
 		ButtonDeleteComment: {"delete", "alt+d"},
 	} {
-		lit := paneButton(drawn[0], drawn[1], true)
+		lit := styles.PaneButton(drawn[0], drawn[1], true)
 		if strings.Contains(idle, lit) {
 			t.Fatalf("button %d is lit without a pointer", button)
 		}
@@ -373,8 +373,8 @@ func TestTheButtonUnderThePointerIsLit(t *testing.T) {
 	}
 
 	label := lipgloss.NewStyle().Foreground(styles.ShellActionColor).Background(styles.ShellHoverBgColor).Bold(true).Render(" add ")
-	if !strings.HasPrefix(paneButton("add", "alt+a", true), label) {
-		t.Errorf("a lit button does not start with the bold label on the hover background: %q", paneButton("add", "alt+a", true))
+	if !strings.HasPrefix(styles.PaneButton("add", "alt+a", true), label) {
+		t.Errorf("a lit button does not start with the bold label on the hover background: %q", styles.PaneButton("add", "alt+a", true))
 	}
 }
 
@@ -382,7 +382,7 @@ func TestTheButtonUnderThePointerIsLit(t *testing.T) {
 func TestPlaceButtonsDropsTheButtonsWhenTheTextHasNoRoom(t *testing.T) {
 	t.Parallel()
 
-	button := paneButton("add", "alt+a", false)
+	button := styles.PaneButton("add", "alt+a", false)
 	width := buttonTextFloor + lipgloss.Width(button)
 
 	line, placed := placeButtons("Comments (0)", width, button)

@@ -162,7 +162,7 @@ The rest is the same in every set, and each has one definition:
 | `├─ └─ │` | comment output tree | `internal/ui/detail/comments.go` |
 | `─` in `BorderDefaultColor` | the rule under the Content header, between two comments, and under the head of the Agent pane | `styles.ContentRule` in `internal/ui/styles/format.go` |
 | `• ` | a list item of the Details pane | `internal/ui/detail/metadata.go` |
-| `·` | separator between fields, between menu-bar buttons, between the buttons in a pane, between legend hints, and between the counts on a column's bottom border | inline at the call site; `buttonSeparator` in `internal/ui/detail/buttons.go`; `legendSeparator` in `internal/ui/styles/legend.go` |
+| `·` | separator between fields, between menu-bar buttons, between the buttons in a pane, between legend hints, and between the counts on a column's bottom border | inline at the call site; `styles.PaneButtonSeparator` in `internal/ui/styles/pane_button.go`; `legendSeparator` in `internal/ui/styles/legend.go` |
 
 Spend a new glyph only when an existing one cannot carry the meaning, and define it next to its
 siblings rather than inline at the call site.
@@ -249,13 +249,13 @@ The Details pane may hold buttons and clickable rows too; its
 one clickable row today is the row of an agent
 ([A clickable row in the Details pane](#a-clickable-row-in-the-details-pane)).
 
-- Draw it with `paneButton` (`internal/ui/detail/buttons.go`): the two runs and the roles of a
+- Draw it with `styles.PaneButton` (`internal/ui/styles/pane_button.go`): the two runs and the roles of a
   menu-bar button, `" label "` in `ShellActionColor` and `"key "` in `ShellFooterHelpColor`.
 - It shows the key that does the same, read from the binding; `enter` on a comment is built in
   and spelled out. The button is a second way to reach the action, never the only one.
 - Under the pointer both runs take `ShellHoverBgColor` and the label turns bold, as on the bar
   (`State.Hover`).
-- Put buttons at the right end of a line with `placeButtons`, joined by `buttonSeparator`, so
+- Put buttons at the right end of a line with `placeButtons`, joined by `styles.PaneButtonSeparator`, so
   the last cell of every button line is the same column: `edit` on the ID line ends where `add`
   ends (`TestTheEditButtonEndsInTheColumnOfTheAddButton`, `internal/ui/detail/comments_test.go`).
   It draws none when fewer than `buttonTextFloor` cells would stay for the text. The ID is never
@@ -971,7 +971,8 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 - The agent window takes every event while it is up and no action modal stands over it, before
   `Model.handleMouse` (`Model.update`): the wheel scrolls its transcript three rows a notch
   (`Model.agentWindowMouse`), as `pgup` and `pgdown` scroll it, and a drag selects text as it does
-  anywhere (`mouseHeld`). A click does nothing else there.
+  anywhere (`mouseHeld`). A click runs the button under it as its key does, and the button under
+  the pointer is lit as a button in a pane is (`Model.agentWindowPointer`).
 - Help or an open dialog takes the event and the surface below gets a `mode.MouseLeave`. Help
   scrolls three lines a wheel notch (`helpWheelLines`) and no more than `helpscreen.PageRows`, so a
   body of a few rows skips no line, as it scrolls on the detail scroll keys (`Model.scrollHelp`);

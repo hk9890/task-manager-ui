@@ -89,9 +89,6 @@ func TranscriptRows(height int) int {
 	return max(h-chromeRows, 1)
 }
 
-// buttonSeparator stands between two buttons, as in a pane.
-const buttonSeparator = " · "
-
 // HitTest is the index of the button at the cell x, y of the screen of s, or
 // -1 off every button. The window stands centred on the screen, as
 // Model.withAgentWindow places it.
@@ -127,7 +124,7 @@ func buttonCells(buttons []Button, width int) []cells {
 			break
 		}
 		placed = append(placed, cells{at, end})
-		at = end + lipgloss.Width(buttonSeparator)
+		at = end + lipgloss.Width(styles.PaneButtonSeparator)
 	}
 	return placed
 }
@@ -255,20 +252,13 @@ func commandList(s State, width, rows int) []string {
 	return lines
 }
 
-// button draws a button as a button in a pane is drawn: the label with a
-// space on each side, then its key; under the pointer on the hover surface.
+// button draws b as a button in a pane is drawn.
 func button(b Button) string {
-	label := lipgloss.NewStyle().Foreground(styles.ShellActionColor)
-	key := lipgloss.NewStyle().Foreground(styles.ShellFooterHelpColor)
-	if b.Lit {
-		label = label.Background(styles.ShellHoverBgColor).Bold(true)
-		key = key.Background(styles.ShellHoverBgColor)
-	}
-	return label.Render(" "+b.Label+" ") + key.Render(b.Key+" ")
+	return styles.PaneButton(b.Label, b.Key, b.Lit)
 }
 
 func buttonRow(s State, width int) string {
-	separator := lipgloss.NewStyle().Foreground(styles.ShellFooterHelpColor).Render(buttonSeparator)
+	separator := lipgloss.NewStyle().Foreground(styles.ShellFooterHelpColor).Render(styles.PaneButtonSeparator)
 	placed := buttonCells(s.Buttons, width)
 	parts := make([]string, 0, len(placed))
 	for _, b := range s.Buttons[:len(placed)] {
