@@ -45,7 +45,7 @@ func Place(cfg Config, fg, bg string) string {
 
 	fgHeight := len(fgLines)
 	fgWidth := lipgloss.Width(fg)
-	startX, startY := calculatePosition(cfg, fgWidth, fgHeight)
+	startX, startY := Origin(cfg, fgWidth, fgHeight)
 
 	if cfg.Halo {
 		left, right := max(startX-1, 0), min(startX+fgWidth+1, cfg.Width)
@@ -84,7 +84,10 @@ func splice(bgLine string, x int, line string) string {
 	return leftPart + line + rightPart
 }
 
-func calculatePosition(cfg Config, fgWidth, fgHeight int) (x, y int) {
+// Origin is the cell where Place puts the top left of a foreground fgWidth
+// cells wide and fgHeight rows high. A hit test reads it to find the overlay
+// where Place drew it.
+func Origin(cfg Config, fgWidth, fgHeight int) (x, y int) {
 	switch cfg.Position {
 	case At:
 		x, y = cfg.X, cfg.Y

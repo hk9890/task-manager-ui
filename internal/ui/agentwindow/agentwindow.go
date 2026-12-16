@@ -9,6 +9,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
+	"github.com/hk9890/task-manager-ui/internal/ui/overlay"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
@@ -95,7 +96,7 @@ func TranscriptRows(height int) int {
 func HitTest(s State, x, y int) int {
 	w, _ := Size(s.Width, s.Height)
 	h := TranscriptRows(s.Height) + chromeRows
-	left, top := max((s.Width-w)/2, 0), max((s.Height-h)/2, 0)
+	left, top := overlay.Origin(overlay.Config{Width: s.Width, Height: s.Height, Position: overlay.Center}, w, h)
 	// The button row is the third row from the bottom of the window, and its
 	// first button starts after the side border and one blank cell.
 	if y != top+h-3 {

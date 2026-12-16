@@ -39,8 +39,8 @@ internal/
                             the shell too
     modal/ toaster/ overlay/ loading/ scroll/ fatalerror/   shared shell primitives
     selectmenu/             the menu a drag selection opens at the release cell; an overlay
-    agentwindow/            the agent window: the context chips, the transcript, the prompt line
-                            and the slash-command list; an overlay
+    agentwindow/            the agent window: the context chips, the transcript, the button row,
+                            the prompt line, and the slash-command or Sessions list; an overlay
   domain/                 issue, query, mutation, catalog and error models
   repository/             the Repository interface, plus shared errors and types
     taskmgr/                production backend: in-process adapter over the SDK
