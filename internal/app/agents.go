@@ -239,11 +239,15 @@ func (m *Model) resumeAgent(gone agent.Agent) tea.Cmd {
 // requestAgentClose closes an idle agent at once. It asks first before it
 // closes one that is running or waits for the operator: the host refuses
 // those unless forced, and the turn in them is lost. A gone agent has
-// nothing to close, so it is unlinked.
+// nothing to close, so it is unlinked, unless a resume of it is in flight.
 func (m *Model) requestAgentClose(a agent.Agent) tea.Cmd {
 	switch {
 	case m.services.Agents == nil:
 		return m.showToast("No agent host: agents are off", toaster.StyleWarn)
+	case a.Status == agent.Gone && m.agentResumes[a.Session]:
+		// The resume opens a tab on the session: an unlink now would leave
+		// that agent running and linked to no issue.
+		return m.showToast("Not closed: the agent is being resumed. Try again once it is up.", toaster.StyleWarn)
 	case a.Status == agent.Gone:
 		return m.unlinkGoneAgent(a)
 	}

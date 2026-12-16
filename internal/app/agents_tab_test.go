@@ -258,6 +258,27 @@ func TestAResumeInFlightIsShownAndNotStartedTwice(t *testing.T) {
 	}
 }
 
+// The close key on a gone agent whose resume is in flight unlinks nothing:
+// the resume opens the agent, which would then run linked to no issue.
+func TestTheAgentsTabDoesNotUnlinkAnAgentBeingResumed(t *testing.T) {
+	m, client := withGoneRow(t)
+	client.Resumed = agent.Agent{Ref: "demo:home:5", Session: "s-gone-0123", Label: "Tab 5", Status: agent.Idle}
+
+	m, resume := requestFrom(t, m, "enter")
+	m = pressKey(t, m, "alt+x")
+	if got, want := labelsOf(t, m, "tm-1"), []string{"agent-session:s-1", "agent-session:s-gone-0123"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("labels of tm-1 = %v, want %v: the link kept while the resume runs", got, want)
+	}
+	if !strings.Contains(m.toast.View(), "Not closed: the agent is being resumed") {
+		t.Errorf("toast = %q, want the close refused", m.toast.View())
+	}
+
+	applyMessages(t, m, runBatch(resume))
+	if got := hostCalls(client, "Resume"); len(got) != 1 {
+		t.Errorf("Resume calls = %+v, want one", got)
+	}
+}
+
 // While the Agent pane is on screen the legend names the keys that scroll it;
 // on a screen too narrow for the pane it does not.
 func TestTheAgentsTabLegendNamesThePaneKeysWhileThePaneIsShown(t *testing.T) {
