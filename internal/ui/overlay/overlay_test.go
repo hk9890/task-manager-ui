@@ -222,3 +222,35 @@ func TestPlaceHaloBlanksARingAroundTheForeground(t *testing.T) {
 		})
 	}
 }
+
+func TestOriginIsTheCellPlaceDrawsTheForegroundOn(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		cfg  Config
+		w, h int
+		x, y int
+	}{
+		{name: "centred", cfg: Config{Width: 10, Height: 6, Position: Center}, w: 4, h: 2, x: 3, y: 2},
+		{name: "centred rounds down", cfg: Config{Width: 11, Height: 7, Position: Center}, w: 4, h: 2, x: 3, y: 2},
+		{name: "bottom", cfg: Config{Width: 10, Height: 6, Position: Bottom, PadY: 1}, w: 4, h: 2, x: 3, y: 3},
+		{name: "at", cfg: Config{Width: 10, Height: 6, Position: At, X: 5, Y: 1}, w: 4, h: 2, x: 5, y: 1},
+		{name: "wider than the screen", cfg: Config{Width: 3, Height: 1, Position: Center}, w: 6, h: 3, x: 0, y: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			x, y := Origin(tt.cfg, tt.w, tt.h)
+			if x != tt.x || y != tt.y {
+				t.Fatalf("Origin = %d, %d; want %d, %d", x, y, tt.x, tt.y)
+			}
+			fg := strings.TrimSuffix(strings.Repeat(strings.Repeat("#", tt.w)+"\n", tt.h), "\n")
+			bg := strings.TrimSuffix(strings.Repeat(strings.Repeat(".", tt.cfg.Width)+"\n", tt.cfg.Height), "\n")
+			lines := strings.Split(Place(tt.cfg, fg, bg), "\n")
+			if got := strings.Index(lines[y], "#"); got != x {
+				t.Fatalf("Place drew the foreground's first cell at column %d of row %d; Origin says %d", got, y, x)
+			}
+		})
+	}
+}
