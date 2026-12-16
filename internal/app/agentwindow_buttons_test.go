@@ -8,6 +8,7 @@ package app
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,6 +16,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
@@ -57,12 +59,12 @@ func TestAClickOnAButtonRunsIt(t *testing.T) {
 func TestTheBoardOpensTheWindowOnTheLiveLinkedAgent(t *testing.T) {
 	m, _, _, _ := agentShell(t, runningOnTab3())
 	m = withKept(t, m, keptOn("s-old", "tm-1"))
-	m = withLinkLabel(t, m, "s-1")
-	m = send(t, m, agentPollTickMsg{})
 	m = pressKey(t, m, "esc")
 	if m.active != mode.Board {
 		t.Fatalf("fixture is on %q, want the Board", m.active)
 	}
+	m = withLinkLabel(t, m, "s-1")
+	m = send(t, m, agentPollTickMsg{})
 
 	m = pressKey(t, m, "alt+i")
 	if got := m.agentWin.conv.kept.Session; got != "s-1" {
@@ -216,4 +218,107 @@ func TestTerminalWaitsUntilTheAgentsAreKnown(t *testing.T) {
 		t.Errorf("calls = %+v, want none while the agents are not known", got)
 	}
 	testui.AssertContainsAll(t, plainShell(m), "the agents of the project are not known yet")
+}
+
+// While a resume of the session runs, Close agent unlinks nothing, in the
+// window and in Sessions: the resume opens a tab that would run unlinked.
+func TestCloseAgentWaitsForAResumeInFlight(t *testing.T) {
+	for name, close := range map[string]func(t *testing.T, m Model) Model{
+		"window": func(t *testing.T, m Model) Model { return pressKey(t, m, "alt+x") },
+		"sessions": func(t *testing.T, m Model) Model {
+			m = pressKey(t, m, "alt+s")
+			return pressKey(t, m, "alt+x")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, client, _, _ := agentShell(t)
+			m = withLinkLabel(t, m, "s-gone-0123")
+			m = withKept(t, m, keptOn("s-gone-0123", "tm-1"))
+			m = send(t, m, agentPollTickMsg{})
+			m = pressKey(t, m, "alt+i")
+			m.agentResumes = map[string]bool{"s-gone-0123": true}
+
+			m = close(t, m)
+			if labels := labelsIn(t, m.services.Repo, "tm-1"); !reflect.DeepEqual(labels, []string{"agent-session:s-gone-0123"}) {
+				t.Errorf("labels = %v, want the link label kept while the resume runs", labels)
+			}
+			if got := hostCalls(client, "Close"); len(got) != 0 {
+				t.Errorf("Close calls = %+v, want none", got)
+			}
+			testui.AssertContainsAll(t, plainShell(m), "the agent is being resumed")
+		})
+	}
+}
+
+// An intent typed before Terminal starts the agent on the intent's prompt,
+// filled from the issue, and focuses its tab; on a closed issue it is refused
+// and nothing starts.
+func TestTerminalRunsAnIntentTyped(t *testing.T) {
+	t.Run("open", func(t *testing.T) {
+		m, client, _, _ := agentShell(t)
+		client.Started = startedOnTab9()
+		m = pressKey(t, m, "alt+i")
+		m = typeInto(t, m, "/implement keep it small")
+		pressKey(t, m, "alt+t")
+		specs := startCalls(client)
+		if len(specs) != 1 || !strings.Contains(specs[0].Prompt, "Implement taskmgr issue tm-1") ||
+			!strings.Contains(specs[0].Prompt, "keep it small") || strings.Contains(specs[0].Prompt, "Request: /implement") {
+			t.Fatalf("starts = %+v, want the implement intent on tm-1 with the extra words", specs)
+		}
+		if got := callsOf(client, "Focus"); !reflect.DeepEqual(got, []string{"demo:home:9"}) {
+			t.Errorf("Focus calls = %v, want demo:home:9", got)
+		}
+	})
+	t.Run("closed", func(t *testing.T) {
+		m, client, _, _ := agentShell(t)
+		client.Started = startedOnTab9()
+		m.detail.Detail.Summary.Status = domain.StatusClosed
+		m = pressKey(t, m, "alt+i")
+		m = typeInto(t, m, "/implement")
+		m = pressKey(t, m, "alt+t")
+		if got := startCalls(client); len(got) != 0 {
+			t.Fatalf("starts = %+v, want none on a closed issue", got)
+		}
+		testui.AssertContainsAll(t, plainShell(m), "/implement is off")
+	})
+}
+
+// A resume that finished makes the agent live at once, before a poll lists
+// it: Terminal then focuses it and starts no second resume.
+func TestAResumedAgentIsLiveBeforeThePoll(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	m = withKept(t, m, keptOn("s-gone-0123", "tm-1"))
+	m = send(t, m, agentPollTickMsg{})
+	m = pressKey(t, m, "alt+i")
+	resumed := agent.Agent{Ref: "demo:home:5", Session: "s-gone-0123", Label: "Tab 5", Status: agent.Idle}
+	m = updateOnly(m, agentResumedMsg{epoch: m.storeEpoch, agent: agent.GoneAgent("s-gone-0123"), resumed: resumed})
+
+	pressKey(t, m, "alt+t")
+	if got := hostCalls(client, "Resume"); len(got) != 0 {
+		t.Errorf("Resume calls = %+v, want none: the agent is up", got)
+	}
+	if got := callsOf(client, "Focus"); !reflect.DeepEqual(got, []string{"demo:home:5"}) {
+		t.Errorf("Focus calls = %v, want demo:home:5", got)
+	}
+}
+
+// Detail's copy of an issue is not read once Detail is left: on the Board the
+// window opens on the agent linked to the issue since, by the Board's copy.
+func TestTheWindowReadsTheBoardsCopyAfterDetailIsLeft(t *testing.T) {
+	// s-5 wrote no comment on tm-1: only its link label links it.
+	m, _, _, _ := agentShell(t, agent.Agent{Ref: "demo:home:5", Label: "Tab 5", Status: agent.Running, Session: "s-5"})
+	m = send(t, m, agentPollTickMsg{})
+	m = pressKey(t, m, "esc")
+	if m.active != mode.Board {
+		t.Fatalf("fixture is on %q, want the Board", m.active)
+	}
+	m = withLinkLabel(t, m, "s-5")
+	if labels := m.detail.Detail.Summary.Labels; slices.Contains(labels, "agent-session:s-5") {
+		t.Fatalf("fixture: Detail's copy already holds the label %v", labels)
+	}
+
+	m = pressKey(t, m, "alt+i")
+	if got := m.agentWin.conv.kept.Session; got != "s-5" {
+		t.Errorf("the window opened on session %q, want the live linked agent s-5", got)
+	}
 }

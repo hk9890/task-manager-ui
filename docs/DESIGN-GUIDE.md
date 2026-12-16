@@ -1155,10 +1155,11 @@ conversation with one coding agent, over the live screen
   tab to the front, and resumes a gone one in a new tab first, as Enter does on
   [the Agents tab](#the-agents-tab) (`Model.openAgent`). Before the first prompt it starts the
   agent with the context and the line typed, as a first prompt does, under the same switch, and
-  brings its tab to the front; with an empty line the request is to wait for the operator. The window stays on the
+  brings its tab to the front; a typed intent runs as its command does, refused on a closed issue,
+  and with an empty line the request is to wait for the operator. The window stays on the
   conversation and reads the answer of that first prompt.
 - `Close agent` hides the window and closes the agent as `close_agent` does on the Agents tab,
-  or unlinks a gone one. Before the first prompt there is no agent: it drops the new
+  or unlinks a gone one; while a resume of its session runs it does neither (`Model.unlinkSession`). Before the first prompt there is no agent: it drops the new
   conversation and hides the window.
 - `Sessions` lists the sessions of the store's project, in the list at the foot of the
   transcript, as the intents are listed: first

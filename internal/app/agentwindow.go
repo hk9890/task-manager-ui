@@ -312,11 +312,19 @@ func (m *Model) conversationFor(chips []contextChip, primary *domain.IssueDetail
 // linkedAgentsOf is the agents linked to the issue id, live first.
 func (m *Model) linkedAgentsOf(id string, primary *domain.IssueDetail) []agent.Agent {
 	var linked []agent.Agent
+	// Detail reads its issue again only while it is on screen: elsewhere the
+	// surface's own selection is the newer copy, and primary may be Detail's
+	// (selectedIssueContext).
+	var issue *domain.IssueSummary
+	if selection := m.currentSelection(); selection != nil && selection.Issue.ID == id {
+		issue = &selection.Issue
+	} else if primary != nil && primary.Summary.ID == id {
+		issue = &primary.Summary
+	}
 	switch {
-	case m.detail.Detail.Summary.ID == id:
+	case m.active == mode.Detail && m.detail.Detail.Summary.ID == id:
 		linked = m.detail.LinkedAgents()
-	case primary != nil && primary.Summary.ID == id:
-		issue := primary.Summary
+	case issue != nil:
 		linked = agent.Linked(m.liveAgentsBySession(), m.liveAgentsPolledAt,
 			agent.IssueLinks{Labels: issue.Labels, Closed: issue.Status == domain.StatusClosed, UpdatedAt: issue.UpdatedAt})
 	}
@@ -648,26 +656,39 @@ func (m *Model) submitAgentInput() tea.Cmd {
 	if !strings.HasPrefix(text, "/") {
 		return m.sendPrompt(text, text, w.mayChange)
 	}
-	name, rest, _ := strings.Cut(strings.TrimPrefix(text, "/"), " ")
+	prompt, ok := m.intentPrompt(text)
+	if !ok {
+		return nil
+	}
+	return m.sendPrompt(text, prompt, true)
+}
+
+// intentPrompt is the prompt of the intent the command line names, its
+// placeholders filled from the selected issue and the rest of the line added.
+// An intent may change the issues. It adds a note, and reports false, for a
+// name no intent has and on a closed issue.
+func (m *Model) intentPrompt(line string) (string, bool) {
+	name, rest, _ := strings.Cut(strings.TrimPrefix(line, "/"), " ")
 	for _, intent := range m.services.Config.Agent.Intents {
-		if intent.Name == name {
-			primary := w.primaryOf()
-			if primary != nil && primary.Summary.Status == domain.StatusClosed {
-				m.note("/" + name + " is off: " + displaytext.OneLine(primary.Summary.ID) + " is closed. Ask a question instead.")
-				return nil
-			}
-			prompt := intent.Prompt
-			if primary != nil {
-				prompt = launcher.Interpolate(prompt, *primary, m.services.ProjectRoot)
-			}
-			if rest = strings.TrimSpace(rest); rest != "" {
-				prompt += " " + rest
-			}
-			return m.sendPrompt(text, prompt, true)
+		if intent.Name != name {
+			continue
 		}
+		primary := m.agentWin.primaryOf()
+		if primary != nil && primary.Summary.Status == domain.StatusClosed {
+			m.note("/" + name + " is off: " + displaytext.OneLine(primary.Summary.ID) + " is closed. Ask a question instead.")
+			return "", false
+		}
+		prompt := intent.Prompt
+		if primary != nil {
+			prompt = launcher.Interpolate(prompt, *primary, m.services.ProjectRoot)
+		}
+		if rest = strings.TrimSpace(rest); rest != "" {
+			prompt += " " + rest
+		}
+		return prompt, true
 	}
 	m.note("No command /" + name + ".")
-	return nil
+	return "", false
 }
 
 // note adds a line of the window to the transcript of the conversation.

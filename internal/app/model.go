@@ -859,7 +859,14 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, batchCmds(modeCmd, m.handleConversationAnswered(msg))
 	case agentResumedMsg:
 		delete(m.agentResumes, msg.agent.Session)
-		return m, batchCmds(modeCmd, m.reportAgentAction("resume", "Resumed", msg.agent, msg.epoch, msg.err))
+		// Until a poll lists it, the resumed agent is live by the resume: a
+		// second resume would open a second tab on its session, and a close
+		// would unlink it instead.
+		var added tea.Cmd
+		if msg.epoch == m.storeEpoch && msg.resumed.Ref != "" {
+			added = m.addStartedAgent(msg.resumed)
+		}
+		return m, batchCmds(modeCmd, added, m.reportAgentAction("resume", "Resumed", msg.agent, msg.epoch, msg.err))
 	case agentClosedMsg:
 		return m, batchCmds(modeCmd, m.handleAgentClosed(msg))
 	case agentUnlinkedMsg:

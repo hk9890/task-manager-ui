@@ -103,8 +103,8 @@ The buttons, each with its key:
 - `Terminal` (`alt+t`) — continue the conversation in the agent's terminal tab:
   a live agent's tab comes to the front, and a `gone` one is resumed in a new
   tab first. Before the first prompt it starts the agent with the context and
-  the line typed, or with an empty line the request to wait for you, and brings
-  its tab to the front
+  the line typed (an intent such as `/implement` runs as with `enter`), or with
+  an empty line the request to wait for you, and brings its tab to the front
 - `Close agent` (`alt+x`) — close the agent of the conversation, as on the
   Agents tab; on a `gone` agent, unlink it. Before the first prompt it drops the
   new conversation

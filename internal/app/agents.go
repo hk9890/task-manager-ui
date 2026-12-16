@@ -231,7 +231,7 @@ func (m *Model) resumeAgent(gone agent.Agent) tea.Cmd {
 		if err == nil {
 			err = host.Focus(ctx, resumed)
 		}
-		return agentResumedMsg{epoch: epoch, agent: gone, err: err}
+		return agentResumedMsg{epoch: epoch, agent: gone, resumed: resumed, err: err}
 	}
 	return batchCmds(m.showToast("Resuming "+label+"…", toaster.StyleInfo), resume)
 }
