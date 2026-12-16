@@ -292,7 +292,7 @@ func TestTheSelectionMenuOrdersItsEntriesWithIcons(t *testing.T) {
 		got = append(got, action.entry.Icon+" "+strings.SplitN(action.entry.Label, " ", 2)[0])
 	}
 	want := []string{
-		styles.Glyphs.Agent + " Ask", styles.Glyphs.MenuSearch + " Search",
+		styles.Glyphs.MenuAsk + " Ask", styles.Glyphs.MenuSearch + " Search",
 		styles.Glyphs.MenuQuote + " Quote", styles.Glyphs.MenuClose + " Close",
 	}
 	if !reflect.DeepEqual(got, want) {

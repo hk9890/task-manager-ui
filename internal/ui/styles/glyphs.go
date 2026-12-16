@@ -41,8 +41,9 @@ type GlyphSet struct {
 	// says the agent's status (AgentStatusStyle).
 	Agent string
 
-	// MenuSearch, MenuQuote and MenuClose stand in front of the selection
-	// menu's entries; its Ask entry takes Agent.
+	// MenuAsk, MenuSearch, MenuQuote and MenuClose stand in front of the
+	// selection menu's entries.
+	MenuAsk    string
 	MenuSearch string
 	MenuQuote  string
 	MenuClose  string
@@ -93,8 +94,8 @@ var glyphSets = map[string]GlyphSet{
 		KeyUp:        "↑",
 		KeyDown:      "↓",
 		ToastSuccess: "✓", ToastError: "✗", ToastInfo: "ℹ", ToastWarn: "⚠",
-		Agent:      "●",
-		MenuSearch: "⌕", MenuQuote: "❝", MenuClose: "✗",
+		Agent:   "●",
+		MenuAsk: "✦", MenuSearch: "⌕", MenuQuote: "❝", MenuClose: "×",
 		issueType: letterTypes, issueTypeUnknown: "?",
 	},
 	"nerd": {
@@ -112,9 +113,10 @@ var glyphSets = map[string]GlyphSet{
 		ToastInfo:    "", // nf-fa-info
 		ToastWarn:    "", // nf-fa-exclamation_triangle
 		Agent:        "󰚩", // nf-md-robot
+		MenuAsk:      "󰚩", // nf-md-robot
 		MenuSearch:   "", // nf-fa-search
 		MenuQuote:    "", // nf-fa-quote_left
-		MenuClose:    "", // nf-fa-times
+		MenuClose:    "󰅖", // nf-md-close
 		issueType: map[string]string{
 			"bug":     "", // nf-fa-bug
 			"task":    "", // nf-fa-tasks
@@ -154,8 +156,8 @@ var glyphSets = map[string]GlyphSet{
 		// not jump where the count wraps.
 		Spinner:      []string{".", "o", "O", "o", "."},
 		ToastSuccess: "+", ToastError: "x", ToastInfo: "i", ToastWarn: "!",
-		Agent:      "@",
-		MenuSearch: "/", MenuQuote: `"`, MenuClose: "x",
+		Agent:   "@",
+		MenuAsk: "?", MenuSearch: "/", MenuQuote: `"`, MenuClose: "X",
 		issueType: letterTypes, issueTypeUnknown: "?",
 	},
 }

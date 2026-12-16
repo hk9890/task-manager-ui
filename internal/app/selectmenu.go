@@ -80,7 +80,7 @@ func (m *Model) selectionActions(text string) []selectionAction {
 	// Quote and search leave for a surface that takes the keys: the agent
 	// window, which takes every key while it is up, hides first.
 	return []selectionAction{
-		{entry: selectmenu.Entry{Icon: styles.Glyphs.Agent, Label: ask, Disabled: !canAsk}, run: func(m *Model) tea.Cmd {
+		{entry: selectmenu.Entry{Icon: styles.Glyphs.MenuAsk, Label: ask, Disabled: !canAsk}, run: func(m *Model) tea.Cmd {
 			return m.openAgentWindow(text)
 		}},
 		{entry: selectmenu.Entry{Icon: styles.Glyphs.MenuSearch, Label: "Search the store", Disabled: !canAct}, run: func(m *Model) tea.Cmd {
