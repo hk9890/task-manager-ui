@@ -22,6 +22,7 @@ func TestGlyphSetMarkersAreOneCell(t *testing.T) {
 		markers := map[string]string{
 			"cursor": set.Cursor, "prompt": set.Prompt, "previous step": set.StepPrev, "next step": set.StepNext,
 			"unknown issue type": set.issueTypeUnknown, "agent": set.Agent,
+			"menu search": set.MenuSearch, "menu quote": set.MenuQuote, "menu close": set.MenuClose,
 		}
 		for i, frame := range set.Spinner {
 			markers["spinner frame "+strconv.Itoa(i)] = frame

@@ -12,14 +12,25 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
-// Entry is one line of the menu. A disabled entry is drawn muted and takes no
-// cursor and no click. A heading names the entries below it: it is a list
-// divider, and takes no cursor and no click either.
+// Entry is one line of the menu: its icon, when it has one, then its label.
+// A disabled entry is drawn muted and takes no cursor and no click. A heading
+// names the entries below it: it is a list divider, and takes no cursor and no
+// click either.
 type Entry struct {
+	Icon     string
 	Label    string
 	Key      string
 	Disabled bool
 	Heading  bool
+}
+
+// text is what the entry draws before its key: the icon and a space, then
+// the label.
+func (e Entry) text() string {
+	if e.Icon == "" {
+		return e.Label
+	}
+	return e.Icon + " " + e.Label
 }
 
 // On reports whether the entry takes the cursor and a click.
@@ -56,7 +67,7 @@ func innerWidth(s State) int {
 			width = max(width, gutterCells+lipgloss.Width(entry.Label)+3)
 			continue
 		}
-		width = max(width, gutterCells+lipgloss.Width(entry.Label)+2+lipgloss.Width(entry.Key)+1)
+		width = max(width, gutterCells+lipgloss.Width(entry.text())+2+lipgloss.Width(entry.Key)+1)
 	}
 	return min(width, max(s.Width-2, 0))
 }
@@ -91,7 +102,7 @@ func renderEntry(entry Entry, width int, selected, hovered bool) string {
 	if entry.Disabled {
 		labelStyle = lipgloss.NewStyle().Foreground(styles.TextMutedColor)
 	}
-	text := textutil.TruncateString(entry.Label, width-gutterCells-lipgloss.Width(entry.Key)-2)
+	text := textutil.TruncateString(entry.text(), width-gutterCells-lipgloss.Width(entry.Key)-2)
 	label := labelStyle.Render(text)
 	key := lipgloss.NewStyle().Foreground(styles.ShellFooterHelpColor).Render(entry.Key)
 	gap := width - gutterCells - lipgloss.Width(text) - lipgloss.Width(entry.Key) - 1

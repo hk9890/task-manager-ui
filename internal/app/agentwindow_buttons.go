@@ -180,7 +180,7 @@ func (m *Model) showSession(entry sessionEntry) tea.Cmd {
 		}
 		return batchCmds(read, m.catchUp(entry.conv))
 	}
-	w.conv, w.chips, w.primary, w.mayChange = m.conversationOfAgent(entry.agent), nil, nil, false
+	w.conv, w.chips, w.primary, w.mayChange, w.wholeBoard = m.conversationOfAgent(entry.agent), nil, nil, false, false
 	if entry.issue != nil {
 		w.chips = []contextChip{issueChip(*entry.issue)}
 		w.primary = &domain.IssueDetail{Summary: *entry.issue}

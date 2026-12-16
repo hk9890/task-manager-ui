@@ -143,6 +143,7 @@ column below shows the `unicode` set:
 | `‹ ›` | either side of a value the operator steps through, on the configuration screen and the issue editor; and the columns a narrow board hides, on that side | `StepPrev`, `StepNext` |
 | `← → ↑ ↓` | an arrow key in a key legend, through `styles.LegendKey`; two of them side by side, `←→`, through `styles.LegendPair` | `KeyLeft`, `KeyRight`, `KeyUp`, `KeyDown` |
 | `✓ ✗ ℹ ⚠` | toast severity, in a toast only, in the colour of the toast's border | `ToastSuccess` and its siblings |
+| `⌕ ❝ ✗` | the icons of the selection menu's search, quote and close; its Ask takes `Agent` | `MenuSearch`, `MenuQuote`, `MenuClose` |
 | `●` | a live revier agent works on the issue, in the colour of the agent's status; after the status token, or the priority where the column implies the status, of a card whose link label names the agent, in any column, and of an In Progress card the agent commented on; drawn only with an agent | `Agent` |
 | the issue tokens above | type, priority, status | `IssueType`, `Priority`, `Status` |
 
@@ -1032,8 +1033,10 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   - Its hint, `shift+drag if not copied`, is the note on its bottom border, cut with `…` on a
     narrow screen.
   - Its title says sent, not copied: OSC 52 has no reply.
-  - It offers a quote of the text in a new comment on the selected issue, `Ask the agent about
-    it`, a store search for the text on one line, and close. The quote goes to the issue its
+  - It offers, in this order, `Ask the agent about it`, a store search for the text on one line,
+    a quote of the text in a new comment on the selected issue, and close; each entry behind its
+    icon, `Agent`, `MenuSearch`, `MenuQuote` and `MenuClose` of the glyph set. The quote goes to
+    the issue its
     label names, taken when the menu opens. Quote, ask and search read the text without the screen's chrome (`quotable`): the border
     rows at the top and the bottom, the leading columns that hold a side border `│`, the gutter or
     a space on every line, and the trailing side borders. A tree or a table drawn in the text keeps
@@ -1116,7 +1119,9 @@ conversation with one coding agent, over the live screen
   and on a list: the selected issue, `issue <id>`. On Board with a query: also the open issues the
   query leaves, at most `boardContextLimit`, as one `query` chip that counts them. On the Agents
   tab: the selected agent, `agent <title>`, and its issue. With a selection: the text,
-  `selection · <n> chars`. `alt+d` drops the last chip.
+  `selection · <n> chars`. `alt+d` drops the last chip. The first prompt names the selected issue
+  apart from the other issues of the chips, and on Board with no query says the board shows
+  every open issue, which `taskmgr ready` and `taskmgr list` list (`conversationPrompt`).
 - The window opens on a conversation in this order (`Model.openAgentWindow`): the one whose answer
   a toast announced; the one it hid, while the context is the same; on the Agents tab, the one the
   selected agent holds (`Model.conversationOfAgent`); when the context is one issue

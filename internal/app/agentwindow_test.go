@@ -169,7 +169,6 @@ func TestADragInTheWindowAsksAboutTheAnswer(t *testing.T) {
 	if m.selMenu == nil {
 		t.Fatal("a drag in the window opened no selection menu")
 	}
-	m = pressKey(t, m, "down")
 	m = pressKey(t, m, "enter")
 	if m.agentWin.conv != conv || !strings.Contains(plainShell(m), "selection ·") {
 		t.Fatalf("Ask left the conversation or added no selection chip:\n%s", plainShell(m))
@@ -329,8 +328,30 @@ func TestTheContextNamesEachIssueOnce(t *testing.T) {
 	if got := chipIssueIDs(chips); !reflect.DeepEqual(got, []string{"tm-1", "tm-2"}) {
 		t.Errorf("chipIssueIDs = %v, want [tm-1 tm-2]", got)
 	}
-	if prompt := conversationPrompt(chips, "dupes?", false, true); strings.Count(prompt, "tm-1") != 1 {
+	if prompt := conversationPrompt(chips, "dupes?", false, true, false); strings.Count(prompt, "tm-1") != 1 {
 		t.Errorf("prompt names tm-1 more than once: %q", prompt)
+	}
+}
+
+// The prompt names the issue selected on screen apart from the other issues
+// of the context; with no filter on the Board it says where the rest is.
+func TestThePromptNamesTheSelectedIssueApart(t *testing.T) {
+	chips := []contextChip{
+		{label: "query store · 2 open issues", issueIDs: []string{"tm-1", "tm-2"}},
+		issueChip(domain.IssueSummary{ID: "tm-1"}),
+	}
+	prompt := conversationPrompt(chips, "dupes?", false, true, false)
+	for _, want := range []string{"The issue selected on screen is taskmgr issue tm-1.", "The other issues of the context are tm-2."} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("prompt lacks %q: %q", want, prompt)
+		}
+	}
+	if strings.Contains(prompt, "every open issue") {
+		t.Errorf("a filtered board is called the whole board: %q", prompt)
+	}
+	whole := conversationPrompt([]contextChip{issueChip(domain.IssueSummary{ID: "tm-1"})}, "dupes?", false, true, true)
+	if !strings.Contains(whole, "The board shows every open issue of the store") || strings.Contains(whole, "other issues") {
+		t.Errorf("the unfiltered board prompt = %q, want the hint and no other issues", whole)
 	}
 }
 

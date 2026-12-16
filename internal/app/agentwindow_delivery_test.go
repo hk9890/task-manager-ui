@@ -66,7 +66,7 @@ func TestTheContextGoesAgainAfterAFailedFirstPrompt(t *testing.T) {
 		t.Fatalf("calls = %+v, want the second prompt sent", hostCalls(client, "Start", "Prompt", "Resume"))
 	}
 	last := prompts[len(prompts)-1]
-	if last.Method == "Prompt" && !strings.Contains(last.Spec.Prompt, "Context: taskmgr issues tm-1") {
+	if last.Method == "Prompt" && !strings.Contains(last.Spec.Prompt, "taskmgr issue tm-1") {
 		t.Errorf("second prompt = %q, want the context again", last.Spec.Prompt)
 	}
 }

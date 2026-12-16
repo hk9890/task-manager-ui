@@ -62,7 +62,8 @@ The window shows the context it gives the agent at the top, as chips:
 
 - in detail mode: the issue
 - on the Board: the issue under the cursor; with a filter, also the open issues
-  the filter leaves, at most 20
+  the filter leaves, at most 20. The agent is told which issue is the selected
+  one; without a filter it is told the board shows every open issue
 - on the Agents tab: the selected agent, with its conversation, and its issue
 - from the selection menu: the selected text, in a new conversation; on the
   Agents tab in the selected agent's conversation, and inside the window in
@@ -505,12 +506,13 @@ instead.
   characters to the clipboard`. The app cannot tell whether the terminal took
   it. A terminal or multiplexer that ignores OSC 52 leaves the clipboard as it
   was: **hold `shift` and drag** there, and copy with the terminal.
-- The menu offers to quote the text in a new comment on the selected issue, to
-  ask the agent about it, to search the store for it, and to close. `up`/`down` and
+- The menu offers, in this order, to ask the agent about it, to search the
+  store for it, to quote the text in a new comment on the selected issue, and
+  to close; each entry has an icon of the glyph set. `up`/`down` and
   `enter` or a click choose; `esc` or a click outside closes it, and the click
   outside does nothing else. Quote, ask and search are off on screens where
   they would drop work in progress, such as the issue editor. Ask is off
-  without an agent host.
+  where no agent can start, for example without revier.
 - Ask the agent about it opens the agent window with the text as a chip. Text
   selected inside the window goes to the conversation on screen. Quote and
   search hide the window first. Switch stores before the agent answers and the

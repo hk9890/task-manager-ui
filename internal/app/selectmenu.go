@@ -76,20 +76,21 @@ func (m *Model) selectionActions(text string) []selectionAction {
 	// Ask opens the window, which starts the agent: off where no agent can
 	// start, and while the last poll says the host fails.
 	canAsk := canAct && m.agentsOff() == "" && m.agentPollErr == nil
+	// Ask first, then search, then quote: the way out of the menu is last.
+	// Quote and search leave for a surface that takes the keys: the agent
+	// window, which takes every key while it is up, hides first.
 	return []selectionAction{
-		// Quote and search leave for a surface that takes the keys: the agent
-		// window, which takes every key while it is up, hides first.
-		{entry: selectmenu.Entry{Label: quote, Disabled: !canQuote}, run: func(m *Model) tea.Cmd {
+		{entry: selectmenu.Entry{Icon: styles.Glyphs.Agent, Label: ask, Disabled: !canAsk}, run: func(m *Model) tea.Cmd {
+			return m.openAgentWindow(text)
+		}},
+		{entry: selectmenu.Entry{Icon: styles.Glyphs.MenuSearch, Label: "Search the store", Disabled: !canAct}, run: func(m *Model) tea.Cmd {
+			m.agentWin.visible = false
+			return m.searchSelection(text)
+		}},
+		{entry: selectmenu.Entry{Icon: styles.Glyphs.MenuQuote, Label: quote, Disabled: !canQuote}, run: func(m *Model) tea.Cmd {
 			m.agentWin.visible = false
 			m.quoteInComment(issue, text)
 			return nil
-		}},
-		{entry: selectmenu.Entry{Label: ask, Disabled: !canAsk}, run: func(m *Model) tea.Cmd {
-			return m.openAgentWindow(text)
-		}},
-		{entry: selectmenu.Entry{Label: "Search the store", Disabled: !canAct}, run: func(m *Model) tea.Cmd {
-			m.agentWin.visible = false
-			return m.searchSelection(text)
 		}},
 		m.closeMenuAction("Close"),
 	}
@@ -108,7 +109,7 @@ func (m *Model) issueClosed(issue domain.IssueSummary) bool {
 // nothing else.
 func (m *Model) closeMenuAction(label string) selectionAction {
 	return selectionAction{
-		entry: selectmenu.Entry{Label: label, Key: m.keys.DisplayPrimary(config.ShellContext, config.ShellActionEscape)},
+		entry: selectmenu.Entry{Icon: styles.Glyphs.MenuClose, Label: label, Key: m.keys.DisplayPrimary(config.ShellContext, config.ShellActionEscape)},
 		run:   func(*Model) tea.Cmd { return nil },
 	}
 }

@@ -70,6 +70,9 @@ type agentWindow struct {
 	scroll    int
 	cmdCursor int
 	mayChange bool
+	// wholeBoard is true while the context is the Board with no filter: the
+	// agent is told it shows every open issue.
+	wholeBoard bool
 	// sessions is true while the Sessions list is open.
 	sessions bool
 	// hover is the button under the pointer, counted from 1; 0 for none.
@@ -110,6 +113,7 @@ func (m *Model) openAgentWindow(selected string) tea.Cmd {
 	}
 	w.visible, w.scroll, w.sessions, w.input, w.cmdCursor = true, 0, false, "", 0
 	w.chips, w.primary = chips, primary
+	w.wholeBoard = m.active == mode.Board && !m.board.HasQuery()
 	w.conv = m.conversationFor(w.chips, primary, selected != "")
 	if m.active == mode.Agents {
 		if row, ok := m.agents.SelectedRow(); ok {
@@ -577,7 +581,7 @@ func (m *Model) agentWindowPaste(msg tea.PasteMsg) {
 // intent, as on screen (savedIssuesMsg).
 func (m *Model) showSaved(c *conversation) tea.Cmd {
 	w := &m.agentWin
-	w.conv, w.chips, w.primary, w.mayChange = c, nil, nil, c.kept.MayChange
+	w.conv, w.chips, w.primary, w.mayChange, w.wholeBoard = c, nil, nil, c.kept.MayChange, false
 	for _, id := range c.kept.IssueIDs {
 		w.chips = append(w.chips, contextChip{label: "saved · issue " + displaytext.OneLine(id), issueIDs: []string{id}})
 	}
@@ -780,7 +784,7 @@ func (m *Model) startPrompt(shown, prompt string, mayChange, focus bool) tea.Cmd
 		m.agentConvs = slices.Insert(m.agentConvs, 0, c)
 	}
 	host, repo, root := m.services.Agents, m.services.Repo, m.services.ProjectRoot
-	full := conversationPrompt(w.chips, prompt, mayChange, !c.kept.ContextSent)
+	full := conversationPrompt(w.chips, prompt, mayChange, !c.kept.ContextSent, w.wholeBoard)
 	sent := sentPrompt{epoch: m.storeEpoch, dir: m.services.AgentSessions, store: m.services.ActiveStorePath, created: c.kept.Created, focus: focus}
 	for _, chip := range w.chips {
 		if chip.text != "" && !chip.sent {
@@ -945,13 +949,25 @@ func waitAndRead(ctx context.Context, host agent.Host, c *conversation, a agent.
 
 // conversationPrompt is the one line the agent gets: the context on the first
 // prompt, a selected text no prompt carried yet, what it may do, the request,
-// and the status line to end with.
-func conversationPrompt(chips []contextChip, request string, mayChange, first bool) string {
+// and the status line to end with. The context names the issue selected on
+// screen apart from the other issues of the context; wholeBoard says the
+// Board shows every open issue, with no filter to list them by.
+func conversationPrompt(chips []contextChip, request string, mayChange, first, wholeBoard bool) string {
 	var b strings.Builder
 	if first {
 		b.WriteString("You are asked from taskmgr-ui, the terminal UI of the taskmgr tracker of this project.")
-		if ids := chipIssueIDs(chips); len(ids) > 0 {
-			fmt.Fprintf(&b, " Context: taskmgr issues %s (read them with taskmgr show).", strings.Join(ids, ", "))
+		selected, others := contextIssues(chips)
+		if len(selected) > 0 {
+			fmt.Fprintf(&b, " The issue selected on screen is taskmgr issue %s.", strings.Join(selected, ", "))
+		}
+		if len(others) > 0 {
+			fmt.Fprintf(&b, " The other issues of the context are %s.", strings.Join(others, ", "))
+		}
+		if wholeBoard {
+			b.WriteString(" The board shows every open issue of the store: taskmgr ready and taskmgr list list them.")
+		}
+		if len(selected)+len(others) > 0 || wholeBoard {
+			b.WriteString(" Read an issue with taskmgr show <id>.")
 		}
 	}
 	for _, chip := range chips {
@@ -967,6 +983,22 @@ func conversationPrompt(chips []contextChip, request string, mayChange, first bo
 	fmt.Fprintf(&b, " Request: %s", request)
 	b.WriteString(` End your reply with exactly one line of JSON: {"status":"done"|"failed"|"question","summary":"<one sentence>"}.`)
 	return strings.TrimSpace(b.String())
+}
+
+// contextIssues is the issues of the chips: the selected ones, and the others,
+// each once, in chip order.
+func contextIssues(chips []contextChip) (selected, others []string) {
+	for _, chip := range chips {
+		if chip.issue {
+			selected = append(selected, chip.issueIDs...)
+		}
+	}
+	for _, id := range chipIssueIDs(chips) {
+		if !slices.Contains(selected, id) {
+			others = append(others, id)
+		}
+	}
+	return selected, others
 }
 
 // handleConversationStarted records the agent a first prompt started, and
