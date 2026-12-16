@@ -112,20 +112,58 @@ func (m *Model) sessionEntries() []sessionEntry {
 	return entries
 }
 
-// selectedSession is the entry under the cursor of the Sessions list.
+// key tells the entry from the others of the list, whatever its row: a poll
+// sorts the agents again, and an answer the kept conversations.
+func (e sessionEntry) key() string {
+	if key := e.agent.Key(); key != "" {
+		return key
+	}
+	if e.conv.kept.Session != "" {
+		return e.conv.kept.Session
+	}
+	return "kept " + e.conv.kept.Created.String()
+}
+
+// sessionCursor is the row of the entry the cursor is on: the first row
+// until the cursor moved. ok is false when that entry left the list.
+func (m *Model) sessionCursor(entries []sessionEntry) (row int, ok bool) {
+	if m.agentWin.sessionKey == "" {
+		return 0, len(entries) > 0
+	}
+	row = slices.IndexFunc(entries, func(e sessionEntry) bool { return e.key() == m.agentWin.sessionKey })
+	return row, row >= 0
+}
+
+// selectedSession is the entry under the cursor of the Sessions list. An
+// entry that left the list since the cursor moved to it is no entry: a note
+// says so, and nothing acts on another one.
 func (m *Model) selectedSession() (sessionEntry, bool) {
 	entries := m.sessionEntries()
-	if len(entries) == 0 {
+	row, ok := m.sessionCursor(entries)
+	if !ok {
+		if m.agentWin.sessionKey != "" {
+			m.note("The selected session left the list.")
+		}
 		return sessionEntry{}, false
 	}
-	return entries[min(m.agentWin.cmdCursor, len(entries)-1)], true
+	return entries[row], true
+}
+
+// moveSession moves the cursor of the Sessions list by delta rows.
+func (m *Model) moveSession(delta int) {
+	entries := m.sessionEntries()
+	if len(entries) == 0 {
+		return
+	}
+	row, _ := m.sessionCursor(entries)
+	m.agentWin.sessionKey = entries[min(max(row+delta, 0), len(entries)-1)].key()
 }
 
 // toggleSessions opens the Sessions list, or closes it while it is open. It
 // starts the Agents tab's first read: its rows are the list's first part.
 func (m *Model) toggleSessions() tea.Cmd {
 	w := &m.agentWin
-	w.cmdCursor = 0
+	w.sessionKey = ""
 	if w.sessions {
 		w.sessions = false
 		return nil
@@ -148,14 +186,14 @@ func (m Model) sessionsKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	w := &m.agentWin
 	switch msg.Keystroke() {
 	case "esc":
-		w.sessions, w.cmdCursor = false, 0
+		w.sessions, w.sessionKey = false, ""
 	case "up":
-		w.cmdCursor = max(w.cmdCursor-1, 0)
+		m.moveSession(-1)
 	case "down":
-		w.cmdCursor = min(w.cmdCursor+1, max(len(m.sessionEntries())-1, 0))
+		m.moveSession(1)
 	case "enter":
 		entry, ok := m.selectedSession()
-		w.sessions, w.scroll, w.cmdCursor = false, 0, 0
+		w.sessions, w.scroll, w.sessionKey = false, 0, ""
 		if !ok {
 			return m, nil
 		}

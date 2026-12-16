@@ -322,3 +322,29 @@ func TestTheWindowReadsTheBoardsCopyAfterDetailIsLeft(t *testing.T) {
 		t.Errorf("the window opened on session %q, want the live linked agent s-5", got)
 	}
 }
+
+// The Sessions cursor stays on its session when a poll sorts the rows again:
+// Enter opens the session the operator moved to, not the one now on its row.
+func TestTheSessionsCursorFollowsItsSessionAcrossAPoll(t *testing.T) {
+	zed := agent.Agent{Ref: "demo:home:6", Label: "Tab 6", Name: "zed", Status: agent.Running, Session: "s-6"}
+	m, _, _, _ := agentShell(t, zed, idleOnTab4())
+	m = send(t, m, agentPollTickMsg{})
+	m = pressKey(t, m, "alt+i")
+	m = pressKey(t, m, "alt+s")
+	m = pressKey(t, m, "down")
+	if entry, _ := m.selectedSession(); entry.session() != "s-4" {
+		t.Fatalf("fixture: the cursor is on %q, want s-4", entry.session())
+	}
+
+	idleZed, runningScratch := zed, idleOnTab4()
+	idleZed.Status, runningScratch.Status = agent.Idle, agent.Running
+	m = updateOnly(m, agentsListedMsg{agents: []agent.Agent{idleZed, runningScratch}})
+	if entries := m.sessionEntries(); len(entries) < 2 || entries[0].session() != "s-4" {
+		t.Fatalf("fixture: the poll did not move s-4 to the first row: %+v", entries)
+	}
+
+	m = pressKey(t, m, "enter")
+	if got := m.agentWin.conv.kept.Session; got != "s-4" {
+		t.Errorf("Enter opened session %q, want s-4, the one the cursor was on", got)
+	}
+}

@@ -73,8 +73,10 @@ type agentWindow struct {
 	// wholeBoard is true while the context is the Board with no filter: the
 	// agent is told it shows every open issue.
 	wholeBoard bool
-	// sessions is true while the Sessions list is open.
-	sessions bool
+	// sessions is true while the Sessions list is open, and sessionKey the
+	// key of the entry its cursor is on, "" for the first row.
+	sessions   bool
+	sessionKey string
 	// hover is the button under the pointer, counted from 1; 0 for none.
 	hover int
 	// unread is the conversation whose answer a toast announced: the next
@@ -1235,7 +1237,7 @@ func (m Model) agentWindowState() agentwindow.State {
 	}
 	if w.sessions {
 		s.Commands = m.sessionRows()
-		s.CommandCursor = w.cmdCursor
+		s.CommandCursor, _ = m.sessionCursor(m.sessionEntries())
 		s.ListTitle = "sessions of this project · enter open · " + windowKeyTerminal + " terminal · " +
 			m.keys.DisplayPrimary(config.BoardContext, config.BoardActionCloseAgent) + " close or unlink · esc back"
 		return s
