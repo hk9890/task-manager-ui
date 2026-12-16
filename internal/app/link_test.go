@@ -175,3 +175,45 @@ func TestALinkErrorStartsOnTheErrorScreen(t *testing.T) {
 		t.Error("q: want quit on the error screen")
 	}
 }
+
+// A search the operator opened and closed before the health check answered
+// ran without the link. The link's search then runs as a new first search,
+// with none of the typed text, so the title never names a filter the rows
+// did not pass.
+func TestAQueryLinkSearchesAgainAfterAnEarlierSearch(t *testing.T) {
+	gw := fakes.NewTracked()
+	seedReady(gw, "tm-1", "Fix login prompt", "task", 1)
+	services, err := NewServices(gw, config.Default(), t.TempDir())
+	if err != nil {
+		t.Fatalf("NewServices: %v", err)
+	}
+	link := &domain.SearchIssuesQuery{Expr: `type == "bug"`}
+	m := mustNewModelWithOptions(t, services, RuntimeOptions{OpenQuery: link})
+	m = applyMessages(t, m, []tea.Msg{tea.WindowSizeMsg{Width: 160, Height: 30}})
+	check := m.Init()
+	m = pressKey(t, m, "alt+f")
+	m = typeInto(t, m, "login")
+	m = pressKey(t, m, "esc")
+	m = pressKey(t, m, "esc")
+	if m.active != mode.Board {
+		t.Fatalf("fixture: on %q, want the board", m.active)
+	}
+	m = applyMessages(t, m, runBatch(check))
+	if m.active != mode.Search {
+		t.Fatalf("after the health check: on %q, want the search", m.active)
+	}
+	if got := lastStoreSearch(t, gw); got.Expr != link.Expr || got.Text != "" {
+		t.Errorf("search: got %+v, want the link's filter and no typed text", got)
+	}
+}
+
+// Leaving a link's search forgets its selection: the row it names is gone, and
+// a shell action must not reach it before the next search lands.
+func TestLeavingALinkSearchForgetsItsSelection(t *testing.T) {
+	m, _ := linkShell(t, RuntimeOptions{OpenQuery: &domain.SearchIssuesQuery{Expr: `type == "bug"`}})
+	m.selectedByMode[mode.Search] = &mode.Selection{Issue: domain.IssueSummary{ID: "tm-2"}}
+	m = pressKey(t, m, "tab")
+	if got := m.selectedByMode[mode.Search]; got != nil {
+		t.Errorf("search selection after leaving: got %q, want none", got.Issue.ID)
+	}
+}

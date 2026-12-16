@@ -1185,6 +1185,8 @@ func (m *Model) leaveSearch() {
 	m.searchFrom = ""
 	if m.search.ClearLink() {
 		m.initDone[mode.Search] = false
+		// The selection names a row of the link's result, which is gone.
+		delete(m.selectedByMode, mode.Search)
 	}
 }
 

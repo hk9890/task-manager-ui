@@ -28,7 +28,11 @@ func (m *Model) openStartupLink() tea.Cmd {
 	case issueID != "":
 		return m.drillInto(domain.IssueReference{ID: issueID})
 	case query != nil:
+		// The operator may have opened the search already: its first search
+		// then ran without the link, so the link's runs as a new first one.
 		m.search.SetLink(*query)
+		m.initDone[mode.Search] = false
+		delete(m.selectedByMode, mode.Search)
 		return m.openSearch()
 	}
 	return nil

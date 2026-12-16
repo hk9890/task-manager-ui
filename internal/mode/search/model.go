@@ -443,8 +443,11 @@ func (m *Model) ClearQuery() (cleared bool, cmd tea.Cmd) {
 }
 
 // SetLink makes the filter of a query link part of every search, and its
-// IncludeClosed the scope. The next search runs it.
+// IncludeClosed the scope. A search opened before it is forgotten, with its
+// typed text, so the next search runs the link as a first search does.
 func (m *Model) SetLink(link domain.SearchIssuesQuery) {
+	m.forgetResult()
+	m.query.Clear()
 	m.link = &link
 	m.includeClosed = link.IncludeClosed
 }
@@ -460,11 +463,18 @@ func (m *Model) ClearLink() bool {
 	}
 	m.link = nil
 	m.includeClosed = false
+	m.forgetResult()
+	return true
+}
+
+// forgetResult drops the rows of the last search and every search in flight,
+// whose result is dropped when it lands, so the next Init searches as a first
+// one does.
+func (m *Model) forgetResult() {
 	m.issues, m.total, m.err = nil, 0, nil
 	m.generation++
 	m.loading, m.settled, m.heldOpen = false, false, false
 	m.clampSelection()
-	return true
 }
 
 // SetQuery puts text in the query in place of what it holds and searches
