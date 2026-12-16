@@ -360,6 +360,7 @@ func TestParseCLIRepoFlags(t *testing.T) {
 		wantRepo       string
 		wantFile       string
 		wantStoreName  string
+		wantLink       string
 		stderrContains []string
 	}{
 		{
@@ -426,11 +427,39 @@ func TestParseCLIRepoFlags(t *testing.T) {
 			stderrContains: []string{"nope"},
 		},
 		{
-			name:           "trailing positional argument errors exit 2",
-			args:           []string{"extra-arg"},
+			name:     "one positional argument is the link",
+			args:     []string{"taskmgr://acme/issue/acme-4x2kd4"},
+			wantOK:   true,
+			wantRepo: "taskmgr",
+			wantLink: "taskmgr://acme/issue/acme-4x2kd4",
+		},
+		{
+			name:           "a second positional argument errors exit 2",
+			args:           []string{"taskmgr://acme/issue/acme-4x2kd4", "extra-arg"},
 			wantOK:         false,
 			wantCode:       2,
 			stderrContains: []string{"unexpected arguments", "extra-arg"},
+		},
+		{
+			name:     "a flag after the link is parsed",
+			args:     []string{"taskmgr://acme/issue/acme-4x2kd4", "--store-name", "", "--repo", "taskmgr"},
+			wantOK:   true,
+			wantRepo: "taskmgr",
+			wantLink: "taskmgr://acme/issue/acme-4x2kd4",
+		},
+		{
+			name:           "a link with --store-name errors exit 2",
+			args:           []string{"taskmgr://acme/issue/acme-4x2kd4", "--store-name", "acme"},
+			wantOK:         false,
+			wantCode:       2,
+			stderrContains: []string{"a link names its store"},
+		},
+		{
+			name:           "a link with --repo=memory errors exit 2",
+			args:           []string{"--repo", "memory", "--repo-file", "x.jsonl", "taskmgr://acme/issue/acme-4x2kd4"},
+			wantOK:         false,
+			wantCode:       2,
+			stderrContains: []string{"a link names its store"},
 		},
 	}
 
@@ -466,7 +495,37 @@ func TestParseCLIRepoFlags(t *testing.T) {
 			if opts.storeName != tc.wantStoreName {
 				t.Errorf("opts.storeName: got %q, want %q", opts.storeName, tc.wantStoreName)
 			}
+			if opts.link != tc.wantLink {
+				t.Errorf("opts.link: got %q, want %q", opts.link, tc.wantLink)
+			}
 		})
+	}
+}
+
+// The link reaches the start: run hands it to startInteractive, which opens
+// the store it names rather than the working directory's.
+func TestRunPassesTheLinkToTheStart(t *testing.T) {
+	restoreStyles(t)
+
+	var seen startupOptions
+	code := runWithLogger(
+		[]string{"--cwd", t.TempDir(), "taskmgr://acme/issue/acme-4x2kd4"},
+		&bytes.Buffer{},
+		&bytes.Buffer{},
+		func(config.LoadOptions) (config.Result, error) {
+			return config.Result{Config: config.Default(), Path: "(none)"}, nil
+		},
+		func(_ config.Model, opts startupOptions) error {
+			seen = opts
+			return nil
+		},
+		noopLogger,
+	)
+	if code != 0 {
+		t.Fatalf("exit code: got %d, want 0", code)
+	}
+	if seen.link != "taskmgr://acme/issue/acme-4x2kd4" {
+		t.Errorf("startupOptions.link: got %q, want the link", seen.link)
 	}
 }
 

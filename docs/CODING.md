@@ -147,6 +147,10 @@ put the probe in a new package under the directory the rule covers.
   Bubble Tea. Everything else starts the TUI.
 - Relative `--config` and `--cwd` paths resolve against the process start cwd.
 - `--store-name` takes precedence over `--cwd` for store selection.
+- The one positional argument is a `taskmgr://` link. `cmd/` opens it with `tasks.ParseLink` and
+  `repositorytaskmgr.ResolveLink`, never by its own parsing, and refuses it beside `--store-name` or
+  `--repo=memory`. A link that does not open starts the app on the startup-error screen with
+  `RuntimeOptions.LinkError`, not an exit `1`: a link handler's window closes with the process.
 - `--print-config` prints the resolved source comment and YAML, then exits; launcher
   validation runs first, so an unsafe definition exits `1` here too.
 - `--check-config` loads config, emits warnings, validates the launcher definitions the
@@ -162,8 +166,8 @@ would report "no .tasks directory found". `tasks.Resolve` applies the same prece
 `taskmgr` CLI — see the SDK for the order.
 
 Every store the app opens is resolved through `repositorytaskmgr.Resolve`, never through
-`tasks.Resolve` itself: `buildRepository` and the store catalog's `Catalog.resolve` call it. It
-passes `tasks.WithLockTimeout(repositorytaskmgr.StoreLockTimeout)`. Without it a write blocks its
+`tasks.Resolve` itself: `buildRepository` and the store catalog's `Catalog.resolve` call it. A link
+is resolved through `repositorytaskmgr.ResolveLink` the same way. Each passes `tasks.WithLockTimeout(repositorytaskmgr.StoreLockTimeout)`. Without it a write blocks its
 command with no limit while a hook or a publish holds the store's write lock. With it the write fails with
 `tasks.ErrStoreBusy`, which `mapWriteErr` maps to `domain.ErrorCodeTimeout`. The issue editor's
 error line, or the toast of a write from elsewhere, says the store is busy and the write can be
@@ -230,7 +234,7 @@ replaces it.
 | --- | --- |
 | Successful `--help`, `--version`, `--print-config`, `--check-config` | `0` |
 | Runtime/config failures (cwd/config load, config marshal, etc.) | `1` |
-| CLI usage failures (unknown flag, unexpected positional args) | `2` |
+| CLI usage failures (unknown flag, a second positional arg, a link with `--store-name` or `--repo=memory`) | `2` |
 
 ### Version/build metadata
 

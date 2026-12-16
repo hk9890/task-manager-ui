@@ -92,6 +92,12 @@ record is `no task-manager store resolved; starting on the store picker`, carryi
 existing `interactive startup failed` record; it names the working directory, or the
 store name when `--store-name` was given.
 
+A start with a `taskmgr://` link resolves the store the link names. It writes the same
+`resolved task-manager store` record when the store opens. A link that does not parse or does
+not resolve writes the `startup` ERROR `cannot open the link`, with `link` and `error`, and the
+app shows the same error on its startup-error screen. It writes no `interactive startup failed`
+and nothing to stderr: a link handler's window closes with the process.
+
 A `WARN` follows the record when `project_path` is not accessible. Resolution
 checks the store directory, never the project path recorded for it, so a
 registry entry outliving a moved or deleted project opens normally and the board
@@ -265,7 +271,7 @@ and `build_version`.
 
 ## Relevant code paths
 
-- `cmd/taskmgr-ui/main.go` — CLI parsing, startup logger initialization, startup warnings/errors, non-interactive startup command handling, and repository construction (`buildRepository`: `tasks.Resolve` → `taskmgr.New`)
+- `cmd/taskmgr-ui/main.go` — CLI parsing, startup logger initialization, startup warnings/errors, non-interactive startup command handling, and repository construction (`buildRepository`: `tasks.Resolve` → `taskmgr.New`; `openLink`: `tasks.ParseLink` → `tasks.ResolveLink`)
 - `internal/logging/logging.go` — central logger construction, persistent JSON Lines sink, session IDs, stderr mirroring, and fallback warning
 - `internal/mode/board/model.go` — the dashboard-refresh, cardinality and load-more records
 - `internal/mode/search/model.go`, `internal/mode/docs/model.go`, `internal/app/refresh.go` — the

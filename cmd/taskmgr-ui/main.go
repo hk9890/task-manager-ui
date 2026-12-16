@@ -24,6 +24,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/agent/revier"
 	"github.com/hk9890/task-manager-ui/internal/app"
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/logging"
 	"github.com/hk9890/task-manager-ui/internal/repository"
 	"github.com/hk9890/task-manager-ui/internal/repository/filestorage"
@@ -56,6 +57,7 @@ type backend struct {
 type startupOptions struct {
 	projectRoot string
 	storeName   string // central store to open by registry name; empty means resolve from projectRoot
+	link        string // taskmgr link to open; it names the store, so storeName and projectRoot pick none
 	debug       bool
 	autoRefresh bool
 	logManager  *logging.Manager
@@ -101,34 +103,84 @@ func buildRepository(opts startupOptions) (backend, error) {
 			}
 			return backend{}, fmt.Errorf("failed to open task-manager store for %q: %w", opts.projectRoot, err)
 		}
-		if opts.logManager != nil {
-			startup := opts.logManager.Component("startup")
-			startup.Info("resolved task-manager store",
-				"kind", info.Kind.String(),
-				"store_path", info.StorePath,
-				"project_path", info.ProjectPath,
-			)
-			// Resolution checks the store directory, never the project path the
-			// registry records for it, so an entry left behind by a project that
-			// was moved or deleted still opens: the board reads fine while every
-			// launcher without an explicit work_dir execs somewhere that is gone.
-			// Warn rather than substitute the working directory — running an
-			// editor in a directory the operator did not name is worse than a
-			// launch that fails and says why.
-			if _, statErr := os.Stat(info.ProjectPath); statErr != nil {
-				startup.Warn("resolved store's project path is not accessible; launchers without an explicit work_dir will fail",
-					"project_path", info.ProjectPath,
-					"error", statErr.Error(),
-				)
-			}
-		}
-		return backend{
-			repo:        repositorytaskmgr.New(store, repositorytaskmgr.WithAuthor(resolveAuthor())),
-			projectRoot: info.ProjectPath,
-			storePath:   info.StorePath,
-			storeName:   storecatalogtaskmgr.StoreName(info),
-		}, nil
+		return taskmgrBackend(store, info, opts), nil
 	}
+}
+
+// taskmgrBackend is the backend of a resolved task-manager store. Its project
+// root is the store's own project path, not the working directory.
+func taskmgrBackend(store *tasks.Store, info tasks.ResolveInfo, opts startupOptions) backend {
+	if opts.logManager != nil {
+		startup := opts.logManager.Component("startup")
+		startup.Info("resolved task-manager store",
+			"kind", info.Kind.String(),
+			"store_path", info.StorePath,
+			"project_path", info.ProjectPath,
+		)
+		// Resolution checks the store directory, never the project path the
+		// registry records for it, so an entry left behind by a project that
+		// was moved or deleted still opens: the board reads fine while every
+		// launcher without an explicit work_dir execs somewhere that is gone.
+		// Warn rather than substitute the working directory — running an
+		// editor in a directory the operator did not name is worse than a
+		// launch that fails and says why.
+		if _, statErr := os.Stat(info.ProjectPath); statErr != nil {
+			startup.Warn("resolved store's project path is not accessible; launchers without an explicit work_dir will fail",
+				"project_path", info.ProjectPath,
+				"error", statErr.Error(),
+			)
+		}
+	}
+	return backend{
+		repo:        repositorytaskmgr.New(store, repositorytaskmgr.WithAuthor(resolveAuthor())),
+		projectRoot: info.ProjectPath,
+		storePath:   info.StorePath,
+		storeName:   storecatalogtaskmgr.StoreName(info),
+	}
+}
+
+// openLink opens the store a taskmgr link names, from no working directory,
+// and says which surface the app opens on it. A link that does not parse or
+// names no store it can open is not an error: it returns the no-store
+// repository and the app shows why on its startup-error screen, because the
+// window a link handler opens closes with the process, and stderr with it.
+func openLink(opts startupOptions) (backend, app.RuntimeOptions) {
+	none := backend{repo: nostore.New(), projectRoot: opts.projectRoot}
+	fail := func(err error) (backend, app.RuntimeOptions) {
+		if opts.logManager != nil {
+			opts.logManager.Component("startup").Error("cannot open the link", "link", opts.link, "error", err.Error())
+		}
+		text := err.Error()
+		if errors.Is(err, tasks.ErrStoreNotRegistered) {
+			text += "\n\n'taskmgr store list' shows the registered stores."
+		}
+		return none, app.RuntimeOptions{LinkError: text}
+	}
+
+	l, err := tasks.ParseLink(opts.link)
+	if err != nil {
+		return fail(err)
+	}
+	store, info, err := repositorytaskmgr.ResolveLink(l)
+	if err != nil {
+		return fail(err)
+	}
+	runtime := app.RuntimeOptions{}
+	switch l.Kind {
+	case tasks.LinkIssue:
+		runtime.OpenIssue = l.ID
+	case tasks.LinkQuery:
+		runtime.OpenQuery = &domain.SearchIssuesQuery{
+			// An expression of white space only selects every issue, as no
+			// expression does, and joined to another one it would not parse.
+			Expr:          strings.TrimSpace(l.Expr),
+			IncludeClosed: l.IncludeClosed,
+			Sort:          string(l.Sort),
+			Reverse:       l.Reverse,
+			Limit:         l.Limit,
+		}
+	}
+	return taskmgrBackend(store, info, opts), runtime
 }
 
 // resolveStartupStore opens the store the app starts on. When there is none to
@@ -173,9 +225,17 @@ var startInteractive = func(cfg config.Model, opts startupOptions) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	selected, unresolved, err := resolveStartupStore(opts)
-	if err != nil {
-		return err
+	var selected backend
+	var runtime app.RuntimeOptions
+	if opts.link != "" {
+		selected, runtime = openLink(opts)
+	} else {
+		var err error
+		selected, runtime.UnresolvedStore, err = resolveStartupStore(opts)
+		if err != nil {
+			return err
+		}
+		runtime.StorelessDir = selected.createDir
 	}
 
 	services, err := app.NewServices(selected.repo, cfg, selected.projectRoot)
@@ -196,13 +256,10 @@ var startInteractive = func(cfg config.Model, opts startupOptions) error {
 	services.StoreName = selected.storeName
 	services.ConfigPath = opts.configPath
 
-	model, err := app.NewModelWithOptions(services, app.RuntimeOptions{
-		DisableAutoRefresh: !opts.autoRefresh,
-		UnresolvedStore:    unresolved,
-		StorelessDir:       selected.createDir,
-		ColorProfile:       opts.colorProfile,
-		Ctx:                ctx,
-	})
+	runtime.DisableAutoRefresh = !opts.autoRefresh
+	runtime.ColorProfile = opts.colorProfile
+	runtime.Ctx = ctx
+	model, err := app.NewModelWithOptions(services, runtime)
 	if err != nil {
 		return fmt.Errorf("failed to initialize app model: %w", err)
 	}
@@ -227,6 +284,7 @@ type cliOptions struct {
 	repo        string // "taskmgr" (default) or "memory"
 	repoFile    string // path to JSONL file; required for --repo memory, ignored by taskmgr
 	storeName   string // central store registry name; taskmgr backend only
+	link        string // the taskmgr link given as the one positional argument
 }
 
 func main() {
@@ -395,6 +453,7 @@ func runWithLogger(args []string, stdout, stderr io.Writer, load func(config.Loa
 	startErr := start(configResult.Config, startupOptions{
 		projectRoot:  resolvedCWD,
 		storeName:    opts.storeName,
+		link:         opts.link,
 		debug:        opts.debug,
 		autoRefresh:  autoRefresh,
 		logManager:   logManager,
@@ -462,10 +521,21 @@ func parseCLI(args []string, stderr io.Writer) (cliOptions, int, bool) {
 		return cliOptions{}, 2, false
 	}
 
-	if fs.NArg() > 0 {
-		_, _ = fmt.Fprintf(stderr, "unexpected arguments: %v\n", fs.Args())
-		fs.Usage()
-		return cliOptions{}, 2, false
+	// The flag package stops at the first argument that is no flag, so the
+	// flags after the link are parsed in a second pass.
+	opts.link = fs.Arg(0)
+	if rest := fs.Args(); len(rest) > 1 {
+		if err := fs.Parse(rest[1:]); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				return cliOptions{help: true}, 0, true
+			}
+			return cliOptions{}, 2, false
+		}
+		if fs.NArg() > 0 {
+			_, _ = fmt.Fprintf(stderr, "unexpected arguments: %v\n", fs.Args())
+			fs.Usage()
+			return cliOptions{}, 2, false
+		}
 	}
 
 	// Validate --repo value.
@@ -491,6 +561,13 @@ func parseCLI(args []string, stderr io.Writer) (cliOptions, int, bool) {
 	opts.storeName = strings.TrimSpace(opts.storeName)
 	if opts.repo == "memory" && opts.storeName != "" {
 		_, _ = fmt.Fprintln(stderr, "--store-name is not valid with --repo=memory")
+		fs.Usage()
+		return cliOptions{}, 2, false
+	}
+
+	// A link names its store. Another way to name one could only disagree.
+	if opts.link != "" && (opts.repo == "memory" || opts.storeName != "") {
+		_, _ = fmt.Fprintln(stderr, "a link names its store: it is not valid with --store-name or --repo=memory")
 		fs.Usage()
 		return cliOptions{}, 2, false
 	}
@@ -536,7 +613,10 @@ func resolveAndValidateCWD(startCWD, cwdOverride string) (string, error) {
 }
 
 func printUsage(w io.Writer) {
-	_, _ = fmt.Fprintln(w, "Usage: taskmgr-ui [options]")
+	_, _ = fmt.Fprintln(w, "Usage: taskmgr-ui [options] [link]")
+	_, _ = fmt.Fprintln(w, "")
+	_, _ = fmt.Fprintln(w, "A taskmgr link opens its store from any directory, on the issue or the query it")
+	_, _ = fmt.Fprintln(w, "names: taskmgr://<store>/issue/<id> or taskmgr://<store>/query?q=<expression>.")
 	_, _ = fmt.Fprintln(w, "")
 	_, _ = fmt.Fprintln(w, "Options:")
 	_, _ = fmt.Fprintln(w, "  -h, --help                 Show help")

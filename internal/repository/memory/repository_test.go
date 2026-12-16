@@ -1800,3 +1800,19 @@ func TestSnapshotRoundTrip_PreservesCreator(t *testing.T) {
 		t.Errorf("Creator after round-trip: got %q, want %q", got.Creator, "alice")
 	}
 }
+
+// A query link names a task-manager store; the memory backend has no query
+// language to run its expression or order, so it says so instead of
+// returning a result that ignores them.
+func TestSearchRefusesTheFilterOfAQueryLink(t *testing.T) {
+	r := memory.New()
+	for _, query := range []domain.SearchIssuesQuery{
+		{Expr: `type == "bug"`},
+		{Sort: "updated"},
+		{Reverse: true},
+	} {
+		if _, err := r.Search(context.Background(), query); err == nil {
+			t.Errorf("Search(%+v): got no error, want a refusal", query)
+		}
+	}
+}

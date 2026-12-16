@@ -121,7 +121,7 @@ func (m *Model) applyModeCycle(target mode.ID) {
 	case mode.IsBrowse(target):
 		m.active = target
 		m.lastBrowse = target
-		m.searchFrom = ""
+		m.leaveSearch()
 	case target == mode.Detail:
 		if mode.IsBrowse(m.active) {
 			m.lastBrowse = m.active

@@ -63,7 +63,7 @@ func (m *Model) clearDrillSelection() {
 func (m *Model) enterBrowseMode(id mode.ID) {
 	m.active = id
 	m.lastBrowse = id
-	m.searchFrom = ""
+	m.leaveSearch()
 	m.clearDrillSelection()
 }
 
