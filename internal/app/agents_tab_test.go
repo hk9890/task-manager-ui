@@ -8,6 +8,7 @@ import (
 	"errors"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -273,9 +274,19 @@ func TestTheAgentsTabDoesNotUnlinkAnAgentBeingResumed(t *testing.T) {
 		t.Errorf("toast = %q, want the close refused", m.toast.View())
 	}
 
-	applyMessages(t, m, runBatch(resume))
+	client.Agents = append(client.Agents, client.Resumed) // revier lists the agent once it is up
+	m = applyMessages(t, m, runBatch(resume))
 	if got := hostCalls(client, "Resume"); len(got) != 1 {
 		t.Errorf("Resume calls = %+v, want one", got)
+	}
+	if got, want := labelsOf(t, m, "tm-1"), []string{"agent-session:s-1", "agent-session:s-gone-0123"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("labels of tm-1 after the resume = %v, want %v", got, want)
+	}
+	resumedRow := slices.IndexFunc(m.agents.AllRows(), func(row uiagents.Row) bool {
+		return row.Agent.Session == "s-gone-0123" && row.Agent.Status != agent.Gone
+	})
+	if resumedRow < 0 {
+		t.Errorf("rows after the resume = %+v, want the resumed agent live", m.agents.AllRows())
 	}
 }
 

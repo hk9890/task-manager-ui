@@ -540,8 +540,8 @@ store's project. It draws the list head of the board — the rule and the query 
   first when it is running or needs you (`ActionCloseAgent`, `Model.requestAgentClose`). On a gone
   one it unlinks the agent without a host call (`Model.unlinkGoneAgent`), and a success toast says
   `Unlinked <title>`; while a resume of it is in flight it unlinks nothing, and a warning toast says
-  `Not closed: the agent is being resumed. Try again once it is up.` A close that succeeds unlinks the agent: its link label leaves every open
-  issue that carries it (`Model.closeAgent`), so it is no `gone` row afterwards. A closed issue
+  `Not closed: the agent is being resumed. Try again once it is up.` A close that succeeds unlinks
+  the agent: its link label leaves every open issue that carries it (`Model.closeAgent`), so it is no `gone` row afterwards. A closed issue
   keeps the label, because the store refuses the change, and a removal that fails raises an error
   toast that names the issue. A close or an unlink that succeeds takes the agent off the Details
   pane and the Agents tab at once (`Model.dropAgent`), before the reload drops its label: until
