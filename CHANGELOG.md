@@ -6,6 +6,15 @@ history readable from a checkout with no network.
 Each [GitHub release](https://github.com/hk9890/task-manager-ui/releases)
 carries its `vX.Y.Z` section of this file as its notes.
 
+## v0.25.0
+
+- **New: open a `taskmgr://` link.** `taskmgr-ui <link>` opens the link from
+  any directory. An issue link opens Detail on the issue, and `escape` shows
+  the board. A query link opens the store search with the query's filter and
+  order. A link that does not parse, or that names a store that is not
+  registered, shows the reason on the error screen. The README shows the
+  kitty entry that opens a clicked link over the window.
+
 ## v0.24.0
 
 - **Action required: an agent intent name must be one word.** Startup and
