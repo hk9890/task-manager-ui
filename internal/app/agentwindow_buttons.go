@@ -1,0 +1,315 @@
+package app
+
+import (
+	"slices"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/hk9890/task-manager-ui/internal/agent"
+	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/domain"
+	"github.com/hk9890/task-manager-ui/internal/mode"
+	"github.com/hk9890/task-manager-ui/internal/ui/agentwindow"
+)
+
+// The agent window's buttons — New, Sessions, Terminal and Close agent — and
+// the Sessions list: the sessions of the store's project, which the window can
+// show and continue in their terminal tab.
+
+// The keys of the window's buttons; Close agent is the close_agent key.
+const (
+	windowKeyNew      = "alt+n"
+	windowKeySessions = "alt+s"
+	windowKeyTerminal = "alt+t"
+)
+
+// windowButton is one of the window's buttons, in the order the row draws them.
+type windowButton int
+
+const (
+	buttonNew windowButton = iota
+	buttonSessions
+	buttonTerminal
+	buttonCloseAgent
+)
+
+// windowButtons is the button row.
+func (m *Model) windowButtons() []agentwindow.Button {
+	buttons := []agentwindow.Button{
+		{Label: "New", Key: windowKeyNew},
+		{Label: "Sessions", Key: windowKeySessions},
+		{Label: "Terminal", Key: windowKeyTerminal},
+		{Label: "Close agent", Key: m.keys.DisplayPrimary(config.BoardContext, config.BoardActionCloseAgent)},
+	}
+	if h := m.agentWin.hover - 1; h >= 0 && h < len(buttons) {
+		buttons[h].Lit = true
+	}
+	return buttons
+}
+
+// pressButton runs a button of the window, as its key does.
+func (m *Model) pressButton(b windowButton) tea.Cmd {
+	w := &m.agentWin
+	switch b {
+	case buttonNew:
+		w.conv, w.mayChange, w.sessions, w.scroll = &conversation{}, false, false, 0
+		return nil
+	case buttonSessions:
+		return m.toggleSessions()
+	case buttonTerminal:
+		if w.sessions {
+			return m.sessionToTerminal()
+		}
+		return m.toTerminal()
+	case buttonCloseAgent:
+		if w.sessions {
+			return m.closeSession()
+		}
+		return m.closeConversationAgent()
+	}
+	return nil
+}
+
+// sessionEntry is one row of the Sessions list: an agent of the project,
+// with the conversation kept on it, or a kept conversation of no listed agent.
+type sessionEntry struct {
+	agent agent.Agent
+	issue *domain.IssueSummary
+	conv  *conversation
+}
+
+func (e sessionEntry) session() string {
+	if e.agent.Session != "" || e.conv == nil {
+		return e.agent.Session
+	}
+	return e.conv.kept.Session
+}
+
+// sessionEntries is the Sessions list: the rows of the Agents tab, then the
+// kept conversations of no such agent, the last changed first.
+func (m *Model) sessionEntries() []sessionEntry {
+	var entries []sessionEntry
+	seen := make(map[string]bool)
+	for _, row := range m.agents.AllRows() {
+		entry := sessionEntry{agent: row.Agent, issue: row.Issue}
+		for _, c := range m.agentConvs {
+			if row.Agent.Session != "" && c.kept.Session == row.Agent.Session {
+				entry.conv = c
+			}
+		}
+		seen[row.Agent.Key()] = true
+		entries = append(entries, entry)
+	}
+	kept := slices.Clone(m.agentConvs)
+	slices.SortStableFunc(kept, func(a, b *conversation) int { return b.kept.Updated.Compare(a.kept.Updated) })
+	for _, c := range kept {
+		if c.kept.Session != "" && seen[c.kept.Session] {
+			continue
+		}
+		entries = append(entries, sessionEntry{conv: c})
+	}
+	return entries
+}
+
+// selectedSession is the entry under the cursor of the Sessions list.
+func (m *Model) selectedSession() (sessionEntry, bool) {
+	entries := m.sessionEntries()
+	if len(entries) == 0 {
+		return sessionEntry{}, false
+	}
+	return entries[min(m.agentWin.cmdCursor, len(entries)-1)], true
+}
+
+// toggleSessions opens the Sessions list, or closes it while it is open. It
+// starts the Agents tab's first read: its rows are the list's first part.
+func (m *Model) toggleSessions() tea.Cmd {
+	w := &m.agentWin
+	w.cmdCursor = 0
+	if w.sessions {
+		w.sessions = false
+		return nil
+	}
+	w.sessions = true
+	if m.initDone[mode.Agents] {
+		return nil
+	}
+	if m.initDone == nil {
+		m.initDone = make(map[mode.ID]bool, len(mode.BrowseModes))
+	}
+	m.initDone[mode.Agents] = true
+	m.markSurfaceRefreshed(mode.Agents)
+	return m.scoped(m.agents.Init())
+}
+
+// sessionsKey moves in the Sessions list, and Enter puts the window on the
+// entry under the cursor.
+func (m Model) sessionsKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	w := &m.agentWin
+	switch msg.Keystroke() {
+	case "esc":
+		w.sessions, w.cmdCursor = false, 0
+	case "up":
+		w.cmdCursor = max(w.cmdCursor-1, 0)
+	case "down":
+		w.cmdCursor = min(w.cmdCursor+1, max(len(m.sessionEntries())-1, 0))
+	case "enter":
+		entry, ok := m.selectedSession()
+		w.sessions, w.scroll, w.cmdCursor = false, 0, 0
+		if !ok {
+			return m, nil
+		}
+		cmd := m.showSession(entry)
+		return m, cmd
+	default:
+		if m.keys.Match(config.BoardContext, config.BoardActionCloseAgent, msg) {
+			cmd := m.pressButton(buttonCloseAgent)
+			return m, cmd
+		}
+	}
+	return m, nil
+}
+
+// showSession puts the window on the session of entry.
+func (m *Model) showSession(entry sessionEntry) tea.Cmd {
+	w := &m.agentWin
+	if entry.conv != nil {
+		read := m.showSaved(entry.conv)
+		if entry.agent.Ref != "" {
+			entry.conv.agent = entry.agent
+		}
+		return batchCmds(read, m.catchUp(entry.conv))
+	}
+	w.conv, w.chips, w.primary, w.mayChange = m.conversationOfAgent(entry.agent), nil, nil, false
+	if entry.issue != nil {
+		w.chips = []contextChip{issueChip(*entry.issue)}
+		w.primary = &domain.IssueDetail{Summary: *entry.issue}
+		w.conv.kept.IssueIDs = []string{entry.issue.ID}
+	}
+	return m.join(w.conv)
+}
+
+// sessionToTerminal continues the entry under the cursor in its tab.
+func (m *Model) sessionToTerminal() tea.Cmd {
+	entry, ok := m.selectedSession()
+	if !ok {
+		return nil
+	}
+	if entry.conv != nil && entry.agent.Ref == "" {
+		if live, isLive := m.liveAgentOf(entry.conv); isLive {
+			return m.focusOneAgent(live)
+		}
+	}
+	return m.terminalOf(entry.agent, entry.session())
+}
+
+// closeSession closes the live agent of the entry under the cursor, or
+// unlinks a gone one from the issues that carry its label.
+func (m *Model) closeSession() tea.Cmd {
+	entry, ok := m.selectedSession()
+	if !ok {
+		return nil
+	}
+	w := &m.agentWin
+	w.sessions = false
+	if entry.agent.Ref != "" {
+		w.visible = false
+		return m.requestAgentClose(entry.agent)
+	}
+	if entry.conv != nil {
+		if live, isLive := m.liveAgentOf(entry.conv); isLive {
+			w.visible = false
+			return m.requestAgentClose(live)
+		}
+	}
+	return m.unlinkSession(entry.session())
+}
+
+// unlinkSession unlinks the gone agent of session. Until a poll answered, an
+// agent not seen may still run: an unlink would take the labels of a live
+// agent.
+func (m *Model) unlinkSession(session string) tea.Cmd {
+	switch {
+	case session == "":
+		m.note("This conversation has no agent to close or unlink.")
+		return nil
+	case !m.liveAgentsKnown:
+		m.note("Not unlinked: the agents of the project are not known yet. Try again in a few seconds.")
+		return nil
+	}
+	return m.unlinkGoneAgent(agent.GoneAgent(session))
+}
+
+// terminalOf continues the session in the agent's tab: it brings a live
+// agent to the front, and resumes a gone session first.
+func (m *Model) terminalOf(a agent.Agent, session string) tea.Cmd {
+	switch {
+	case a.Ref != "" && a.Status != agent.Gone:
+		return m.focusOneAgent(a)
+	case session == "":
+		m.note("This conversation has no agent yet.")
+		return nil
+	case !m.liveAgentsKnown:
+		// Until a poll answered, a session not seen may still be open: a
+		// resume would open a second tab on it.
+		m.note("Not opened: the agents of the project are not known yet. Try again in a few seconds.")
+		return nil
+	}
+	gone := agent.GoneAgent(session)
+	if a.Title() != "" {
+		gone.Label, gone.Name = a.Label, a.Name
+	}
+	return m.resumeAgent(gone)
+}
+
+// toTerminal continues the window's conversation in the agent's tab. Before
+// the first prompt there is no agent: it starts one on the context and the
+// line typed, and brings its tab to the front.
+func (m *Model) toTerminal() tea.Cmd {
+	w := &m.agentWin
+	c := w.conv
+	if live, ok := m.liveAgentOf(c); ok {
+		return m.focusOneAgent(live)
+	}
+	// The agent is not live: a session is resumed; a start whose harness
+	// named no session has nothing to resume.
+	if c.kept.Session != "" || c.agent.Ref != "" {
+		return m.terminalOf(agent.Agent{Label: c.agent.Label, Name: c.agent.Name}, c.kept.Session)
+	}
+	if c.busy {
+		m.note("The agent is starting. Wait for it.")
+		return nil
+	}
+	request := strings.TrimSpace(w.input)
+	shown := request
+	if request == "" {
+		request = "Read the context, then wait for the operator's instructions in this terminal."
+		shown = "Continue in the terminal."
+	}
+	w.input = ""
+	return m.startPrompt(shown, request, w.mayChange, true)
+}
+
+// closeConversationAgent closes the agent of the window's conversation, as
+// close_agent does on the Agents tab, and unlinks a gone one. Before the
+// first prompt there is no agent: the new conversation is dropped.
+func (m *Model) closeConversationAgent() tea.Cmd {
+	w := &m.agentWin
+	c := w.conv
+	if live, ok := m.liveAgentOf(c); ok {
+		w.visible = false
+		return m.requestAgentClose(live)
+	}
+	if c.kept.Session != "" {
+		// The window hides when the unlink goes ahead; a refusal stays on
+		// screen as a note.
+		w.visible = !m.liveAgentsKnown
+		return m.unlinkSession(c.kept.Session)
+	}
+	if c.busy {
+		m.note("The agent is starting. Wait for it.")
+		return nil
+	}
+	w.conv, w.chips, w.primary, w.visible = nil, nil, nil, false
+	return nil
+}

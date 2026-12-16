@@ -68,8 +68,10 @@ The window shows the context it gives the agent at the top, as chips:
   Agents tab in the selected agent's conversation, and inside the window in
   the conversation on screen
 
-Under the chips is the transcript of the conversation, and at the bottom the
-prompt line. The first prompt starts a revier agent; each later prompt goes to
+Under the chips is the transcript of the conversation, then a row of buttons,
+and at the bottom the prompt line. The window is either a new conversation, on
+the context of the screen, or a conversation on one agent session, live or
+`gone`; its top border says which. The first prompt starts a revier agent; each later prompt goes to
 the same agent. A prompt is refused while the agent runs or waits for you, and
 while taskmgr-ui does not know the agents of the project yet. A `gone` agent is
 resumed first. The answer goes in the transcript. When the window is hidden, a
@@ -79,9 +81,11 @@ it failed or did not answer, and a warning toast when it asks a question or
 waits for you. A long
 toast wraps over up to three lines; one cut to fit them stays until `esc`.
 
-`alt+i` on an issue with no conversation of its own, but with an agent linked
-to it, opens a conversation on that agent: a prompt goes to it, after a resume
-when it is `gone`.
+`alt+i` on an issue with a live agent linked to it opens the conversation of
+that agent, on the Board as in detail mode. Else it opens the last conversation
+on the issue, else one on a `gone` agent linked to it: a prompt resumes it.
+When the window opens on an agent it did not start, it shows the agent's last
+answer, and a note that the earlier history is in the agent's terminal tab.
 
 A prompt is either answers only or may change the issues; `alt+e` switches.
 The agent is linked to issues by an `agent-session:<session>` label. An answers-only
@@ -89,19 +93,28 @@ prompt links the selected issue only. A prompt that may change the issues links
 every open issue of the context. A closed issue gets no link, and on a closed
 issue the intent commands are off.
 
-Type `/` to list the commands:
+The buttons, each with its key:
 
-- `/implement`, `/review`, `/groom` and every intent of your config — send the intent's
-  prompt, with the issue filled in; text after the command is added to it. An
-  intent may change the issues
-- `/new` — start a new conversation
-- `/sessions` — list the conversations of this store
-- `/focus` — bring the agent of the conversation to the front
-- `/close` — close the agent of the conversation
+- `New` (`alt+n`) — start a new conversation on the context
+- `Sessions` (`alt+s`) — list the sessions of this project: the agents linked to
+  an issue, live or `gone`, the live agents linked to none, and the stored
+  conversations of no such agent
+- `Terminal` (`alt+t`) — continue the conversation in the agent's terminal tab:
+  a live agent's tab comes to the front, and a `gone` one is resumed in a new
+  tab first. Before the first prompt it starts the agent with the context and
+  the line typed, or with an empty line the request to wait for you, and brings
+  its tab to the front
+- `Close agent` (`alt+x`) — close the agent of the conversation, as on the
+  Agents tab; on a `gone` agent, unlink it. Before the first prompt it drops the
+  new conversation
+
+Type `/` to list the commands: `/implement`, `/review`, `/groom` and every intent
+of your config. An intent sends its prompt, with the issue filled in; text after
+the command is added to it. An intent may change the issues.
 
 The keys of the window:
 
-- `enter` — send the prompt, or run the command typed
+- `enter` — send the prompt, or run the selected command; a lone `/` runs nothing
 - `/` — first in the prompt: show the command list
 - `tab` — complete the selected command
 - `up`, `down` — move in the command list; without the list, the previous or the next prompt
@@ -112,16 +125,18 @@ The keys of the window:
 - `esc` — hide the window; the agent keeps working
 - `alt+h` — open the help screen; the window stays
 
-In the `/sessions` list:
+In the Sessions list:
 
 - `up`, `down` — move
-- `enter` — open the selected conversation; the next prompt goes to its agent, after a resume when it is gone
-- `alt+x` — close the agent of the conversation; on a `gone` agent, unlink it
+- `enter` — open the selected session; the next prompt goes to its agent, after a resume when it is gone
+- `alt+t` — continue the selected session in its terminal tab
+- `alt+x` — close the agent of the session; on a `gone` agent, unlink it
 - `esc` — back to the conversation
 
 While the window is up it takes every key and every paste; `ctrl+c` still
 quits. A drag selects text inside the window. The keys of the window are built
-in and cannot be rebound; `alt+x` follows the Agents tab's `close_agent`,
+in and cannot be rebound; `alt+n`, `alt+s` and `alt+t` mean the buttons only
+while the window is up; `alt+x` follows the Agents tab's `close_agent`,
 `alt+h` the help key, and `alt+i` its own binding.
 
 taskmgr-ui keeps the conversations of each store on this machine, under

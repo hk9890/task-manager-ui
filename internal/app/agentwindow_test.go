@@ -89,7 +89,12 @@ func TestSlashListsTheCommandsAndTabCompletesOne(t *testing.T) {
 	m, _, _, _ := agentShell(t)
 	m = pressKey(t, m, "alt+i")
 	m = typeInto(t, m, "/")
-	testui.AssertContainsAll(t, plainShell(m), "/implement", "/review", "/new", "/sessions", "/focus", "/close")
+	testui.AssertContainsAll(t, plainShell(m), "/implement", "/review", "/groom")
+	for _, gone := range []string{"/new", "/sessions", "/focus", "/close"} {
+		if strings.Contains(plainShell(m), gone) {
+			t.Errorf("the list still offers %s, now a button", gone)
+		}
+	}
 
 	m = typeInto(t, m, "re")
 	m = pressKey(t, m, "tab")
@@ -205,7 +210,21 @@ func TestTheKeyOfTheAnswerToastOpensTheConversationThatAnswered(t *testing.T) {
 	testui.AssertContainsAll(t, plainShell(m), "which is easiest?", "Answered while away.")
 }
 
-// A lone slash and Enter run no command: only tab completes one.
+// Enter runs the command under the cursor of the list: a part of its name is
+// enough.
+func TestEnterRunsTheCommandUnderTheCursor(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	client.Started = startedOnTab9()
+	m = pressKey(t, m, "alt+i")
+	m = typeInto(t, m, "/imp")
+	pressKey(t, m, "enter")
+	specs := startCalls(client)
+	if len(specs) != 1 || !strings.Contains(specs[0].Prompt, "Implement taskmgr issue tm-1") {
+		t.Fatalf("Start calls = %+v, want the implement intent", specs)
+	}
+}
+
+// A lone slash and Enter run no command.
 func TestASlashAloneRunsNothing(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	m = pressKey(t, m, "alt+i")
@@ -331,10 +350,10 @@ func TestAConversationIsKeptAndListedBySessions(t *testing.T) {
 		t.Fatalf("kept = %+v, %v; want the conversation with its two turns", kept, err)
 	}
 
-	m = typeInto(t, m, "/sessions")
-	m = pressKey(t, m, "enter")
-	if len(m.agentWin.picker) != 1 {
-		t.Fatalf("picker = %d entries, want 1", len(m.agentWin.picker))
+	m = pressKey(t, m, "alt+s")
+	if entries := m.sessionEntries(); len(entries) != 1 {
+		t.Fatalf("the Sessions list has %d entries, want 1", len(entries))
 	}
+	m = pressKey(t, m, "enter")
 	testui.AssertContainsAll(t, plainShell(m), "remember me")
 }

@@ -613,6 +613,9 @@ func (m *Model) settled() bool {
 // PaneShown reports whether the Agent pane is on screen, for the legend.
 func (m *Model) PaneShown() bool { return m.paneShown }
 
+// AllRows is every row, whatever the query: the agent window's Sessions list.
+func (m *Model) AllRows() []uiagents.Row { return m.all }
+
 // SelectedRow is the selected row, for the legend: ok is false while the tab
 // has no row.
 func (m *Model) SelectedRow() (uiagents.Row, bool) {

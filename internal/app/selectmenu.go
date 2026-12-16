@@ -73,7 +73,9 @@ func (m *Model) selectionActions(text string) []selectionAction {
 		quote = "Quote in a comment on " + displaytext.OneLine(issue.ID)
 	}
 	ask := "Ask the agent about it"
-	canAsk := canAct && m.services.Agents != nil
+	// Ask opens the window, which starts the agent: off where no agent can
+	// start, and while the last poll says the host fails.
+	canAsk := canAct && m.agentsOff() == "" && m.agentPollErr == nil
 	return []selectionAction{
 		// Quote and search leave for a surface that takes the keys: the agent
 		// window, which takes every key while it is up, hides first.

@@ -60,9 +60,10 @@ The model is intentionally small and only covers app-shell concerns:
     action for any other. Startup warns by name for a definition nothing can
     start; override a built-in instead of appending a new action.
 - `Agent.Intents`
-  - The slash commands `/<name>` of the agent window, in list order, before the window's own
-    commands. `launch_agent` opens the window on Board, Docs, the Agents tab, the store search
-    and Detail, with a store open; the `agent` button of the Detail ID line opens it too.
+  - The slash commands `/<name>` of the agent window, in list order: the window's only
+    commands; its own actions are buttons. `launch_agent` opens the window on Board, Docs, the
+    Agents tab, the store search and Detail, with a store open; the `agent` button of the Detail
+    ID line opens it too.
   - An intent sends its `prompt` to the agent of the conversation through the agent host: the
     first prompt starts an agent without the focus, a later one goes to the same agent. The
     words typed after the command are appended to the prompt. The placeholders name the
@@ -72,8 +73,7 @@ The model is intentionally small and only covers app-shell concerns:
   - Defaults to `implement`, `review` and `groom`. `implement` and `review` are each a short
     prompt that names `{{issue.id}}`. `groom` works on every issue of the context: it finds
     duplicates, splits an issue that holds two changes, and sharpens the acceptance criteria.
-  - Each intent has a `name` (required, unique, one word of `a-z`, `0-9` and `-`, and none of the
-    window's own commands `new`, `sessions`, `focus` and `close`) and a `prompt` (required, one
+  - Each intent has a `name` (required, unique, one word of `a-z`, `0-9` and `-`) and a `prompt` (required, one
     line: revier submits a prompt as one line). Startup and `--check-config` refuse any other
     name. The prompt takes the
     [launcher placeholders](#launcher-interpolationcontext-surface), and it is text, never a

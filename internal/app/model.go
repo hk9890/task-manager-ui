@@ -751,14 +751,16 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.selMenu != nil {
 			return m.selectionMenuMouse(event)
 		}
-		// The window takes the mouse: the wheel scrolls its transcript, and a
-		// drag selects text, in it as anywhere (decision 0006).
+		// The window takes the mouse: the wheel scrolls its transcript, a
+		// click runs a button, and a drag selects text, in it as anywhere
+		// (decision 0006).
 		if m.agentWin.visible && !m.overlayOpen() {
 			if event.act == pointerWheel {
 				return m.agentWindowMouse(mouse), nil
 			}
 			next, cmd, _ := m.mouseHeld(event)
-			return next, cmd
+			press := next.agentWindowPointer(event)
+			return next, batchCmds(cmd, press)
 		}
 		next, cmd, handled := m.mouseHeld(event)
 		if handled {
@@ -847,6 +849,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, batchCmds(modeCmd, m.handleConversationStarted(msg))
 	case savedIssuesMsg:
 		m.handleSavedIssues(msg)
+		return m, modeCmd
+	case joinedMsg:
+		m.handleJoined(msg)
 		return m, modeCmd
 	case conversationPromptedMsg:
 		return m, batchCmds(modeCmd, m.handleConversationPrompted(msg))

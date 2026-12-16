@@ -1,8 +1,8 @@
 package app
 
 // The agents of the agent window: a prompt starts one and links it to the
-// issues of the context, /sessions resumes, closes or unlinks the agent of a
-// kept conversation, /focus and /close act on the agent on screen, and the
+// issues of the context, Sessions (alt+s) resumes, closes or unlinks the agent of a
+// kept conversation, Terminal and Close agent act on the agent on screen, and the
 // agent button of the Detail ID line opens the window.
 
 import (
@@ -149,7 +149,7 @@ func TestAStartedAgentShowsInTheAgentsGroupByItsLabel(t *testing.T) {
 	}
 }
 
-// Enter in /sessions shows a kept conversation; the next prompt resumes its
+// Enter in Sessions shows a kept conversation; the next prompt resumes its
 // gone agent first and then prompts it.
 func TestSessionsResumesAGoneAgentOnTheNextPrompt(t *testing.T) {
 	m, client, _, _ := agentShell(t)
@@ -158,8 +158,8 @@ func TestSessionsResumesAGoneAgentOnTheNextPrompt(t *testing.T) {
 	m = withKept(t, m, keptOn("s-gone-0123"))
 
 	m = pressKey(t, m, "alt+i")
-	m = command(t, m, "/sessions")
-	testui.AssertContainsAll(t, plainShell(m), "conversations of this store", "kept s-gone-0123")
+	m = pressKey(t, m, "alt+s")
+	testui.AssertContainsAll(t, plainShell(m), "sessions of this project", "kept s-gone-0123")
 	m = pressKey(t, m, "enter")
 	m = command(t, m, "go on")
 
@@ -171,7 +171,7 @@ func TestSessionsResumesAGoneAgentOnTheNextPrompt(t *testing.T) {
 	testui.AssertContainsAll(t, plainShell(m), "go on", "Back again.")
 }
 
-// The close_agent key in /sessions unlinks the conversation of a gone agent:
+// The close_agent key in Sessions unlinks the conversation of a gone agent:
 // its link label leaves the issue, and the host is not asked.
 func TestSessionsUnlinksAGoneConversation(t *testing.T) {
 	m, client, _, _ := agentShell(t)
@@ -179,7 +179,7 @@ func TestSessionsUnlinksAGoneConversation(t *testing.T) {
 	m = withKept(t, m, keptOn("s-gone-0123", "tm-1"))
 
 	m = pressKey(t, m, "alt+i")
-	m = command(t, m, "/sessions")
+	m = pressKey(t, m, "alt+s")
 	m = pressKey(t, m, "alt+x")
 
 	if got := hostCalls(client, "Close", "Resume"); len(got) != 0 {
@@ -193,14 +193,14 @@ func TestSessionsUnlinksAGoneConversation(t *testing.T) {
 	}
 }
 
-// The close_agent key in /sessions on a live running agent asks first: no
+// The close_agent key in Sessions on a live running agent asks first: no
 // closes nothing, yes closes it with force.
 func TestSessionsAsksBeforeItClosesARunningAgent(t *testing.T) {
 	m, client, _, _ := agentShell(t, runningOnTab3())
 	m = withKept(t, m, keptOn("s-1", "tm-1"))
 
 	m = pressKey(t, m, "alt+i")
-	m = command(t, m, "/sessions")
+	m = pressKey(t, m, "alt+s")
 	m = pressKey(t, m, "alt+x")
 	if !m.showActionModal || m.agentWin.visible {
 		t.Fatalf("alt+x on a running agent: question %v, window %v; want the question alone", m.showActionModal, m.agentWin.visible)
@@ -212,7 +212,7 @@ func TestSessionsAsksBeforeItClosesARunningAgent(t *testing.T) {
 	}
 
 	m = pressKey(t, m, "alt+i")
-	m = command(t, m, "/close")
+	m = pressKey(t, m, "alt+x")
 	m = pressKey(t, m, "y")
 	want := []fakes.AgentHostCall{{Method: "Close", Arg: "demo:home:3", Force: true}}
 	if got := hostCalls(client, "Close"); !reflect.DeepEqual(got, want) {
@@ -220,14 +220,14 @@ func TestSessionsAsksBeforeItClosesARunningAgent(t *testing.T) {
 	}
 }
 
-// /close on an idle agent closes it at once, without force.
+// Close agent on an idle agent closes it at once, without force.
 func TestCloseClosesAnIdleAgentAtOnce(t *testing.T) {
 	idle := agent.Agent{Ref: "demo:home:3", Label: "Tab 3", Status: agent.Idle, Session: "s-1"}
 	m, client, _, _ := agentShell(t, idle)
 	m = withKept(t, m, keptOn("s-1", "tm-1"))
 
 	m = pressKey(t, m, "alt+i")
-	m = command(t, m, "/close")
+	m = pressKey(t, m, "alt+x")
 
 	if m.showActionModal || m.agentWin.visible {
 		t.Fatalf("closing an idle agent: question %v, window %v; want neither", m.showActionModal, m.agentWin.visible)
@@ -241,14 +241,16 @@ func TestCloseClosesAnIdleAgentAtOnce(t *testing.T) {
 	}
 }
 
-// /focus brings the agent of the conversation to the front; a failure says
-// so in a toast. A conversation with no live agent focuses nothing.
-func TestFocusBringsTheAgentOfTheConversationToTheFront(t *testing.T) {
+// Terminal continues the conversation in the agent's tab: it brings a live
+// agent to the front, and a failure says so in a toast; it resumes a gone
+// session first; and before the first prompt it starts the agent on the
+// context and brings its tab to the front.
+func TestTerminalContinuesTheConversationInItsTab(t *testing.T) {
 	t.Run("live", func(t *testing.T) {
 		m, client, _, _ := agentShell(t, runningOnTab3())
 		m = withKept(t, m, keptOn("s-1", "tm-1"))
 		m = pressKey(t, m, "alt+i")
-		m = command(t, m, "/focus")
+		m = pressKey(t, m, "alt+t")
 		if got := callsOf(client, "Focus"); !reflect.DeepEqual(got, []string{"demo:home:3"}) {
 			t.Errorf("Focus calls = %v, want demo:home:3", got)
 		}
@@ -262,21 +264,57 @@ func TestFocusBringsTheAgentOfTheConversationToTheFront(t *testing.T) {
 		client.FocusErr = errors.New("no agent at demo:home:3")
 		m = withKept(t, m, keptOn("s-1", "tm-1"))
 		m = pressKey(t, m, "alt+i")
-		m = command(t, m, "/focus")
+		m = pressKey(t, m, "alt+t")
 		if view := m.toast.View(); !strings.Contains(view, "no agent at demo:home:3") {
 			t.Errorf("toast = %q, want the focus error", view)
 		}
 	})
 
-	t.Run("none", func(t *testing.T) {
+	t.Run("gone", func(t *testing.T) {
 		m, client, _, _ := agentShell(t)
+		client.Resumed = agent.Agent{Ref: "demo:home:5", Session: "s-gone-0123", Label: "Tab 5", Status: agent.Idle}
+		m = withKept(t, m, keptOn("s-gone-0123", "tm-1"))
 		m = pressKey(t, m, "alt+i")
-		m = command(t, m, "/focus")
-		if got := callsOf(client, "Focus"); len(got) != 0 {
-			t.Errorf("Focus calls = %v, want none", got)
+		pressKey(t, m, "alt+t")
+		calls := hostCalls(client, "Resume", "Focus", "Start")
+		if len(calls) != 2 || calls[0] != (fakes.AgentHostCall{Method: "Resume", Arg: "s-gone-0123"}) ||
+			calls[1] != (fakes.AgentHostCall{Method: "Focus", Arg: "demo:home:5"}) {
+			t.Errorf("calls = %+v, want a resume of s-gone-0123 and then the focus of demo:home:5", calls)
 		}
-		testui.AssertContainsAll(t, plainShell(m), "No live agent in this conversation.")
 	})
+
+	t.Run("new", func(t *testing.T) {
+		m, client, _, _ := agentShell(t)
+		client.Started = startedOnTab9()
+		m = pressKey(t, m, "alt+i")
+		pressKey(t, m, "alt+t")
+		specs := startCalls(client)
+		if len(specs) != 1 || !strings.Contains(specs[0].Prompt, "tm-1") ||
+			!strings.Contains(specs[0].Prompt, "wait for the operator's instructions") {
+			t.Fatalf("starts = %+v, want one start on tm-1 that asks the agent to wait", specs)
+		}
+		if got := callsOf(client, "Focus"); !reflect.DeepEqual(got, []string{"demo:home:9"}) {
+			t.Errorf("Focus calls = %v, want the new agent's tab, demo:home:9", got)
+		}
+	})
+}
+
+// Close agent before the first prompt drops the new conversation: no host
+// call, no note, and the window hides.
+func TestCloseAgentDropsANewConversation(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	m = pressKey(t, m, "alt+i")
+	m = pressKey(t, m, "alt+x")
+	if calls := hostCalls(client, "Close", "Start"); len(calls) != 0 {
+		t.Errorf("calls = %+v, want none", calls)
+	}
+	if m.agentWin.visible {
+		t.Error("the window is still up")
+	}
+	m = pressKey(t, m, "alt+i")
+	if turns := m.agentWin.conv.kept.Turns; len(turns) != 0 {
+		t.Errorf("the next window holds %+v, want a new conversation", turns)
+	}
 }
 
 // On a closed issue the store refuses the link label, so the Details pane
@@ -312,7 +350,7 @@ func TestAFailedPollReportsNoLinkedAgentGone(t *testing.T) {
 	testui.AssertContainsAll(t, plainShell(m), "the agents of the project are not known yet")
 }
 
-// /close unlinks the agent: its link label leaves every open issue that
+// Close agent unlinks the agent: its link label leaves every open issue that
 // carries it, and every other label stays. A closed issue keeps it: the
 // store refuses every change to one.
 func TestClosingAnAgentRemovesItsLinkLabelFromTheOpenIssues(t *testing.T) {
@@ -328,7 +366,7 @@ func TestClosingAnAgentRemovesItsLinkLabelFromTheOpenIssues(t *testing.T) {
 	m = withKept(t, m, keptOn("s-3", "tm-1"))
 
 	m = pressKey(t, m, "alt+i")
-	m = command(t, m, "/close")
+	m = pressKey(t, m, "alt+x")
 
 	if got, want := labelsOf(t, m, "tm-1"), []string{"backend", "agent-session:s-30"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("labels of tm-1 = %v, want %v", got, want)
@@ -357,7 +395,7 @@ func TestAFailedCloseOrUnlinkKeepsTheLinkLabel(t *testing.T) {
 	client.CloseErr = errors.New("revier is down")
 
 	m = pressKey(t, m, "alt+i")
-	m = command(t, m, "/close")
+	m = pressKey(t, m, "alt+x")
 	if got := labelsOf(t, m, "tm-1"); !reflect.DeepEqual(got, []string{"agent-session:s-3"}) {
 		t.Errorf("labels after a failed close = %v, want the link label kept", got)
 	}
@@ -370,7 +408,7 @@ func TestAFailedCloseOrUnlinkKeepsTheLinkLabel(t *testing.T) {
 	failing.SetError(fakes.MethodUpdateIssue, errors.New("store is locked"))
 	m.services.Repo = failing
 	m = pressKey(t, m, "alt+i")
-	m = command(t, m, "/close")
+	m = pressKey(t, m, "alt+x")
 	if !strings.Contains(m.toast.View(), "Closed Tab 3, but could not unlink it from tm-1: store is locked") {
 		t.Errorf("toast = %q, want the failed unlink reported", m.toast.View())
 	}
@@ -382,7 +420,7 @@ func TestEnterOnTheAgentCloseQuestionClosesNothing(t *testing.T) {
 	m = withKept(t, m, keptOn("s-1", "tm-1"))
 
 	m = pressKey(t, m, "alt+i")
-	m = command(t, m, "/close")
+	m = pressKey(t, m, "alt+x")
 	m = pressKey(t, m, "enter")
 	if m.showActionModal || m.agentClose != nil || len(hostCalls(client, "Close")) != 0 {
 		t.Errorf("enter: question up %v, calls %+v; want it closed and no Close", m.showActionModal, client.Calls())
@@ -601,7 +639,7 @@ func TestTheWindowReadsTheAnswerAConversationMissed(t *testing.T) {
 	testui.AssertContainsAll(t, plainShell(m), "still there?", "The answer you missed.")
 }
 
-// A conversation /sessions opens again knows which of its issues are closed:
+// A conversation Sessions opens again knows which of its issues are closed:
 // an intent on a closed one is refused, as on screen.
 func TestAReopenedConversationRefusesAnIntentOnAClosedIssue(t *testing.T) {
 	m, client, _, _ := agentShell(t)
@@ -612,8 +650,8 @@ func TestAReopenedConversationRefusesAnIntentOnAClosedIssue(t *testing.T) {
 	m = withKept(t, m, keptOn("s-gone", "tm-1"))
 	m = pressKey(t, m, "esc")
 	m = pressKey(t, m, "alt+i")
-	m = command(t, m, "/new")
-	m = command(t, m, "/sessions")
+	m = pressKey(t, m, "alt+n")
+	m = pressKey(t, m, "alt+s")
 	m = pressKey(t, m, "enter")
 	m = command(t, m, "/implement")
 
