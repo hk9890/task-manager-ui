@@ -155,7 +155,7 @@ suppressed for the interactive session.
   change. Each open or reload of the picker reads it again and logs again.
 - `agent sessions not loaded` (WARN, with `error`) — the session file of the store could not be
   read or parsed when the agent window opened (`internal/app/agentwindow.go`). The window opens
-  with no stored conversation; `/sessions` lists none.
+  with no stored conversation; the Sessions list shows no stored conversation.
 - `agent sessions not saved` (WARN, with `error`) — a conversation could not be written to the
   session file (`internal/app/agentwindow.go`). The window still shows it; it is gone after a
   restart.

@@ -1,6 +1,6 @@
 // Package agentwindow draws the agent window: a conversation with one coding
-// agent over the screen, the context it gets as chips, the transcript, a
-// shell-like prompt line and the list of the slash commands.
+// agent over the screen, the context it gets as chips, the transcript, the
+// button row, a shell-like prompt line and the list of the slash commands.
 package agentwindow
 
 import (
@@ -32,6 +32,14 @@ type Command struct {
 	Help string
 }
 
+// Button is one button of the button row: its label, the key that does the
+// same, and whether the pointer is on it.
+type Button struct {
+	Label string
+	Key   string
+	Lit   bool
+}
+
 // State is what Render reads. Width and Height are the screen's; the window
 // takes what Size gives. Scroll is the transcript rows scrolled up from its
 // end. The command list shows while Commands holds entries.
@@ -49,12 +57,13 @@ type State struct {
 	CommandCursor int
 	// ListTitle heads the list: "commands" when empty.
 	ListTitle string
+	Buttons   []Button
 }
 
 // note is the bottom border: the keys of the window, the arrows in the
 // applied glyph set.
 func note() string {
-	return "enter send · / commands · tab complete · " + styles.LegendPair("up", "down") +
+	return "enter send · / intents · tab complete · " + styles.LegendPair("up", "down") +
 		" history · alt+e mode · alt+d drop context · esc hide"
 }
 
@@ -70,10 +79,54 @@ func Size(width, height int) (w, h int) {
 	return max(min(width-2, maxWidth), 20), max(height-2, minHeight)
 }
 
+// chromeRows is the rows of the window around the transcript: the two
+// borders, the context row, two rules, the button row and the prompt line.
+const chromeRows = 7
+
 // TranscriptRows is how many rows of the transcript the window shows.
 func TranscriptRows(height int) int {
 	_, h := Size(0, height)
-	return max(h-6, 1)
+	return max(h-chromeRows, 1)
+}
+
+// HitTest is the index of the button at the cell x, y of the screen of s, or
+// -1 off every button. The window stands centred on the screen, as
+// Model.withAgentWindow places it.
+func HitTest(s State, x, y int) int {
+	w, _ := Size(s.Width, s.Height)
+	h := TranscriptRows(s.Height) + chromeRows
+	left, top := max((s.Width-w)/2, 0), max((s.Height-h)/2, 0)
+	// The button row is the third row from the bottom of the window, and its
+	// first button starts after the side border and one blank cell.
+	if y != top+h-3 {
+		return -1
+	}
+	for i, c := range buttonCells(s.Buttons, w-2) {
+		if x >= left+1+c.x0 && x < left+1+c.x1 {
+			return i
+		}
+	}
+	return -1
+}
+
+// cells is the columns of the window's content a button covers, from x0 up
+// to x1 and not x1 itself.
+type cells struct{ x0, x1 int }
+
+// buttonCells is where the button row puts each button that fits whole in
+// width, after one blank cell; a button that does not fit is not drawn.
+func buttonCells(buttons []Button, width int) []cells {
+	var placed []cells
+	at := 1
+	for _, b := range buttons {
+		end := at + lipgloss.Width(button(b))
+		if end > width {
+			break
+		}
+		placed = append(placed, cells{at, end})
+		at = end + lipgloss.Width(styles.PaneButtonSeparator)
+	}
+	return placed
 }
 
 // Render draws the window in the overlay frame.
@@ -95,7 +148,7 @@ func Render(s State) string {
 		body = append(body[:cut], list...)
 	}
 	content = append(content, body...)
-	content = append(content, styles.Rule(inner), promptLine(s, inner))
+	content = append(content, styles.Rule(inner), buttonRow(s, inner), promptLine(s, inner))
 	return styles.OverlayFrame(styles.OverlayFrameConfig{Title: s.Title, Note: note(), Content: content, Width: w})
 }
 
@@ -197,6 +250,21 @@ func commandList(s State, width, rows int) []string {
 		lines = append(lines, styles.RowHighlight(textutil.PadToWidth(row, width), width, selected, false))
 	}
 	return lines
+}
+
+// button draws b as a button in a pane is drawn.
+func button(b Button) string {
+	return styles.PaneButton(b.Label, b.Key, b.Lit)
+}
+
+func buttonRow(s State, width int) string {
+	separator := lipgloss.NewStyle().Foreground(styles.ShellFooterHelpColor).Render(styles.PaneButtonSeparator)
+	placed := buttonCells(s.Buttons, width)
+	parts := make([]string, 0, len(placed))
+	for _, b := range s.Buttons[:len(placed)] {
+		parts = append(parts, button(b))
+	}
+	return " " + strings.Join(parts, separator)
 }
 
 func promptLine(s State, width int) string {

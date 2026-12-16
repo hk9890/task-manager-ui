@@ -17,10 +17,6 @@ const configRelativePath = "taskmgr-ui/config.yaml"
 // window runs it as the slash command /<name>.
 var intentNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 
-// AgentWindowCommands are the slash commands the agent window has itself: no
-// intent may take one of their names.
-var AgentWindowCommands = []string{"new", "sessions", "focus", "close"}
-
 type LoadOptions struct {
 	Path            string
 	RequireExplicit bool
@@ -209,10 +205,6 @@ func validateOverride(override overrideModel) error {
 			if !intentNamePattern.MatchString(name) {
 				return fmt.Errorf("agent.intents[%d].name %q must be one word of a-z, 0-9 and -: "+
 					"the agent window runs it as the command /%s", i, name, name)
-			}
-			if slices.Contains(AgentWindowCommands, name) {
-				return fmt.Errorf("agent.intents[%d].name %q is a command of the agent window itself; "+
-					"pick another name", i, name)
 			}
 			seen[name] = struct{}{}
 		}

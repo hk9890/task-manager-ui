@@ -143,6 +143,7 @@ column below shows the `unicode` set:
 | `‹ ›` | either side of a value the operator steps through, on the configuration screen and the issue editor; and the columns a narrow board hides, on that side | `StepPrev`, `StepNext` |
 | `← → ↑ ↓` | an arrow key in a key legend, through `styles.LegendKey`; two of them side by side, `←→`, through `styles.LegendPair` | `KeyLeft`, `KeyRight`, `KeyUp`, `KeyDown` |
 | `✓ ✗ ℹ ⚠` | toast severity, in a toast only, in the colour of the toast's border | `ToastSuccess` and its siblings |
+| `✦ ⌕ ❝ ×` | the icons of the selection menu's ask, search, quote and close, in front of the entry only | `MenuAsk`, `MenuSearch`, `MenuQuote`, `MenuClose` |
 | `●` | a live revier agent works on the issue, in the colour of the agent's status; after the status token, or the priority where the column implies the status, of a card whose link label names the agent, in any column, and of an In Progress card the agent commented on; drawn only with an agent | `Agent` |
 | the issue tokens above | type, priority, status | `IssueType`, `Priority`, `Status` |
 
@@ -161,7 +162,7 @@ The rest is the same in every set, and each has one definition:
 | `├─ └─ │` | comment output tree | `internal/ui/detail/comments.go` |
 | `─` in `BorderDefaultColor` | the rule under the Content header, between two comments, and under the head of the Agent pane | `styles.ContentRule` in `internal/ui/styles/format.go` |
 | `• ` | a list item of the Details pane | `internal/ui/detail/metadata.go` |
-| `·` | separator between fields, between menu-bar buttons, between the buttons in a pane, between legend hints, and between the counts on a column's bottom border | inline at the call site; `buttonSeparator` in `internal/ui/detail/buttons.go`; `legendSeparator` in `internal/ui/styles/legend.go` |
+| `·` | separator between fields, between menu-bar buttons, between the buttons in a pane, between legend hints, and between the counts on a column's bottom border | inline at the call site; `styles.PaneButtonSeparator` in `internal/ui/styles/pane_button.go`; `legendSeparator` in `internal/ui/styles/legend.go` |
 
 Spend a new glyph only when an existing one cannot carry the meaning, and define it next to its
 siblings rather than inline at the call site.
@@ -248,13 +249,13 @@ The Details pane may hold buttons and clickable rows too; its
 one clickable row today is the row of an agent
 ([A clickable row in the Details pane](#a-clickable-row-in-the-details-pane)).
 
-- Draw it with `paneButton` (`internal/ui/detail/buttons.go`): the two runs and the roles of a
+- Draw it with `styles.PaneButton` (`internal/ui/styles/pane_button.go`): the two runs and the roles of a
   menu-bar button, `" label "` in `ShellActionColor` and `"key "` in `ShellFooterHelpColor`.
 - It shows the key that does the same, read from the binding; `enter` on a comment is built in
   and spelled out. The button is a second way to reach the action, never the only one.
 - Under the pointer both runs take `ShellHoverBgColor` and the label turns bold, as on the bar
   (`State.Hover`).
-- Put buttons at the right end of a line with `placeButtons`, joined by `buttonSeparator`, so
+- Put buttons at the right end of a line with `placeButtons`, joined by `styles.PaneButtonSeparator`, so
   the last cell of every button line is the same column: `edit` on the ID line ends where `add`
   ends (`TestTheEditButtonEndsInTheColumnOfTheAddButton`, `internal/ui/detail/comments_test.go`).
   It draws none when fewer than `buttonTextFloor` cells would stay for the text. The ID is never
@@ -970,7 +971,8 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 - The agent window takes every event while it is up and no action modal stands over it, before
   `Model.handleMouse` (`Model.update`): the wheel scrolls its transcript three rows a notch
   (`Model.agentWindowMouse`), as `pgup` and `pgdown` scroll it, and a drag selects text as it does
-  anywhere (`mouseHeld`). A click does nothing else there.
+  anywhere (`mouseHeld`). A click runs the button under it as its key does, and the button under
+  the pointer is lit as a button in a pane is (`Model.agentWindowPointer`).
 - Help or an open dialog takes the event and the surface below gets a `mode.MouseLeave`. Help
   scrolls three lines a wheel notch (`helpWheelLines`) and no more than `helpscreen.PageRows`, so a
   body of a few rows skips no line, as it scrolls on the detail scroll keys (`Model.scrollHelp`);
@@ -1032,16 +1034,18 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   - Its hint, `shift+drag if not copied`, is the note on its bottom border, cut with `…` on a
     narrow screen.
   - Its title says sent, not copied: OSC 52 has no reply.
-  - It offers a quote of the text in a new comment on the selected issue, `Ask the agent about
-    it`, a store search for the text on one line, and close. The quote goes to the issue its
+  - It offers, in this order, `Ask the agent about it`, a store search for the text on one line,
+    a quote of the text in a new comment on the selected issue, and close; each entry behind its
+    icon, `MenuAsk`, `MenuSearch`, `MenuQuote` and `MenuClose` of the glyph set. The quote goes to
+    the issue its
     label names, taken when the menu opens. Quote, ask and search read the text without the screen's chrome (`quotable`): the border
     rows at the top and the bottom, the leading columns that hold a side border `│`, the gutter or
     a space on every line, and the trailing side borders. A tree or a table drawn in the text keeps
     its glyphs; the clipboard keeps the box as drawn. The search runs once, at once
     (`search.Model.SetQuery`). Quote, ask and search are off on the picker, the configuration
     screen, the issue editor, help and under a dialog, where each would leave the surface with work
-    on it, and for a box of chrome alone. Ask is off without an agent host
-    (`Model.selectionActions`).
+    on it, and for a box of chrome alone. Ask is off where the agent window would not open on the
+    store's project and while the last agent poll failed (`Model.selectionActions`).
   - Ask opens [the agent window](#the-agent-window) with the text as a `selection` chip, on one
     line (`Model.openAgentWindow`). With the window up on a conversation, the chip joins that
     conversation, so the next prompt asks about the text. Quote and search hide the window first:
@@ -1101,18 +1105,30 @@ conversation with one coding agent, over the live screen
   `RowSelectedBgColor`, and the agent's status word at the right end in the colour of
   `styles.AgentStatusStyle` — `new` before a first prompt, `running` while a prompt waits for its
   answer. Chips that do not fit end in a muted `…`; with none the row says `none`. A rule, the
-  transcript, a rule and the prompt line follow. The bottom border names the keys.
+  transcript, a rule, the button row and the prompt line follow. The bottom border names the
+  keys.
+- The window is in one of two modes, and the top border says which: a new conversation, on the
+  context of the screen, until its first prompt; and a conversation on one session, live or gone,
+  after it, or once the window opens on one. The button row holds `New`, `Sessions`, `Terminal`
+  and `Close agent`, from the left, each drawn as [a button in a pane](#a-button-in-a-pane) is,
+  with the key that does the same: `alt+n`, `alt+s`, `alt+t` and the `close_agent` key. Every
+  button is drawn in both modes, so no button comes or goes with the conversation; a window too
+  narrow for a whole button draws it and the ones after it not at all. A click runs a button as
+  its key does (`agentwindow.HitTest`). The window's own keys come before the `close_agent` key,
+  should it be rebound to one of them.
 - The chips are what the screen shows when the window opens (`Model.screenContext`). On Detail
   and on a list: the selected issue, `issue <id>`. On Board with a query: also the open issues the
   query leaves, at most `boardContextLimit`, as one `query` chip that counts them. On the Agents
   tab: the selected agent, `agent <title>`, and its issue. With a selection: the text,
-  `selection · <n> chars`. `alt+d` drops the last chip.
+  `selection · <n> chars`. `alt+d` drops the last chip. The first prompt names the selected issue
+  apart from the other issues of the chips, and on Board with no query says the board shows
+  every open issue, which `taskmgr ready` and `taskmgr list` list (`conversationPrompt`).
 - The window opens on a conversation in this order (`Model.openAgentWindow`): the one whose answer
   a toast announced; the one it hid, while the context is the same; on the Agents tab, the one the
-  selected agent holds (`Model.conversationOfAgent`); the last stored one on the issue, when the
-  context is one issue (`Model.conversationFor`); with none stored there but a link label of an
-  agent on the issue, a conversation on that agent, so a follow-up goes to it while it is live and
-  the next prompt resumes it when it is gone; else a new one. A selection opens a new one, except while the
+  selected agent holds (`Model.conversationOfAgent`); when the context is one issue
+  (`Model.conversationFor`), on Board as on Detail, the conversation of the live agent linked to
+  the issue, else the last stored one on the issue, else one on the gone agent a link label names,
+  so the next prompt resumes it; else a new one. A selection opens a new one, except while the
   window is up on a conversation, where its chip joins that conversation, and on the Agents tab,
   where it joins the selected agent's conversation: a question about text there is about that agent.
 - The prompt line is the query line's glyph (`styles.Glyphs.Prompt`) in `QueryAccentColor`, bold, the text with a reverse
@@ -1128,18 +1144,37 @@ conversation with one coding agent, over the live screen
   transcript (`Model.matchingCommands`): a `styles.ListDivider` head, then a row per command
   that starts with the line, the name and its help in `TextMutedColor`, the cursor's row on the
   selection band. `up` and `down` move the cursor, `tab` completes the name, and `enter` runs
-  what is typed, so a lone `/` runs nothing.
-- The commands are one per configured intent, `/<name>` (by default `/implement`, `/review` and
-  `/groom`), and then `/new`, `/sessions`, `/focus`
-  and `/close` (`config.AgentWindowCommands`). An intent's help is its prompt. An intent sends its
-  prompt, the placeholders filled from the selected issue and the rest of the line added, and may
-  change the issues whatever the switch says; on a closed issue it is refused. `/new` starts a new
-  conversation, answers only. `/focus` brings the live agent to the front. `/close` hides the
-  window and closes the agent as `close_agent` does on [the Agents tab](#the-agents-tab).
-- `/sessions` lists the stored conversations of the store, the last changed first, in the place of the
-  command list. `enter` resumes one, the `close_agent` key closes its live agent or unlinks a
-  gone one (`Model.pickerKey`), and Escape goes back. A command or a prompt that cannot run adds a
-  muted note to the transcript and sends nothing.
+  the command under the cursor once a letter of it is typed; a lone `/` runs nothing, and with no
+  list `enter` runs what is typed.
+- The commands are the configured intents, one `/<name>` each (by default `/implement`,
+  `/review` and `/groom`); the window's own actions are its buttons. An intent's help is its
+  prompt. An intent sends its prompt, the placeholders filled from the selected issue and the
+  rest of the line added, and may change the issues whatever the switch says; on a closed issue
+  it is refused.
+- `New` starts a new conversation on the context the window shows, answers only.
+- `Terminal` continues the conversation in the agent's terminal tab: it brings a live agent's
+  tab to the front, and resumes a gone one in a new tab first, as Enter does on
+  [the Agents tab](#the-agents-tab) (`Model.openAgent`). Before the first prompt it starts the
+  agent with the context and the line typed, as a first prompt does, under the same switch, and
+  brings its tab to the front; a typed intent runs as its command does, refused on a closed issue,
+  and with an empty line the request is to wait for the operator. The window stays on the
+  conversation and reads the answer of that first prompt.
+- `Close agent` hides the window and closes the agent as `close_agent` does on the Agents tab,
+  or unlinks a gone one; while a resume of its session runs it does neither (`Model.unlinkSession`). Before the first prompt there is no agent: it drops the new
+  conversation and hides the window.
+- `Sessions` lists the sessions of the store's project, in the list at the foot of the
+  transcript, as the intents are listed: first
+  the rows of the Agents tab — the agents linked to an issue, live or gone, then the live agents
+  linked to none — then the stored conversations of no such agent, the last changed first; each
+  session once. It starts the Agents tab's first read when the tab has not had one, and the list
+  fills in when the read lands. A row is the status word (`no agent` for a kept conversation
+  with no session), then the title and the issues; an empty list says `none`. `enter` puts the window on that session, `alt+t` continues it in its tab as `Terminal`
+  does, the `close_agent` key closes its live agent or unlinks a gone one (`Model.closeSession`), and
+  Escape goes back.
+- On a session the window did not drive, such as an agent started in its tab, one `Host.Read`
+  fills in the agent's last answer, and a muted note says that the earlier history is in its
+  terminal tab ([decision 0009](decisions/0009-the-agent-window-holds-a-conversation-through-the-agent-host.md)).
+- A button or a prompt that cannot run adds a muted note to the transcript and sends nothing.
 - The transcript is the turns of the conversation: `you:` bold in `QueryAccentColor`, `agent:` bold
   in `TextSecondaryColor`, the text wrapped at spaces beside them, and a note muted with no label.
   An answer is drawn without the JSON status line it ends with (`withoutStatusLine`). An empty
@@ -1148,7 +1183,7 @@ conversation with one coding agent, over the live screen
 - The first prompt starts an agent through the agent host, unscoped and tagged with the store
   epoch, as every start is. A later one goes to the same agent (`agent.Host.Prompt`), after a gone
   session is resumed. A follow-up is refused, with a note, while the last prompt waits, while the
-  agent is running or needs you (`/focus` brings it to the front), while the agents of the project
+  agent is running or needs you (`Terminal` brings it to the front), while the agents of the project
   are not known yet, and while its resume is in flight (`Model.sendPrompt`). The wait for the
   answer and its read are scoped to the store (`Model.waitForConversation`): a store switch drops
   them, and a start or a prompt of the store left raises a toast instead (`Model.reportLeftStore`),

@@ -679,15 +679,15 @@ func renderContentPaneLines(pane ContentPaneState, width, availableHeight int) c
 	if len(detail.Comments) > 0 {
 		heading = fmt.Sprintf("Comments (%d · newest first)", len(detail.Comments))
 	}
-	heading, addCells := placeButtons(gutter+styles.GroupHeading(heading), width, paneButton("add", keys.AddComment, pane.Hover == ButtonAddComment))
+	heading, addCells := placeButtons(gutter+styles.GroupHeading(heading), width, styles.PaneButton("add", keys.AddComment, pane.Hover == ButtonAddComment))
 
 	selected := -1
 	if pane.CommentsFocused {
 		selected = pane.CommentIndex
 	}
 	comments, owner, commentButtons := renderComments(detail.Comments, width, selected,
-		paneButton("edit", keys.EditComment, pane.Hover == ButtonEditComment),
-		paneButton("delete", keys.DeleteComment, pane.Hover == ButtonDeleteComment),
+		styles.PaneButton("edit", keys.EditComment, pane.Hover == ButtonEditComment),
+		styles.PaneButton("delete", keys.DeleteComment, pane.Hover == ButtonDeleteComment),
 	)
 
 	// The comments stand at the bottom of the pane: a body shorter than the
@@ -736,7 +736,7 @@ func placeIDLineButtons(idLine string, width int, pane ContentPaneState, keys Bu
 // buttonsWidth is the cells the ID-line buttons of set take, separators
 // included.
 func buttonsWidth(set []Button, keys ButtonKeys) int {
-	used := (len(set) - 1) * lipgloss.Width(buttonSeparator)
+	used := (len(set) - 1) * lipgloss.Width(styles.PaneButtonSeparator)
 	for _, button := range set {
 		used += lipgloss.Width(idLineButton(button, keys, false))
 	}
@@ -747,9 +747,9 @@ func buttonsWidth(set []Button, keys ButtonKeys) int {
 func idLineButton(button Button, keys ButtonKeys, lit bool) string {
 	switch button {
 	case ButtonLaunchAgent:
-		return paneButton("agent", keys.LaunchAgent, lit)
+		return styles.PaneButton("agent", keys.LaunchAgent, lit)
 	default:
-		return paneButton("edit", keys.EditIssue, lit)
+		return styles.PaneButton("edit", keys.EditIssue, lit)
 	}
 }
 

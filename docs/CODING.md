@@ -53,12 +53,13 @@ mise run quality     # the merge gate; see What the tools enforce
    - The agent window holds a conversation through the host
      ([decision 0009](decisions/0009-the-agent-window-holds-a-conversation-through-the-agent-host.md)).
      Each prompt is one unscoped command, tagged with the store epoch (`Model.sendPrompt`): the
-     first prompt is `Host.Start` without the focus (`conversationStartedMsg`); a later one is
+     first prompt is `Host.Start` without the focus, then `Host.Focus` when the `Terminal` button
+     started it (`conversationStartedMsg`); a later one is
      `Host.Prompt` (`conversationPromptedMsg`), after `Host.Resume` when the session is gone.
      `Host.Wait` and `Host.Read` then run in one scoped command on the store's context
      (`Model.waitForConversation`), so a store switch ends the wait and drops the answer. The
-     app closes an agent only on an operator's close: `/close`, the `close_agent` key in
-     `/sessions` (`Model.pickerKey`) or on the Agents tab.
+     app closes an agent only on an operator's close: the window's `Close agent` button, the
+     `close_agent` key in its Sessions list, or on the Agents tab.
    - The window sends no prompt while the agent runs or needs you, while its last prompt has no
      answer yet, or, for a session the last poll did not show, before the first poll answers
      (`Model.sendPrompt`). The check reads the last poll, so it can race: revier then queues the

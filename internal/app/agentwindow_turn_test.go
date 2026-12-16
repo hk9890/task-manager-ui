@@ -45,7 +45,7 @@ func TestAPromptWaitsForTheTurnAndReadsTheAnswer(t *testing.T) {
 }
 
 // An agent whose turn stopped to wait for the operator is not read: it has
-// not finished. The transcript points to /focus.
+// not finished. The transcript points to Terminal (alt+t).
 func TestAnAgentThatWaitsForYouIsNotRead(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	client.Started = startedOnTab9()
@@ -58,7 +58,7 @@ func TestAnAgentThatWaitsForYouIsNotRead(t *testing.T) {
 	if got := hostCalls(client, "Read"); len(got) != 0 {
 		t.Fatalf("Read calls = %+v, want none", got)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "The agent waits for you in its tab: /focus brings it to the front.")
+	testui.AssertContainsAll(t, plainShell(m), "The agent waits for you in its tab: alt+t brings it to the front.")
 }
 
 // A wait that fails is reported in the transcript, and nothing is read.
@@ -113,7 +113,7 @@ func TestAFollowUpTheAgentDidNotStartOnIsNotWaitedOn(t *testing.T) {
 }
 
 // A follow-up to a running agent is not sent: the transcript points to
-// /focus.
+// Terminal (alt+t).
 func TestAFollowUpToARunningAgentIsNotSent(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	client.Started = startedOnTab9()

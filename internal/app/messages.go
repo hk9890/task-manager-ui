@@ -34,7 +34,9 @@ type agentFocusedMsg struct{ err error }
 type agentResumedMsg struct {
 	epoch int
 	agent agent.Agent
-	err   error
+	// resumed is the agent the resume opened, zero when it failed.
+	resumed agent.Agent
+	err     error
 }
 
 // agentClosedMsg carries the result of closing an agent: err when the close

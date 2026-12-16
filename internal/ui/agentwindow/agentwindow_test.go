@@ -54,3 +54,62 @@ func TestALongListKeepsItsTitleAndShowsTheCursor(t *testing.T) {
 		}
 	}
 }
+
+// HitTest finds each button on the cells Render draws it on, with the window
+// centred on the screen; a cell beside the row is on no button.
+func TestHitTestFindsTheButtonsWhereTheyAreDrawn(t *testing.T) {
+	state := State{Width: 100, Height: 30, Buttons: []Button{
+		{Label: "New", Key: "alt+n"}, {Label: "Sessions", Key: "alt+s"},
+		{Label: "Terminal", Key: "alt+t"}, {Label: "Close agent", Key: "alt+x"},
+	}}
+	view := Render(state)
+	w, _ := Size(state.Width, state.Height)
+	left, top := (state.Width-w)/2, (state.Height-lipgloss.Height(view))/2
+	for i, b := range state.Buttons {
+		x, y := testui.FindCell(t, view, " "+b.Label+" "+b.Key)
+		for _, dx := range []int{0, lipgloss.Width(b.Label) + 1} {
+			if got := HitTest(state, left+x+dx, top+y); got != i {
+				t.Errorf("%s: HitTest at cell %d = %d, want %d", b.Label, dx, got, i)
+			}
+		}
+		if got := HitTest(state, left+x, top+y-1); got != -1 {
+			t.Errorf("%s: the row above is on button %d, want none", b.Label, got)
+		}
+	}
+}
+
+// The button under the pointer stands on the hover surface, bold; the others
+// do not.
+func TestALitButtonIsDrawnOnTheHoverSurface(t *testing.T) {
+	testui.ForceTrueColor(t)
+	state := State{Width: 100, Height: 30, Buttons: []Button{{Label: "New", Key: "alt+n"}, {Label: "Terminal", Key: "alt+t", Lit: true}}}
+	view := Render(state)
+	lit := lipgloss.NewStyle().Foreground(styles.ShellActionColor).Background(styles.ShellHoverBgColor).Bold(true)
+	if !strings.Contains(view, lit.Render(" Terminal ")) {
+		t.Error("the lit button is not on the hover surface")
+	}
+	if strings.Contains(view, lit.Render(" New ")) {
+		t.Error("a button off the pointer is lit")
+	}
+}
+
+// A window too narrow for every button draws the ones that fit whole, and a
+// cell past them, the right border included, is on no button.
+func TestANarrowWindowDrawsTheWholeButtonsOnly(t *testing.T) {
+	state := State{Width: 40, Height: 20, Buttons: []Button{
+		{Label: "New", Key: "alt+n"}, {Label: "Sessions", Key: "alt+s"},
+		{Label: "Terminal", Key: "alt+t"}, {Label: "Close agent", Key: "alt+x"},
+	}}
+	view := textutil.StripANSI(Render(state))
+	if !strings.Contains(view, "Sessions alt+s") || strings.Contains(view, "Close") || strings.Contains(view, "Termina") {
+		t.Fatalf("the row draws a cut button or misses a whole one:\n%s", view)
+	}
+	w, _ := Size(state.Width, state.Height)
+	left, top := (state.Width-w)/2, (state.Height-lipgloss.Height(view))/2
+	x0, y := testui.FindCell(t, view, "Sessions alt+s")
+	for x := left + x0 + len("Sessions alt+s "); x < state.Width; x++ {
+		if got := HitTest(state, x, top+y); got != -1 {
+			t.Errorf("cell %d is on button %d, want none", x, got)
+		}
+	}
+}

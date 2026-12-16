@@ -39,7 +39,7 @@ checkout.
 
 ```bash
 mkdir -p "${scratch:?}/store"
-( cd "$scratch/store" && taskmgr init --prefix demo )
+( cd "$scratch/store" && taskmgr init --local --prefix demo )
 ```
 
 Add the issues the run needs. `taskmgr create --json` prints the new ID, which is what a later
@@ -143,15 +143,18 @@ must report `changed: false`.
     `alt+i to read · <agent> answered: <summary>`, and `alt+i` opens that conversation.
   - `/implement` on an open issue labels it `agent-session:<session>`; on a closed issue it is
     off.
-  - `/new` starts an empty conversation; `/sessions` lists the earlier one, and `enter` on it
-    opens it again.
+  - The `New` button (`alt+n`) starts an empty conversation; `Sessions` (`alt+s`) lists the
+    earlier one, and `enter` on it opens it again. A click on a button does what its key does.
+  - `Terminal` (`alt+t`) runs `revier agent focus` on a live agent, `revier agent new --resume`
+    and then `agent focus` on a gone one, and before the first prompt `agent new` and then
+    `agent focus`.
 - **Live agents** — the app runs `revier` itself every few seconds, so put a fake `revier` first on
   `PATH` for every run, never the real one: `alt+i` would focus or start a real agent.
   Make its `status` print `project` and `path` lines for the project root and its
   `list --json` print an agent whose `.state.session` wrote a comment on an In
   Progress issue, as `fakeRevier` in `internal/agent/revier/revier_integration_test.go` does. The card
-  carries the agent mark, Detail lists the agent under `Agents`. In the agent window, `/close`
-  runs `revier agent close`, and a prompt to a gone conversation runs `revier agent new --resume`
+  carries the agent mark, Detail lists the agent under `Agents`. In the agent window, `Close agent`
+  (`alt+x`) runs `revier agent close`, and a prompt to a gone conversation runs `revier agent new --resume`
   first, so the fake must answer both. `shift+tab` from Board opens the
   Agents tab: the agent stands under `Linked`, one with no link under `Not linked`, each with
   the `.state.name` the fake gives; `enter`, `alt+x` and `alt+o` act on the selected one.

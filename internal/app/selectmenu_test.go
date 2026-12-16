@@ -1,6 +1,7 @@
 package app
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/selectmenu"
+	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
 )
 
@@ -116,7 +118,6 @@ func TestSearchTheStoreSearchesOnceForTheTextOnOneLine(t *testing.T) {
 	}
 	m = dragTwoTitles(t, m)
 	before := len(gw.CallsFor(fakes.MethodSearch))
-	m = pressKey(t, m, "down")
 	m = pressKey(t, m, "enter")
 	if m.selMenu != nil || m.active != mode.Search {
 		t.Fatalf("active %v: want the store search", m.active)
@@ -279,5 +280,22 @@ func TestABoxOfBordersAloneLeavesQuoteAndSearchOff(t *testing.T) {
 	}
 	if label := m.selMenu.entries[m.selMenu.cursor].entry.Label; label != "Close" {
 		t.Errorf("the cursor is on %q, want Close", label)
+	}
+}
+
+// The menu offers Ask first, then the search, then the quote, and closes last;
+// each entry stands behind its icon from the glyph set.
+func TestTheSelectionMenuOrdersItsEntriesWithIcons(t *testing.T) {
+	m, _ := newMouseShellOn(t)
+	var got []string
+	for _, action := range m.selectionActions("some text") {
+		got = append(got, action.entry.Icon+" "+strings.SplitN(action.entry.Label, " ", 2)[0])
+	}
+	want := []string{
+		styles.Glyphs.MenuAsk + " Ask", styles.Glyphs.MenuSearch + " Search",
+		styles.Glyphs.MenuQuote + " Quote", styles.Glyphs.MenuClose + " Close",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("entries = %q, want %q", got, want)
 	}
 }

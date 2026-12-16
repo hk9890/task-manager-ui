@@ -89,7 +89,12 @@ func TestSlashListsTheCommandsAndTabCompletesOne(t *testing.T) {
 	m, _, _, _ := agentShell(t)
 	m = pressKey(t, m, "alt+i")
 	m = typeInto(t, m, "/")
-	testui.AssertContainsAll(t, plainShell(m), "/implement", "/review", "/new", "/sessions", "/focus", "/close")
+	testui.AssertContainsAll(t, plainShell(m), "/implement", "/review", "/groom")
+	for _, gone := range []string{"/new", "/sessions", "/focus", "/close"} {
+		if strings.Contains(plainShell(m), gone) {
+			t.Errorf("the list still offers %s, now a button", gone)
+		}
+	}
 
 	m = typeInto(t, m, "re")
 	m = pressKey(t, m, "tab")
@@ -164,7 +169,6 @@ func TestADragInTheWindowAsksAboutTheAnswer(t *testing.T) {
 	if m.selMenu == nil {
 		t.Fatal("a drag in the window opened no selection menu")
 	}
-	m = pressKey(t, m, "down")
 	m = pressKey(t, m, "enter")
 	if m.agentWin.conv != conv || !strings.Contains(plainShell(m), "selection ·") {
 		t.Fatalf("Ask left the conversation or added no selection chip:\n%s", plainShell(m))
@@ -205,7 +209,21 @@ func TestTheKeyOfTheAnswerToastOpensTheConversationThatAnswered(t *testing.T) {
 	testui.AssertContainsAll(t, plainShell(m), "which is easiest?", "Answered while away.")
 }
 
-// A lone slash and Enter run no command: only tab completes one.
+// Enter runs the command under the cursor of the list: a part of its name is
+// enough.
+func TestEnterRunsTheCommandUnderTheCursor(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	client.Started = startedOnTab9()
+	m = pressKey(t, m, "alt+i")
+	m = typeInto(t, m, "/imp")
+	pressKey(t, m, "enter")
+	specs := startCalls(client)
+	if len(specs) != 1 || !strings.Contains(specs[0].Prompt, "Implement taskmgr issue tm-1") {
+		t.Fatalf("Start calls = %+v, want the implement intent", specs)
+	}
+}
+
+// A lone slash and Enter run no command.
 func TestASlashAloneRunsNothing(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	m = pressKey(t, m, "alt+i")
@@ -310,8 +328,30 @@ func TestTheContextNamesEachIssueOnce(t *testing.T) {
 	if got := chipIssueIDs(chips); !reflect.DeepEqual(got, []string{"tm-1", "tm-2"}) {
 		t.Errorf("chipIssueIDs = %v, want [tm-1 tm-2]", got)
 	}
-	if prompt := conversationPrompt(chips, "dupes?", false, true); strings.Count(prompt, "tm-1") != 1 {
+	if prompt := conversationPrompt(chips, "dupes?", false, true, false); strings.Count(prompt, "tm-1") != 1 {
 		t.Errorf("prompt names tm-1 more than once: %q", prompt)
+	}
+}
+
+// The prompt names the issue selected on screen apart from the other issues
+// of the context; with no filter on the Board it says where the rest is.
+func TestThePromptNamesTheSelectedIssueApart(t *testing.T) {
+	chips := []contextChip{
+		{label: "query store · 2 open issues", issueIDs: []string{"tm-1", "tm-2"}},
+		issueChip(domain.IssueSummary{ID: "tm-1"}),
+	}
+	prompt := conversationPrompt(chips, "dupes?", false, true, false)
+	for _, want := range []string{"The issue selected on screen is taskmgr issue tm-1.", "The other issues of the context are tm-2."} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("prompt lacks %q: %q", want, prompt)
+		}
+	}
+	if strings.Contains(prompt, "every open issue") {
+		t.Errorf("a filtered board is called the whole board: %q", prompt)
+	}
+	whole := conversationPrompt([]contextChip{issueChip(domain.IssueSummary{ID: "tm-1"})}, "dupes?", false, true, true)
+	if !strings.Contains(whole, "The board shows every open issue of the store") || strings.Contains(whole, "other issues") {
+		t.Errorf("the unfiltered board prompt = %q, want the hint and no other issues", whole)
 	}
 }
 
@@ -331,10 +371,10 @@ func TestAConversationIsKeptAndListedBySessions(t *testing.T) {
 		t.Fatalf("kept = %+v, %v; want the conversation with its two turns", kept, err)
 	}
 
-	m = typeInto(t, m, "/sessions")
-	m = pressKey(t, m, "enter")
-	if len(m.agentWin.picker) != 1 {
-		t.Fatalf("picker = %d entries, want 1", len(m.agentWin.picker))
+	m = pressKey(t, m, "alt+s")
+	if entries := m.sessionEntries(); len(entries) != 1 {
+		t.Fatalf("the Sessions list has %d entries, want 1", len(entries))
 	}
+	m = pressKey(t, m, "enter")
 	testui.AssertContainsAll(t, plainShell(m), "remember me")
 }

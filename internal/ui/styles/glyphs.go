@@ -9,7 +9,8 @@ import "strconv"
 //
 // The set covers the markers that carry meaning: the selection bar, the
 // spinner, the query prompt, the step markers of a setting, the toast
-// severities, the issue vocabulary and the live-agent mark. Section borders, the `…` of truncated
+// severities, the icons of the selection menu, the issue vocabulary and the
+// live-agent mark. Section borders, the `…` of truncated
 // text and the skeleton bar are the same in every set.
 type GlyphSet struct {
 	// Cursor is the bar down the left of the selected row.
@@ -39,6 +40,13 @@ type GlyphSet struct {
 	// Agent marks an issue that a live revier agent works on. Its colour
 	// says the agent's status (AgentStatusStyle).
 	Agent string
+
+	// MenuAsk, MenuSearch, MenuQuote and MenuClose stand in front of the
+	// selection menu's entries.
+	MenuAsk    string
+	MenuSearch string
+	MenuQuote  string
+	MenuClose  string
 
 	// issueType and status are keyed by the normalized token. A set that
 	// leaves status empty spells a status with its letters.
@@ -86,7 +94,8 @@ var glyphSets = map[string]GlyphSet{
 		KeyUp:        "↑",
 		KeyDown:      "↓",
 		ToastSuccess: "✓", ToastError: "✗", ToastInfo: "ℹ", ToastWarn: "⚠",
-		Agent:     "●",
+		Agent:   "●",
+		MenuAsk: "✦", MenuSearch: "⌕", MenuQuote: "❝", MenuClose: "×",
 		issueType: letterTypes, issueTypeUnknown: "?",
 	},
 	"nerd": {
@@ -104,6 +113,10 @@ var glyphSets = map[string]GlyphSet{
 		ToastInfo:    "", // nf-fa-info
 		ToastWarn:    "", // nf-fa-exclamation_triangle
 		Agent:        "󰚩", // nf-md-robot
+		MenuAsk:      "󰚩", // nf-md-robot
+		MenuSearch:   "", // nf-fa-search
+		MenuQuote:    "", // nf-fa-quote_left
+		MenuClose:    "󰅖", // nf-md-close
 		issueType: map[string]string{
 			"bug":     "", // nf-fa-bug
 			"task":    "", // nf-fa-tasks
@@ -143,7 +156,8 @@ var glyphSets = map[string]GlyphSet{
 		// not jump where the count wraps.
 		Spinner:      []string{".", "o", "O", "o", "."},
 		ToastSuccess: "+", ToastError: "x", ToastInfo: "i", ToastWarn: "!",
-		Agent:     "@",
+		Agent:   "@",
+		MenuAsk: "?", MenuSearch: "/", MenuQuote: `"`, MenuClose: "X",
 		issueType: letterTypes, issueTypeUnknown: "?",
 	},
 }

@@ -66,7 +66,7 @@ func TestTheContextGoesAgainAfterAFailedFirstPrompt(t *testing.T) {
 		t.Fatalf("calls = %+v, want the second prompt sent", hostCalls(client, "Start", "Prompt", "Resume"))
 	}
 	last := prompts[len(prompts)-1]
-	if last.Method == "Prompt" && !strings.Contains(last.Spec.Prompt, "Context: taskmgr issues tm-1") {
+	if last.Method == "Prompt" && !strings.Contains(last.Spec.Prompt, "taskmgr issue tm-1") {
 		t.Errorf("second prompt = %q, want the context again", last.Spec.Prompt)
 	}
 }
@@ -106,14 +106,14 @@ func TestAStartOfAStoreLeftIsKeptInItsFile(t *testing.T) {
 	}
 }
 
-// Until a poll answered, /sessions unlinks nothing: the agent may still run.
+// Until a poll answered, Sessions unlinks nothing: the agent may still run.
 func TestSessionsUnlinksNothingWhileTheAgentsAreNotKnown(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	m = withLinkLabel(t, m, "s-gone")
 	m = withKept(t, m, keptOn("s-gone", "tm-1"))
 	m.liveAgentsKnown = false
 	m = pressKey(t, m, "alt+i")
-	m = command(t, m, "/sessions")
+	m = pressKey(t, m, "alt+s")
 	m = pressKey(t, m, "alt+x")
 
 	if labels := labelsIn(t, m.services.Repo, "tm-1"); len(labels) != 1 {
@@ -137,8 +137,8 @@ func TestAnIntentLeavesTheSwitchAsItWas(t *testing.T) {
 	}
 }
 
-// /sessions lists the conversation that changed last first: a follow-up in
-// an older one moves it up.
+// Sessions lists the kept conversation that changed last first: a follow-up
+// in an older one moves it up.
 func TestSessionsListsTheLastChangedFirst(t *testing.T) {
 	m, _, _, _ := agentShell(t)
 	now := time.Now()
@@ -146,10 +146,10 @@ func TestSessionsListsTheLastChangedFirst(t *testing.T) {
 	newer := &conversation{kept: agentsession.Session{Title: "newer", Created: now.Add(-time.Hour), Updated: now.Add(-time.Hour)}}
 	m.agentConvs, m.agentConvsLoaded = []*conversation{newer, older}, true
 	m = pressKey(t, m, "alt+i")
-	m = command(t, m, "/sessions")
+	m = pressKey(t, m, "alt+s")
 
-	if len(m.agentWin.picker) != 2 || m.agentWin.picker[0] != older {
-		t.Errorf("picker = %v, want the last changed conversation first", m.agentWin.picker)
+	if entries := m.sessionEntries(); len(entries) != 2 || entries[0].conv != older {
+		t.Errorf("entries = %v, want the last changed conversation first", entries)
 	}
 }
 

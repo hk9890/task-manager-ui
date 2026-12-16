@@ -751,14 +751,16 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.selMenu != nil {
 			return m.selectionMenuMouse(event)
 		}
-		// The window takes the mouse: the wheel scrolls its transcript, and a
-		// drag selects text, in it as anywhere (decision 0006).
+		// The window takes the mouse: the wheel scrolls its transcript, a
+		// click runs a button, and a drag selects text, in it as anywhere
+		// (decision 0006).
 		if m.agentWin.visible && !m.overlayOpen() {
 			if event.act == pointerWheel {
 				return m.agentWindowMouse(mouse), nil
 			}
 			next, cmd, _ := m.mouseHeld(event)
-			return next, cmd
+			press := next.agentWindowPointer(event)
+			return next, batchCmds(cmd, press)
 		}
 		next, cmd, handled := m.mouseHeld(event)
 		if handled {
@@ -848,13 +850,23 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case savedIssuesMsg:
 		m.handleSavedIssues(msg)
 		return m, modeCmd
+	case joinedMsg:
+		m.handleJoined(msg)
+		return m, modeCmd
 	case conversationPromptedMsg:
 		return m, batchCmds(modeCmd, m.handleConversationPrompted(msg))
 	case conversationAnsweredMsg:
 		return m, batchCmds(modeCmd, m.handleConversationAnswered(msg))
 	case agentResumedMsg:
 		delete(m.agentResumes, msg.agent.Session)
-		return m, batchCmds(modeCmd, m.reportAgentAction("resume", "Resumed", msg.agent, msg.epoch, msg.err))
+		// Until a poll lists it, the resumed agent is live by the resume: a
+		// second resume would open a second tab on its session, and a close
+		// would unlink it instead.
+		var added tea.Cmd
+		if msg.epoch == m.storeEpoch && msg.resumed.Ref != "" {
+			added = m.addStartedAgent(msg.resumed)
+		}
+		return m, batchCmds(modeCmd, added, m.reportAgentAction("resume", "Resumed", msg.agent, msg.epoch, msg.err))
 	case agentClosedMsg:
 		return m, batchCmds(modeCmd, m.handleAgentClosed(msg))
 	case agentUnlinkedMsg:
