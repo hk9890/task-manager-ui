@@ -227,8 +227,8 @@ typing, and it also finds an issue through its description;
 the filter of a tab reads only the titles and IDs of the rows already loaded.
 
 - type, `backspace`, `ctrl+w`, `ctrl+u` — edit the query, as in the filter; the search runs a moment after the last key
-- `ctrl+t` — switch between open issues and all issues. The search starts on
-  open issues; the column title reads `Results · open` or `Results · all`
+- `ctrl+t` — switch between open issues and all issues. Opened with `alt+f`, the
+  search starts on open issues; the column title reads `Results · open` or `Results · all`
 - `up`, `down`, `pgup`, `pgdown`, `home`, `end` — move in the results
 - `enter` — open selected result in detail mode; `esc` there returns to the results.
   While a search is still running or about to run, `enter` waits for it and opens the result it
@@ -237,11 +237,18 @@ the filter of a tab reads only the titles and IDs of the rows already loaded.
 - `esc` — clear the query; with an empty query, return to where the search was opened from
 - `tab`, `shift+tab` — leave the search for a tab
 
-With an empty query the search lists the open issues. A search returns at most
+Opened with `alt+f`, with an empty query, the search lists the open issues. A search returns at most
 100 issues; the header reads `100 of M` when the store holds `M` matches. The
 matched words are marked in the title and the ID, so a result found through its
 description carries no mark. Edit, comment and close act on the selected
 result.
+
+A query link (`taskmgr-ui 'taskmgr://<store>/query?q=…'`) opens the search with
+the link's filter instead: an empty query lists what the link selects, the
+link's `all` sets the scope, and the column title names the expression,
+`Results · <expression>`, or `Results · all · <expression>`. Typed text narrows
+that result. Leaving the search with `esc` or `tab` drops the filter, and
+`alt+f` then opens the plain search.
 
 The movement, `enter` and reload keys are the board's and follow a rebind of
 them. `ctrl+t` is built in and cannot be rebound.

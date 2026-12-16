@@ -813,3 +813,32 @@ func containsLabel(labels []domain.LabelOption, want string) bool {
 	}
 	return false
 }
+
+// TestSearchRunsTheExpressionAndOrderOfAQueryLink: the expression of a query
+// link narrows the search as one term, so an || in it cannot widen the typed
+// text, and the link's sort and reverse order the result.
+func TestSearchRunsTheExpressionAndOrderOfAQueryLink(t *testing.T) {
+	r, _ := newTestRepo(t)
+	ctx := context.Background()
+	p1, p3 := 1, 3
+
+	crash := mustCreate(t, r, domain.CreateIssueInput{Title: "login crash", Type: "bug", Priority: &p1})
+	slow := mustCreate(t, r, domain.CreateIssueInput{Title: "login slow", Type: "bug", Priority: &p3})
+	_ = mustCreate(t, r, domain.CreateIssueInput{Title: "login docs", Type: "task"})
+
+	page, err := r.Search(ctx, domain.SearchIssuesQuery{Text: "crash", Expr: `type == "bug" || type == "task"`})
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	if ids := searchIDs(page.Results); len(ids) != 1 || ids[0] != crash {
+		t.Errorf("text and expression: got %v, want only %s", ids, crash)
+	}
+
+	page, err = r.Search(ctx, domain.SearchIssuesQuery{Expr: `type == "bug"`, Sort: "priority", Reverse: true})
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	if ids := searchIDs(page.Results); len(ids) != 2 || ids[0] != slow || ids[1] != crash {
+		t.Errorf("sort priority reversed: got %v, want [%s %s]", ids, slow, crash)
+	}
+}

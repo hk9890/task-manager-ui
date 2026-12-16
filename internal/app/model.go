@@ -329,6 +329,10 @@ func NewModelWithOptions(services Services, runtime RuntimeOptions) (Model, erro
 	}
 	m.bindStore(services)
 	m.storePicker.SetCreateTarget(runtime.StorelessDir)
+	if runtime.LinkError != "" {
+		m.fatalErrTitle = linkErrorTitle
+		m.fatalErrBody = displaytext.Lines(runtime.LinkError)
+	}
 	if runtime.UnresolvedStore != "" {
 		m.storeOpen = false
 		m.active = mode.StorePicker
@@ -534,6 +538,9 @@ func (m Model) logWriteFailure(issueID string, err error) {
 // Update). Docs is deferred further until the user first switches to it; see
 // lazyInitActiveTabCmd.
 func (m Model) Init() tea.Cmd {
+	if m.fatalErrTitle != "" {
+		return nil
+	}
 	if !m.storeOpen {
 		// Nothing to health-check and no board to load: the app opens on the
 		// picker and says why it is there. The refresh tick is still armed: it
@@ -704,7 +711,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// board mutation (pendingResults=4, inflight=true) unlike calling it
 		// from Init() (value receiver, mutations discarded). The first agent
 		// poll starts here for the same reason.
-		return m, batchCmds(m.scoped(m.board.Init()), m.pollAgentsCmd())
+		return m, batchCmds(m.scoped(m.board.Init()), m.pollAgentsCmd(), m.openStartupLink())
 	}
 
 	// The program reports the terminal's colour profile when it starts, and
@@ -1162,13 +1169,25 @@ func (m *Model) openSearch() tea.Cmd {
 // or Detail on the issue it showed, a drilled-in one included.
 func (m *Model) closeSearch() tea.Cmd {
 	from, drill := m.searchFrom, m.searchFromDrill
-	m.searchFrom, m.searchFromDrill = "", nil
+	m.searchFromDrill = nil
+	m.leaveSearch()
 	if from == mode.Detail {
 		m.active = mode.Detail
 		m.drillSelection = drill
 		return m.ensureDetailForCurrentSelectionCmd()
 	}
 	return m.switchToTab(from)
+}
+
+// leaveSearch takes the store search off the screen. The filter of a query
+// link goes with it, and the next open searches again, as a first open does.
+func (m *Model) leaveSearch() {
+	m.searchFrom = ""
+	if m.search.ClearLink() {
+		m.initDone[mode.Search] = false
+		// The selection names a row of the link's result, which is gone.
+		delete(m.selectedByMode, mode.Search)
+	}
 }
 
 func (m *Model) quit() tea.Cmd {

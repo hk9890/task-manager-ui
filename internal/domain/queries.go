@@ -46,6 +46,14 @@ type SearchIssuesQuery struct {
 	// every other filter.
 	WorkState WorkStateFilter
 
+	// Expr is a filter expression of the task-manager query language, from a
+	// query link. It narrows the result in addition to every other filter.
+	Expr string
+	// Sort names the order of the result as the task-manager SDK names it;
+	// "" is work order. Reverse reverses it.
+	Sort    string
+	Reverse bool
+
 	Limit  int
 	Offset int
 }

@@ -42,6 +42,9 @@ func (r *Repository) Search(ctx context.Context, query domain.SearchIssuesQuery)
 		// same comparison.
 		expr = joinExpr(expr, "label ~ "+tasks.QuoteQueryValue(query.LabelContains))
 	}
+	if query.Expr != "" {
+		expr = joinExpr(expr, "("+query.Expr+")")
+	}
 	filter.Expr = expr
 
 	page, err := r.store.ListPage(filter)
@@ -110,7 +113,8 @@ func buildCriteria(q domain.SearchIssuesQuery) (tasks.Criteria, tasks.Filter) {
 
 	return criteria, tasks.Filter{
 		IncludeClosed: q.IncludeClosed,
-		Sort:          tasks.SortWork,
+		Sort:          tasks.SortField(q.Sort),
+		Reverse:       q.Reverse,
 		Offset:        q.Offset,
 		Limit:         q.Limit,
 	}

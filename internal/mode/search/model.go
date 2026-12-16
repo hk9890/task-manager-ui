@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/mode/rowlist"
@@ -28,6 +29,9 @@ const (
 	// The column title names the scope the scope key toggles.
 	titleOpen = "Results · open"
 	titleAll  = "Results · all"
+	// titleLink is the title of a query link's search in the open scope: the
+	// expression after it may select closed issues too.
+	titleLink = "Results"
 
 	// noOpenMatchRow is what the open scope says when the query matches no
 	// open issue: closed issues were not searched.
@@ -86,6 +90,10 @@ type Model struct {
 	query mode.Query
 	// includeClosed is the scope: open issues, or all of them.
 	includeClosed bool
+	// link is the filter of the query link the app opened the search on: its
+	// Expr, Sort, Reverse and Limit. Every search runs it under the typed text.
+	// Nil while there is none.
+	link *domain.SearchIssuesQuery
 
 	// issues is the page the latest applied search returned, in the store's
 	// order, and total every match the store holds for it.
@@ -283,6 +291,17 @@ func (m *Model) uiColumn() uiboard.Column {
 	if m.HasQuery() && !m.includeClosed {
 		empty = noOpenMatchRow
 	}
+	if m.link != nil && m.link.Expr != "" {
+		// The store reads the closed issues too when the expression names
+		// closed work, whatever the scope, so the title names the open scope
+		// only as the expression's and the empty row claims no scope.
+		title = titleLink
+		if m.includeClosed {
+			title = titleAll
+		}
+		title += " · " + displaytext.OneLine(m.link.Expr)
+		empty = ""
+	}
 	return uiboard.Column{
 		Title:        title,
 		Rows:         m.issues,
@@ -347,6 +366,12 @@ func (m *Model) searchCmd(generation int, land landing) tea.Cmd {
 		Text:          m.query.Text(),
 		IncludeClosed: m.includeClosed,
 		Limit:         resultLimit,
+	}
+	if m.link != nil {
+		query.Expr, query.Sort, query.Reverse = m.link.Expr, m.link.Sort, m.link.Reverse
+		if m.link.Limit > 0 {
+			query.Limit = min(m.link.Limit, resultLimit)
+		}
 	}
 	return func() tea.Msg {
 		page, err := repo.Search(ctx, query)
@@ -415,6 +440,41 @@ func (m *Model) ClearQuery() (cleared bool, cmd tea.Cmd) {
 		return false, nil
 	}
 	return true, m.search(landOnIssue)
+}
+
+// SetLink makes the filter of a query link part of every search, and its
+// IncludeClosed the scope. A search opened before it is forgotten, with its
+// typed text, so the next search runs the link as a first search does.
+func (m *Model) SetLink(link domain.SearchIssuesQuery) {
+	m.forgetResult()
+	m.query.Clear()
+	m.link = &link
+	m.includeClosed = link.IncludeClosed
+}
+
+// ClearLink drops the filter of a query link and the scope it set, which the
+// shell asks for when the search leaves the screen: the link named the view
+// the app started on, not every later search. The rows it found go too, and a
+// search still in flight is dropped when it lands, so the next open searches
+// as a first one does. It reports whether there was a link to drop.
+func (m *Model) ClearLink() bool {
+	if m.link == nil {
+		return false
+	}
+	m.link = nil
+	m.includeClosed = false
+	m.forgetResult()
+	return true
+}
+
+// forgetResult drops the rows of the last search and every search in flight,
+// whose result is dropped when it lands, so the next Init searches as a first
+// one does.
+func (m *Model) forgetResult() {
+	m.issues, m.total, m.err = nil, 0, nil
+	m.generation++
+	m.loading, m.settled, m.heldOpen = false, false, false
+	m.clampSelection()
 }
 
 // SetQuery puts text in the query in place of what it holds and searches

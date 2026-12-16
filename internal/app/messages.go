@@ -127,6 +127,22 @@ type RuntimeOptions struct {
 	// working directory may well have one of its own.
 	StorelessDir string
 
+	// OpenIssue is the ID of the issue link the app was started with. Once
+	// the store passes its health check the app opens Detail on it, and
+	// Escape goes to the board.
+	OpenIssue string
+
+	// OpenQuery is the filter of the query link the app was started with:
+	// Expr, IncludeClosed, Sort, Reverse and Limit. Once the store passes its
+	// health check the app opens the store search on it, and Escape goes to
+	// the board.
+	OpenQuery *domain.SearchIssuesQuery
+
+	// LinkError is why the link the app was started with opened no store.
+	// Non-empty starts the app on the startup-error screen, which reads no
+	// store and quits on q.
+	LinkError string
+
 	// ColorProfile is the colour profile of the terminal the app draws on.
 	// The configuration screen applies a theme on it, because the hover roles
 	// depend on it. A tea.ColorProfileMsg that reports another one replaces

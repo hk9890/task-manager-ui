@@ -595,7 +595,8 @@ focuses it.
   `shell` and `board` contexts. `TestReservedKeysOfTheConfigAreTheKeysTheSurfacesTake`
   (`internal/mode/search/model_test.go`) fails while that list and the surfaces disagree.
 - The startup-error screen (`internal/ui/fatalerror`) is the one exception: it quits on `q` as well
-  as on the quit key. It has no query line and no other action, so the key can type into nothing.
+  as on the quit key. It shows a store that is not there, and a link the app was started with
+  that opened no store. It has no query line and no other action, so the key can type into nothing.
   It draws its title bold in `ErrorTextColor`, the body wrapped to at most 72 cells and centred on
   the screen, and `q quit` as a key legend under it.
 - **A full screen that takes typed text** — the issue editor is the one — takes every key before
@@ -679,6 +680,14 @@ it.
   `clear` while the query holds text and `back` without it (`footerHints`).
 - Escape clears a non-empty query, and with an empty one returns to `searchFrom`
   (`Model.closeSearch`).
+- A query link the app was started with opens the search over the Board, with its filter
+  (`Model.SetLink`, `internal/mode/search/model.go`). Each search runs the link's expression, sort
+  and limit under the typed text, and the link's `all` sets the scope. The column title names the
+  expression, cleaned with `displaytext.OneLine`; it is not editable, because the link is input
+  from outside. In the open scope the title says `Results`, not `Results · open`: the store reads
+  the closed issues too when the expression names closed work.
+- Every way off the search drops the link's filter and its scope (`Model.leaveSearch`, `internal/app/model.go`), and the
+  next open searches again. A link that arrives after the operator left the Board opens nothing.
 - Only the first search draws the column as loading. A search runs after every edit, and drawing
   every one as a load would flicker the column.
 

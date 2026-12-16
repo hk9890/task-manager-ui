@@ -19,9 +19,19 @@ import (
 // priority (nil = unbounded). WorkState=ready and WorkState=blocked derive
 // from dep-closure state (not stored status). Limit and Offset apply after all
 // filters; Metadata.Total counts the matches before them.
+//
+// Expr, Sort and Reverse come from a query link, which names a task-manager
+// store: this backend has no query language to run them, so it refuses them.
 func (r *Repository) Search(ctx context.Context, query domain.SearchIssuesQuery) (domain.SearchResultPage, error) {
 	if err := ctx.Err(); err != nil {
 		return domain.SearchResultPage{}, err
+	}
+	if query.Expr != "" || query.Sort != "" || query.Reverse {
+		return domain.SearchResultPage{}, domain.RepositoryError{
+			Code:      domain.ErrorCodeValidationFailed,
+			Operation: "search",
+			Message:   "the memory backend runs no filter expression or sort order",
+		}
 	}
 
 	r.mu.RLock()

@@ -89,6 +89,27 @@ ui:
 With a [Nerd Font](https://www.nerdfonts.com/), `ui.glyphs: nerd` draws type, priority and status
 as icons. `alt+c` sets it too.
 
+### Open a taskmgr link
+
+`taskmgr` prints issue ids as terminal hyperlinks to `taskmgr://` links. Give one link as the only
+argument, from any directory:
+
+```bash
+taskmgr-ui taskmgr://acme/issue/acme-4x2kd4                 # Detail on the issue; Escape shows the board
+taskmgr-ui 'taskmgr://acme/query?q=type%20%3D%3D%20%22bug%22' # the store search, narrowed to the query
+```
+
+A link that does not parse, or names no registered store, shows the reason on the error screen;
+`q` quits.
+
+To open a link you click in kitty, add this entry to `~/.config/kitty/open-actions.conf`, and add
+`taskmgr` to `url_prefixes` in `kitty.conf`. The app opens over the window, and closes with it:
+
+```text
+protocol taskmgr
+action launch --type=overlay taskmgr-ui ${URL}
+```
+
 ## CLI surface
 
 `taskmgr-ui` is a TUI-first binary with a small startup CLI. `taskmgr-ui --help` is
