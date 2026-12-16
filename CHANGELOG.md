@@ -30,8 +30,8 @@ carries its `vX.Y.Z` section of this file as its notes.
   stored conversation on the issue. With neither, an issue with a `gone`
   agent linked to it now opens a conversation on that agent on the Board too,
   not only in Detail, and the next prompt resumes it. When the window opens on
-  an agent it did not start, it shows the agent's last answer and a note that
-  the earlier history is in the agent's terminal tab.
+  an agent it did not start, it shows a live agent's last answer and a note
+  that the earlier history is in the agent's terminal tab.
 - **`enter` runs the selected command of the list**, so `/imp` and `enter`
   runs `/implement`. A lone `/` runs nothing.
 - **The agent is told which issue is the selected one.** On the Board with a
@@ -45,8 +45,8 @@ carries its `vX.Y.Z` section of this file as its notes.
   unlinked.** Right after a resume, a second `enter` on it opened a second
   terminal tab on the same session, and `alt+x` unlinked it while the resumed
   agent kept running. The agent now counts as live as soon as its resume ends,
-  and `Close agent` during the resume says
-  `Not closed: the agent is being resumed.`
+  and `alt+x` during the resume, on the Agents tab or in the window, says
+  `Not closed: the agent is being resumed. Try again once it is up.`
 
 ## v0.25.0
 
