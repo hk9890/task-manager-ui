@@ -83,8 +83,9 @@ waits for you. A long
 toast wraps over up to three lines; one cut to fit them stays until `esc`.
 
 `alt+i` on an issue with a live agent linked to it opens the conversation of
-that agent, on the Board as in detail mode. Else it opens the last conversation
-on the issue, else one on a `gone` agent linked to it: a prompt resumes it.
+that agent, in detail mode and on the Board without a filter. Else it opens the
+last conversation on the issue, else one on a `gone` agent linked to it: a
+prompt resumes it. On the Board with a filter it opens a new conversation.
 When the window opens on an agent it did not start, it shows the agent's last
 answer, and a note that the earlier history is in the agent's terminal tab.
 
@@ -225,8 +226,9 @@ when the agent moves on to other work. A `gone` agent has nothing to read.
   no second tab
 - `alt+x` — close the selected agent; one that runs or needs you asks first.
   On a `gone` agent it unlinks the agent from its open issues, and the legend
-  reads `alt+x unlink`. A closed or unlinked agent leaves the tab and the
-  Details pane at once
+  reads `alt+x unlink`; while its resume runs it unlinks nothing, and a toast
+  says so. A closed or unlinked agent leaves the tab and the Details pane at
+  once
 - `alt+o` — open the issue the selected agent is linked to in detail mode;
   `esc` there returns to the tab. The legend names it only on a linked agent
 - `alt+r` — read the linked issues again and ask revier for the agents at once
