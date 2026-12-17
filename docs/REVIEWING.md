@@ -79,8 +79,8 @@ How finished code must look. Each rule is a condition to check on the diff, with
   or in `.github/` meets the `instruction-writing:writing-project-docs` standard. Call the Skill
   tool with it and an argument that says the review only reads its standard, even where it loaded
   earlier in this session, and apply every rule of the files it names as its standard to the lines
-  the change wrote and to the name and place of each doc it creates or moves.
-  Read [DOCUMENTING.md](DOCUMENTING.md) for the local delta. The citation and anchor gates prove that
+  the change wrote and to the name and place of each doc it creates or moves. Read
+  [DOCUMENTING.md](DOCUMENTING.md) for the local delta. The citation and anchor gates prove that
   paths resolve and that fragments name headings, never that a passage belongs where it sits.
 
 ## Tests
