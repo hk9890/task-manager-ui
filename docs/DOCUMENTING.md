@@ -16,6 +16,8 @@ does not exist.
 
 - **Cite a symbol, never a line number.** `path:42` and `path#L42` both fail the gate. A line anchor
   survives no edit above it, and no check can see that it moved, because the file still exists.
+- An unexported Go symbol may be cited, against the standard's *Anchors* rule: the name is the search
+  term that finds the code.
 - A citation carrying a `*` passes when the shape still matches something, so `internal/mode/*` is
   fine.
 - The gate proves cited paths resolve. It cannot prove a *symbol* still exists — `constructRepository`
@@ -87,6 +89,9 @@ gap somewhere else. A decision about the product itself is a record in [decision
 - **No prose architecture doc.** [OVERVIEW.md](OVERVIEW.md) maps the packages and stops. The
   boundaries are stated once in [CODING.md](CODING.md)'s Core Architectural Rules and are blocking at
   review ([REVIEWING.md](REVIEWING.md)); a third copy in prose would drift from both.
+- **The log-record list stays in [MONITORING.md](MONITORING.md).** The standard leaves a catalogue of
+  log messages to code comments. An agent that reads a log starts from the message, not from the file
+  that wrote it, and [REVIEWING.md](REVIEWING.md) holds the list to the code.
 - **No manual gate list.** [CODING.md](CODING.md) says which gate enforces a rule and where that rule
   is written; `mise tasks` and `.mise.toml` say what each task runs. Restating a task body in prose
   is a copy that goes stale on the next edit.

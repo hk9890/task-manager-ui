@@ -74,8 +74,8 @@ does not mirror.
 
 **MUST read [docs/REVIEWING.md](docs/REVIEWING.md) before your first `git diff` or `gh pr diff` run
 to judge a change, and whenever a review is requested.** It carries the quality rules
-a finished change is held to — constructor names, package comments — what this repository must check
-on top of the generic pass, the severity ladder, and what is explicitly not a finding.
+a finished change is held to — constructor names, package comments, doc text — what this repository
+must check on top of the generic pass, the severity ladder, and what is explicitly not a finding.
 
 ### Writing documentation
 
