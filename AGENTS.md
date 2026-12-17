@@ -79,10 +79,9 @@ on top of the generic pass, the severity ladder, and what is explicitly not a fi
 
 ### Writing documentation
 
-**MUST read [docs/DOCUMENTING.md](docs/DOCUMENTING.md) and invoke the
-`instruction-writing:writing-project-docs` skill before creating or editing ANY tracked Markdown
-file — under `docs/`, at the repository root, or in `.github/`.** It owns the citation gate, the
-docs outside the canonical set, and what this repository decided not to document.
+**MUST read [docs/DOCUMENTING.md](docs/DOCUMENTING.md) before creating or editing ANY tracked
+Markdown file — under `docs/`, at the repository root, or in `.github/`.** It owns the citation
+gate, the docs outside the canonical set, and what this repository decided not to document.
 
 ### Recording a task, a TODO, or an issue
 
