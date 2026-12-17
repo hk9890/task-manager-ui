@@ -6,6 +6,48 @@ history readable from a checkout with no network.
 Each [GitHub release](https://github.com/hk9890/task-manager-ui/releases)
 carries its `vX.Y.Z` section of this file as its notes.
 
+## v0.26.0
+
+- **Action required: the agent window's own commands are now buttons.**
+  `/new`, `/sessions`, `/focus` and `/close` are gone, and typing one shows
+  `No command /<name>.` Use the buttons under the transcript, or their keys:
+  `New` (`alt+n`), `Sessions` (`alt+s`), `Terminal` (`alt+t`, in place of
+  `/focus`) and `Close agent` (`alt+x`). A click on a button does the same.
+  `Close agent` on a `gone` agent now unlinks it, as on the Agents tab, and
+  before the first prompt it drops the new conversation. The slash commands
+  are now your intents only, and an intent may now be named `new`,
+  `sessions`, `focus` or `close`.
+- **New: continue a conversation in a terminal.** `Terminal` brings the tab of
+  a live agent to the front, and resumes a `gone` agent in a new tab first.
+  Before the first prompt it starts the agent on the context with the line
+  typed, or, with an empty line, tells the agent to wait for you in its tab.
+- **The Sessions list shows the sessions of this project**, not only the stored
+  conversations: the agents linked to an issue, live or `gone`, and the live
+  agents linked to none. `alt+t` continues the selected session in its
+  terminal tab.
+- **`alt+i` on an issue with a live agent linked to it opens that agent's
+  conversation**, in Detail and on the Board without a filter, before any
+  stored conversation on the issue. With neither, an issue with a `gone`
+  agent linked to it now opens a conversation on that agent on the Board too,
+  not only in Detail, and the next prompt resumes it. When the window opens on
+  an agent it did not start, it shows a live agent's last answer and a note
+  that the earlier history is in the agent's terminal tab.
+- **`enter` runs the selected command of the list**, so `/imp` and `enter`
+  runs `/implement`. A lone `/` runs nothing.
+- **The agent is told which issue is the selected one.** On the Board with a
+  filter, the prompt names the selected issue apart from the other issues of
+  the context; without a filter, it tells the agent that the board shows every
+  open issue.
+- **The selection menu now lists Ask the agent first**, then search, quote and
+  close, each with an icon of the glyph set. Ask is off where no agent can
+  start, for example without revier or while revier fails.
+- **Fixed: a `gone` agent being resumed is no longer opened twice or left
+  unlinked.** Right after a resume, a second `enter` on it opened a second
+  terminal tab on the same session, and `alt+x` unlinked it while the resumed
+  agent kept running. The agent now counts as live as soon as its resume ends,
+  and `alt+x` during the resume, on the Agents tab or in the window, says
+  `Not closed: the agent is being resumed. Try again once it is up.`
+
 ## v0.25.0
 
 - **New: open a `taskmgr://` link.** `taskmgr-ui <link>` opens the link from

@@ -83,8 +83,9 @@ waits for you. A long
 toast wraps over up to three lines; one cut to fit them stays until `esc`.
 
 `alt+i` on an issue with a live agent linked to it opens the conversation of
-that agent, on the Board as in detail mode. Else it opens the last conversation
-on the issue, else one on a `gone` agent linked to it: a prompt resumes it.
+that agent, in detail mode and on the Board without a filter. Else it opens the
+last conversation on the issue, else one on a `gone` agent linked to it: a
+prompt resumes it. On the Board with a filter it opens a new conversation.
 When the window opens on an agent it did not start, it shows the agent's last
 answer, and a note that the earlier history is in the agent's terminal tab.
 
