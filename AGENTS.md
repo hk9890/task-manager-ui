@@ -74,15 +74,14 @@ does not mirror.
 
 **MUST read [docs/REVIEWING.md](docs/REVIEWING.md) before your first `git diff` or `gh pr diff` run
 to judge a change, and whenever a review is requested.** It carries the quality rules
-a finished change is held to — constructor names, package comments — what this repository must check
-on top of the generic pass, the severity ladder, and what is explicitly not a finding.
+a finished change is held to — constructor names, package comments, doc text — what this repository
+must check on top of the generic pass, the severity ladder, and what is explicitly not a finding.
 
 ### Writing documentation
 
-**MUST read [docs/DOCUMENTING.md](docs/DOCUMENTING.md) and invoke the
-`instruction-writing:writing-project-docs` skill before creating or editing ANY tracked Markdown
-file — under `docs/`, at the repository root, or in `.github/`.** It owns the citation gate, the
-docs outside the canonical set, and what this repository decided not to document.
+**MUST read [docs/DOCUMENTING.md](docs/DOCUMENTING.md) before creating or editing ANY tracked
+Markdown file — under `docs/`, at the repository root, or in `.github/`.** It owns the citation
+gate, the docs outside the canonical set, and what this repository decided not to document.
 
 ### Recording a task, a TODO, or an issue
 

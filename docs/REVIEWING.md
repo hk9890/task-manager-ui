@@ -23,10 +23,6 @@ Everything else this file raises is a suggestion.
 - **The architectural rules** — [CODING.md](CODING.md)'s Core Architectural Rules. `depguard` in
   `.golangci.yml` holds the import rules ([CODING.md](CODING.md#layers)) and sees direct imports
   only; every numbered rule still needs reading.
-- **Doc ownership and placement** — content put in the wrong file is governed by
-  [DOCUMENTING.md](DOCUMENTING.md) and the `instruction-writing:writing-project-docs` skill. The
-  citation and anchor gates prove that paths resolve and that fragments name headings, never that a
-  passage belongs where it sits.
 - **Config surface** — a new config key, keybinding, or launcher placeholder is governed by
   [CONFIGURATION.md](CONFIGURATION.md).
 
@@ -79,6 +75,13 @@ How finished code must look. Each rule is a condition to check on the diff, with
   more than one non-test file, inline on the `package` line for a single-file package.
   `internal/repository` and `internal/ui/styles` predate this rule and keep theirs in a source
   file — do not flag them. Flag a missing comment, and one in the other place.
+- **Doc text**: a new, changed or moved tracked Markdown file under `docs/`, at the repository root,
+  or in `.github/` meets the `instruction-writing:writing-project-docs` standard. Call the Skill
+  tool with it and an argument that says the review only reads its standard, even where it loaded
+  earlier in this session, and apply every rule of the files it names as its standard to the lines
+  the change wrote and to the name and place of each doc it creates or moves. Read
+  [DOCUMENTING.md](DOCUMENTING.md) for the local delta. The citation and anchor gates prove that
+  paths resolve and that fragments name headings, never that a passage belongs where it sits.
 
 ## Tests
 
