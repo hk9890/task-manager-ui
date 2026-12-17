@@ -8,6 +8,7 @@ import (
 	"errors"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -255,6 +256,37 @@ func TestAResumeInFlightIsShownAndNotStartedTwice(t *testing.T) {
 	applyMessages(t, m, runBatch(resume))
 	if got := hostCalls(client, "Resume"); len(got) != 2 {
 		t.Errorf("Resume calls after the first ended = %+v, want two", got)
+	}
+}
+
+// The close key on a gone agent whose resume is in flight unlinks nothing:
+// the resume opens the agent, which would then run linked to no issue.
+func TestTheAgentsTabDoesNotUnlinkAnAgentBeingResumed(t *testing.T) {
+	m, client := withGoneRow(t)
+	client.Resumed = agent.Agent{Ref: "demo:home:5", Session: "s-gone-0123", Label: "Tab 5", Status: agent.Idle}
+
+	m, resume := requestFrom(t, m, "enter")
+	m = pressKey(t, m, "alt+x")
+	if got, want := labelsOf(t, m, "tm-1"), []string{"agent-session:s-1", "agent-session:s-gone-0123"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("labels of tm-1 = %v, want %v: the link kept while the resume runs", got, want)
+	}
+	if !strings.Contains(m.toast.View(), "Not closed: the agent is being resumed") {
+		t.Errorf("toast = %q, want the close refused", m.toast.View())
+	}
+
+	client.Agents = append(client.Agents, client.Resumed) // revier lists the agent once it is up
+	m = applyMessages(t, m, runBatch(resume))
+	if got := hostCalls(client, "Resume"); len(got) != 1 {
+		t.Errorf("Resume calls = %+v, want one", got)
+	}
+	if got, want := labelsOf(t, m, "tm-1"), []string{"agent-session:s-1", "agent-session:s-gone-0123"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("labels of tm-1 after the resume = %v, want %v", got, want)
+	}
+	resumedRow := slices.IndexFunc(m.agents.AllRows(), func(row uiagents.Row) bool {
+		return row.Agent.Session == "s-gone-0123" && row.Agent.Status != agent.Gone
+	})
+	if resumedRow < 0 {
+		t.Errorf("rows after the resume = %+v, want the resumed agent live", m.agents.AllRows())
 	}
 }
 

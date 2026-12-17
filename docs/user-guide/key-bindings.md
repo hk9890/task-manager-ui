@@ -226,8 +226,9 @@ when the agent moves on to other work. A `gone` agent has nothing to read.
   no second tab
 - `alt+x` — close the selected agent; one that runs or needs you asks first.
   On a `gone` agent it unlinks the agent from its open issues, and the legend
-  reads `alt+x unlink`. A closed or unlinked agent leaves the tab and the
-  Details pane at once
+  reads `alt+x unlink`; while its resume runs it unlinks nothing, and a toast
+  says so. A closed or unlinked agent leaves the tab and the Details pane at
+  once
 - `alt+o` — open the issue the selected agent is linked to in detail mode;
   `esc` there returns to the tab. The legend names it only on a linked agent
 - `alt+r` — read the linked issues again and ask revier for the agents at once
