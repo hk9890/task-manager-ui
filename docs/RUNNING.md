@@ -64,7 +64,7 @@ taskmgr update "$id" --status in_progress
 # N closed — closing is what puts an issue in the Done column
 for i in $(seq 1 240); do
   cid="$(taskmgr create --title "Finished work $i" --description "${body:?}" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')" || exit 1
-  taskmgr close "$cid" >/dev/null
+  taskmgr close "$cid" --reason "Seed." >/dev/null
 done
 ```
 

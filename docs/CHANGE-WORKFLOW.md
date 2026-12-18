@@ -53,8 +53,9 @@ no hook is served by the main checkout's copy. Installing it is a once-per-clone
 
 ## Landing the plane
 
-1. `taskmgr close <id>` finished work, `taskmgr create` follow-ups, `taskmgr update <id>` whatever
-   the change made stale.
+1. `taskmgr create` follow-ups, `taskmgr update <id>` whatever the change made stale. Leave the
+   issue in progress: the session that merges the PR closes it, by the closing rules in
+   `taskmgr guide progress`.
 2. `commit-commands:commit-push-pr`.
 3. Review the PR against [REVIEWING.md](REVIEWING.md) with `/worktree-flow:worktree-review <pr>`.
 4. `gh pr checks --required` green. `govulncheck` is not required: a new advisory turns it red on
