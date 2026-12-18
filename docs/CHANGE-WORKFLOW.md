@@ -29,8 +29,9 @@ commit + push + open a PR.
 
 **Local delta:** branch off `main`, remote is `origin`, the subject is Conventional Commits
 (`type(scope): imperative summary`), and add a `Refs <task-id>` line for the `taskmgr` issue the
-change serves. Merge with `gh pr merge --squash` once `CI` is green — **agents open the PR and stop
-there** unless asked to merge.
+change serves. Merge with `gh pr merge --squash` once `CI` is green, then close the issue by the
+closing rules in `taskmgr guide progress` — **agents open the PR and stop there** unless asked to
+merge.
 
 **PR body:** fill `.github/PULL_REQUEST_TEMPLATE.md`. Its Verification boxes are the depths: `mise
 run ci` always, plus [RUNNING.md](RUNNING.md) when the change touches runtime UI,
@@ -54,8 +55,7 @@ no hook is served by the main checkout's copy. Installing it is a once-per-clone
 ## Landing the plane
 
 1. `taskmgr create` follow-ups, `taskmgr update <id>` whatever the change made stale. Leave the
-   issue in progress: the session that merges the PR closes it, by the closing rules in
-   `taskmgr guide progress`.
+   issue in progress until the merge closes it ([Commits, branches, PRs](#commits-branches-prs)).
 2. `commit-commands:commit-push-pr`.
 3. Review the PR against [REVIEWING.md](REVIEWING.md) with `/worktree-flow:worktree-review <pr>`.
 4. `gh pr checks --required` green. `govulncheck` is not required: a new advisory turns it red on
