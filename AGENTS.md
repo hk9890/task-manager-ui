@@ -83,11 +83,6 @@ must check on top of the generic pass, the severity ladder, and what is explicit
 Markdown file — under `docs/`, at the repository root, or in `.github/`.** It owns the citation
 gate, the docs outside the canonical set, and what this repository decided not to document.
 
-### Recording a task, a TODO, or an issue
-
-**MUST read [docs/CHANGE-WORKFLOW.md](docs/CHANGE-WORKFLOW.md) and invoke the `tasks:tasks-core`
-skill before recording any task, TODO or issue** — this project tracks its work in `taskmgr`.
-
 ### Commit, branch, worktree, PR, merge
 
 **MUST read [docs/CHANGE-WORKFLOW.md](docs/CHANGE-WORKFLOW.md) before any git command that writes** —
