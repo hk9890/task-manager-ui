@@ -16,6 +16,10 @@ import (
 const defaultWidth = 80
 const defaultHeight = 24
 
+// outputWaitLimit bounds a wait for output that never comes. The 1s default of
+// teatest is too short for a first frame while the gate keeps every core busy.
+const outputWaitLimit = 30 * time.Second
+
 // NewTestModel creates a Bubble Tea test program with deterministic terminal size.
 func NewTestModel(tb testing.TB, model tea.Model) *teatest.TestModel {
 	tb.Helper()
@@ -182,7 +186,21 @@ func AssertModelViewMatchesGolden(tb testing.TB, model tea.Model, name string) {
 // WaitForOutputContainsAll waits until output includes all snippets and returns matched render.
 func WaitForOutputContainsAll(tb testing.TB, output io.Reader, snippets ...string) string {
 	tb.Helper()
-	return WaitForOutputContainsAllWithTimeout(tb, output, 0, snippets...)
+
+	var matched string
+	teatest.WaitFor(tb, output, func(bts []byte) bool {
+		view := string(bts)
+		for _, snippet := range snippets {
+			if !strings.Contains(view, snippet) {
+				return false
+			}
+		}
+
+		matched = view
+		return true
+	}, teatest.WithDuration(outputWaitLimit))
+
+	return matched
 }
 
 // WaitForConditionWithTimeout polls cond every 10ms until it returns true or
@@ -201,31 +219,4 @@ func WaitForConditionWithTimeout(tb testing.TB, timeout time.Duration, cond func
 	if !cond() {
 		tb.Fatalf("WaitForConditionWithTimeout: condition not met after %s", timeout)
 	}
-}
-
-// WaitForOutputContainsAllWithTimeout is the same as WaitForOutputContainsAll
-// but allows callers to extend the WaitFor budget. Pass timeout == 0 to use the
-// teatest default. Use this for tests that exercise real taskmgr subprocesses under
-// parallel `go test ./...` load, where the default 1s budget is insufficient.
-func WaitForOutputContainsAllWithTimeout(tb testing.TB, output io.Reader, timeout time.Duration, snippets ...string) string {
-	tb.Helper()
-
-	var matched string
-	opts := []teatest.WaitForOption{}
-	if timeout > 0 {
-		opts = append(opts, teatest.WithDuration(timeout))
-	}
-	teatest.WaitFor(tb, output, func(bts []byte) bool {
-		view := string(bts)
-		for _, snippet := range snippets {
-			if !strings.Contains(view, snippet) {
-				return false
-			}
-		}
-
-		matched = view
-		return true
-	}, opts...)
-
-	return matched
 }
