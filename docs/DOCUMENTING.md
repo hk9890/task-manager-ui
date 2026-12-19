@@ -95,6 +95,8 @@ gap somewhere else. A decision about the product itself is a record in [decision
 - **No manual gate list.** [CODING.md](CODING.md) says which gate enforces a rule and where that rule
   is written; `mise tasks` and `.mise.toml` say what each task runs. Restating a task body in prose
   is a copy that goes stale on the next edit.
+- **No issue process.** How work is filed, claimed and closed is not this repository's to define, so
+  its docs leave it out on purpose.
 - **Every runbook that drives the built binary lives in [RUNNING.md](RUNNING.md).** Three behaviours
   — height-scaled closed limits, the selection bar following, Done-column pagination — need a store
   large enough to page. They are procedures for driving the product, not test policy, so TESTING.md

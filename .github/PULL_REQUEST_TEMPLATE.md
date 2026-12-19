@@ -1,13 +1,11 @@
 <!--
-Keep this short. Detail belongs in the linked task-manager issue and commit messages.
+Keep this short. Detail belongs in the commit messages.
 Delete sections that do not apply.
 -->
 
 ## What & why
 
-<!-- One paragraph: what changed and why. Reference the task-manager issue. -->
-
-Task: bwb-XXXXX
+<!-- One paragraph: what changed and why. -->
 
 ## Verification
 

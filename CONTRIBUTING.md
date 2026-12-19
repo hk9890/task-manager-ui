@@ -37,13 +37,10 @@ can be agreed. Then:
 2. Make the change. [docs/CODING.md](docs/CODING.md) is the implementation contract; run
    `mise run ci` before you push.
 3. Commit with a Conventional Commits subject — `type(scope): imperative summary`.
-4. `gh pr create`, and fill the [pull request template](.github/PULL_REQUEST_TEMPLATE.md). Put the
-   GitHub issue number on its `Task:` line; the `bwb-` ids there are the maintainers' internal
-   tracker and you are not expected to have one.
+4. `gh pr create`, and fill the [pull request template](.github/PULL_REQUEST_TEMPLATE.md).
 
 [docs/CHANGE-WORKFLOW.md](docs/CHANGE-WORKFLOW.md) carries the same flow for AI agents. Its
-`EnterWorktree` tool, `commit-commands:*` skills and `taskmgr` store are the agent path only — you
-need none of them.
+`EnterWorktree` tool and `commit-commands:*` skills are the agent path only — you need neither.
 
 ## Where things live
 
