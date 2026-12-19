@@ -1,13 +1,5 @@
 # Change Workflow
 
-## Tracker
-
-Track every unit of work in `taskmgr`, the project's own task-manager store — never TodoWrite or a
-markdown TODO list.
-
-- Open the issue before the worktree; `taskmgr commands` prints the full command catalog.
-- The store is central, not a `.tasks` directory in this repo — `taskmgr where` resolves it.
-
 ## Worktrees
 
 Every change starts in its own worktree; `main` is not a working branch.
@@ -27,10 +19,9 @@ Every change starts in its own worktree; `main` is not a working branch.
 Use the `commit-commands:commit` skill for a standard commit, `commit-commands:commit-push-pr` to
 commit + push + open a PR.
 
-**Local delta:** branch off `main`, remote is `origin`, the subject is Conventional Commits
-(`type(scope): imperative summary`), and add a `Refs <task-id>` line for the `taskmgr` issue the
-change serves. Merge with `gh pr merge --squash` once `CI` is green — **agents open the PR and stop
-there** unless asked to merge.
+**Local delta:** branch off `main`, remote is `origin`, and the subject is Conventional Commits
+(`type(scope): imperative summary`). Merge with `gh pr merge --squash` once `CI` is green —
+**agents open the PR and stop there** unless asked to merge.
 
 **PR body:** fill `.github/PULL_REQUEST_TEMPLATE.md`. Its Verification boxes are the depths: `mise
 run ci` always, plus [RUNNING.md](RUNNING.md) when the change touches runtime UI,
@@ -53,10 +44,8 @@ no hook is served by the main checkout's copy. Installing it is a once-per-clone
 
 ## Landing the plane
 
-1. `taskmgr close <id>` finished work, `taskmgr create` follow-ups, `taskmgr update <id>` whatever
-   the change made stale.
-2. `commit-commands:commit-push-pr`.
-3. Review the PR against [REVIEWING.md](REVIEWING.md) with `/worktree-flow:worktree-review <pr>`.
-4. `gh pr checks --required` green. `govulncheck` is not required: a new advisory turns it red on
+1. `commit-commands:commit-push-pr`.
+2. Review the PR against [REVIEWING.md](REVIEWING.md) with `/worktree-flow:worktree-review <pr>`.
+3. `gh pr checks --required` green. `govulncheck` is not required: a new advisory turns it red on
    every PR.
-5. `git status` clean in the worktree.
+4. `git status` clean in the worktree.
