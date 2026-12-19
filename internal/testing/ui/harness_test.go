@@ -1,11 +1,9 @@
 package ui
 
 import (
-	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/exp/teatest/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/ui/modal"
 )
@@ -36,9 +34,7 @@ func TestHarnessSupportsTeaTestGoldenVerification(t *testing.T) {
 		_ = tm.Quit()
 	})
 
-	teatest.WaitFor(t, tm.Output(), func(bts []byte) bool {
-		return strings.Contains(string(bts), "Ship it?")
-	})
+	WaitForOutputContainsAll(t, tm.Output(), "Ship it?")
 	if err := tm.Quit(); err != nil {
 		t.Fatalf("failed to quit teatest model: %v", err)
 	}

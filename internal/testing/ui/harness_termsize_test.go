@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"strings"
 	"sync"
 	"testing"
 
@@ -48,9 +47,7 @@ func assertInitialTermSize(t *testing.T, tm *teatest.TestModel, wantWidth, wantH
 	t.Helper()
 
 	want := fmt.Sprintf("initial-size w=%d h=%d", wantWidth, wantHeight)
-	teatest.WaitFor(t, tm.Output(), func(bts []byte) bool {
-		return strings.Contains(string(bts), want)
-	})
+	WaitForOutputContainsAll(t, tm.Output(), want)
 	if err := tm.Quit(); err != nil {
 		t.Fatalf("failed to quit teatest model: %v", err)
 	}
