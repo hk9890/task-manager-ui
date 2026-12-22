@@ -6,7 +6,8 @@ Every change starts in its own worktree; `main` is not a working branch.
 
 - Create it with the `EnterWorktree` tool — `.claude/hooks/worktree-guard.sh` denies a persistent
   `git worktree add`. A throwaway `--detach` probe into `/tmp` or the scratchpad is exempt.
-- `baseRef: head` branches from local HEAD, so fast-forward `main` first to build on the pushed tip.
+- Run `git fetch origin` first: the tree starts from the cached `origin/main`, which can be a day
+  old. Commits that exist only on local `main` do not come along.
 - Uncommitted edits already in the main checkout: `git stash -u`, `EnterWorktree`, then
   `git stash pop` in the new tree. `EnterWorktree` builds a clean tree from a base ref and does not
   carry them across.
