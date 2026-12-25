@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
@@ -29,7 +30,7 @@ import (
 func enterFatalErrorState(t *testing.T) Model {
 	t.Helper()
 	gw := fakes.NewTracked()
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -101,7 +102,7 @@ func TestModelStartupHealthCheckClearsPathOnSuccess(t *testing.T) {
 
 	gw := fakes.NewTracked()
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -124,7 +125,7 @@ func TestModelFatalErrViewRendersFatalErrorScreen(t *testing.T) {
 		Message: "no task-manager store found",
 	})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -159,7 +160,7 @@ func TestModelFatalErrUpdateOnlyHandlesQuitAndResize(t *testing.T) {
 		Message: "no task-manager store found",
 	})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -207,7 +208,7 @@ func TestModelStartupHealthCheckSetsFatalErrOnNoDatabaseFound(t *testing.T) {
 		Message:   "no task-manager store found",
 	})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -234,7 +235,7 @@ func TestModelFatalErrIgnoresNonRepositoryError(t *testing.T) {
 	gw := fakes.NewTracked()
 	gw.SetError(fakes.MethodHealthCheck, errors.New("some plain error"))
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}

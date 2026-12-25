@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/storecatalog"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
@@ -493,7 +494,7 @@ func TestCreateRowsAskToCreateAStore(t *testing.T) {
 		}
 	}
 
-	for row, want := range []StoreKind{LocalStore, CentralStore} {
+	for row, want := range []core.StoreKind{core.LocalStore, core.CentralStore} {
 		m.selectedRow = row
 		if _, ok := m.SelectedEntry(); ok {
 			t.Errorf("row %d is a create row but reports a selected store", row)

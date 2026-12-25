@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
@@ -64,7 +65,7 @@ func TestDoubleClickOnAnActionRowAsksToCreateAStore(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("a double click on an action row returned no command")
 	}
-	if create, ok := cmd().(CreateMsg); !ok || create.Kind != CentralStore || create.Dir != "/work/demo" {
+	if create, ok := cmd().(CreateMsg); !ok || create.Kind != core.CentralStore || create.Dir != "/work/demo" {
 		t.Fatalf("double click produced %#v, want CreateMsg for a central store in /work/demo", cmd())
 	}
 }

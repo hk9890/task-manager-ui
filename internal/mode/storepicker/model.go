@@ -17,6 +17,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/storecatalog"
 	"github.com/hk9890/task-manager-ui/internal/ui/scroll"
@@ -47,22 +48,11 @@ type OpenMsg struct {
 	Entry storecatalog.Entry
 }
 
-// StoreKind is the kind of store the picker offers to create.
-type StoreKind int
-
-const (
-	// LocalStore is a .tasks directory inside the project.
-	LocalStore StoreKind = iota + 1
-	// CentralStore is a store under the central root, registered for the
-	// project.
-	CentralStore
-)
-
 // CreateMsg asks the shell to create a store of Kind for Dir. Like OpenMsg it
 // carries only the operator's choice; the form and the creation are the
 // shell's.
 type CreateMsg struct {
-	Kind StoreKind
+	Kind core.StoreKind
 	Dir  string
 }
 
@@ -258,7 +248,7 @@ func (m *Model) viewState(spinnerFrame int, help string) uistorepicker.State {
 	rows := make([]uistorepicker.Row, 0, m.rowCount())
 	for _, kind := range m.createKinds() {
 		label := "Create a local store"
-		if kind == CentralStore {
+		if kind == core.CentralStore {
 			label = "Create a central store"
 		}
 		rows = append(rows, uistorepicker.Row{Action: label, ProjectPath: m.createDir})
@@ -305,11 +295,11 @@ func (m *Model) SetCreateTarget(dir string) {
 }
 
 // createKinds is what the create rows offer, in the order they are drawn.
-func (m *Model) createKinds() []StoreKind {
+func (m *Model) createKinds() []core.StoreKind {
 	if m.createDir == "" {
 		return nil
 	}
-	return []StoreKind{LocalStore, CentralStore}
+	return []core.StoreKind{core.LocalStore, core.CentralStore}
 }
 
 // rowCount is every selectable row: the create rows, then the stores.

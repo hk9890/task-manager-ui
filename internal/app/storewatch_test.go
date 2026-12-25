@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	issueeditmode "github.com/hk9890/task-manager-ui/internal/mode/issueedit"
@@ -48,7 +49,7 @@ func newWatchedRepository() *watchedRepository {
 func watchedModel(t *testing.T, repo *watchedRepository, runtime RuntimeOptions) (Model, *int) {
 	t.Helper()
 
-	services, err := NewServices(repo, config.Default(), t.TempDir())
+	services, err := core.NewServices(repo, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -114,7 +115,7 @@ func TestBackendWithoutChangeWatchArmsNoWait(t *testing.T) {
 	t.Parallel()
 
 	gw := fakes.NewTracked()
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}

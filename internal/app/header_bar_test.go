@@ -15,6 +15,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/mode/detail"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
@@ -31,7 +32,7 @@ func newHeaderShell(t *testing.T, cfg config.Model) Model {
 
 	gw := fakes.NewTracked()
 	seedReady(gw, "tm-1", "A ready issue with a reasonably long title", "task", 1)
-	services, err := NewServices(gw, cfg, t.TempDir())
+	services, err := core.NewServices(gw, cfg, t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}

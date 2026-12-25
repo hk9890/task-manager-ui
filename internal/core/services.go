@@ -1,9 +1,8 @@
-package app
+package core
 
 import (
 	"errors"
 	"log/slog"
-	"strings"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/config"
@@ -12,17 +11,15 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/storecatalog"
 )
 
-// Services is the intentionally small root app container.
+// Services is the intentionally small container an interface runs on.
 //
 // Allowed dependencies:
 //   - Repository (all issue reads/writes)
 //   - config model (runtime preferences)
 //
-// This shell intentionally excludes orchestration/control-plane, SQL,
-// caching and pub/sub. The one watch it holds is the store's own change
-// signal, which it takes from Repo when Repo is a repository.ChangeWatcher.
-// Launcher integration stays shell-owned so browse/detail modes can emit intent
-// while launch execution stays centralized and reusable. Agents is the host
+// It intentionally excludes orchestration/control-plane, SQL, caching and
+// pub/sub. The one watch is the store's own change signal, which an interface
+// takes from Repo when Repo is a repository.ChangeWatcher. Agents is the host
 // of the project's coding agents, not orchestration: each call on it is
 // bounded, none outlives its context and the host sets its own timeout on
 // top. The steps inside a call (the harness wait, the session lookup, the
@@ -64,74 +61,9 @@ type Services struct {
 	// store are kept. Empty keeps none: a test points it at a temp dir.
 	AgentSessions string
 	// Logger is the optional root runtime logger. It must NOT carry a
-	// "component" attribute; NewModelWithOptions derives per-mode loggers
-	// (component=board, component=search, …) via logging.WithComponent. When
-	// nil, each mode falls back to slog.Default().
+	// "component" attribute; the interface derives its component loggers
+	// (component=board, component=search, …) via logging.WithComponent.
 	Logger *slog.Logger
-}
-
-// The launcher action names the shell can actually start, one per launch
-// keybinding. The key handlers in model.go
-// name these constants rather than their own string literals, so the list below
-// and the keys that reach it cannot drift apart.
-const (
-	LaunchActionNvim         = "nvim"
-	LaunchActionOpencode     = "opencode"
-	LaunchActionShellCommand = "shell-command"
-)
-
-// LaunchableActions is that set as a list. The keybinding action set is fixed
-// (see internal/config), so a definition with any other action name is
-// configured but unreachable.
-var LaunchableActions = []string{
-	LaunchActionNvim,
-	LaunchActionOpencode,
-	LaunchActionShellCommand,
-}
-
-// LauncherDefinitions converts the configured launcher definitions into the
-// launcher package's own type. Exported so --check-config validates exactly the
-// definition set an interactive start builds.
-func LauncherDefinitions(cfg config.Model) []launcher.Definition {
-	definitions := make([]launcher.Definition, 0, len(cfg.Launcher.Definitions))
-	for _, definition := range cfg.Launcher.Definitions {
-		definitions = append(definitions, launcher.Definition{
-			Action:  definition.Action,
-			Command: definition.Command,
-			Args:    append([]string(nil), definition.Args...),
-			Env:     append([]string(nil), definition.Env...),
-			WorkDir: definition.WorkDir,
-		})
-	}
-	return definitions
-}
-
-// ValidateLauncherDefinitions reports whether the configured launcher
-// definitions would be accepted by an interactive start.
-func ValidateLauncherDefinitions(cfg config.Model) error {
-	return launcher.ValidateDefinitions(LauncherDefinitions(cfg))
-}
-
-// UnlaunchableActions returns the configured launcher actions no keybinding can
-// start, in config order. Startup warns about each one rather than leaving the
-// operator with a definition that validates and then never runs.
-func UnlaunchableActions(cfg config.Model) []string {
-	launchable := make(map[string]struct{}, len(LaunchableActions))
-	for _, action := range LaunchableActions {
-		launchable[action] = struct{}{}
-	}
-
-	var unreachable []string
-	for _, definition := range cfg.Launcher.Definitions {
-		action := strings.TrimSpace(definition.Action)
-		if action == "" {
-			continue
-		}
-		if _, ok := launchable[action]; !ok {
-			unreachable = append(unreachable, action)
-		}
-	}
-	return unreachable
 }
 
 // NewServices constructs the minimal app services container.

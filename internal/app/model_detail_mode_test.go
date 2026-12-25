@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/mode/detail"
@@ -36,7 +37,7 @@ func TestModelDetailViewShowsTheConfiguredCommentKeyOnTheAddButton(t *testing.T)
 		},
 	})
 
-	services, err := NewServices(gw, cfg, t.TempDir())
+	services, err := core.NewServices(gw, cfg, t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -74,7 +75,7 @@ func TestModelDetailModeSupportsScrollingLongContent(t *testing.T) {
 		Description: strings.Join(longLines, "\n"),
 	})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -143,7 +144,7 @@ func TestModelDetailModeLeftBrowserUpDownMovesCursorOnlyThenEnterLoads(t *testin
 		ParentGroupBrowser: domain.ParentGroupBrowserContext{Parent: parent},
 	})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -238,7 +239,7 @@ func TestModelDetailModeDependenciesWithoutParentGroupUpDownMovesCursorOnlyThenE
 		Summary: domain.IssueSummary{ID: "tm-4", Title: "Related", Status: "in_progress", Type: "bug", Priority: 2},
 	})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -323,7 +324,7 @@ func TestModelDetailRoundTripEpicToChildAndBackViaParent(t *testing.T) {
 		ParentGroupBrowser: domain.ParentGroupBrowserContext{Parent: domain.IssueReference{ID: "tm-epic", Title: "Auth epic", Type: "epic", Priority: 1, Status: "open"}},
 	})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -400,7 +401,7 @@ func TestAppHandlerOpenRelatedIssueMsgPerformsReloadFocusMoveAndScrollReset(t *t
 	seedReady(gw, "tm-1", "Main issue", "epic", 1)
 	seedIssueSummary(gw, domain.IssueSummary{ID: "tm-child", Title: "Child issue", Status: "open", Type: "task", Priority: 2})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -476,7 +477,7 @@ func TestAppHandlerDrillIntoDepWithDepsKeepsFocusOnDependenciesRail(t *testing.T
 	})
 	seedIssueSummary(gw, domain.IssueSummary{ID: "tm-blocker", Title: "Blocker", Status: "open"})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -531,7 +532,7 @@ func TestAppHandlerDrillIntoLeafDepMovesFocusToContent(t *testing.T) {
 	// tm-leaf has no dependencies.
 	seedIssueSummary(gw, domain.IssueSummary{ID: "tm-leaf", Title: "Leaf issue", Status: "open", Type: "task", Priority: 2})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -583,7 +584,7 @@ func TestAppHandlerOpenRelatedIssueMsgIsDroppedOutsideDetail(t *testing.T) {
 	gw := fakes.NewTracked()
 	seedReady(gw, "tm-1", "Main issue", "epic", 1)
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -617,7 +618,7 @@ func drilledIntoChild(t *testing.T, gw *fakes.TrackedRepository) Model {
 		ParentGroupBrowser: domain.ParentGroupBrowserContext{Parent: domain.IssueReference{ID: "tm-epic", Title: "Auth epic", Type: "epic", Priority: 1, Status: "open"}},
 	})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}

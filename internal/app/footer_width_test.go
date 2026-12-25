@@ -14,6 +14,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
@@ -110,7 +111,7 @@ func TestFooterIsOneLineNoWiderThanTheTerminal(t *testing.T) {
 
 	gw := fakes.NewTracked()
 	seedReady(gw, "tm-1", "Ready", "task", 1)
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -145,7 +146,7 @@ func TestFooterKeepsTheLaunchersOffNoticeAtANarrowWidth(t *testing.T) {
 
 	gw := fakes.NewTracked()
 	seedReady(gw, "tm-1", "Ready", "task", 1)
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -262,7 +263,7 @@ func TestTheDetailLegendFollowsTheFocusedPane(t *testing.T) {
 func TestTheDetailFooterReadsTheRelationsOfTheIssue(t *testing.T) {
 	t.Parallel()
 
-	services, err := NewServices(fakes.NewTracked(), config.Default(), t.TempDir())
+	services, err := core.NewServices(fakes.NewTracked(), config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -288,7 +289,7 @@ func TestTheSearchFooterReadsTheQueryOfTheSearch(t *testing.T) {
 
 	gw := fakes.NewTracked()
 	seedReady(gw, "tm-1", "Ready", "task", 1)
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}

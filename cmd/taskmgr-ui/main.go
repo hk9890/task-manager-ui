@@ -24,6 +24,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/agent/revier"
 	"github.com/hk9890/task-manager-ui/internal/app"
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/logging"
 	"github.com/hk9890/task-manager-ui/internal/repository"
@@ -39,7 +40,7 @@ var configLoad = func(opts config.LoadOptions) (config.Result, error) {
 	return config.LoadWithOptions(opts)
 }
 
-// backend is what startInteractive needs from a resolved repository: the
+// backend is what startServices needs from a resolved repository: the
 // repository itself, the project root launchers interpolate, the store
 // directory the picker marks as active, and the name the header shows. The
 // memory backend leaves storePath and storeName empty — a JSONL fixture is not
@@ -69,7 +70,7 @@ type startupOptions struct {
 	colorProfile colorprofile.Profile
 }
 
-// buildRepository selects and opens the repository backend for startInteractive.
+// buildRepository selects and opens the repository backend for startServices.
 // Neither backend needs shutdown work: the memory backend is a loaded value, and
 // the taskmgr backend's store holds no handle to release.
 //
@@ -144,9 +145,9 @@ func taskmgrBackend(store *tasks.Store, info tasks.ResolveInfo, opts startupOpti
 // names no store it can open is not an error: it returns the no-store
 // repository and the app shows why on its startup-error screen, because the
 // window a link handler opens closes with the process, and stderr with it.
-func openLink(opts startupOptions) (backend, app.RuntimeOptions) {
+func openLink(opts startupOptions) (backend, core.Startup) {
 	none := backend{repo: nostore.New(), projectRoot: opts.projectRoot}
-	fail := func(err error) (backend, app.RuntimeOptions) {
+	fail := func(err error) (backend, core.Startup) {
 		if opts.logManager != nil {
 			opts.logManager.Component("startup").Error("cannot open the link", "link", opts.link, "error", err.Error())
 		}
@@ -154,7 +155,7 @@ func openLink(opts startupOptions) (backend, app.RuntimeOptions) {
 		if errors.Is(err, tasks.ErrStoreNotRegistered) {
 			text += "\n\n'taskmgr store list' shows the registered stores."
 		}
-		return none, app.RuntimeOptions{LinkError: text}
+		return none, core.Startup{LinkError: text}
 	}
 
 	l, err := tasks.ParseLink(opts.link)
@@ -165,12 +166,12 @@ func openLink(opts startupOptions) (backend, app.RuntimeOptions) {
 	if err != nil {
 		return fail(err)
 	}
-	runtime := app.RuntimeOptions{}
+	start := core.Startup{}
 	switch l.Kind {
 	case tasks.LinkIssue:
-		runtime.OpenIssue = l.ID
+		start.OpenIssue = l.ID
 	case tasks.LinkQuery:
-		runtime.OpenQuery = &domain.SearchIssuesQuery{
+		start.OpenQuery = &domain.SearchIssuesQuery{
 			// An expression of white space only selects every issue, as no
 			// expression does, and joined to another one it would not parse.
 			Expr:          strings.TrimSpace(l.Expr),
@@ -180,7 +181,7 @@ func openLink(opts startupOptions) (backend, app.RuntimeOptions) {
 			Limit:         l.Limit,
 		}
 	}
-	return taskmgrBackend(store, info, opts), runtime
+	return taskmgrBackend(store, info, opts), start
 }
 
 // resolveStartupStore opens the store the app starts on. When there is none to
@@ -220,27 +221,32 @@ func resolveStartupStore(opts startupOptions) (backend, string, error) {
 }
 
 var startInteractive = func(cfg config.Model, opts startupOptions) error {
-	// Cancelled when program.Run returns, so repository reads still in flight at
-	// shutdown are abandoned rather than waited on.
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	services, start, err := startServices(cfg, opts)
+	if err != nil {
+		return err
+	}
+	return runTUI(services, start, opts)
+}
 
+// startServices resolves the store the app starts on and builds the services
+// over it. It runs no interface, and says what an interface opens on.
+func startServices(cfg config.Model, opts startupOptions) (core.Services, core.Startup, error) {
 	var selected backend
-	var runtime app.RuntimeOptions
+	var start core.Startup
 	if opts.link != "" {
-		selected, runtime = openLink(opts)
+		selected, start = openLink(opts)
 	} else {
 		var err error
-		selected, runtime.UnresolvedStore, err = resolveStartupStore(opts)
+		selected, start.UnresolvedStore, err = resolveStartupStore(opts)
 		if err != nil {
-			return err
+			return core.Services{}, core.Startup{}, err
 		}
-		runtime.StorelessDir = selected.createDir
+		start.StorelessDir = selected.createDir
 	}
 
-	services, err := app.NewServices(selected.repo, cfg, selected.projectRoot)
+	services, err := core.NewServices(selected.repo, cfg, selected.projectRoot)
 	if err != nil {
-		return fmt.Errorf("failed to initialize services: %w", err)
+		return core.Services{}, core.Startup{}, fmt.Errorf("failed to initialize services: %w", err)
 	}
 	if opts.logManager != nil {
 		services.Logger = opts.logManager.Logger()
@@ -256,10 +262,22 @@ var startInteractive = func(cfg config.Model, opts startupOptions) error {
 	services.StoreName = selected.storeName
 	services.ConfigPath = opts.configPath
 
-	runtime.DisableAutoRefresh = !opts.autoRefresh
-	runtime.ColorProfile = opts.colorProfile
-	runtime.Ctx = ctx
-	model, err := app.NewModelWithOptions(services, runtime)
+	return services, start, nil
+}
+
+// runTUI runs the terminal interface until the operator quits.
+func runTUI(services core.Services, start core.Startup, opts startupOptions) error {
+	// Cancelled when program.Run returns, so repository reads still in flight at
+	// shutdown are abandoned rather than waited on.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	model, err := app.NewModelWithOptions(services, app.RuntimeOptions{
+		Startup:            start,
+		DisableAutoRefresh: !opts.autoRefresh,
+		ColorProfile:       opts.colorProfile,
+		Ctx:                ctx,
+	})
 	if err != nil {
 		return fmt.Errorf("failed to initialize app model: %w", err)
 	}
@@ -365,10 +383,10 @@ func runWithLogger(args []string, stdout, stderr io.Writer, load func(config.Loa
 
 	// A definition no keybinding can start validates cleanly and then never
 	// runs, so name it rather than leaving the operator to discover the silence.
-	for _, action := range app.UnlaunchableActions(configResult.Config) {
+	for _, action := range core.UnlaunchableActions(configResult.Config) {
 		warning := fmt.Sprintf(
 			"launcher action %q cannot be launched: no keybinding starts it (launchable actions: %s)",
-			action, strings.Join(app.LaunchableActions, ", "),
+			action, strings.Join(core.LaunchableActions, ", "),
 		)
 		if startupLogger != nil {
 			startupLogger.Warn("config warning", "warning", warning)
@@ -380,7 +398,7 @@ func runWithLogger(args []string, stdout, stderr io.Writer, load func(config.Loa
 	// Validate the launcher definitions here, not only inside the interactive
 	// start: --check-config is the documented way to check a config, and it
 	// must reject exactly what start rejects.
-	if err := app.ValidateLauncherDefinitions(configResult.Config); err != nil {
+	if err := core.ValidateLauncherDefinitions(configResult.Config); err != nil {
 		if startupLogger != nil {
 			startupLogger.Error("invalid launcher configuration", "error", err.Error())
 		} else {

@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	storepickermode "github.com/hk9890/task-manager-ui/internal/mode/storepicker"
 	"github.com/hk9890/task-manager-ui/internal/storecatalog"
@@ -53,7 +54,7 @@ func newTwoStores(t *testing.T) twoStores {
 		Opens: map[string]storecatalog.Opened{"bravo": bravo},
 	}
 
-	services, err := NewServices(alpha, config.Default(), t.TempDir())
+	services, err := core.NewServices(alpha, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}

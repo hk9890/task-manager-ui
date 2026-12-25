@@ -7,6 +7,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/mode/detail"
@@ -37,7 +38,7 @@ func TestSpinnerTickSurvivesAnOverlay(t *testing.T) {
 			gw := fakes.NewTracked()
 			seedReady(gw, "tm-1", "Ready first", "task", 1)
 
-			services, err := NewServices(gw, config.Default(), t.TempDir())
+			services, err := core.NewServices(gw, config.Default(), t.TempDir())
 			if err != nil {
 				t.Fatalf("NewServices: %v", err)
 			}
@@ -83,7 +84,7 @@ func TestRefreshTickSurvivesAnOverlay(t *testing.T) {
 	gw := fakes.NewTracked()
 	seedReady(gw, "tm-1", "Ready first", "task", 1)
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -115,7 +116,7 @@ func TestResizeWhileAnOverlayIsOpenSizesTheBrowseTabs(t *testing.T) {
 	gw := fakes.NewTracked()
 	seedReady(gw, "tm-1", "Ready first", "task", 1)
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -162,7 +163,7 @@ func TestActionRequestIsIgnoredWhenItsModeIsNoLongerActive(t *testing.T) {
 	seedReady(gw, "tm-1", "Board row", "task", 1)
 	seedReady(gw, "tm-2", "Second row", "task", 2)
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}

@@ -10,8 +10,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/mode"
-	storepickermode "github.com/hk9890/task-manager-ui/internal/mode/storepicker"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
 )
@@ -39,7 +39,7 @@ var marginSurfaces = map[string]func(*testing.T, Model) Model{
 	// Opened without its Init: a drain would follow the cursor blink of the
 	// input for good.
 	"modal": func(_ *testing.T, m Model) Model {
-		m.openStoreForm(storepickermode.LocalStore, "/work/project")
+		m.openStoreForm(core.LocalStore, "/work/project")
 		return m
 	},
 }

@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
@@ -25,7 +26,7 @@ func TestModelReusableBoardDetailScenarioCoversScrollAndBack(t *testing.T) {
 		Description: longScenarioDetail(90),
 	})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -61,7 +62,7 @@ func TestModelReusableDetailToolScenarioCoversEditorAndLaunchersWithFakes(t *tes
 	})
 
 	fakeLauncher := &fakes.FakeLauncher{}
-	services, err := NewServicesWithLauncher(gw, config.Default(), fakeLauncher)
+	services, err := core.NewServicesWithLauncher(gw, config.Default(), fakeLauncher)
 	if err != nil {
 		t.Fatalf("NewServicesWithLauncher returned error: %v", err)
 	}

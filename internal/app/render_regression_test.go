@@ -10,6 +10,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/mode/detail"
@@ -47,7 +48,7 @@ func assertExactlyOneColumnTopLine(t *testing.T, label, view string) {
 
 // newRegressionServices creates services with a repository that has all 4 board
 // columns populated and a non-zero closed count.
-func newRegressionServices(t *testing.T) Services {
+func newRegressionServices(t *testing.T) core.Services {
 	t.Helper()
 	repo := memoryrepo.New()
 	// Ready issue: open with no deps → shows in Ready column.
@@ -64,7 +65,7 @@ func newRegressionServices(t *testing.T) Services {
 		repo.SeedClosed(id, closedAt, "done")
 	}
 
-	services, err := NewServices(repo, config.Default(), t.TempDir())
+	services, err := core.NewServices(repo, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -223,7 +224,7 @@ func TestModelShowModeSwitcherHelpControlsFooterVisibility(t *testing.T) {
 	cfg := config.Default()
 	cfg.UI.ShowModeSwitcherHelp = false
 
-	services, err := NewServices(gw, cfg, t.TempDir())
+	services, err := core.NewServices(gw, cfg, t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -247,7 +248,7 @@ func TestModelDetailModeRendersConfigurableFooterHelp(t *testing.T) {
 		Description: "Ninth detail",
 	})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -289,7 +290,7 @@ func TestModelWideBoardViewPrioritizesBoardAndResponsiveColumns(t *testing.T) {
 		BlockedBy:   []domain.IssueReference{{ID: "tm-9", Title: "Upstream migration"}},
 	})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -321,7 +322,7 @@ func TestModelBoardShellUsesThreeLineHeaderAndSingleLineFooterHelpAt120Cols(t *t
 	seedIssueSummary(gw, domain.IssueSummary{ID: "tm-3", Title: "Blocked", Status: "blocked", Type: "bug", Priority: 0})
 	seedInProgress(gw, "tm-2", "In progress", "task", 2)
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -378,7 +379,7 @@ func TestModelBoardDetailBoardRoundTripPreservesLayoutAndFocus(t *testing.T) {
 		Description: "detail for in-progress issue",
 	})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -444,7 +445,7 @@ func TestModelSharedWorkspaceContractUsesFullBodyHeightAcrossModes(t *testing.T)
 	seedInProgress(gw, "tm-2", "In progress one", "task", 2)
 	// Seed a search result so the search mode body renders something.
 	seedSearchResult(gw, memoryrepo.Issue{ID: "tm-2", Title: "In progress one", Status: "in_progress", Priority: 2})
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -523,7 +524,7 @@ func TestModelFixtureShapedBoardCaptureGolden(t *testing.T) {
 		Description: "Root task used by integration and e2e smoke tests.",
 	})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -555,7 +556,7 @@ func TestModelStartupBoardLayoutSanityAndNoRuntimeErrors(t *testing.T) {
 	seedReady(gw, "bwf-1", "Seed fixture root task", "task", 1)
 	seedIssueSummary(gw, domain.IssueSummary{ID: "bwf-2", Title: "Blocked bug for fixture", Status: "blocked", Type: "bug", Priority: 0})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -576,7 +577,7 @@ func TestHeaderSpinnerCellWidthInvariance(t *testing.T) {
 	t.Parallel()
 
 	gw := fakes.NewTracked()
-	services := Services{Repo: gw, Config: config.Default()}
+	services := core.Services{Repo: gw, Config: config.Default()}
 	m := mustNewModel(t, services)
 	// Drain Init so board loading completes and all surfaces are idle.
 	m = applyMessages(t, m, runBatch(m.Init()))
@@ -603,7 +604,7 @@ func TestHeaderSpinnerCellContainsGlyphWhenLoading(t *testing.T) {
 	t.Parallel()
 
 	gw := fakes.NewTracked()
-	services := Services{Repo: gw, Config: config.Default()}
+	services := core.Services{Repo: gw, Config: config.Default()}
 	m := mustNewModel(t, services)
 	// Drain Init so board loading completes and all surfaces are idle.
 	m = applyMessages(t, m, runBatch(m.Init()))

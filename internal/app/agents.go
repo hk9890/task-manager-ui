@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
@@ -159,7 +160,7 @@ func (m Model) agentsAbsent(pollErr error) string {
 // project path, or a path that is not accessible; "" when one can.
 func (m *Model) agentsOff() string {
 	root := m.services.ProjectRoot
-	m.projectRootMissing = projectRootMissing(root)
+	m.projectRootMissing = core.ProjectRootMissing(root)
 	switch {
 	case m.services.Agents == nil:
 		return "No agent host: agents are off"

@@ -1,14 +1,12 @@
 package app
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	configscreenmode "github.com/hk9890/task-manager-ui/internal/mode/configscreen"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
@@ -29,7 +27,7 @@ const toastMargin = 10
 func (m *Model) applyConfigChange(change configscreenmode.ChangeMsg) tea.Cmd {
 	err := styles.Validate(change.Theme, change.Glyphs)
 	if err == nil {
-		err = m.writeUIConfig(change)
+		err = m.services.WriteUIConfig(change.Theme, change.Glyphs)
 	}
 	if err == nil {
 		err = styles.Apply(change.Theme, change.Glyphs, m.runtime.ColorProfile)
@@ -67,22 +65,4 @@ func shortHome(path string) string {
 		return "~" + string(filepath.Separator) + rest
 	}
 	return path
-}
-
-// writeUIConfig writes each value that differs from the one in use to the
-// config file.
-func (m *Model) writeUIConfig(change configscreenmode.ChangeMsg) error {
-	path, ui := m.services.ConfigPath, m.services.Config.UI
-	if path == "" {
-		return errors.New("no config file to write to")
-	}
-	if change.Theme != ui.Theme {
-		if err := config.Set(path, "ui", "theme", change.Theme); err != nil {
-			return err
-		}
-	}
-	if change.Glyphs != ui.Glyphs {
-		return config.Set(path, "ui", "glyphs", change.Glyphs)
-	}
-	return nil
 }

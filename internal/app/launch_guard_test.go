@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/launcher"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/storecatalog"
@@ -40,11 +41,11 @@ func launcherModel(t *testing.T, cfg config.Model, projectRoot string, catalog s
 	seedReady(repo, "tm-1", "Launch target", "task", 1)
 
 	runner := &fakes.FakeProcessRunner{}
-	launcherService, err := launcher.NewService(LauncherDefinitions(cfg), projectRoot, runner)
+	launcherService, err := launcher.NewService(core.LauncherDefinitions(cfg), projectRoot, runner)
 	if err != nil {
 		t.Fatalf("launcher.NewService: %v", err)
 	}
-	services, err := NewServicesWithLauncher(repo, cfg, launcherService)
+	services, err := core.NewServicesWithLauncher(repo, cfg, launcherService)
 	if err != nil {
 		t.Fatalf("NewServicesWithLauncher: %v", err)
 	}
@@ -106,7 +107,7 @@ func TestALauncherWithItsOwnWorkdirStillRuns(t *testing.T) {
 	cfg := config.Default()
 	own := t.TempDir()
 	for i := range cfg.Launcher.Definitions {
-		if cfg.Launcher.Definitions[i].Action == LaunchActionShellCommand {
+		if cfg.Launcher.Definitions[i].Action == core.LaunchActionShellCommand {
 			cfg.Launcher.Definitions[i].WorkDir = own
 		}
 	}

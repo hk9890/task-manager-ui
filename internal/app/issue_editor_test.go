@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	issueeditmode "github.com/hk9890/task-manager-ui/internal/mode/issueedit"
@@ -31,7 +32,7 @@ func editorShell(t *testing.T) (Model, *fakes.TrackedRepository) {
 	})
 	seedInProgress(gw, "tm-2", "In progress", "task", 2)
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -681,7 +682,7 @@ func TestFailedLoadOpensNoEditorAndSaysWhy(t *testing.T) {
 }
 
 func TestIssueKeysWithoutASelectionOpenNoEditor(t *testing.T) {
-	services, err := NewServices(fakes.NewTracked(), config.Default(), t.TempDir())
+	services, err := core.NewServices(fakes.NewTracked(), config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}

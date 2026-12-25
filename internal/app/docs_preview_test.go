@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
@@ -29,7 +30,7 @@ func docsPreviewShell(t *testing.T) (Model, *fakes.TrackedRepository) {
 	seedReady(gw, "tm-8", "Auth redesign", "doc", 2, related("Body of the auth doc."))
 	seedReady(gw, "tm-9", "Session notes", "doc", 2, related("Body of the session notes."))
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}

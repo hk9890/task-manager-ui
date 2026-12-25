@@ -330,3 +330,40 @@ func assertMode(t *testing.T, path string, want os.FileMode) {
 		t.Fatalf("%s has mode %v, want %v", path, got, want)
 	}
 }
+
+// Two interfaces in one process change a key each at the same time, and both
+// changes stay in the file.
+func TestSetKeepsTheChangesOfTwoGoroutines(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	for round := range 20 {
+		if err := os.WriteFile(path, nil, 0o644); err != nil {
+			t.Fatalf("write fixture: %v", err)
+		}
+
+		changes := map[string]string{"theme": "catppuccin-latte", "glyphs": "ascii"}
+		start := make(chan struct{})
+		errs := make(chan error, len(changes))
+		for key, value := range changes {
+			go func() {
+				<-start
+				errs <- Set(path, "ui", key, value)
+			}()
+		}
+		close(start)
+		for range changes {
+			if err := <-errs; err != nil {
+				t.Fatalf("round %d: Set: %v", round, err)
+			}
+		}
+
+		result, err := LoadWithOptions(LoadOptions{Path: path})
+		if err != nil {
+			t.Fatalf("round %d: load: %v", round, err)
+		}
+		if ui := result.Config.UI; ui.Theme != changes["theme"] || ui.Glyphs != changes["glyphs"] {
+			t.Fatalf("round %d: got theme %q and glyphs %q, want both changes", round, ui.Theme, ui.Glyphs)
+		}
+	}
+}

@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	storepickermode "github.com/hk9890/task-manager-ui/internal/mode/storepicker"
 	"github.com/hk9890/task-manager-ui/internal/repository/nostore"
@@ -46,16 +47,16 @@ func newStorelessStart(t *testing.T) storelessStart {
 		},
 	}
 
-	services, err := NewServices(nostore.New(), config.Default(), t.TempDir())
+	services, err := core.NewServices(nostore.New(), config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
 	services.StoreCatalog = catalog
 
-	m := mustNewModelWithOptions(t, services, RuntimeOptions{
+	m := mustNewModelWithOptions(t, services, RuntimeOptions{Startup: core.Startup{
 		UnresolvedStore: "No task-manager store for " + storelessDir,
 		StorelessDir:    storelessDir,
-	})
+	}})
 	m = applyMessages(t, m, runBatch(m.Init()))
 	return storelessStart{m: m, catalog: catalog}
 }
@@ -108,7 +109,7 @@ func TestCreationIsNotOfferedWithoutAStorelessDirectory(t *testing.T) {
 	}
 	for name, runtime := range cases {
 		t.Run(name, func(t *testing.T) {
-			services, err := NewServices(fakes.NewTracked(), config.Default(), t.TempDir())
+			services, err := core.NewServices(fakes.NewTracked(), config.Default(), t.TempDir())
 			if err != nil {
 				t.Fatalf("NewServices: %v", err)
 			}
@@ -170,7 +171,7 @@ func TestACreateRequestUnderTheHelpOverlayOpensNoForm(t *testing.T) {
 
 	m := s.m
 	m.showHelp = true
-	next, _ := m.Update(storepickermode.CreateMsg{Kind: storepickermode.LocalStore, Dir: storelessDir})
+	next, _ := m.Update(storepickermode.CreateMsg{Kind: core.LocalStore, Dir: storelessDir})
 	m = next.(Model)
 
 	if m.showActionModal || m.storeForm.kind != 0 {
@@ -204,7 +205,7 @@ func TestAFailedCreateKeepsTheFormOpen(t *testing.T) {
 	m := openForm(t, s.m, 1)
 	m = submit(t, m, map[string]string{"name": "widget", "prefix": "wdg"})
 
-	if !m.showActionModal || m.storeForm.kind != storepickermode.CentralStore {
+	if !m.showActionModal || m.storeForm.kind != core.CentralStore {
 		t.Fatal("the form closed after a failed create")
 	}
 	if m.storeForm.submit != 0 {

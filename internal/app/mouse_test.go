@@ -12,9 +12,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
-	storepickermode "github.com/hk9890/task-manager-ui/internal/mode/storepicker"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
@@ -46,7 +46,7 @@ func newMouseShellOn(t *testing.T) (Model, *fakes.TrackedRepository) {
 	})
 	seedInProgress(gw, "tm-2", "progress-second", "task", 2)
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -455,7 +455,7 @@ func TestABarButtonIsDeadUnderAnOverlayAndUnderThePicker(t *testing.T) {
 		"help": func(m *Model) { m.openHelp() },
 		// Opened without its Init: a drain would follow the cursor blink of
 		// the input for good.
-		"dialog": func(m *Model) { m.openStoreForm(storepickermode.LocalStore, "/work/project") },
+		"dialog": func(m *Model) { m.openStoreForm(core.LocalStore, "/work/project") },
 	}
 	for name, open := range overlays {
 		m := newMouseShell(t)
@@ -613,7 +613,7 @@ func TestAnOverlayKeepsTheMouseFromTheSurfaceBelow(t *testing.T) {
 	// blink of the input for good (docs/TESTING.md).
 	overlays := map[string]func(*Model){
 		"help":   func(m *Model) { m.openHelp() },
-		"dialog": func(m *Model) { m.openStoreForm(storepickermode.LocalStore, "/work/project") },
+		"dialog": func(m *Model) { m.openStoreForm(core.LocalStore, "/work/project") },
 	}
 	for name, open := range overlays {
 		m := newMouseShell(t)

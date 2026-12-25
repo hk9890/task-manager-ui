@@ -16,6 +16,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/agentsession"
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
@@ -95,7 +96,7 @@ func TestTheReloadKeyOfTheAgentsTabPollsTheHost(t *testing.T) {
 func TestTheAgentsArePolledAtStartupWithNoAutoRefresh(t *testing.T) {
 	gw := fakes.NewTracked()
 	seedReady(gw, "tm-1", "Ready first", "task", 1)
-	services, err := NewServicesWithLauncher(gw, config.Default(), &fakes.FakeLauncher{})
+	services, err := core.NewServicesWithLauncher(gw, config.Default(), &fakes.FakeLauncher{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +118,7 @@ func TestTheAgentsArePolledAtStartupWithNoAutoRefresh(t *testing.T) {
 func TestTheSpinnerTurnsUntilTheAgentHostFirstAnswers(t *testing.T) {
 	gw := fakes.NewTracked()
 	seedReady(gw, "tm-1", "Ready first", "task", 1)
-	services, err := NewServicesWithLauncher(gw, config.Default(), &fakes.FakeLauncher{})
+	services, err := core.NewServicesWithLauncher(gw, config.Default(), &fakes.FakeLauncher{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +226,7 @@ func TestAnAgentThatCommentedTwiceIsLinkedToTheFirstIssue(t *testing.T) {
 			CreatedAt: time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC),
 		})
 	}
-	services, err := NewServicesWithLauncher(gw, config.Default(), &fakes.FakeLauncher{})
+	services, err := core.NewServicesWithLauncher(gw, config.Default(), &fakes.FakeLauncher{})
 	if err != nil {
 		t.Fatal(err)
 	}

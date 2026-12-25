@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
@@ -25,7 +26,7 @@ func TestModelInitUsesBoardControllerAndBuiltInDashboardQueries(t *testing.T) {
 	seedIssueSummary(gw, domain.IssueSummary{ID: "tm-3", Title: "Blocked", Status: "blocked", Priority: 1})
 	seedInProgress(gw, "tm-2", "In progress", "task", 2)
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -64,7 +65,7 @@ func TestModelInitDoesNotPreloadSearch(t *testing.T) {
 	seedReady(gw, "tm-1", "Ready", "task", 1)
 	seedInProgress(gw, "tm-2", "In progress", "task", 2)
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -86,7 +87,7 @@ func TestModelFirstSearchModeSwitchTriggersSearchInit(t *testing.T) {
 	seedReady(gw, "tm-1", "Ready", "task", 1)
 	seedInProgress(gw, "tm-2", "In progress", "task", 2)
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -148,7 +149,7 @@ func TestModelStartupSynchronizesSelectionAfterBoardInitSelectionMessage(t *test
 	seedInProgress(gw, "tm-2", "In progress", "task", 2)
 	seedIssueDetail(gw, domain.IssueDetail{Summary: domain.IssueSummary{ID: "tm-1", Title: "Ready first", Status: "open", Priority: 1}, Description: "startup detail"})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -201,7 +202,7 @@ func TestNewModelWithOptionsReturnsErrorOnInvalidKeyBindings(t *testing.T) {
 	// Inject an invalid keybinding: empty key slice for a required action.
 	cfg.KeyBindings.Shell[config.ShellActionQuit] = []string{}
 
-	services := Services{
+	services := core.Services{
 		Repo:   gw,
 		Config: cfg,
 	}
