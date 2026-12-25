@@ -106,32 +106,120 @@ func TestAStartOfAStoreLeftIsKeptInItsFile(t *testing.T) {
 	}
 }
 
+// secondInstance is another instance on the store of first, with the
+// conversations its file holds now.
+func secondInstance(t *testing.T, first Model, agents ...agent.Agent) Model {
+	t.Helper()
+	second, _, _, _ := agentShell(t, agents...)
+	second.services.AgentSessions, second.services.ActiveStorePath = first.services.AgentSessions, first.services.ActiveStorePath
+	second.loadConversations()
+	if len(second.agentConvs) != 1 {
+		t.Fatalf("fixture: the second instance holds %+v, want one conversation", second.agentConvs)
+	}
+	return second
+}
+
+// keptConversation is the one conversation in the file of m's store.
+func keptConversation(t *testing.T, m Model) agentsession.Session {
+	t.Helper()
+	kept, err := agentsession.Load(m.services.AgentSessions, m.services.ActiveStorePath, time.Now())
+	if err != nil || len(kept) != 1 {
+		t.Fatalf("kept = %+v, %v; want one conversation", kept, err)
+	}
+	return kept[0]
+}
+
 // A second instance that read the conversation before its agent was started
-// keeps the session and the sent mark when it saves its own copy.
+// keeps the session and the sent mark when it saves its own copy, also after
+// a note of its own window.
 func TestAnotherInstanceKeepsTheSessionOfAStartedAgent(t *testing.T) {
+	for name, line := range map[string]string{"unchanged copy": "", "copy with a note": "/nope"} {
+		t.Run(name, func(t *testing.T) {
+			first, client, _, _ := agentShell(t)
+			client.Started = startedOnTab9()
+			first = pressKey(t, withKept(t, first), "alt+i")
+			first = typeInto(t, first, "hello")
+			started := runBatch(first.submitAgentInput())
+			second := pressKey(t, secondInstance(t, first), "alt+i")
+
+			// The start is recorded, and its answer is still to come.
+			for _, msg := range started {
+				_, record := first.Update(msg)
+				runBatch(record)
+			}
+			if line != "" {
+				second = command(t, second, line)
+				testui.AssertContainsAll(t, plainShell(second), "No command /nope.")
+			}
+			runBatch(second.saveConversations())
+
+			if kept := keptConversation(t, first); kept.Session != "s-9" || !kept.Turns[0].Sent {
+				t.Fatalf("kept = %+v, want the session and the prompt marked sent", kept)
+			}
+		})
+	}
+}
+
+// A note in a window with an older copy does not write over the answer
+// another instance saved.
+func TestANoteOnAnOlderCopyKeepsTheAnswerOfAnotherInstance(t *testing.T) {
 	first, client, _, _ := agentShell(t)
-	client.Started = startedOnTab9()
-	first = withKept(t, first)
-	first = pressKey(t, first, "alt+i")
+	client.Started, client.Said = startedOnTab9(), "the answer"
+	first = pressKey(t, withKept(t, first), "alt+i")
 	first = typeInto(t, first, "hello")
 	started := runBatch(first.submitAgentInput())
-	second, _, _, _ := agentShell(t)
-	second.services.AgentSessions, second.services.ActiveStorePath = first.services.AgentSessions, first.services.ActiveStorePath
-	second = pressKey(t, second, "alt+i")
-	if len(second.agentConvs) != 1 || second.agentConvs[0].kept.Session != "" {
-		t.Fatalf("fixture: the second instance holds %+v, want the conversation with no session yet", second.agentConvs)
-	}
+	second := pressKey(t, secondInstance(t, first), "alt+i")
+	first = applyMessages(t, first, started)
 
-	// The start is recorded, and its answer is still to come.
-	for _, msg := range started {
-		_, record := first.Update(msg)
-		runBatch(record)
+	second = command(t, second, "/nope")
+	testui.AssertContainsAll(t, plainShell(second), "No command /nope.")
+	runBatch(second.saveConversations())
+
+	kept := keptConversation(t, first)
+	if kept.Session != "s-9" || len(kept.Turns) != 2 || kept.Turns[1].Text != "the answer" {
+		t.Fatalf("kept = %+v, want the session, the prompt and its answer", kept)
+	}
+}
+
+// Opening the window fills in the issue of an older copy, and does not write
+// over the sent mark another instance saved.
+func TestOpeningAnOlderCopyKeepsTheSentMarkOfAnotherInstance(t *testing.T) {
+	first, _, _, _ := agentShell(t)
+	onNoIssue := keptOn("s-1")
+	onNoIssue.Turns = []agentsession.Turn{{Role: agentsession.RoleYou, Text: "hello"}}
+	first = withKept(t, first, onNoIssue)
+	first.loadConversations()
+	second := secondInstance(t, first, runningOnTab3())
+	first.delivered(first.agentConvs[0], sentPrompt{})
+	runBatch(first.saveConversations())
+
+	second = pressKey(t, second, "alt+i")
+	if ids := second.agentConvs[0].kept.IssueIDs; len(ids) != 1 || ids[0] != "tm-1" {
+		t.Fatalf("fixture: IssueIDs = %v, want the issue filled in", ids)
 	}
 	runBatch(second.saveConversations())
 
-	kept, err := agentsession.Load(first.services.AgentSessions, first.services.ActiveStorePath, time.Now())
-	if err != nil || len(kept) != 1 || kept[0].Session != "s-9" || !kept[0].Turns[0].Sent {
-		t.Fatalf("kept = %+v, %v; want the session and the prompt marked sent", kept, err)
+	if kept := keptConversation(t, first); !kept.Turns[0].Sent {
+		t.Fatalf("kept = %+v, want the prompt marked sent", kept)
+	}
+}
+
+// The note of a failed delivery is kept when another instance saves its older
+// copy.
+func TestAnotherInstanceKeepsTheNoteOfAFailedStart(t *testing.T) {
+	first, client, _, _ := agentShell(t)
+	client.StartErr = errors.New("revier is not installed")
+	first = pressKey(t, withKept(t, first), "alt+i")
+	first = typeInto(t, first, "hello")
+	started := runBatch(first.submitAgentInput())
+	second := secondInstance(t, first)
+	first = applyMessages(t, first, started)
+
+	runBatch(second.saveConversations())
+
+	kept := keptConversation(t, first)
+	if len(kept.Turns) != 2 || !strings.Contains(kept.Turns[1].Text, "revier is not installed") {
+		t.Fatalf("kept = %+v, want the prompt and the note of its failure", kept)
 	}
 }
 

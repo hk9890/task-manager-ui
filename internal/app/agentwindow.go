@@ -160,7 +160,6 @@ func (m *Model) handleJoined(msg joinedMsg) {
 	}
 	if text := withoutStatusLine(msg.reply); msg.err == nil && text != "" {
 		c.kept.Turns = append(c.kept.Turns, agentsession.Turn{Role: agentsession.RoleAgent, Text: text, At: time.Now()})
-		c.kept.Revise()
 	}
 	m.noteOn(c, m.historyNote())
 }
@@ -295,7 +294,6 @@ func (m *Model) conversationFor(chips []contextChip, primary *domain.IssueDetail
 			c := m.conversationOfAgent(a)
 			if len(c.kept.IssueIDs) == 0 {
 				c.kept.IssueIDs = []string{id}
-				c.kept.Revise()
 			}
 			return c
 		}
@@ -901,10 +899,12 @@ func keepInLeftStore(sent sentPrompt, session string, took bool, logger *slog.Lo
 	}
 }
 
-// reportUnseen reports in the transcript, and in a toast too when the window
-// does not show the conversation: the toast names the key that opens it.
+// reportUnseen reports how a prompt's delivery failed in the transcript, and in
+// a toast too when the window does not show the conversation: the toast names
+// the key that opens it.
 func (m *Model) reportUnseen(c *conversation, note, report string, style toaster.Style) tea.Cmd {
 	m.noteOn(c, note)
+	c.kept.Revise()
 	if m.agentWin.visible && m.agentWin.conv == c {
 		return nil
 	}
@@ -1187,9 +1187,10 @@ func (m *Model) handleConversationAnswered(msg conversationAnsweredMsg) tea.Cmd 
 	return batchCmds(cmds...)
 }
 
+// noteOn adds a note to the transcript of c. It does not revise c: a note
+// alone does not make an older copy the newer one (agentsession.Session.Revise).
 func (m *Model) noteOn(c *conversation, text string) {
 	c.kept.Turns = append(c.kept.Turns, agentsession.Turn{Role: agentsession.RoleNote, Text: text, At: time.Now()})
-	c.kept.Revise()
 }
 
 // withoutStatusLine is reply without the JSON status line it ends with, as

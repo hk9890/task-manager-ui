@@ -160,6 +160,28 @@ func TestAnOlderCopyDoesNotWriteOverTheSession(t *testing.T) {
 	}
 }
 
+// A copy with the later turn stays, whatever was revised after it: a change
+// of an older copy does not write over an answer.
+func TestALaterTurnWinsOverALaterRevision(t *testing.T) {
+	dir := t.TempDir()
+	created := time.Now()
+	answered := created.Add(time.Minute)
+	if err := Save(dir, "/stores/a", []Session{{Session: "abc", Created: created, Updated: answered, Revised: answered}}); err != nil {
+		t.Fatal(err)
+	}
+
+	var second Saver
+	older := Session{Created: created, Updated: created, Revised: answered.Add(time.Minute)}
+	if err := second.SaveNewest(dir, "/stores/a", 1, []Session{older}); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Load(dir, "/stores/a", answered)
+	if err != nil || len(got) != 1 || got[0].Session != "abc" || !got[0].Updated.Equal(answered) {
+		t.Fatalf("Load = %+v, %v; want the copy with the later turn", got, err)
+	}
+}
+
 // Each instance in one process counts its own saves: a number the other one
 // used, or passed, drops nothing.
 func TestTwoSaversInOneProcessCountTheirOwnSaves(t *testing.T) {

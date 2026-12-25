@@ -58,21 +58,25 @@ type Session struct {
 	// Updated is the time of the last turn: MaxAge and the order of the list
 	// count from it.
 	Updated time.Time `json:"updated"`
-	// Revised is the time of the last change of any kind (Revise). It is zero
-	// in a file written before it was kept.
+	// Revised is the time of the last change of the agent or of a prompt's
+	// delivery (Revise). It is zero in a file written before it was kept.
 	Revised time.Time `json:"revised,omitzero"`
 }
 
-// Revise records that the conversation changed now. Call it after every
-// change: a save keeps the copy revised last.
+// Revise records that the conversation changed now: of two copies with the
+// same last turn, a save keeps the one revised last. Call it when a prompt,
+// its delivery or its answer changes the conversation. Do not call it for what
+// one window adds by itself, such as the note of a refused prompt: that copy
+// can be older than the one on disk.
 func (s *Session) Revise() { s.Revised = time.Now() }
 
-// revision is when the conversation last changed, as far as its file says.
-func (s Session) revision() time.Time {
-	if s.Revised.IsZero() {
-		return s.Updated
+// newerThan reports whether s holds the later turn or, with the same last
+// turn, the later revision.
+func (s Session) newerThan(other Session) bool {
+	if !s.Updated.Equal(other.Updated) {
+		return s.Updated.After(other.Updated)
 	}
-	return s.Revised
+	return s.Revised.After(other.Revised)
 }
 
 type storeFile struct {
@@ -127,8 +131,8 @@ type Saver struct {
 // snapshot older than one this Saver already wrote for the store is dropped.
 // Saves run in the background, in no order. The snapshot is merged with the
 // file: a conversation another instance wrote meanwhile stays, and of one
-// both hold the copy revised last wins. A file that does not read is not
-// written over.
+// both hold the newer copy wins (Session.newerThan). A file that does not
+// read is not written over.
 func (v *Saver) SaveNewest(dir, storeDir string, gen int, sessions []Session) error {
 	saveMu.Lock()
 	defer saveMu.Unlock()
@@ -172,7 +176,7 @@ func Amend(dir, storeDir string, created time.Time, change func(*Session)) error
 }
 
 // merge is ours with each conversation of theirs that ours does not hold,
-// and the copy revised last where both hold one.
+// and the newer copy where both hold one: ours, when neither is newer.
 func merge(ours, theirs []Session) []Session {
 	out := append([]Session(nil), ours...)
 	index := make(map[string]int, len(out))
@@ -184,7 +188,7 @@ func merge(ours, theirs []Session) []Session {
 		switch {
 		case !ok:
 			out = append(out, s)
-		case s.revision().After(out[i].revision()):
+		case s.newerThan(out[i]):
 			out[i] = s
 		}
 	}
