@@ -79,10 +79,11 @@ func TestTheSessionFileIsTheOperatorsAlone(t *testing.T) {
 func TestSaveNewestDropsAnOlderSnapshot(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Now()
-	if err := SaveNewest(dir, "/stores/a", 2, []Session{{Session: "newer", Updated: now}}); err != nil {
+	var saver Saver
+	if err := saver.SaveNewest(dir, "/stores/a", 2, []Session{{Session: "newer", Updated: now}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := SaveNewest(dir, "/stores/a", 1, []Session{{Session: "older", Updated: now}}); err != nil {
+	if err := saver.SaveNewest(dir, "/stores/a", 1, []Session{{Session: "older", Updated: now}}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := Load(dir, "/stores/a", now)
@@ -96,10 +97,11 @@ func TestSaveNewestDropsAnOlderSnapshot(t *testing.T) {
 func TestSaveNewestKeepsAConversationAnotherAppWrote(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Now()
+	var saver Saver
 	if err := Save(dir, "/stores/a", []Session{{Session: "theirs", Updated: now}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := SaveNewest(dir, "/stores/a", 1, []Session{{Session: "ours", Updated: now}}); err != nil {
+	if err := saver.SaveNewest(dir, "/stores/a", 1, []Session{{Session: "ours", Updated: now}}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := Load(dir, "/stores/a", now)
@@ -113,16 +115,120 @@ func TestSaveNewestKeepsAConversationAnotherAppWrote(t *testing.T) {
 func TestAConversationThatGotItsSessionIsKeptOnce(t *testing.T) {
 	dir := t.TempDir()
 	created := time.Now()
-	if err := SaveNewest(dir, "/stores/a", 1, []Session{{Created: created, Updated: created}}); err != nil {
+	var saver Saver
+	if err := saver.SaveNewest(dir, "/stores/a", 1, []Session{{Created: created, Updated: created}}); err != nil {
 		t.Fatal(err)
 	}
 	later := created.Add(time.Second)
-	if err := SaveNewest(dir, "/stores/a", 2, []Session{{Session: "s-9", Created: created, Updated: later}}); err != nil {
+	if err := saver.SaveNewest(dir, "/stores/a", 2, []Session{{Session: "s-9", Created: created, Updated: later}}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := Load(dir, "/stores/a", later)
 	if err != nil || len(got) != 1 || got[0].Session != "s-9" {
 		t.Fatalf("Load = %+v, %v; want the one conversation with its session", got, err)
+	}
+}
+
+// A session and a sent mark change no turn, so Updated stays: an instance
+// that read the conversation before them does not write its copy over them.
+func TestAnOlderCopyDoesNotWriteOverTheSession(t *testing.T) {
+	dir := t.TempDir()
+	created := time.Now()
+	if err := Save(dir, "/stores/a", []Session{{Created: created, Updated: created, Revised: created,
+		Turns: []Turn{{Role: RoleYou, Text: "hello", At: created}}}}); err != nil {
+		t.Fatal(err)
+	}
+	older, err := Load(dir, "/stores/a", created)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Amend(dir, "/stores/a", created, func(s *Session) {
+		s.Session = "abc"
+		s.Turns[0].Sent = true
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	var second Saver
+	if err := second.SaveNewest(dir, "/stores/a", 9, older); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Load(dir, "/stores/a", created)
+	if err != nil || len(got) != 1 || got[0].Session != "abc" || !got[0].Turns[0].Sent {
+		t.Fatalf("Load = %+v, %v; want session abc and the prompt marked sent", got, err)
+	}
+}
+
+// A copy with the later turn stays, whatever was revised after it: a change
+// of an older copy does not write over an answer.
+func TestALaterTurnWinsOverALaterRevision(t *testing.T) {
+	dir := t.TempDir()
+	created := time.Now()
+	answered := created.Add(time.Minute)
+	if err := Save(dir, "/stores/a", []Session{{Session: "abc", Created: created, Updated: answered, Revised: answered}}); err != nil {
+		t.Fatal(err)
+	}
+
+	var second Saver
+	older := Session{Created: created, Updated: created, Revised: answered.Add(time.Minute)}
+	if err := second.SaveNewest(dir, "/stores/a", 1, []Session{older}); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Load(dir, "/stores/a", answered)
+	if err != nil || len(got) != 1 || got[0].Session != "abc" || !got[0].Updated.Equal(answered) {
+		t.Fatalf("Load = %+v, %v; want the copy with the later turn", got, err)
+	}
+}
+
+// Each instance in one process counts its own saves: a number the other one
+// used, or passed, drops nothing.
+func TestTwoSaversInOneProcessCountTheirOwnSaves(t *testing.T) {
+	for name, gen := range map[string]int{"equal number": 5, "lower number": 1} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			now := time.Now()
+			var first, second Saver
+			if err := first.SaveNewest(dir, "/stores/a", 5, []Session{{Session: "first", Updated: now}}); err != nil {
+				t.Fatal(err)
+			}
+			if err := second.SaveNewest(dir, "/stores/a", gen, []Session{{Session: "second", Updated: now}}); err != nil {
+				t.Fatal(err)
+			}
+			got, err := Load(dir, "/stores/a", now)
+			if err != nil || len(got) != 2 {
+				t.Fatalf("Load = %+v, %v; want both conversations", got, err)
+			}
+		})
+	}
+}
+
+// A file written before the revision time was kept loads whole, and a save
+// compares its conversations by the last turn.
+func TestAFileWithNoRevisionTimeLoadsAndMergesByTheLastTurn(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	const before = `{"store": "/stores/a", "sessions": [
+  {"session": "s-1", "title": "one", "turns": [{"role": "you", "text": "hi", "at": "2026-12-06T10:00:00Z", "sent": true}],
+   "created": "2026-12-06T10:00:00Z", "updated": "2026-12-06T10:00:00Z"},
+  {"session": "s-2", "title": "two", "created": "2026-12-06T11:00:00Z", "updated": "2026-12-06T11:00:00Z"}
+]}`
+	if err := os.WriteFile(path(dir, "/stores/a"), []byte(before), fileMode); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Load(dir, "/stores/a", now)
+	if err != nil || len(got) != 2 || got[0].Session != "s-1" || !got[0].Turns[0].Sent || got[1].Session != "s-2" {
+		t.Fatalf("Load = %+v, %v; want both conversations", got, err)
+	}
+
+	older, newer := got[0], got[1]
+	older.Title, older.Updated = "older one", older.Updated.Add(-time.Minute)
+	newer.Title, newer.Updated = "newer two", newer.Updated.Add(time.Minute)
+	merged := merge([]Session{older, newer}, got)
+	if len(merged) != 2 || merged[0].Title != "one" || merged[1].Title != "newer two" {
+		t.Fatalf("merge = %+v, want the copy with the later turn of each", merged)
 	}
 }
 
