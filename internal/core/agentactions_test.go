@@ -25,7 +25,7 @@ func linkedTo(t *testing.T, session string) string {
 	return label
 }
 
-func labelsOf(t *testing.T, repo *fakes.TrackedRepository, id string) []string {
+func storedLabels(t *testing.T, repo *fakes.TrackedRepository, id string) []string {
 	t.Helper()
 	issue, err := repo.Memory.Issue(context.Background(), id)
 	if err != nil {
@@ -136,7 +136,7 @@ func TestACloseRemovesTheLinkFromTheOpenIssues(t *testing.T) {
 	if calls := host.Calls(); len(calls) != 1 || calls[0].Arg != idleAgent.Ref || !calls[0].Force {
 		t.Errorf("host calls = %+v, want one forced close of the agent", calls)
 	}
-	if got := labelsOf(t, repo, "demo-1"); slices.Contains(got, link) || !slices.Contains(got, "ui") || !slices.Contains(got, other) {
+	if got := storedLabels(t, repo, "demo-1"); slices.Contains(got, link) || !slices.Contains(got, "ui") || !slices.Contains(got, other) {
 		t.Errorf("labels = %v, want only the link of the closed agent removed", got)
 	}
 }
@@ -166,7 +166,7 @@ func TestALinkGoesOnAfterAnIssueThatFails(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "demo-missing") {
 		t.Errorf("error = %v, want one that names the issue that failed", err)
 	}
-	if got := labelsOf(t, repo, "demo-1"); !slices.Contains(got, "ui") || !slices.Contains(got, linkedTo(t, idleAgent.Session)) {
+	if got := storedLabels(t, repo, "demo-1"); !slices.Contains(got, "ui") || !slices.Contains(got, linkedTo(t, idleAgent.Session)) {
 		t.Errorf("labels = %v, want the link added to the label it had", got)
 	}
 }
