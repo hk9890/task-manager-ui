@@ -35,7 +35,6 @@ mise run quality     # the merge gate; see What the tools enforce
    - It edits `title`, `status`, `type`, `priority`, `assignee`, `labels`, the `description` as multi-line text, and the close reason while the status is `closed`. A comment is the same screen with the text field alone.
    - The screen writes nothing. It emits `issueedit.SubmitMsg` with the values it opened with and the values it holds.
    - The shell hands both to one function per write in `internal/core/issue_writes.go` (`saveEditor`, `internal/app/issue_editor.go`). `SaveIssue` writes the difference (`issueUpdate`), so a field nobody changed is not written.
-   - Call these functions with `context.Background()`, never with a context that ends with a view or a request: a save can be two writes.
    - A refused write leaves the screen open with the typed values and shows the error on it (`Model.handleEditorSaved`).
    - No flow hands the terminal to an external editor ([decision 0003](decisions/0003-an-issue-is-edited-on-one-full-screen-inside-the-app.md)).
 
@@ -118,7 +117,7 @@ mise run quality     # the merge gate; see What the tools enforce
    - A comment delete is not a way in: `delete_comment` asks yes or no in the action modal (`confirmCommentDelete`).
    - Reload the detail after every comment write: the SDK gives an edited comment a new ID, author and time. `handleEditorSaved` and `handleCommentDeleted` do it on a store that is not watched; the watch does it on one that is.
    - Add a new editable field as a row of that screen, and to `IssueValues`, `ValuesOf`, `CreateIssue` and `issueUpdate` in `internal/core/issue_writes.go`.
-   - `core.SaveIssue` writes a close as `UpdateIssue` for the other changed fields, then `CloseIssue`: the SDK takes a reason on `Close` only, and refuses every other change to a closed issue.
+   - Write an issue edit or a close through `core.SaveIssue`.
 
 8. **App shell owns mode lifecycle and cross-mode coordination.** `internal/app` owns active-mode switching, selection ownership by mode, and detail loading/reloading decisions. `internal/mode/*` packages own feature-local state and emit shell contracts (`SelectionChangedMsg`, `ActionRequestMsg`) instead of reaching across package boundaries.
 
