@@ -67,7 +67,7 @@ func TestTheBoardOpensTheWindowOnTheLiveLinkedAgent(t *testing.T) {
 	m = send(t, m, agentPollTickMsg{})
 
 	m = pressKey(t, m, "alt+i")
-	if got := m.agentWin.conv.kept.Session; got != "s-1" {
+	if got := m.agentWin.conv.Kept.Session; got != "s-1" {
 		t.Errorf("the window opened on session %q, want the live linked agent s-1", got)
 	}
 }
@@ -84,7 +84,7 @@ func TestTheWindowShowsTheLastAnswerOfAnAgentItDidNotDrive(t *testing.T) {
 	if got := callsOf(client, "Read")[before:]; !reflect.DeepEqual(got, []string{"demo:home:4"}) {
 		t.Errorf("the window read %v, want one read of demo:home:4", got)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "I renamed the column.", "earlier history", "alt+t opens it")
+	testui.AssertContainsAll(t, plainShell(m), "I renamed the column.", "earlier history", "Terminal opens it")
 }
 
 // Ask the agent about it is off while the last poll says the host fails: the
@@ -112,7 +112,7 @@ func TestSessionsShowsALinkedAgentWithNoKeptConversation(t *testing.T) {
 	before := len(callsOf(client, "Read"))
 	m = pressKey(t, m, "enter")
 
-	if got := m.agentWin.conv.kept.Session; got != "s-1" {
+	if got := m.agentWin.conv.Kept.Session; got != "s-1" {
 		t.Errorf("the window is on session %q, want s-1", got)
 	}
 	if got := callsOf(client, "Read")[before:]; !reflect.DeepEqual(got, []string{"demo:home:3"}) {
@@ -318,7 +318,7 @@ func TestTheWindowReadsTheBoardsCopyAfterDetailIsLeft(t *testing.T) {
 	}
 
 	m = pressKey(t, m, "alt+i")
-	if got := m.agentWin.conv.kept.Session; got != "s-5" {
+	if got := m.agentWin.conv.Kept.Session; got != "s-5" {
 		t.Errorf("the window opened on session %q, want the live linked agent s-5", got)
 	}
 }
@@ -332,19 +332,19 @@ func TestTheSessionsCursorFollowsItsSessionAcrossAPoll(t *testing.T) {
 	m = pressKey(t, m, "alt+i")
 	m = pressKey(t, m, "alt+s")
 	m = pressKey(t, m, "down")
-	if entry, _ := m.selectedSession(); entry.session() != "s-4" {
-		t.Fatalf("fixture: the cursor is on %q, want s-4", entry.session())
+	if entry, _ := m.selectedSession(); entry.Session() != "s-4" {
+		t.Fatalf("fixture: the cursor is on %q, want s-4", entry.Session())
 	}
 
 	idleZed, runningScratch := zed, idleOnTab4()
 	idleZed.Status, runningScratch.Status = agent.Idle, agent.Running
 	m = updateOnly(m, agentsListedMsg{agents: []agent.Agent{idleZed, runningScratch}})
-	if entries := m.sessionEntries(); len(entries) < 2 || entries[0].session() != "s-4" {
+	if entries := m.sessionEntries(); len(entries) < 2 || entries[0].Session() != "s-4" {
 		t.Fatalf("fixture: the poll did not move s-4 to the first row: %+v", entries)
 	}
 
 	m = pressKey(t, m, "enter")
-	if got := m.agentWin.conv.kept.Session; got != "s-4" {
+	if got := m.agentWin.conv.Kept.Session; got != "s-4" {
 		t.Errorf("Enter opened session %q, want s-4, the one the cursor was on", got)
 	}
 }

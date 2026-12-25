@@ -12,6 +12,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/agentsession"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
 
@@ -97,7 +98,7 @@ func TestAStartOfAStoreLeftIsKeptInItsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	m = send(t, m, conversationStartedMsg{conv: &conversation{}, agent: startedOnTab9(),
+	m = send(t, m, conversationStartedMsg{conv: &core.Conversation{}, agent: startedOnTab9(),
 		sent: sentPrompt{epoch: m.storeEpoch - 1, dir: dir, store: "/stores/left", created: created}})
 
 	kept, err := agentsession.Load(dir, "/stores/left", time.Now())
@@ -112,9 +113,9 @@ func secondInstance(t *testing.T, first Model, agents ...agent.Agent) Model {
 	t.Helper()
 	second, _, _, _ := agentShell(t, agents...)
 	second.services.AgentSessions, second.services.ActiveStorePath = first.services.AgentSessions, first.services.ActiveStorePath
-	second.loadConversations()
-	if len(second.agentConvs) != 1 {
-		t.Fatalf("fixture: the second instance holds %+v, want one conversation", second.agentConvs)
+	second.agentConvs.Load(second.logger(), second.services.AgentSessions, second.services.ActiveStorePath)
+	if entries := second.sessionEntries(); len(entries) != 1 || entries[0].Conv == nil {
+		t.Fatalf("fixture: the second instance holds %+v, want one conversation", entries)
 	}
 	return second
 }
@@ -188,13 +189,13 @@ func TestOpeningAnOlderCopyKeepsTheSentMarkOfAnotherInstance(t *testing.T) {
 	onNoIssue := keptOn("s-1")
 	onNoIssue.Turns = []agentsession.Turn{{Role: agentsession.RoleYou, Text: "hello"}}
 	first = withKept(t, first, onNoIssue)
-	first.loadConversations()
+	first.agentConvs.Load(first.logger(), first.services.AgentSessions, first.services.ActiveStorePath)
 	second := secondInstance(t, first, runningOnTab3())
-	first.delivered(first.agentConvs[0], sentPrompt{})
+	first.delivered(first.sessionEntries()[0].Conv, sentPrompt{})
 	runBatch(first.saveConversations())
 
 	second = pressKey(t, second, "alt+i")
-	if ids := second.agentConvs[0].kept.IssueIDs; len(ids) != 1 || ids[0] != "tm-1" {
+	if ids := second.sessionEntries()[0].Conv.Kept.IssueIDs; len(ids) != 1 || ids[0] != "tm-1" {
 		t.Fatalf("fixture: IssueIDs = %v, want the issue filled in", ids)
 	}
 	runBatch(second.saveConversations())
@@ -249,24 +250,8 @@ func TestAnIntentLeavesTheSwitchAsItWas(t *testing.T) {
 	m = pressKey(t, m, "alt+i")
 	m = command(t, m, "/implement")
 
-	if m.agentWin.conv.kept.MayChange {
+	if m.agentWin.conv.Kept.MayChange {
 		t.Error("the conversation keeps may change after an intent, want answers only")
-	}
-}
-
-// Sessions lists the kept conversation that changed last first: a follow-up
-// in an older one moves it up.
-func TestSessionsListsTheLastChangedFirst(t *testing.T) {
-	m, _, _, _ := agentShell(t)
-	now := time.Now()
-	older := &conversation{kept: agentsession.Session{Title: "older", Created: now.Add(-2 * time.Hour), Updated: now}}
-	newer := &conversation{kept: agentsession.Session{Title: "newer", Created: now.Add(-time.Hour), Updated: now.Add(-time.Hour)}}
-	m.agentConvs, m.agentConvsLoaded = []*conversation{newer, older}, true
-	m = pressKey(t, m, "alt+i")
-	m = pressKey(t, m, "alt+s")
-
-	if entries := m.sessionEntries(); len(entries) != 2 || entries[0].conv != older {
-		t.Errorf("entries = %v, want the last changed conversation first", entries)
 	}
 }
 

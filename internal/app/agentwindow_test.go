@@ -139,7 +139,7 @@ func TestTheEndOfATurnReplacesARunningStatus(t *testing.T) {
 	running := startedOnTab9()
 	running.Status = agent.Running
 	c := m.agentWin.conv
-	c.kept.Session, c.agent, c.busy = running.Session, running, true
+	c.Kept.Session, c.Agent, c.Busy = running.Session, running, true
 	m.agentState.EndPoll(m.logger(), "", []agent.Agent{running}, nil)
 
 	m = updateOnly(m, conversationAnsweredMsg{conv: c, agent: running, stoppedOn: agent.Idle, reply: "Done."})
@@ -313,45 +313,8 @@ func TestAConversationOfAStoreLeftIsNotFollowed(t *testing.T) {
 	if got := hostCalls(client, "Wait", "Read"); len(got) != 0 {
 		t.Errorf("calls = %+v, want no wait and no read", got)
 	}
-	if c.kept.Session != "" || len(m.agentState.Live()) != 0 {
-		t.Errorf("session %q, live agents %+v; want none taken from the store left", c.kept.Session, m.agentState.Live())
-	}
-}
-
-// The query result and the issue under the cursor overlap: the prompt and
-// the kept conversation name each issue once.
-func TestTheContextNamesEachIssueOnce(t *testing.T) {
-	chips := []contextChip{
-		{label: "query store · 2 open issues", issueIDs: []string{"tm-1", "tm-2"}},
-		{label: "issue tm-1", issueIDs: []string{"tm-1"}},
-	}
-	if got := chipIssueIDs(chips); !reflect.DeepEqual(got, []string{"tm-1", "tm-2"}) {
-		t.Errorf("chipIssueIDs = %v, want [tm-1 tm-2]", got)
-	}
-	if prompt := conversationPrompt(chips, "dupes?", false, true, false); strings.Count(prompt, "tm-1") != 1 {
-		t.Errorf("prompt names tm-1 more than once: %q", prompt)
-	}
-}
-
-// The prompt names the issue selected on screen apart from the other issues
-// of the context; with no filter on the Board it says where the rest is.
-func TestThePromptNamesTheSelectedIssueApart(t *testing.T) {
-	chips := []contextChip{
-		{label: "query store · 2 open issues", issueIDs: []string{"tm-1", "tm-2"}},
-		issueChip(domain.IssueSummary{ID: "tm-1"}),
-	}
-	prompt := conversationPrompt(chips, "dupes?", false, true, false)
-	for _, want := range []string{"The issue selected on screen is taskmgr issue tm-1.", "The other issues of the context are tm-2."} {
-		if !strings.Contains(prompt, want) {
-			t.Errorf("prompt lacks %q: %q", want, prompt)
-		}
-	}
-	if strings.Contains(prompt, "every open issue") {
-		t.Errorf("a filtered board is called the whole board: %q", prompt)
-	}
-	whole := conversationPrompt([]contextChip{issueChip(domain.IssueSummary{ID: "tm-1"})}, "dupes?", false, true, true)
-	if !strings.Contains(whole, "The board shows every open issue of the store") || strings.Contains(whole, "other issues") {
-		t.Errorf("the unfiltered board prompt = %q, want the hint and no other issues", whole)
+	if c.Kept.Session != "" || len(m.agentState.Live()) != 0 {
+		t.Errorf("session %q, live agents %+v; want none taken from the store left", c.Kept.Session, m.agentState.Live())
 	}
 }
 

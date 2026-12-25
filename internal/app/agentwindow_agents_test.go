@@ -16,6 +16,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/agentsession"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
@@ -46,7 +47,7 @@ func withKept(t *testing.T, m Model, sessions ...agentsession.Session) Model {
 	if err := agentsession.Save(dir, "/stores/demo", sessions); err != nil {
 		t.Fatalf("fixture: %v", err)
 	}
-	m.agentConvsLoaded = false
+	m.agentConvs.LeaveStore()
 	return m
 }
 
@@ -312,7 +313,7 @@ func TestCloseAgentDropsANewConversation(t *testing.T) {
 		t.Error("the window is still up")
 	}
 	m = pressKey(t, m, "alt+i")
-	if turns := m.agentWin.conv.kept.Turns; len(turns) != 0 {
+	if turns := m.agentWin.conv.Kept.Turns; len(turns) != 0 {
 		t.Errorf("the next window holds %+v, want a new conversation", turns)
 	}
 }
@@ -548,7 +549,7 @@ func TestASessionTheStoreRefusesIsReportedWithTheStartError(t *testing.T) {
 // Detail.
 func TestALinkOnAnotherIssueDoesNotReloadDetail(t *testing.T) {
 	m, _, _, _ := agentShell(t)
-	c := &conversation{kept: agentsession.Session{IssueIDs: []string{"tm-other"}}}
+	c := &core.Conversation{Kept: agentsession.Session{IssueIDs: []string{"tm-other"}}}
 	m.handleConversationStarted(conversationStartedMsg{conv: c, agent: startedOnTab9(), sent: sentPrompt{epoch: m.storeEpoch}})
 	if m.detail.IsLoading() {
 		t.Fatal("a link on another issue reloaded Detail")
@@ -562,7 +563,7 @@ func TestTheLinkOfAStartedAgentReloadsTheIssue(t *testing.T) {
 	if m.storeWatched() {
 		t.Fatal("fixture store is watched")
 	}
-	c := &conversation{kept: agentsession.Session{IssueIDs: []string{"tm-1"}}}
+	c := &core.Conversation{Kept: agentsession.Session{IssueIDs: []string{"tm-1"}}}
 	m.handleConversationStarted(conversationStartedMsg{conv: c, agent: startedOnTab9(), sent: sentPrompt{epoch: m.storeEpoch}})
 	if !m.detail.IsLoading() {
 		t.Fatal("the link of a started agent did not reload the issue")

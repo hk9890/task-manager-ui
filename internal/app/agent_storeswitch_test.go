@@ -85,7 +85,7 @@ func TestAnAgentStartIsReportedAndNotWaitedOnAfterAStoreSwitch(t *testing.T) {
 // A start of the store left that failed is reported as an error.
 func TestAFailedStartOfTheStoreLeftIsReported(t *testing.T) {
 	m, _, _, _ := agentShell(t)
-	m = send(t, m, conversationStartedMsg{conv: &conversation{}, sent: sentPrompt{epoch: m.storeEpoch - 1}, err: errors.New("revier is down")})
+	m = send(t, m, conversationStartedMsg{conv: &core.Conversation{}, sent: sentPrompt{epoch: m.storeEpoch - 1}, err: errors.New("revier is down")})
 	if view := m.toast.View(); !strings.Contains(view, "The agent start in the store you left failed: revier is down") {
 		t.Errorf("toast = %q, want the failed start reported", view)
 	}
@@ -105,7 +105,7 @@ func TestTheEndOfTheTurnLeavesTheReloadToTheWatch(t *testing.T) {
 	m.services.Agents = client
 
 	mark := repo.CallCount()
-	conv := &conversation{kept: agentsession.Session{Session: "s-9", IssueIDs: []string{"tm-1"}}, busy: true}
+	conv := &core.Conversation{Kept: agentsession.Session{Session: "s-9", IssueIDs: []string{"tm-1"}}, Busy: true}
 	m = send(t, m, conversationAnsweredMsg{conv: conv, agent: startedOnTab9(), stoppedOn: agent.Idle, reply: `{"status":"done","summary":"ok"}`})
 
 	if got := storeReads(repo, mark); got != 0 {

@@ -154,11 +154,11 @@ suppressed for the interactive session.
   a damaged publish state, or no machine ID. No toast and no sync line; the store list does not
   change. Each open or reload of the picker reads it again and logs again.
 - `agent sessions not loaded` (WARN, with `error`) — the session file of the store could not be
-  read or parsed when the agent window opened (`internal/app/agentwindow.go`). The window opens
+  read or parsed when the agent window opened (`internal/core/conversations.go`). The window opens
   with no stored conversation; the Sessions list shows no stored conversation.
 - `agent sessions not saved` (WARN, with `error`) — a conversation could not be written to the
-  session file (`internal/app/agentwindow.go`). The window still shows it; it is gone after a
-  restart.
+  session file (`internal/core/conversations.go`, and `internal/app/agentwindow.go` for the store
+  the operator left). The window still shows it; it is gone after a restart.
 - `issue write failed` (WARN, with `error`, `cause`, and `issue` where one is known) — the
   store refused a write or could not take it (`Model.logWriteFailure`, `internal/app/model.go`):
   an issue editor save, a comment delete, or the agent link label written or removed. The screen

@@ -1119,15 +1119,15 @@ conversation with one coding agent, over the live screen
   should it be rebound to one of them.
 - The chips are what the screen shows when the window opens (`Model.screenContext`). On Detail
   and on a list: the selected issue, `issue <id>`. On Board with a query: also the open issues the
-  query leaves, at most `boardContextLimit`, as one `query` chip that counts them. On the Agents
+  query leaves, at most `core.ContextIssueLimit`, as one `query` chip that counts them. On the Agents
   tab: the selected agent, `agent <title>`, and its issue. With a selection: the text,
   `selection · <n> chars`. `alt+d` drops the last chip. The first prompt names the selected issue
   apart from the other issues of the chips, and on Board with no query says the board shows
-  every open issue, which `taskmgr ready` and `taskmgr list` list (`conversationPrompt`).
+  every open issue, which `taskmgr ready` and `taskmgr list` list (`core.ConversationPrompt`).
 - The window opens on a conversation in this order (`Model.openAgentWindow`): the one whose answer
   a toast announced; the one it hid, while the context is the same; on the Agents tab, the one the
-  selected agent holds (`Model.conversationOfAgent`); when the context is one issue
-  (`Model.conversationFor`), on Board as on Detail, the conversation of the live agent linked to
+  selected agent holds (`core.Conversations.OfAgent`); when the context is one issue
+  (`core.Conversations.For`), on Board as on Detail, the conversation of the live agent linked to
   the issue, else the last stored one on the issue, else one on the gone agent a link label names,
   so the next prompt resumes it; else a new one. A selection opens a new one, except while the
   window is up on a conversation, where its chip joins that conversation, and on the Agents tab,
@@ -1138,8 +1138,8 @@ conversation with one coding agent, over the live screen
   on one line.
 - `alt+e` switches the mode word between `answers only`, `TextMutedColor`, the default, and
   `may change the issues`, bold in `TextPrimaryColor`. The switch changes the wording of the
-  prompt only (`conversationPrompt`) and the links: an answers-only prompt links the selected
-  issue, one that may change them links every open issue of the context (`linkTargets`). A
+  prompt only (`core.ConversationPrompt`) and the links: an answers-only prompt links the selected
+  issue, one that may change them links every open issue of the context (`core.LinkTargets`). A
   closed issue gets no link, because the store refuses the label.
 - A line that starts with `/` and holds no space shows the command list over the bottom of the
   transcript (`Model.matchingCommands`): a `styles.ListDivider` head, then a row per command
@@ -1175,10 +1175,11 @@ conversation with one coding agent, over the live screen
 - On a session the window did not drive, such as an agent started in its tab, one `Host.Read`
   fills in the agent's last answer, and a muted note says that the earlier history is in its
   terminal tab ([decision 0009](decisions/0009-the-agent-window-holds-a-conversation-through-the-agent-host.md)).
-- A button or a prompt that cannot run adds a muted note to the transcript and sends nothing.
+- A button or a prompt that cannot run adds a muted note to the transcript and sends nothing. A note
+  names a button, never its key: the transcript is kept, and another interface may show it.
 - The transcript is the turns of the conversation: `you:` bold in `QueryAccentColor`, `agent:` bold
   in `TextSecondaryColor`, the text wrapped at spaces beside them, and a note muted with no label.
-  An answer is drawn without the JSON status line it ends with (`withoutStatusLine`). An empty
+  An answer is drawn without the JSON status line it ends with (`core.WithoutStatusLine`). An empty
   transcript draws a muted hint; while a prompt waits, the context row says `running`. It shows
   its end; `pgup`, `pgdown` and the wheel scroll it.
 - The first prompt starts an agent through the agent host, unscoped and tagged with the store
@@ -1205,7 +1206,7 @@ conversation with one coding agent, over the live screen
 - The conversations of a store are kept on this machine (`internal/agentsession`,
   [decision 0010](decisions/0010-taskmgr-ui-keeps-the-agent-conversations-of-a-store-on-this-machine.md)).
   A store switch empties the window, and its next open reads the conversations of the new store
-  (`Model.bindStore`, `Model.loadConversations`).
+  (`Model.bindStore`, `core.Conversations.Load`).
 
 ## Width and height
 

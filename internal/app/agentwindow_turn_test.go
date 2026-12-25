@@ -2,7 +2,7 @@ package app
 
 // The turn of an agent the agent window prompted: the wait for it, the read
 // of its answer, what reaches the transcript when either fails, the reload of
-// the issue after it, and the status line its answer ends with.
+// the issue after it, and an answer with no status line.
 
 import (
 	"context"
@@ -58,7 +58,7 @@ func TestAnAgentThatWaitsForYouIsNotRead(t *testing.T) {
 	if got := hostCalls(client, "Read"); len(got) != 0 {
 		t.Fatalf("Read calls = %+v, want none", got)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "The agent waits for you in its tab: alt+t brings it to the front.")
+	testui.AssertContainsAll(t, plainShell(m), "The agent waits for you in its tab: Terminal brings it to the front.")
 }
 
 // A wait that fails is reported in the transcript, and nothing is read.
@@ -109,7 +109,7 @@ func TestAFollowUpTheAgentDidNotStartOnIsNotWaitedOn(t *testing.T) {
 	if got := len(hostCalls(client, "Wait")) - before; got != 0 {
 		t.Errorf("the follow-up waited %d times, want none", got)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "The agent took the text but did not start on it")
+	testui.AssertContainsAll(t, plainShell(m), "The agent took the text but did not start on it: check its tab (Terminal).")
 }
 
 // A follow-up to a running agent is not sent: the transcript points to
@@ -128,7 +128,7 @@ func TestAFollowUpToARunningAgentIsNotSent(t *testing.T) {
 	if got := hostCalls(client, "Prompt"); len(got) != 0 {
 		t.Errorf("Prompt calls = %+v, want none to a running agent", got)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "Not sent: the agent is running.")
+	testui.AssertContainsAll(t, plainShell(m), "Not sent: the agent is running. Terminal brings it to the front.")
 }
 
 // writingHost is a host whose agent renames tm-1 during its turn.
@@ -159,28 +159,6 @@ func TestTheEndOfTheTurnReloadsTheIssue(t *testing.T) {
 	m = pressKey(t, m, "esc")
 
 	testui.AssertContainsAll(t, plainShell(m), "Renamed by the agent")
-}
-
-func TestParseStatusReportReadsTheLastStatusLine(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		reply string
-		want  statusReport
-		ok    bool
-	}{
-		{reply: `{"status":"done","summary":"ok"}`, want: statusReport{Status: reportDone, Summary: "ok"}, ok: true},
-		{reply: "`{\"status\":\"failed\",\"summary\":\"no\"}`", want: statusReport{Status: reportFailed, Summary: "no"}, ok: true},
-		{reply: `{"status":"done","summary":"first"}` + "\n" + `{"status":"question","summary":"last"}` + "\nbye", want: statusReport{Status: reportQuestion, Summary: "last"}, ok: true},
-		{reply: `{"status":"maybe","summary":"x"}`},
-		{reply: "no status at all"},
-		{reply: ""},
-	}
-	for _, tc := range cases {
-		got, ok := parseStatusReport(tc.reply)
-		if ok != tc.ok || got != tc.want {
-			t.Errorf("parseStatusReport(%q) = %+v, %v; want %+v, %v", tc.reply, got, ok, tc.want, tc.ok)
-		}
-	}
 }
 
 // A reply with no status line lands in the transcript whole.

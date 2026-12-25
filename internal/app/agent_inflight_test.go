@@ -44,7 +44,7 @@ func TestAPollInFlightAtAStartDoesNotDrawTheNewAgentGone(t *testing.T) {
 	if err := m.services.Repo.UpdateIssue(m.ctx, "tm-1", domain.UpdateIssueInput{AddLabels: []string{"agent-session:s-9"}}); err != nil {
 		t.Fatalf("fixture: %v", err)
 	}
-	conv := &conversation{kept: agentsession.Session{IssueIDs: []string{"tm-1"}}}
+	conv := &core.Conversation{Kept: agentsession.Session{IssueIDs: []string{"tm-1"}}}
 	m = send(t, m, conversationStartedMsg{sent: sentPrompt{epoch: m.storeEpoch}, conv: conv, agent: startedOnTab9()})
 	client.Agents = []agent.Agent{startedOnTab9()}
 	for _, msg := range stale {
