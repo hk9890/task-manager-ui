@@ -28,8 +28,9 @@ internal/
                           config (uiconfig.go). The live agents and the work on them in flight
                           (agentstate.go), and what the app does to an agent (agentactions.go).
                           What an agent gets of the context (agentcontext.go), the text of its
-                          prompts and the status line of its answers (agentprompt.go), and the
-                          agent conversations of the store (conversations.go).
+                          prompts and the status line of its answers (agentprompt.go), the agent
+                          conversations of the store (conversations.go), and the flow of one
+                          prompt, from the send to the answer (agentflow.go).
                           What the lists show: the filter text (query.go), the reads and their
                           order (lists.go) and the rows of the Agents tab (agentrows.go). Also
                           what Detail shows of an issue: the comment order, the relation groups

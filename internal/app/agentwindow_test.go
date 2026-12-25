@@ -168,6 +168,43 @@ func TestADragInTheWindowAsksAboutTheAnswer(t *testing.T) {
 	}
 }
 
+// New during a prompt in flight keeps the selected text for the new
+// conversation: the delivery of the old prompt marks it sent in the old one
+// only.
+func TestNewDuringAPromptKeepsTheSelectionForTheNewAgent(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	client.Started = startedOnTab9()
+	m.copyText = func(string) tea.Cmd { return nil }
+	m = pressKey(t, m, "alt+i")
+	x, y := testui.FindCell(t, testui.View(m), "tm-1")
+	end := x + len("tm-1") - 1
+	m = send(t, m, testui.Click(x, y, tea.MouseLeft))
+	m = send(t, m, testui.Drag(end, y))
+	m = send(t, m, testui.Release(end, y))
+	m = pressKey(t, m, "enter")
+	old := m.agentWin.conv
+	m = typeInto(t, m, "first")
+	inFlight := m.submitAgentInput()
+
+	m = pressKey(t, m, "alt+n")
+	m = applyMessages(t, m, runBatch(inFlight))
+	if m.agentWin.conv == old || !old.Kept.ContextSent {
+		t.Fatalf("fixture: new conversation %v, old prompt delivered %v; want both", m.agentWin.conv != old, old.Kept.ContextSent)
+	}
+	m = typeInto(t, m, "second")
+	pressKey(t, m, "enter")
+
+	specs := startCalls(client)
+	if len(specs) != 2 {
+		t.Fatalf("Start calls = %+v, want one for each conversation", specs)
+	}
+	for _, spec := range specs {
+		if !strings.Contains(spec.Prompt, "selected this text") {
+			t.Errorf("Start prompt = %q, want it with the selected text", spec.Prompt)
+		}
+	}
+}
+
 // The toast of an answer names the key, and the key opens the conversation
 // that answered, though the screen moved meanwhile.
 func TestTheKeyOfTheAnswerToastOpensTheConversationThatAnswered(t *testing.T) {
