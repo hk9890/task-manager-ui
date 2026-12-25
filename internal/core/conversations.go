@@ -12,11 +12,13 @@ import (
 
 // Conversation is one agent conversation: what is kept of it, and the live
 // agent that holds it, zero until its first prompt started one. Busy is true
-// while a prompt waits for its answer.
+// while a prompt waits for its answer. Chips is the context its next prompt
+// carries, which the interface sets and a delivery marks.
 type Conversation struct {
 	Kept  agentsession.Session
 	Agent agent.Agent
 	Busy  bool
+	Chips []ContextChip
 }
 
 // Conversations is the agent conversations of the store an interface shows.

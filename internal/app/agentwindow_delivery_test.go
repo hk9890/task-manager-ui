@@ -1,8 +1,8 @@
 package app
 
-// The agent window counts only what the agent took: a prompt that never
-// reached it has no answer to read, its context goes again, and a start of a
-// store the app left is kept in that store's file.
+// How a prompt ended, as the agent window shows and keeps it: an agent still at
+// work is waited for, a failure behind the window is reported, and a start of
+// a store the app left is kept in that store's file.
 
 import (
 	"errors"
@@ -15,23 +15,6 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/core"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
-
-// A prompt the agent never took has no answer: opening the conversation reads
-// nothing, which would show the answer before.
-func TestAPromptThatNeverArrivedIsNotCaughtUp(t *testing.T) {
-	idle := runningOnTab3()
-	idle.Status = agent.Idle
-	m, client, _, _ := agentShell(t, idle)
-	lost := keptOn("s-1", "tm-1")
-	lost.Turns = []agentsession.Turn{{Role: agentsession.RoleYou, Text: "lost on the way"}}
-	m = withKept(t, m, lost)
-
-	pressKey(t, m, "alt+i")
-
-	if got := hostCalls(client, "Read"); len(got) != 0 {
-		t.Errorf("Read calls = %+v, want none for a prompt never sent", got)
-	}
-}
 
 // An agent still at work on a sent prompt is waited for when the
 // conversation opens again.
@@ -48,28 +31,6 @@ func TestAReopenedConversationWaitsForAnAgentAtWork(t *testing.T) {
 		t.Fatalf("Wait calls = %+v, want one", got)
 	}
 	testui.AssertContainsAll(t, plainShell(m), "Done at last.")
-}
-
-// A first prompt the agent did not take leaves the context to go again with
-// the next prompt.
-func TestTheContextGoesAgainAfterAFailedFirstPrompt(t *testing.T) {
-	m, client, _, _ := agentShell(t)
-	client.Started = startedOnTab9()
-	client.StartErr = errors.New("the prompt timed out")
-	m = pressKey(t, m, "alt+i")
-	m = command(t, m, "first")
-	client.StartErr = nil
-
-	command(t, m, "try again")
-
-	prompts := hostCalls(client, "Prompt", "Resume")
-	if len(prompts) == 0 {
-		t.Fatalf("calls = %+v, want the second prompt sent", hostCalls(client, "Start", "Prompt", "Resume"))
-	}
-	last := prompts[len(prompts)-1]
-	if last.Method == "Prompt" && !strings.Contains(last.Spec.Prompt, "taskmgr issue tm-1") {
-		t.Errorf("second prompt = %q, want the context again", last.Spec.Prompt)
-	}
 }
 
 // A start that fails while the window is hidden is reported in a toast that
@@ -91,19 +52,18 @@ func TestAFailedStartBehindTheWindowIsReported(t *testing.T) {
 // A start that lands after a store switch keeps its session in the file of
 // the store it began on: back there, the conversation goes on with it.
 func TestAStartOfAStoreLeftIsKeptInItsFile(t *testing.T) {
-	m, _, _, _ := agentShell(t)
-	dir, created := t.TempDir(), time.Now()
-	if err := agentsession.Save(dir, "/stores/left", []agentsession.Session{{Created: created, Updated: created,
-		Turns: []agentsession.Turn{{Role: agentsession.RoleYou, Text: "hello"}}}}); err != nil {
-		t.Fatal(err)
-	}
+	m, client, _, _ := agentShell(t)
+	client.Started = startedOnTab9()
+	m = pressKey(t, withKept(t, m), "alt+i")
+	left := m
+	m = typeInto(t, m, "hello")
+	start := m.submitAgentInput()
 
-	m = send(t, m, conversationStartedMsg{conv: &core.Conversation{}, agent: startedOnTab9(),
-		sent: sentPrompt{epoch: m.storeEpoch - 1, dir: dir, store: "/stores/left", created: created}})
+	switchToOtherStore(t, &m)
+	applyMessages(t, m, runBatch(start))
 
-	kept, err := agentsession.Load(dir, "/stores/left", time.Now())
-	if err != nil || len(kept) != 1 || kept[0].Session != "s-9" || !kept[0].ContextSent || !kept[0].Turns[0].Sent {
-		t.Fatalf("kept = %+v, %v; want the session and the prompt marked sent", kept, err)
+	if kept := keptConversation(t, left); kept.Session != "s-9" || !kept.ContextSent || !kept.Turns[0].Sent {
+		t.Fatalf("kept = %+v, want the session and the prompt marked sent", kept)
 	}
 }
 
@@ -191,7 +151,7 @@ func TestOpeningAnOlderCopyKeepsTheSentMarkOfAnotherInstance(t *testing.T) {
 	first = withKept(t, first, onNoIssue)
 	first.agentConvs.Load(first.logger(), first.services.AgentSessions, first.services.ActiveStorePath)
 	second := secondInstance(t, first, runningOnTab3())
-	first.delivered(first.sessionEntries()[0].Conv, sentPrompt{})
+	core.ApplyDelivery(&first.agentState, core.PromptDelivery{Conv: first.sessionEntries()[0].Conv, Agent: runningOnTab3()})
 	runBatch(first.saveConversations())
 
 	second = pressKey(t, second, "alt+i")

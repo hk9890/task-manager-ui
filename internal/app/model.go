@@ -800,16 +800,14 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, batchCmds(modeCmd, m.scheduleAgentPoll(), m.pollAgentsCmd())
 	case agentsListedMsg:
 		return m, batchCmds(modeCmd, m.applyAgentList(msg))
-	case conversationStartedMsg:
-		return m, batchCmds(modeCmd, m.handleConversationStarted(msg))
+	case promptDeliveredMsg:
+		return m, batchCmds(modeCmd, m.handlePromptDelivered(msg))
 	case savedIssuesMsg:
 		m.handleSavedIssues(msg)
 		return m, modeCmd
 	case joinedMsg:
-		m.handleJoined(msg)
+		core.ApplyJoined(core.Joined(msg))
 		return m, modeCmd
-	case conversationPromptedMsg:
-		return m, batchCmds(modeCmd, m.handleConversationPrompted(msg))
 	case conversationAnsweredMsg:
 		return m, batchCmds(modeCmd, m.handleConversationAnswered(msg))
 	case agentResumedMsg:

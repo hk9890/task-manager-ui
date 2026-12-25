@@ -53,6 +53,7 @@ func labelsIn(t *testing.T, repo repository.Repository, id string) []string {
 func TestAnAgentStartIsReportedAndNotWaitedOnAfterAStoreSwitch(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	client.Started = startedOnTab9()
+	m.services.Agents = contextHost{client}
 	first := m.services.Repo
 	m = pressKey(t, m, "alt+i")
 	m = typeInto(t, m, "make the title shorter")
@@ -82,10 +83,43 @@ func TestAnAgentStartIsReportedAndNotWaitedOnAfterAStoreSwitch(t *testing.T) {
 	}
 }
 
+// The wait for an answer ends with its store: the host call stops, and the
+// answer reaches neither the transcript nor a toast.
+func TestTheWaitForAnAnswerEndsWithItsStore(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	client.Started, client.Said = startedOnTab9(), "too late"
+	m.services.Agents = contextHost{client}
+	m = pressKey(t, m, "alt+i")
+	m = typeInto(t, m, "hello")
+	conv := m.agentWin.conv
+	var waits []tea.Cmd
+	for _, msg := range runBatch(m.submitAgentInput()) {
+		next, wait := m.Update(msg)
+		m = next.(Model)
+		waits = append(waits, wait)
+	}
+
+	switchToOtherStore(t, &m)
+	for _, wait := range waits {
+		m = applyMessages(t, m, runBatch(wait))
+	}
+
+	if got := hostCalls(client, "Wait", "Read"); len(got) != 0 {
+		t.Errorf("calls = %+v, want none on the context of the store left", got)
+	}
+	if turns := conv.Kept.Turns; len(turns) != 1 || !turns[0].Sent {
+		t.Errorf("turns = %+v, want the prompt alone, marked sent", turns)
+	}
+	if view := m.toast.View(); strings.Contains(view, "answer") {
+		t.Errorf("toast = %q, want no report of an answer", view)
+	}
+}
+
 // A start of the store left that failed is reported as an error.
 func TestAFailedStartOfTheStoreLeftIsReported(t *testing.T) {
 	m, _, _, _ := agentShell(t)
-	m = send(t, m, conversationStartedMsg{conv: &core.Conversation{}, sent: sentPrompt{epoch: m.storeEpoch - 1}, err: errors.New("revier is down")})
+	m = send(t, m, promptDeliveredMsg{epoch: m.storeEpoch - 1,
+		delivery: core.PromptDelivery{Conv: &core.Conversation{}, Started: true, Err: errors.New("revier is down")}})
 	if view := m.toast.View(); !strings.Contains(view, "The agent start in the store you left failed: revier is down") {
 		t.Errorf("toast = %q, want the failed start reported", view)
 	}
@@ -106,7 +140,7 @@ func TestTheEndOfTheTurnLeavesTheReloadToTheWatch(t *testing.T) {
 
 	mark := repo.CallCount()
 	conv := &core.Conversation{Kept: agentsession.Session{Session: "s-9", IssueIDs: []string{"tm-1"}}, Busy: true}
-	m = send(t, m, conversationAnsweredMsg{conv: conv, agent: startedOnTab9(), stoppedOn: agent.Idle, reply: `{"status":"done","summary":"ok"}`})
+	m = send(t, m, conversationAnsweredMsg{Conv: conv, Agent: startedOnTab9(), StoppedOn: agent.Idle, Reply: `{"status":"done","summary":"ok"}`})
 
 	if got := storeReads(repo, mark); got != 0 {
 		t.Errorf("the end of the turn read the store %d times on a watched store, want 0", got)

@@ -167,6 +167,24 @@ func (s *AgentState) BySession() map[string]agent.Agent {
 	return live
 }
 
+// AgentOf is the live agent that holds conv, from the last poll.
+func (s *AgentState) AgentOf(conv *Conversation) (agent.Agent, bool) {
+	for _, a := range s.live {
+		if conv.Kept.Session != "" && a.Session == conv.Kept.Session {
+			return a, true
+		}
+		// An agent whose harness has not named its session yet is known by
+		// its handle alone.
+		if conv.Kept.Session == "" && conv.Agent.Ref != "" && a.Ref == conv.Agent.Ref {
+			return a, true
+		}
+	}
+	if conv.Agent.Ref != "" && !s.known {
+		return conv.Agent, true
+	}
+	return agent.Agent{}, false
+}
+
 // Add puts an agent the interface started among the live agents, and reports
 // whether it did: until a poll holds it, its link label would draw it gone.
 // While the live agents are not known nothing is drawn gone, so it waits for

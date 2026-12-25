@@ -1186,15 +1186,15 @@ conversation with one coding agent, over the live screen
   epoch, as every start is. A later one goes to the same agent (`agent.Host.Prompt`), after a gone
   session is resumed. A follow-up is refused, with a note, while the last prompt waits, while the
   agent is running or needs you (`Terminal` brings it to the front), while the agents of the project
-  are not known yet, and while its resume is in flight (`Model.sendPrompt`). The wait for the
-  answer and its read are scoped to the store (`Model.waitForConversation`): a store switch drops
+  are not known yet, and while its resume is in flight (`core.Services.PreparePrompt`). The wait
+  for the answer and its read are scoped to the store (`Model.awaitAnswer`): a store switch drops
   them, and a start or a prompt of the store left raises a toast instead (`Model.reportLeftStore`),
-  and writes the agent's session into that store's file. Only what the agent took counts: a prompt
-  is marked sent, and the context delivered, when the start or the prompt succeeds; a prompt that
+  and writes the agent's session into that store's file (`core.ApplyLeftDelivery`). Only what the
+  agent took counts: a prompt is marked sent, and the context delivered, when the start or the prompt succeeds; a prompt that
   did not arrive leaves the context to go with the next one.
   When the window opens on a conversation whose last sent prompt has no answer, because a store
   switch dropped the wait, one scoped `Host.Read` fills in the answer when the agent is idle, and
-  a wait runs when it is still at work (`Model.catchUp`).
+  a wait runs when it is still at work (`core.CatchUp`).
 - Escape hides the window; the agent keeps working. An answer, a failed start or a prompt that did
   not arrive, while the window is hidden or shows another conversation, raises a report
   (`Model.reportUnseen`), the key hint first:

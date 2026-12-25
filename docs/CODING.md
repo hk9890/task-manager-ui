@@ -54,16 +54,16 @@ mise run quality     # the merge gate; see What the tools enforce
      ([decision 0009](decisions/0009-the-agent-window-holds-a-conversation-through-the-agent-host.md)).
      Each prompt is one unscoped command, tagged with the store epoch (`Model.sendPrompt`): the
      first prompt is `Host.Start` without the focus, then `Host.Focus` when the `Terminal` button
-     started it (`conversationStartedMsg`); a later one is
-     `Host.Prompt` (`conversationPromptedMsg`), after `Host.Resume` when the session is gone.
-     `Host.Wait` and `Host.Read` then run in one scoped command on the store's context
-     (`Model.waitForConversation`), so a store switch ends the wait and drops the answer. The
-     app closes an agent only on an operator's close: the window's `Close agent` button, the
+     started it; a later one is `Host.Prompt`, after `Host.Resume` when the session is gone
+     (`promptDeliveredMsg`). `Host.Wait` and `Host.Read` then run in one scoped command on the
+     store's context (`Model.awaitAnswer`), so a store switch ends the wait and drops the answer. The
+     parts of this flow, their order and what each one records are in `internal/core/agentflow.go`.
+     The app closes an agent only on an operator's close: the window's `Close agent` button, the
      `close_agent` key in its Sessions list, or on the Agents tab.
    - The window sends no prompt while the agent runs or needs you, while its last prompt has no
      answer yet, or, for a session the last poll did not show, before the first poll answers
-     (`Model.sendPrompt`). The check reads the last poll, so it can race: revier then queues the
-     prompt.
+     (`core.Services.PreparePrompt`). The check reads the last poll, so it can race: revier then
+     queues the prompt.
    - An agent is linked to an issue by the label `agent.LinkLabel(session)`, written with
      `UpdateIssueInput.AddLabels`, which keeps every other label (`core.LinkAgent`). An answers-only
      prompt links the selected issue; a prompt that may change the issues links every open issue
@@ -225,7 +225,8 @@ replaces it.
   write their link label change to the repository they began on, and each tags its result with
   that store's epoch (`Model.sendPrompt`, `Model.resumeAgent`, `Model.closeAgent`). The handler
   reloads, polls, drops the agent or starts the wait for the answer only when that epoch is the
-  active one.
+  active one. A prompt of a store left is recorded in that store's session file alone
+  (`core.ApplyLeftDelivery`).
 - On a watched store (`Model.storeWatched`) the watch owns the reload after a write, the app's own
   writes included. Do not reload from the handler of a write result there: the signal for that
   write reloads a second time.
