@@ -1,7 +1,6 @@
 package detail
 
 import (
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -27,28 +26,13 @@ func commentsBySessions(t *testing.T, sessions ...string) *Model {
 	return m
 }
 
-// The linked agents are the live agents whose session wrote a comment, each
-// once, ordered attention, running, idle, then by panel. A live agent that
-// wrote no comment and a session with no live agent are not linked.
-func TestLinkedAgentsAreTheLiveAgentsThatCommentedInOrderOfNeed(t *testing.T) {
+// Reset drops the issue and keeps the live agents, which belong to the
+// project.
+func TestResetKeepsTheLiveAgents(t *testing.T) {
 	t.Parallel()
 
-	m := commentsBySessions(t, "s-idle", "s-run-b", "", "s-gone", "s-run-a", "s-attn", "s-idle")
-	m.SetLiveAgents(map[string]agent.Agent{
-		"s-idle":   {Label: "Tab 1", Status: agent.Idle, Session: "s-idle"},
-		"s-run-b":  {Label: "Tab 5", Status: agent.Running, Session: "s-run-b"},
-		"s-run-a":  {Label: "Tab 4", Status: agent.Running, Session: "s-run-a"},
-		"s-attn":   {Label: "Tab 9", Status: agent.NeedsYou, Session: "s-attn"},
-		"s-silent": {Label: "Tab 2", Status: agent.NeedsYou, Session: "s-silent"},
-	}, polledLater)
-
-	var labels []string
-	for _, linked := range m.LinkedAgents() {
-		labels = append(labels, linked.Label)
-	}
-	if want := []string{"Tab 9", "Tab 4", "Tab 5", "Tab 1"}; !reflect.DeepEqual(labels, want) {
-		t.Errorf("linked labels = %v, want %v", labels, want)
-	}
+	m := commentsBySessions(t, "s-1")
+	m.SetLiveAgents(map[string]agent.Agent{"s-attn": {Label: "Tab 9", Status: agent.NeedsYou, Session: "s-attn"}}, polledLater)
 
 	m.Reset()
 	m.ApplyLoadedDetail("tm-1", issueWithComments(1))
@@ -56,30 +40,6 @@ func TestLinkedAgentsAreTheLiveAgentsThatCommentedInOrderOfNeed(t *testing.T) {
 	m.Detail.Comments[0].Session = "s-attn"
 	if linked := m.LinkedAgents(); len(linked) != 1 || linked[0].Label != "Tab 9" {
 		t.Errorf("after Reset the linked agents are %+v, want the live agents kept", linked)
-	}
-}
-
-// A comment links its agent on an In Progress issue only, as on the board
-// and the Agents tab; a link label links it on an issue of any status.
-func TestACommentLinksItsAgentOnAnInProgressIssueOnly(t *testing.T) {
-	t.Parallel()
-
-	live := map[string]agent.Agent{
-		"s-1": {Label: "Tab 3", Status: agent.Running, Session: "s-1"},
-		"s-2": {Label: "Tab 4", Status: agent.Idle, Session: "s-2"},
-	}
-	for _, status := range []string{"open", "blocked", domain.StatusClosed} {
-		m := commentsBySessions(t, "s-1")
-		m.Detail.Summary.Status = status
-		m.Detail.Summary.Labels = []string{"agent-session:s-2"}
-		m.SetLiveAgents(live, polledLater)
-		var labels []string
-		for _, linked := range m.LinkedAgents() {
-			labels = append(labels, linked.Label)
-		}
-		if want := []string{"Tab 4"}; !reflect.DeepEqual(labels, want) {
-			t.Errorf("linked agents of a %s issue = %v, want %v", status, labels, want)
-		}
 	}
 }
 

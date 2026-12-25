@@ -9,6 +9,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/ui/scroll"
@@ -51,7 +52,6 @@ type State struct {
 	SelectionID            string
 	TargetID               string
 	Detail                 domain.IssueDetail
-	BrowserItems           []domain.IssueReference
 	BrowserSelectedIssueID string // cursor row (movable by ↑/↓); marked with the app-wide selection gutter while the Dependencies pane has the focus
 	ButtonKeys             ButtonKeys
 	Loading                bool
@@ -62,7 +62,7 @@ type State struct {
 	Height                 int
 	Compact                bool
 	FocusPane              FocusPane
-	// CommentIndex is the selected comment, counted in OrderedComments. It is
+	// CommentIndex is the selected comment, counted in core.OrderedComments. It is
 	// drawn, with its buttons, only while FocusPane is FocusPaneComments.
 	CommentIndex             int
 	ContentScrollOffset      int
@@ -193,7 +193,7 @@ func MaxScrollOffsets(state State) ScrollOffsets {
 
 		contentInnerHeight := max(1, contentHeight-2)
 		bottomInnerHeight := max(1, bottomHeight-2)
-		deps := renderDependenciesPaneLines(state.Detail, state.BrowserItems, "", dependenciesWidth-2, state.Skeleton, state.SkeletonPhase)
+		deps := renderDependenciesPaneLines(state.Detail, "", dependenciesWidth-2, state.Skeleton, state.SkeletonPhase)
 		content := renderContentPaneLines(state.contentPane(width, contentHeight), width-2, contentInnerHeight)
 
 		return ScrollOffsets{
@@ -207,7 +207,7 @@ func MaxScrollOffsets(state State) ScrollOffsets {
 	leftWidth, contentWidth, _ := splitThreePaneWidths(width)
 	innerHeight := max(1, height-2)
 
-	deps := renderDependenciesPaneLines(state.Detail, state.BrowserItems, "", leftWidth-2, state.Skeleton, state.SkeletonPhase)
+	deps := renderDependenciesPaneLines(state.Detail, "", leftWidth-2, state.Skeleton, state.SkeletonPhase)
 	content := renderContentPaneLines(state.contentPane(contentWidth, height), contentWidth-2, innerHeight)
 
 	return ScrollOffsets{
@@ -257,7 +257,7 @@ func renderResponsiveLayout(detail domain.IssueDetail, state State, width, heigh
 // the window.
 func dependenciesBox(detail domain.IssueDetail, state State, width, height int) string {
 	innerHeight := max(1, height-2)
-	groups := dependencyGroups(detail, state.BrowserItems)
+	groups := core.RelationGroups(detail)
 	view, earlier, _ := scroll.Slice(renderRelationshipGroups(groups, state.marks(), width-2, state.Skeleton, state.SkeletonPhase), state.DependenciesScrollOffset, innerHeight)
 	topRight, note := issuerow.SkeletonGlyph, ""
 	if !state.Skeleton {

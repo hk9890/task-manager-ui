@@ -229,11 +229,3 @@ func formatDuration(start, end time.Time) string {
 
 	return strings.Join(parts, " ")
 }
-
-func orderedReferences(refs []domain.IssueReference) []domain.IssueReference {
-	ordered := append([]domain.IssueReference(nil), refs...)
-	sort.SliceStable(ordered, func(i, j int) bool {
-		return ordered[i].ID < ordered[j].ID
-	})
-	return ordered
-}

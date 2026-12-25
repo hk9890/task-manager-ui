@@ -3,7 +3,6 @@ package detail
 import (
 	"maps"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -11,6 +10,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/ui/detail"
@@ -34,7 +34,7 @@ type Model struct {
 	previewDetail domain.IssueDetail
 	Keys          config.ResolvedKeyBindings
 	FocusPane     detail.FocusPane
-	// commentIndex is the selected comment, counted in detail.OrderedComments.
+	// commentIndex is the selected comment, counted in core.OrderedComments.
 	// revealComment asks the next ClampScroll to scroll to it: the shell sets
 	// the cursor before the reload that moves the comment arrives, and a
 	// reload moves the cursor with the comment it is on.
@@ -204,21 +204,7 @@ func (m *Model) DropAgent(a agent.Agent) {
 // operator most; the gone ones are last. A closed issue has no gone agent, as
 // on the Agents tab: the store refuses the unlink of its label.
 func (m *Model) LinkedAgents() []agent.Agent {
-	return linkedAgents(m.liveAgents, m.liveAgentsPolledAt, m.Detail)
-}
-
-func linkedAgents(live map[string]agent.Agent, polledAt time.Time, d domain.IssueDetail) []agent.Agent {
-	issue := agent.IssueLinks{
-		Labels:    d.Summary.Labels,
-		Closed:    d.Summary.Status == domain.StatusClosed,
-		UpdatedAt: d.Summary.UpdatedAt,
-	}
-	if d.Summary.Status == domain.StatusInProgress {
-		for _, comment := range d.Comments {
-			issue.CommentSessions = append(issue.CommentSessions, comment.Session)
-		}
-	}
-	return agent.Linked(live, polledAt, issue)
+	return core.LinkedAgents(m.liveAgents, m.liveAgentsPolledAt, m.Detail)
 }
 
 // SetDrillFromDepsFocus prepares the model for a drill-from-Dependencies navigation
@@ -261,7 +247,7 @@ func (m *Model) ApplyLoadedDetail(issueID string, d domain.IssueDetail) {
 	// process wrote meanwhile moves that comment to another index. After
 	// SelectComment the index is the shell's and stays.
 	if sameIssue && selected.ID != "" && !m.revealComment {
-		index := slices.IndexFunc(detail.OrderedComments(d.Comments), func(c domain.IssueComment) bool { return c.ID == selected.ID })
+		index := slices.IndexFunc(core.OrderedComments(d.Comments), func(c domain.IssueComment) bool { return c.ID == selected.ID })
 		if index >= 0 && index != m.commentIndex {
 			m.commentIndex = index
 			m.revealComment = true
@@ -288,7 +274,7 @@ func (m *Model) ApplyLoadedDetail(issueID string, d domain.IssueDetail) {
 
 // SelectedComment is the comment the cursor is on.
 func (m *Model) SelectedComment() (domain.IssueComment, bool) {
-	comments := detail.OrderedComments(m.Detail.Comments)
+	comments := core.OrderedComments(m.Detail.Comments)
 	if m.commentIndex < 0 || m.commentIndex >= len(comments) {
 		return domain.IssueComment{}, false
 	}
@@ -388,10 +374,7 @@ func (m *Model) viewState(maxWidth, viewportHeight, skeletonPhase int) detail.St
 			DeleteComment: m.Keys.DisplayLabel(config.DetailContext, config.DetailActionDeleteComment),
 			LaunchAgent:   m.Keys.DisplayLabel(config.ShellContext, config.ShellActionLaunchAgent),
 		},
-		Agents: linkedAgents(m.liveAgents, m.liveAgentsPolledAt, d),
-		BrowserItems: func() []domain.IssueReference {
-			return append([]domain.IssueReference(nil), m.BrowserItems...)
-		}(),
+		Agents:                   core.LinkedAgents(m.liveAgents, m.liveAgentsPolledAt, d),
 		BrowserSelectedIssueID:   m.browserSelectedIssueID(),
 		Loading:                  blockingLoad,
 		Skeleton:                 m.skeletonContent(),
@@ -864,48 +847,19 @@ func (m *Model) selectBrowserIssue(issueID string) {
 	m.normalizeRelatedSelection()
 }
 
+// browserItemsFromDependencies is the relations of d in the order the
+// Dependencies pane draws them. The currently-viewed issue is shown in the
+// Content pane; it must never appear in the browser panel itself.
 func browserItemsFromDependencies(d domain.IssueDetail) []domain.IssueReference {
-	// Group order: Blocked by, Blocks, Related, Children, Parent.
-	groups := [][]domain.IssueReference{
-		d.BlockedBy,
-		d.Blocks,
-		d.Related,
-		d.Children,
-	}
-	// The Parent group surfaces only the parent itself (the last navigable
-	// row drills up to the parent). Siblings are intentionally not listed.
-	if strings.TrimSpace(d.ParentGroupBrowser.Parent.ID) != "" {
-		groups = append(groups, []domain.IssueReference{d.ParentGroupBrowser.Parent})
-	}
-
-	// The currently-viewed issue is shown in the Content pane; it must never
-	// appear in the browser panel itself.
 	selfID := strings.TrimSpace(d.Summary.ID)
-
-	seen := make(map[string]struct{}, len(d.BlockedBy)+len(d.Blocks)+len(d.Related)+len(d.Children)+1)
-	out := make([]domain.IssueReference, 0, len(seen))
-	for _, refs := range groups {
-		ordered := append([]domain.IssueReference(nil), refs...)
-		sort.SliceStable(ordered, func(i, j int) bool {
-			return ordered[i].ID < ordered[j].ID
-		})
-
-		for _, ref := range ordered {
-			refID := strings.TrimSpace(ref.ID)
-			if refID == "" {
-				continue
+	var out []domain.IssueReference
+	for _, group := range core.RelationGroups(d) {
+		for _, ref := range group.Refs {
+			if strings.TrimSpace(ref.ID) != selfID {
+				out = append(out, ref)
 			}
-			if refID == selfID {
-				continue
-			}
-			if _, exists := seen[refID]; exists {
-				continue
-			}
-			out = append(out, ref)
-			seen[refID] = struct{}{}
 		}
 	}
-
 	return out
 }
 
@@ -915,10 +869,9 @@ func browserItemsFromDependencies(d domain.IssueDetail) []domain.IssueReference 
 // draws the panes.
 func (m *Model) paneGeometry(maxWidth, viewportHeight int) detail.ScrollOffsets {
 	return detail.MaxScrollOffsets(detail.State{
-		Detail:       m.Detail,
-		BrowserItems: append([]domain.IssueReference(nil), m.BrowserItems...),
-		Width:        maxWidth,
-		Height:       viewportHeight,
+		Detail: m.Detail,
+		Width:  maxWidth,
+		Height: viewportHeight,
 	})
 }
 
