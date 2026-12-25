@@ -11,6 +11,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/repository/memory"
@@ -35,9 +36,6 @@ func live(session, label string, status agent.Status) agent.Agent {
 // polledLater is a poll that began after every change a test makes.
 var polledLater = time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
 
-// rowsOf is the rows of buildRows, without whether it withheld one.
-func rowsOf(rows []uiagents.Row, _ bool) []uiagents.Row { return rows }
-
 func titles(rows []uiagents.Row) []string {
 	var out []string
 	for _, row := range rows {
@@ -48,38 +46,6 @@ func titles(rows []uiagents.Row) []string {
 		out = append(out, row.Agent.Title()+"@"+id)
 	}
 	return out
-}
-
-// An agent is linked by a link label on any issue or by a comment on an In
-// Progress issue, the label first; a label no live agent holds is gone on an
-// open issue only, and only while the live agents are known. Every other live
-// agent is not linked. Each group puts the agent that needs the operator most
-// first.
-func TestBuildRowsGroupsTheAgentsByTheirLink(t *testing.T) {
-	t.Parallel()
-	agents := []agent.Agent{
-		live("s-1", "1", agent.Idle),
-		live("s-2", "2", agent.NeedsYou),
-		live("s-3", "3", agent.Running),
-		live("s-4", "4", agent.Idle),
-		{Ref: "demo:home:9", Label: "Tab 9", Status: agent.Idle},
-	}
-	issues := []domain.IssueSummary{
-		{ID: "tm-1", Status: "open", Labels: []string{"agent-session:s-1", "agent-session:s-gone", "backend"}},
-		{ID: "tm-2", Status: "closed", Labels: []string{"agent-session:s-2", "agent-session:s-closed-gone"}},
-		{ID: "tm-3", Status: "open", Labels: []string{"agent-session:s-1"}},
-	}
-	comments := []mode.CommentLink{{Issue: domain.IssueSummary{ID: "tm-4"}, Sessions: []string{"s-3"}}, {Issue: domain.IssueSummary{ID: "tm-5"}, Sessions: []string{"s-1"}}}
-
-	got := titles(rowsOf(buildRows(agents, true, polledLater, issues, comments)))
-	want := []string{"Tab 2@tm-2", "Tab 3@tm-4", "Tab 1@tm-1", "Session s-gone@tm-1", "Tab 4@", "Tab 9@"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("rows = %v\nwant %v", got, want)
-	}
-
-	if got := titles(rowsOf(buildRows(nil, false, polledLater, issues, comments))); len(got) != 0 {
-		t.Errorf("rows without the live agents = %v, want none", got)
-	}
 }
 
 func newTab(t *testing.T) *Model {
@@ -223,7 +189,7 @@ func TestSelectOfAnAgentWithoutARowKeepsTheSelection(t *testing.T) {
 func TestTheFirstSelectionIsTheTopRowOnceTheRowsSettle(t *testing.T) {
 	t.Parallel()
 	m := newTab(t)
-	links := []mode.CommentLink{{Issue: domain.IssueSummary{ID: "tm-2", Status: "in_progress"}, Sessions: []string{"s-work"}}}
+	links := []core.CommentLink{{Issue: domain.IssueSummary{ID: "tm-2", Status: "in_progress"}, Sessions: []string{"s-work"}}}
 	m.SetAgents([]agent.Agent{live("s-7", "7", agent.NeedsYou), live("s-work", "work", agent.Running)}, true, polledLater, "", links)
 	if row, _ := m.selectedRow(); row.Agent.Session != "s-work" {
 		t.Fatalf("fixture: before the read selected %q, want s-work on top", row.Agent.Session)

@@ -18,6 +18,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/repository"
@@ -94,16 +95,15 @@ type Model struct {
 	// commentLinks the In Progress issues agents commented on.
 	issues       []domain.IssueSummary
 	issuesKnown  bool
-	commentLinks []mode.CommentLink
+	commentLinks []core.CommentLink
 	loading      bool
 	// dropped is the sessions the app closed or unlinked whose link label a
 	// read may still carry on an open issue: a read begun before the unlink.
 	dropped map[string]bool
 
-	// all is every row; rows is the rows the query matches, and is all
-	// itself while the query is empty. Selection, scroll, hit test and View
-	// read rows.
-	all      []uiagents.Row
+	// all is every row; rows is the rows the query matches, as the renderer
+	// takes them. Selection, scroll, hit test and View read rows.
+	all      []core.AgentRow
 	rows     []uiagents.Row
 	query    mode.Query
 	selected int
@@ -175,11 +175,7 @@ func (m *Model) load() tea.Cmd {
 	m.loading = true
 	ctx, repo := m.ctx, m.repo
 	return func() tea.Msg {
-		page, err := repo.Search(ctx, domain.SearchIssuesQuery{LabelContains: agent.LinkLabelPrefix, IncludeClosed: true})
-		issues := make([]domain.IssueSummary, 0, len(page.Results))
-		for _, result := range page.Results {
-			issues = append(issues, result.Issue)
-		}
+		issues, err := core.AgentLinkedIssues(ctx, repo)
 		return linkedIssuesMsg{issues: issues, err: err}
 	}
 }
@@ -217,7 +213,7 @@ func (m *Model) TakesKey(msg tea.KeyPressMsg) bool { return mode.IsQueryKey(msg)
 // Progress issues agents commented on with the board's. known is false when
 // the poll failed, and absent then, or when there is no host to ask, says
 // why no agent is shown. polledAt is when the poll began.
-func (m *Model) SetAgents(live []agent.Agent, known bool, polledAt time.Time, absent string, commentLinks []mode.CommentLink) tea.Cmd {
+func (m *Model) SetAgents(live []agent.Agent, known bool, polledAt time.Time, absent string, commentLinks []core.CommentLink) tea.Cmd {
 	m.live, m.liveKnown, m.livePolledAt, m.absent, m.commentLinks = live, known, polledAt, absent, commentLinks
 	return m.rebuild()
 }
@@ -232,31 +228,9 @@ func (m *Model) DropAgent(a agent.Agent) tea.Cmd {
 			m.dropped = make(map[string]bool)
 		}
 		m.dropped[a.Session] = true
-		m.issues = m.withoutDropped(m.issues)
+		m.issues = core.WithoutDropped(m.issues, m.dropped)
 	}
 	return m.rebuild()
-}
-
-// withoutDropped is issues without the link labels of the dropped sessions on
-// the open ones. A session no open issue carries is no longer dropped: the
-// store's unlink has landed.
-func (m *Model) withoutDropped(issues []domain.IssueSummary) []domain.IssueSummary {
-	issues = slices.Clone(issues)
-	for session := range m.dropped {
-		label := agent.LinkLabelPrefix + session
-		carried := false
-		for i, issue := range issues {
-			if issue.Status == domain.StatusClosed || !slices.Contains(issue.Labels, label) {
-				continue
-			}
-			carried = true
-			issues[i].Labels = slices.DeleteFunc(slices.Clone(issue.Labels), func(l string) bool { return l == label })
-		}
-		if !carried {
-			delete(m.dropped, session)
-		}
-	}
-	return issues
 }
 
 // Select puts the selection on the agent of session, now when its row is
@@ -277,7 +251,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			m.logger.Warn("reading the issues linked to agents failed", "error", msg.err.Error())
 			return nil
 		}
-		m.issues, m.issuesKnown = m.withoutDropped(msg.issues), true
+		m.issues, m.issuesKnown = core.WithoutDropped(msg.issues, m.dropped), true
 		return m.rebuild()
 	case readDueMsg:
 		return m.readDue(msg)
@@ -306,21 +280,6 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 // it still matches, and otherwise takes the first match.
 func (m *Model) queryChanged() tea.Cmd {
 	return m.rebuildWith(true)
-}
-
-// matching is the rows the query matches: on the agent's title, label and
-// activity, and the ID and title of its issue.
-func (m *Model) matching(rows []uiagents.Row) []uiagents.Row {
-	if m.query.Empty() {
-		return rows
-	}
-	return slices.DeleteFunc(slices.Clone(rows), func(r uiagents.Row) bool {
-		texts := []string{r.Agent.Title(), r.Agent.Label, r.Agent.Activity}
-		if r.Issue != nil {
-			texts = append(texts, r.Issue.ID, r.Issue.Title)
-		}
-		return !m.query.MatchesAny(texts...)
-	})
 }
 
 // page is a page key in direction (-1 up, 1 down): it scrolls the Agent pane
@@ -558,8 +517,12 @@ func (m *Model) rebuild() tea.Cmd {
 // after a query change, gives the selection to the first row instead.
 func (m *Model) rebuildWith(toFirst bool) tea.Cmd {
 	before, beforeKey := m.selectedIssue(), m.selectedKey()
-	m.all, m.withheld = buildRows(m.live, m.liveKnown, m.livePolledAt, m.issues, m.commentLinks)
-	m.rows = m.matching(m.all)
+	m.all, m.withheld = core.AgentRows(m.live, m.liveKnown, m.livePolledAt, m.issues, m.commentLinks)
+	matching := m.query.FilterAgents(m.all)
+	m.rows = make([]uiagents.Row, len(matching))
+	for i, row := range matching {
+		m.rows[i] = uiagents.Row(row)
+	}
 	rowOf := func(key string) int {
 		if key == "" {
 			return -1
@@ -614,7 +577,7 @@ func (m *Model) settled() bool {
 func (m *Model) PaneShown() bool { return m.paneShown }
 
 // AllRows is every row, whatever the query: the agent window's Sessions list.
-func (m *Model) AllRows() []uiagents.Row { return m.all }
+func (m *Model) AllRows() []core.AgentRow { return m.all }
 
 // SelectedRow is the selected row, for the legend: ok is false while the tab
 // has no row.
@@ -660,45 +623,4 @@ func selectionOf(row uiagents.Row) *mode.Selection {
 		return nil
 	}
 	return &mode.Selection{Issue: *row.Issue}
-}
-
-// buildRows is the list: first each agent linked to an issue, by the link
-// labels of issues and the comments of commentLinks (agent.Link), then each
-// live agent linked to none. Each group puts the agent that needs the
-// operator most first (agent.ByNeed).
-func buildRows(live []agent.Agent, liveKnown bool, polledAt time.Time, issues []domain.IssueSummary, commentLinks []mode.CommentLink) (rows []uiagents.Row, withheld bool) {
-	var bySession map[string]agent.Agent
-	if liveKnown {
-		bySession = make(map[string]agent.Agent, len(live))
-		for _, a := range live {
-			if a.Session != "" {
-				bySession[a.Session] = a
-			}
-		}
-	}
-	targets := make([]domain.IssueSummary, 0, len(issues)+len(commentLinks))
-	links := make([]agent.IssueLinks, 0, cap(targets))
-	for _, issue := range issues {
-		targets = append(targets, issue)
-		links = append(links, agent.IssueLinks{Labels: issue.Labels, Closed: issue.Status == domain.StatusClosed, UpdatedAt: issue.UpdatedAt})
-	}
-	for _, link := range commentLinks {
-		targets = append(targets, link.Issue)
-		links = append(links, agent.IssueLinks{CommentSessions: link.Sessions})
-	}
-	seen := make(map[string]bool)
-	linkedAgents, withheld := agent.Link(bySession, polledAt, links)
-	for _, linked := range linkedAgents {
-		seen[linked.Agent.Key()] = true
-		issue := targets[linked.Issue]
-		rows = append(rows, uiagents.Row{Agent: linked.Agent, Issue: &issue})
-	}
-	var unlinked []uiagents.Row
-	for _, a := range live {
-		if !seen[a.Key()] {
-			unlinked = append(unlinked, uiagents.Row{Agent: a})
-		}
-	}
-	slices.SortStableFunc(unlinked, func(x, y uiagents.Row) int { return agent.ByNeed(x.Agent, y.Agent) })
-	return append(rows, unlinked...), withheld
 }

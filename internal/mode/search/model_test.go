@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/repository"
@@ -124,7 +125,7 @@ func TestOpeningWithAnEmptyQueryListsTheOpenIssues(t *testing.T) {
 	if m.IsLoading() {
 		t.Fatal("loading did not clear once the page landed")
 	}
-	if got := lastSearch(t, gw); got.Text != "" || got.IncludeClosed || got.Limit != resultLimit {
+	if got := lastSearch(t, gw); got.Text != "" || got.IncludeClosed || got.Limit != core.SearchLimit {
 		t.Fatalf("the opening search asked for %#v", got)
 	}
 	if got := resultIDs(m); got != "tm-1,tm-2,tm-3" {
@@ -149,7 +150,7 @@ func TestEveryEditSearchesTheStoreForTheQuery(t *testing.T) {
 	if got := len(gw.CallsFor(fakes.MethodSearch)) - before; got != 2 {
 		t.Fatalf("two edits ran %d searches", got)
 	}
-	if got := lastSearch(t, gw); got.Text != "login" || got.IncludeClosed || got.Limit != resultLimit {
+	if got := lastSearch(t, gw); got.Text != "login" || got.IncludeClosed || got.Limit != core.SearchLimit {
 		t.Fatalf("the search asked for %#v, want the text login in open issues", got)
 	}
 	// tm-3 holds the word in its description only.
@@ -308,20 +309,20 @@ func TestReservedKeysOfTheConfigAreTheKeysTheSurfacesTake(t *testing.T) {
 // rows of the page below the window: the rest no key reaches.
 func TestHeaderCountsThePageAgainstEveryMatchWhenTheStoreHoldsMore(t *testing.T) {
 	gw := fakes.NewTracked()
-	for i := 0; i < resultLimit+5; i++ {
+	for i := 0; i < core.SearchLimit+5; i++ {
 		gw.Memory.Seed(memoryrepo.Issue{ID: fmt.Sprintf("tm-%03d", i), Title: "Issue", Status: "open", Type: "task"})
 	}
 	m := openedModel(t, gw)
 
-	if len(m.issues) != resultLimit {
-		t.Fatalf("the page holds %d results, want %d", len(m.issues), resultLimit)
+	if len(m.issues) != core.SearchLimit {
+		t.Fatalf("the page holds %d results, want %d", len(m.issues), core.SearchLimit)
 	}
 	view := plainView(m)
-	if !strings.Contains(view, fmt.Sprintf("─ %d of %d ─╮", resultLimit, resultLimit+5)) {
+	if !strings.Contains(view, fmt.Sprintf("─ %d of %d ─╮", core.SearchLimit, core.SearchLimit+5)) {
 		t.Fatalf("the header does not count the page against every match:\n%s", view)
 	}
 	const drawn = 10
-	if !strings.Contains(view, fmt.Sprintf("─ %d more ─╯", resultLimit-drawn)) {
+	if !strings.Contains(view, fmt.Sprintf("─ %d more ─╯", core.SearchLimit-drawn)) {
 		t.Fatalf("the bottom border does not count the rows of the page past the window:\n%s", view)
 	}
 }

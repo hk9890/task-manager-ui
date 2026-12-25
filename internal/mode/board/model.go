@@ -11,6 +11,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/dashboard"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
@@ -387,14 +388,8 @@ func (m *Model) SetLiveAgents(statusBySession map[string]agent.Status) {
 // CommentLinks is the In Progress issues an agent commented on, in the
 // order of the column, each with the sessions of those agents: the agents a
 // card links without a link label.
-func (m *Model) CommentLinks() []mode.CommentLink {
-	var links []mode.CommentLink
-	for _, issue := range m.columns[inProgressColumnIndex].issues {
-		if sessions := m.inProgressSessions[issue.ID]; len(sessions) > 0 {
-			links = append(links, mode.CommentLink{Issue: issue, Sessions: sessions})
-		}
-	}
-	return links
+func (m *Model) CommentLinks() []core.CommentLink {
+	return core.CommentLinks(m.columns[inProgressColumnIndex].issues, m.inProgressSessions)
 }
 
 func (m *Model) agentMarksOf(colIdx int) map[string]agent.Status {
@@ -564,15 +559,7 @@ func (m *Model) compose(data repository.DashboardData, loadErr error) tea.Cmd {
 		return m.composeFailed(loadErr)
 	}
 
-	cols := dashboard.Compose(dashboard.Inputs{
-		Ready:         data.ReadyExplain.Ready,
-		Blocked:       data.ReadyExplain.Blocked,
-		StoredBlocked: data.Blocked,
-		InProgress:    data.InProgress,
-		Closed:        data.Closed,
-		ClosedLimit:   m.sectionItemCapacity(),
-		ClosedTotal:   data.ClosedTotal,
-	})
+	cols := dashboard.Compose(core.DashboardInputs(data, m.sectionItemCapacity()))
 
 	// Emit warnings to slog. Compose produces exactly one kind.
 	for _, w := range cols.Warnings {
@@ -1129,11 +1116,7 @@ func (m *Model) applyLoadMoreClosed(msg loadMoreClosedDoneMsg) tea.Cmd {
 		priorClosed = m.columns[doneColumnIndex].issues
 	}
 
-	cols := dashboard.Compose(dashboard.Inputs{
-		Closed:      msg.data.Closed,
-		ClosedTotal: msg.data.ClosedTotal,
-		PriorClosed: priorClosed,
-	})
+	cols := dashboard.Compose(core.ClosedPageInputs(priorClosed, msg.data))
 
 	// Update doneClosedTotal in case it changed (e.g. issues added/closed mid-session).
 	m.doneClosedTotal = msg.data.ClosedTotal

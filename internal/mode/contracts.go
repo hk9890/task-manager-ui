@@ -121,14 +121,6 @@ type Selection struct {
 	Issue domain.IssueSummary
 }
 
-// CommentLink is an In Progress issue and the sessions of the agents that
-// commented on it: the agents it links without a link label. The board gives
-// them, in the order of its column, and the Agents tab takes them.
-type CommentLink struct {
-	Issue    domain.IssueSummary
-	Sessions []string
-}
-
 // SelectionChangedMsg is emitted by browse modes whenever the selected
 // issue changes so the shell can update detail presentation state.
 type SelectionChangedMsg struct {

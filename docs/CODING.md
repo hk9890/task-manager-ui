@@ -28,7 +28,7 @@ mise run quality     # the merge gate; see What the tools enforce
 
 3. **Repository is source-specific.** A `taskmgr.Repository` instance is bound to one task-manager store (one project directory). Federation is a future layer above repositories, not a change to the core interface.
 
-4. **Dashboard composition is centralized.** `internal/dashboard.Compose` is pure: `dashboard.Inputs` in, `dashboard.Columns` out. The board model maps one `repository.DashboardData` result into `Inputs` (`internal/mode/board/model.go`) and owns query routing; the renderer stays independent of where the data came from.
+4. **Dashboard composition is centralized.** `internal/dashboard.Compose` is pure: `dashboard.Inputs` in, `dashboard.Columns` out. `core.DashboardInputs` and `core.ClosedPageInputs` map one `repository.DashboardData` result into `Inputs` (`internal/core/lists.go`), and the board model owns query routing; the renderer stays independent of where the data came from.
 
 5. **Issue editing is one in-app screen.** The issue editor is a full screen in two packages: `internal/mode/issueedit` holds the widgets and the keys, `internal/ui/issueedit` draws it.
 
