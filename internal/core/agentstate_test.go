@@ -209,3 +209,50 @@ func TestCloseStepFollowsTheStatusOfTheAgent(t *testing.T) {
 		}
 	}
 }
+
+// A tick without a poll counts towards the wait after "not a project", and a
+// refresh of the operator ends that wait.
+func TestTheLookupWaitEndsWithSkippedTicksOrARefresh(t *testing.T) {
+	t.Parallel()
+
+	for name, end := range map[string]func(*AgentState){
+		"skipped ticks": func(s *AgentState) {
+			for range AgentPollRetryTicks {
+				s.SkipPoll()
+			}
+		},
+		"refresh": (*AgentState).EndLookupWait,
+	} {
+		s := &AgentState{}
+		s.BeginPoll(time.Now())
+		s.EndPoll(slog.New(slog.DiscardHandler), "/project", nil, agent.ErrNoProject)
+		if !s.LookupWaits() {
+			t.Fatalf("%s: no wait after a poll outside a project", name)
+		}
+		end(s)
+		if s.LookupWaits() || !s.BeginPoll(time.Now()) {
+			t.Errorf("%s: the wait did not end", name)
+		}
+	}
+}
+
+// The end of a turn changes the status of its agent only: one with no session
+// is never the agent of a turn.
+func TestTheEndOfATurnSetsTheStatusOfItsAgent(t *testing.T) {
+	t.Parallel()
+
+	noSession := agent.Agent{Ref: "demo:home:5", Status: agent.Running}
+	s := polled(t, runningAgent, idleAgent, noSession)
+	s.EndTurn(runningAgent.Session, agent.NeedsYou)
+	s.EndTurn("", agent.Idle)
+
+	stopped := runningAgent
+	stopped.Status = agent.NeedsYou
+	if got := s.Live(); !reflect.DeepEqual(got, []agent.Agent{stopped, idleAgent, noSession}) {
+		t.Errorf("live = %+v, want the status of the turn's agent changed alone", got)
+	}
+	want := map[string]agent.Agent{stopped.Session: stopped, idleAgent.Session: idleAgent}
+	if got := s.BySession(); !reflect.DeepEqual(got, want) {
+		t.Errorf("by session = %+v, want %+v", got, want)
+	}
+}
