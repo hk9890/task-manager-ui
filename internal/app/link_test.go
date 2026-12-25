@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
@@ -21,7 +22,7 @@ func linkShell(t *testing.T, runtime RuntimeOptions) (Model, *fakes.TrackedRepos
 	seedReady(gw, "tm-1", "Fix login prompt", "task", 1)
 	seedReady(gw, "tm-2", "Triage inbox", "task", 2)
 	seedInProgress(gw, "tm-3", "Login audit", "task", 2)
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -32,7 +33,7 @@ func linkShell(t *testing.T, runtime RuntimeOptions) (Model, *fakes.TrackedRepos
 }
 
 func TestAnIssueLinkStartsOnDetailAndEscapeGoesToTheBoard(t *testing.T) {
-	m, _ := linkShell(t, RuntimeOptions{OpenIssue: "tm-2"})
+	m, _ := linkShell(t, RuntimeOptions{Startup: core.Startup{OpenIssue: "tm-2"}})
 
 	if m.active != mode.Detail {
 		t.Fatalf("active: got %q, want Detail", m.active)
@@ -54,7 +55,7 @@ func TestAnIssueLinkStartsOnDetailAndEscapeGoesToTheBoard(t *testing.T) {
 // An issue the store lacks fails as any detail read does: the pane says so,
 // and the board is one Escape away.
 func TestAnIssueLinkToAMissingIssueShowsTheFailedRead(t *testing.T) {
-	m, _ := linkShell(t, RuntimeOptions{OpenIssue: "tm-404"})
+	m, _ := linkShell(t, RuntimeOptions{Startup: core.Startup{OpenIssue: "tm-404"}})
 
 	if m.active != mode.Detail {
 		t.Fatalf("active: got %q, want Detail", m.active)
@@ -67,7 +68,7 @@ func TestAnIssueLinkToAMissingIssueShowsTheFailedRead(t *testing.T) {
 
 func TestAQueryLinkStartsOnTheSearchWithItsFilter(t *testing.T) {
 	link := &domain.SearchIssuesQuery{Expr: `type == "bug"`, IncludeClosed: true, Sort: "updated", Reverse: true, Limit: 5}
-	m, gw := linkShell(t, RuntimeOptions{OpenQuery: link})
+	m, gw := linkShell(t, RuntimeOptions{Startup: core.Startup{OpenQuery: link}})
 
 	if m.active != mode.Search || m.searchFrom != mode.Board {
 		t.Fatalf("on %q from %q, want the search opened over the board", m.active, m.searchFrom)
@@ -98,7 +99,7 @@ func TestAQueryLinkStartsOnTheSearchWithItsFilter(t *testing.T) {
 // a tab click leave it too.
 func TestLeavingTheSearchByTabDropsTheLink(t *testing.T) {
 	link := &domain.SearchIssuesQuery{Expr: `type == "bug"`, IncludeClosed: true}
-	m, gw := linkShell(t, RuntimeOptions{OpenQuery: link})
+	m, gw := linkShell(t, RuntimeOptions{Startup: core.Startup{OpenQuery: link}})
 	if m.active != mode.Search {
 		t.Fatalf("active: got %q, want the search", m.active)
 	}
@@ -126,7 +127,7 @@ func assertSearchReopensWithoutTheLink(t *testing.T, m Model, gw *fakes.TrackedR
 // whatever the scope, so a link in the open scope does not title its result
 // as open issues.
 func TestAQueryLinkInTheOpenScopeClaimsNoScope(t *testing.T) {
-	m, _ := linkShell(t, RuntimeOptions{OpenQuery: &domain.SearchIssuesQuery{Expr: `status == "closed"`}})
+	m, _ := linkShell(t, RuntimeOptions{Startup: core.Startup{OpenQuery: &domain.SearchIssuesQuery{Expr: `status == "closed"`}}})
 	view := testui.View(m)
 	testui.AssertContainsAll(t, view, `Results · status == "closed"`)
 	if strings.Contains(view, "Results · open") {
@@ -139,11 +140,11 @@ func TestAQueryLinkInTheOpenScopeClaimsNoScope(t *testing.T) {
 func TestALinkOpensNothingOnceTheOperatorLeftTheBoard(t *testing.T) {
 	gw := fakes.NewTracked()
 	seedReady(gw, "tm-1", "Fix login prompt", "task", 1)
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
-	m := mustNewModelWithOptions(t, services, RuntimeOptions{OpenQuery: &domain.SearchIssuesQuery{Expr: `type == "bug"`}})
+	m := mustNewModelWithOptions(t, services, RuntimeOptions{Startup: core.Startup{OpenQuery: &domain.SearchIssuesQuery{Expr: `type == "bug"`}}})
 	m = applyMessages(t, m, []tea.Msg{tea.WindowSizeMsg{Width: 160, Height: 30}})
 	check := m.Init()
 	m = pressKey(t, m, "alt+c")
@@ -161,7 +162,7 @@ func TestALinkOpensNothingOnceTheOperatorLeftTheBoard(t *testing.T) {
 // A link that opened no store starts on the startup-error screen: it reads
 // nothing, draws the reason, and q quits.
 func TestALinkErrorStartsOnTheErrorScreen(t *testing.T) {
-	m, gw := linkShell(t, RuntimeOptions{LinkError: "invalid taskmgr link: \"taskmgr://x\x1b[31m\"\nsecond line"})
+	m, gw := linkShell(t, RuntimeOptions{Startup: core.Startup{LinkError: "invalid taskmgr link: \"taskmgr://x\x1b[31m\"\nsecond line"}})
 
 	if got := len(gw.Calls()); got != 0 {
 		t.Errorf("the error screen read the store %d times, want none", got)
@@ -183,12 +184,12 @@ func TestALinkErrorStartsOnTheErrorScreen(t *testing.T) {
 func TestAQueryLinkSearchesAgainAfterAnEarlierSearch(t *testing.T) {
 	gw := fakes.NewTracked()
 	seedReady(gw, "tm-1", "Fix login prompt", "task", 1)
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
 	link := &domain.SearchIssuesQuery{Expr: `type == "bug"`}
-	m := mustNewModelWithOptions(t, services, RuntimeOptions{OpenQuery: link})
+	m := mustNewModelWithOptions(t, services, RuntimeOptions{Startup: core.Startup{OpenQuery: link}})
 	m = applyMessages(t, m, []tea.Msg{tea.WindowSizeMsg{Width: 160, Height: 30}})
 	check := m.Init()
 	m = pressKey(t, m, "alt+f")
@@ -210,7 +211,7 @@ func TestAQueryLinkSearchesAgainAfterAnEarlierSearch(t *testing.T) {
 // Leaving a link's search forgets its selection: the row it names is gone, and
 // a shell action must not reach it before the next search lands.
 func TestLeavingALinkSearchForgetsItsSelection(t *testing.T) {
-	m, _ := linkShell(t, RuntimeOptions{OpenQuery: &domain.SearchIssuesQuery{Expr: `type == "bug"`}})
+	m, _ := linkShell(t, RuntimeOptions{Startup: core.Startup{OpenQuery: &domain.SearchIssuesQuery{Expr: `type == "bug"`}}})
 	m.selectedByMode[mode.Search] = &mode.Selection{Issue: domain.IssueSummary{ID: "tm-2"}}
 	m = pressKey(t, m, "tab")
 	if got := m.selectedByMode[mode.Search]; got != nil {

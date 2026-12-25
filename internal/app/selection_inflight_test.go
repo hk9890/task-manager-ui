@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
@@ -19,7 +20,7 @@ import (
 func modelWithBoardSelection(t *testing.T, gw *fakes.TrackedRepository, id, title string) Model {
 	t.Helper()
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}

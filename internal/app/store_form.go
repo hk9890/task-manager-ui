@@ -2,14 +2,11 @@ package app
 
 import (
 	"context"
-	"errors"
-	"path/filepath"
-	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
-	storepickermode "github.com/hk9890/task-manager-ui/internal/mode/storepicker"
 	"github.com/hk9890/task-manager-ui/internal/storecatalog"
 	"github.com/hk9890/task-manager-ui/internal/ui/modal"
 	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
@@ -20,7 +17,7 @@ import (
 // refresh suppression; kind is what tells a submit apart from the comment
 // delete question's.
 type storeForm struct {
-	kind storepickermode.StoreKind // zero when no store form is open
+	kind core.StoreKind // zero when no store form is open
 	dir  string
 
 	// submit is the submit whose store is being created, zero while none
@@ -31,30 +28,27 @@ type storeForm struct {
 	submit int
 }
 
-func (m *Model) openStoreForm(kind storepickermode.StoreKind, dir string) tea.Cmd {
-	prefix := ""
-	if m.services.StoreCatalog != nil {
-		prefix = m.services.StoreCatalog.DerivePrefix(dir)
-	}
+func (m *Model) openStoreForm(kind core.StoreKind, dir string) tea.Cmd {
+	proposed := core.ProposeStore(m.services.StoreCatalog, kind, dir)
 
-	// The form draws the directory and prefills the name from it; storeForm.dir
-	// keeps the raw path the store is created in.
+	// The form draws the directory; storeForm.dir keeps the raw path the store
+	// is created in.
 	shown := displaytext.OneLine(dir)
 
 	cfg := modal.Config{ConfirmText: "Create", MinWidth: 72}
 	switch kind {
-	case storepickermode.LocalStore:
+	case core.LocalStore:
 		cfg.Title = "Create Local Store"
 		cfg.Message = "Creates a .tasks store in\n" + shown
 		cfg.Inputs = []modal.InputConfig{
-			{Key: "prefix", Label: "ID prefix", Value: prefix},
+			{Key: "prefix", Label: "ID prefix", Value: proposed.Prefix},
 		}
-	case storepickermode.CentralStore:
+	case core.CentralStore:
 		cfg.Title = "Create Central Store"
 		cfg.Message = "Registers a central store for\n" + shown
 		cfg.Inputs = []modal.InputConfig{
-			{Key: "name", Label: "Name", Value: displaytext.OneLine(filepath.Base(dir))},
-			{Key: "prefix", Label: "ID prefix", Value: prefix},
+			{Key: "name", Label: "Name", Value: proposed.Name},
+			{Key: "prefix", Label: "ID prefix", Value: proposed.Prefix},
 		}
 	}
 
@@ -75,18 +69,14 @@ func (m *Model) submitStoreForm(values map[string]string) tea.Cmd {
 	}
 	m.actionModal.SetRefusal("")
 
-	name := strings.TrimSpace(values["name"])
-	prefix := strings.TrimSpace(values["prefix"])
-	if m.storeForm.kind == storepickermode.CentralStore && name == "" {
-		return m.refuseStoreForm("Enter a name for the central store", toaster.StyleWarn)
-	}
-	if prefix == "" {
-		return m.refuseStoreForm("Enter an ID prefix for the new store", toaster.StyleWarn)
+	store := core.NewStore{Kind: m.storeForm.kind, Dir: m.storeForm.dir, Name: values["name"], Prefix: values["prefix"]}
+	if refusal := store.Refusal(); refusal != "" {
+		return m.refuseStoreForm(refusal, toaster.StyleWarn)
 	}
 
 	m.storeSubmits++
 	m.storeForm.submit = m.storeSubmits
-	return createStoreCmd(m.appCtx, m.services.StoreCatalog, m.storeForm.submit, m.storeForm.kind, m.storeForm.dir, name, prefix)
+	return createStoreCmd(m.appCtx, m.services.StoreCatalog, m.storeForm.submit, store)
 }
 
 // refuseStoreForm draws a refusal in the form. A screen too short for the
@@ -102,21 +92,10 @@ func (m *Model) refuseStoreForm(text string, style toaster.Style) tea.Cmd {
 
 // createStoreCmd creates a store. Like openStoreCmd it is not scoped: it
 // decides which store is active rather than working inside one.
-func createStoreCmd(ctx context.Context, catalog storecatalog.Catalog, submit int, kind storepickermode.StoreKind, dir, name, prefix string) tea.Cmd {
+func createStoreCmd(ctx context.Context, catalog storecatalog.Catalog, submit int, store core.NewStore) tea.Cmd {
 	return func() tea.Msg {
-		if catalog == nil {
-			return storeCreatedMsg{submit: submit, dir: dir, err: errors.New("no store catalog is configured for this session")}
-		}
-		var (
-			opened storecatalog.Opened
-			err    error
-		)
-		if kind == storepickermode.CentralStore {
-			opened, err = catalog.CreateCentral(ctx, dir, name, prefix)
-		} else {
-			opened, err = catalog.CreateLocal(ctx, dir, prefix)
-		}
-		return storeCreatedMsg{submit: submit, dir: dir, opened: opened, err: err}
+		opened, err := core.CreateStore(ctx, catalog, store)
+		return storeCreatedMsg{submit: submit, dir: store.Dir, opened: opened, err: err}
 	}
 }
 

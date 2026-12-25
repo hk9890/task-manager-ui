@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/colorprofile"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
@@ -23,7 +24,7 @@ func newHelpShell(t *testing.T, cfg config.Model, height int) Model {
 	t.Helper()
 	gw := fakes.NewTracked()
 	seedReady(gw, "tm-1", "Ready", "task", 1)
-	services, err := NewServices(gw, cfg, t.TempDir())
+	services, err := core.NewServices(gw, cfg, t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -220,7 +221,7 @@ func TestHelpShowsAReboundKey(t *testing.T) {
 	})
 	gw := fakes.NewTracked()
 	seedReady(gw, "tm-1", "Ready", "task", 1)
-	services, err := NewServices(gw, cfg, t.TempDir())
+	services, err := core.NewServices(gw, cfg, t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}

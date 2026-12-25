@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/logging"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
@@ -27,7 +28,7 @@ func TestCancelledLifecycleContextAbandonsRepositoryReads(t *testing.T) {
 		Summary: domain.IssueSummary{ID: "tm-1", Title: "One", Status: "open", Type: "task"},
 	})
 
-	services, err := NewServices(repo, config.Default(), t.TempDir())
+	services, err := core.NewServices(repo, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -72,7 +73,7 @@ func TestHealthCheckFailureLogsThroughManagerLogger(t *testing.T) {
 		SessionID: "health-check-test",
 	})
 
-	services, err := NewServices(fakes.NewTracked(), config.Default(), t.TempDir())
+	services, err := core.NewServices(fakes.NewTracked(), config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -120,7 +121,7 @@ func TestHealthCheckFailureLogsEveryErrorCode(t *testing.T) {
 				SessionID: "health-check-code-test",
 			})
 
-			services, err := NewServices(fakes.NewTracked(), config.Default(), t.TempDir())
+			services, err := core.NewServices(fakes.NewTracked(), config.Default(), t.TempDir())
 			if err != nil {
 				t.Fatalf("NewServices: %v", err)
 			}

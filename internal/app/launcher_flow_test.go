@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
@@ -18,7 +19,7 @@ func TestModelBuiltInLauncherHotkeysUseLauncherService(t *testing.T) {
 	seedInProgress(gw, "tm-2", "In progress", "task", 2)
 
 	fakeLauncher := &fakes.FakeLauncher{}
-	services, err := NewServicesWithLauncher(gw, config.Default(), fakeLauncher)
+	services, err := core.NewServicesWithLauncher(gw, config.Default(), fakeLauncher)
 	if err != nil {
 		t.Fatalf("NewServicesWithLauncher returned error: %v", err)
 	}
@@ -65,7 +66,7 @@ func TestModelLauncherSuccessToastClarifiesBackgroundLifecycle(t *testing.T) {
 	seedInProgress(gw, "tm-2", "In progress", "task", 2)
 
 	fakeLauncher := &fakes.FakeLauncher{}
-	services, err := NewServicesWithLauncher(gw, config.Default(), fakeLauncher)
+	services, err := core.NewServicesWithLauncher(gw, config.Default(), fakeLauncher)
 	if err != nil {
 		t.Fatalf("NewServicesWithLauncher returned error: %v", err)
 	}

@@ -31,7 +31,7 @@ Everything else this file raises is a suggestion.
 Blocking. [CODING.md](CODING.md)'s Shell-launcher security rule states the forbidden shapes;
 check the change against it, not against memory.
 
-`app.ValidateLauncherDefinitions` runs at every start and under `--check-config`, so an unsafe
+`core.ValidateLauncherDefinitions` runs at every start and under `--check-config`, so an unsafe
 definition in a config file never reaches a running app. Review what the validator cannot see: issue
 content formatted into a shell body from Go, and unsafe launcher examples added to docs.
 

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	issueeditmode "github.com/hk9890/task-manager-ui/internal/mode/issueedit"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
@@ -18,7 +19,7 @@ import (
 func TestARefusedSaveLogsTheWriteFailureWithItsCause(t *testing.T) {
 	gw := fakes.NewTracked()
 	seedReady(gw, "tm-1", "Ready first", "task", 1)
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}
@@ -50,7 +51,7 @@ func TestARefusedSaveLogsTheWriteFailureWithItsCause(t *testing.T) {
 // not recorded as one.
 func TestAnErrorThatIsNoRepositoryErrorIsNoWriteFailure(t *testing.T) {
 	logs := &bytes.Buffer{}
-	m := Model{services: Services{Logger: slog.New(slog.NewTextHandler(logs, nil))}}
+	m := Model{services: core.Services{Logger: slog.New(slog.NewTextHandler(logs, nil))}}
 
 	m.logWriteFailure("tm-1", errors.New("the agent host reported no session"))
 

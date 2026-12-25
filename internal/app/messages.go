@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/colorprofile"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/storecatalog"
 )
@@ -118,32 +119,11 @@ type surfaceRefreshState struct {
 type RuntimeOptions struct {
 	DisableAutoRefresh bool
 
-	// UnresolvedStore is why startup found no store to open. Non-empty starts
-	// the app on the store picker instead of a board, holds the operator there
-	// until a store is open, and says why in a toast.
-	UnresolvedStore string
-
-	// StorelessDir is the working directory when no store resolved for it. The
-	// picker offers to create a store there. Empty offers nothing — in
-	// particular when --store-name named an unregistered store, since the
-	// working directory may well have one of its own.
-	StorelessDir string
-
-	// OpenIssue is the ID of the issue link the app was started with. Once
-	// the store passes its health check the app opens Detail on it, and
-	// Escape goes to the board.
-	OpenIssue string
-
-	// OpenQuery is the filter of the query link the app was started with:
-	// Expr, IncludeClosed, Sort, Reverse and Limit. Once the store passes its
-	// health check the app opens the store search on it, and Escape goes to
-	// the board.
-	OpenQuery *domain.SearchIssuesQuery
-
-	// LinkError is why the link the app was started with opened no store.
-	// Non-empty starts the app on the startup-error screen, which reads no
-	// store and quits on q.
-	LinkError string
+	// Startup is what the store resolution and the link found. An
+	// UnresolvedStore starts the app on the store picker, with the reason in a
+	// toast. Escape goes to the Board from an OpenIssue or an OpenQuery. A
+	// LinkError starts the app on the startup-error screen, which quits on q.
+	core.Startup
 
 	// ColorProfile is the colour profile of the terminal the app draws on.
 	// The configuration screen applies a theme on it, because the hover roles

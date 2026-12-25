@@ -8,10 +8,16 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
 )
+
+// setMu makes the read and the replace in Set one step: two interfaces in this
+// process can change a key at once, and the later replace would drop the other
+// one's change.
+var setMu sync.Mutex
 
 // Set writes one scalar key of a top-level mapping of the config file at path
 // and keeps every other byte of the file.
@@ -27,6 +33,9 @@ import (
 // the text edit does not handle - a section in flow style without the key, an
 // alias, a second document - is refused and the file stays as it was.
 func Set(path, section, key, value string) error {
+	setMu.Lock()
+	defer setMu.Unlock()
+
 	old, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("read config %q: %w", path, err)

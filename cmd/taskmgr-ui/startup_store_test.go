@@ -12,6 +12,7 @@ import (
 	"github.com/hk9890/task-manager/sdk/tasks"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/logging"
 )
@@ -122,6 +123,40 @@ func TestStartupWithAnUnloadableMemoryFixtureIsStillAnError(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("expected a missing --repo-file to fail startup")
+	}
+}
+
+// The services an interface runs on are built with no interface running.
+func TestStartServicesBuildsTheServicesOfTheStore(t *testing.T) {
+	isolateCentralHome(t)
+
+	project := t.TempDir()
+	if _, err := tasks.Init(project, "res"); err != nil {
+		t.Fatalf("tasks.Init: %v", err)
+	}
+	services, start, err := startServices(config.Default(), startupOptions{
+		repoFlag: "taskmgr", projectRoot: project, configPath: "/etc/taskmgr-ui.yaml",
+	})
+	if err != nil {
+		t.Fatalf("startServices: %v", err)
+	}
+	if start != (core.Startup{}) {
+		t.Errorf("startup: got %+v, want the zero value for a resolved store", start)
+	}
+	if services.StoreName != filepath.Base(project) || services.ActiveStorePath == "" || services.ProjectRoot == "" {
+		t.Errorf("services: got store %q at %q for project %q, want the resolved store", services.StoreName, services.ActiveStorePath, services.ProjectRoot)
+	}
+	if services.StoreCatalog == nil || services.Agents == nil || services.ConfigPath != "/etc/taskmgr-ui.yaml" {
+		t.Errorf("services miss the catalog, the agent host or the config path: %+v", services)
+	}
+
+	storeless := t.TempDir()
+	_, start, err = startServices(config.Default(), startupOptions{repoFlag: "taskmgr", projectRoot: storeless})
+	if err != nil {
+		t.Fatalf("startServices without a store: %v", err)
+	}
+	if start.UnresolvedStore == "" || start.StorelessDir != storeless {
+		t.Errorf("startup: got %+v, want the reason and the offer to create a store in %q", start, storeless)
 	}
 }
 

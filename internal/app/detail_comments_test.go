@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	issueeditmode "github.com/hk9890/task-manager-ui/internal/mode/issueedit"
@@ -39,7 +40,7 @@ func commentShell(t *testing.T) (Model, *fakes.TrackedRepository) {
 		memoryrepo.Comment{ID: "c-new", Author: "bob", Body: "the newer comment", CreatedAt: now.Add(-time.Hour)},
 	)
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices returned error: %v", err)
 	}

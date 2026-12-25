@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/repository/nostore"
 	"github.com/hk9890/task-manager-ui/internal/storecatalog"
@@ -37,13 +38,13 @@ func newNoStoreStart(t *testing.T) noStoreStart {
 		}},
 	}
 
-	services, err := NewServices(nostore.New(), config.Default(), t.TempDir())
+	services, err := core.NewServices(nostore.New(), config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
 	services.StoreCatalog = catalog
 
-	m := mustNewModelWithOptions(t, services, RuntimeOptions{UnresolvedStore: "No task-manager store for /tmp/empty"})
+	m := mustNewModelWithOptions(t, services, RuntimeOptions{Startup: core.Startup{UnresolvedStore: "No task-manager store for /tmp/empty"}})
 	m = applyMessages(t, m, runBatch(m.Init()))
 	return noStoreStart{m: m, catalog: catalog}
 }
@@ -89,13 +90,13 @@ func TestNoStoreStartOpensOnThePickerAndSaysWhy(t *testing.T) {
 // start that asked the no-store repository anything would only collect errors.
 func TestNoStoreStartReadsNoStore(t *testing.T) {
 	tracked := fakes.NewTracked()
-	services, err := NewServices(tracked, config.Default(), t.TempDir())
+	services, err := core.NewServices(tracked, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
 	services.StoreCatalog = &fakes.FakeStoreCatalog{}
 
-	m := mustNewModelWithOptions(t, services, RuntimeOptions{UnresolvedStore: "no store"})
+	m := mustNewModelWithOptions(t, services, RuntimeOptions{Startup: core.Startup{UnresolvedStore: "no store"}})
 	mark := tracked.CallCount()
 	applyMessages(t, m, runBatch(m.Init()))
 
@@ -108,7 +109,7 @@ func TestNoStoreStartReadsNoStore(t *testing.T) {
 // not arm it left every store opened afterwards without auto-refresh for the
 // rest of the session.
 func TestNoStoreStartArmsTheRefreshTick(t *testing.T) {
-	services, err := NewServices(nostore.New(), config.Default(), t.TempDir())
+	services, err := core.NewServices(nostore.New(), config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -123,7 +124,7 @@ func TestNoStoreStartArmsTheRefreshTick(t *testing.T) {
 		{"auto-refresh off", true, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			m := mustNewModelWithOptions(t, services, RuntimeOptions{UnresolvedStore: "no store", DisableAutoRefresh: tc.disabled})
+			m := mustNewModelWithOptions(t, services, RuntimeOptions{Startup: core.Startup{UnresolvedStore: "no store"}, DisableAutoRefresh: tc.disabled})
 			armed := 0
 			m.scheduleRefreshTick = func() tea.Cmd {
 				armed++

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hk9890/task-manager-ui/internal/core"
 	storepickermode "github.com/hk9890/task-manager-ui/internal/mode/storepicker"
 	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
 )
@@ -41,7 +42,7 @@ func TestToastCleansEachLineAndKeepsTheLineFeeds(t *testing.T) {
 func TestStoreFormDrawsTheDirectoryCleanAndCreatesInTheRawOne(t *testing.T) {
 	s := newStorelessStart(t)
 
-	next, _ := s.m.Update(storepickermode.CreateMsg{Kind: storepickermode.CentralStore, Dir: hostileDir})
+	next, _ := s.m.Update(storepickermode.CreateMsg{Kind: core.CentralStore, Dir: hostileDir})
 	m := next.(Model)
 
 	form := m.actionModal.View()

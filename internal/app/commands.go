@@ -5,6 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 )
 
@@ -12,7 +13,7 @@ import (
 // do not. A cancelled read costs a discarded result, but a cancelled write can
 // land half-applied, and the user quitting is not a request to undo a save.
 
-func loadDetailCmd(ctx context.Context, services Services, issueID string) tea.Cmd {
+func loadDetailCmd(ctx context.Context, services core.Services, issueID string) tea.Cmd {
 	return func() tea.Msg {
 		detail, err := services.Repo.Issue(ctx, issueID)
 		return detailLoadedMsg{issueID: issueID, detail: detail, err: err}
@@ -21,7 +22,7 @@ func loadDetailCmd(ctx context.Context, services Services, issueID string) tea.C
 
 // launchActionCmd starts an external tool. The runner ignores ctx by design so
 // launched processes outlive taskmgr-ui (see launcher.execProcessRunner.Run).
-func launchActionCmd(ctx context.Context, services Services, action string, issue domain.IssueDetail) tea.Cmd {
+func launchActionCmd(ctx context.Context, services core.Services, action string, issue domain.IssueDetail) tea.Cmd {
 	return func() tea.Msg {
 		err := services.Launcher.Launch(ctx, action, issue)
 		return launchActionResultMsg{action: action, err: err}

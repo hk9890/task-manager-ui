@@ -21,6 +21,10 @@ internal/
                           browse surface that is not a tab. rowlist/ is the list code those
                           two share. agents/ is the tab of the project's agents, linked to
                           an issue or not
+  core/                   what the app does, apart from any interface: the services an interface runs
+                          on (services.go), what startup found (startup.go), and the rules to open
+                          and create a store (stores.go), to start a launcher (launchers.go) and
+                          to write the config (uiconfig.go)
   ui/                     rendering: a state struct in, a string out (DESIGN-GUIDE.md)
     styles/                 every colour role, the themes, the glyph sets, the key legend, the
                             shared FormSection chrome and Screen, the chrome of the full screens

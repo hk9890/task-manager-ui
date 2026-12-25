@@ -13,6 +13,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
@@ -35,7 +36,7 @@ func TestModeCycleKeepsSelectionAndAllowsEscape(t *testing.T) {
 	seedInProgress(gw, "tm-2", "In progress", "task", 2)
 	seedIssueDetail(gw, domain.IssueDetail{Summary: domain.IssueSummary{ID: "tm-1", Title: "Ready first", Status: "open", Priority: 1}, Description: "detail"})
 
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -104,7 +105,7 @@ func TestModeCycleKeepsSelectionAndAllowsEscape(t *testing.T) {
 // hide the newer toast early.
 func TestToastStaleDismissDoesNotHideNewerToast(t *testing.T) {
 	gw := fakes.NewTracked()
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
@@ -144,7 +145,7 @@ func TestToastStaleDismissDoesNotHideNewerToast(t *testing.T) {
 // so this installs a capturing scheduler to assert the values.
 func TestShowToastSchedulesDismissWithCurrentSeq(t *testing.T) {
 	gw := fakes.NewTracked()
-	services, err := NewServices(gw, config.Default(), t.TempDir())
+	services, err := core.NewServices(gw, config.Default(), t.TempDir())
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}

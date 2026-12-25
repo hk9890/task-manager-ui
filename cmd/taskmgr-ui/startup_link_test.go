@@ -15,18 +15,18 @@ func TestAnIssueLinkOpensItsStoreFromAnyDirectory(t *testing.T) {
 		t.Fatalf("tasks.InitCentral: %v", err)
 	}
 
-	selected, runtime := openLink(startupOptions{
+	selected, start := openLink(startupOptions{
 		projectRoot: t.TempDir(),
 		link:        "taskmgr://acme/issue/acme-4x2kd4",
 	})
-	if runtime.LinkError != "" {
-		t.Fatalf("LinkError: %q, want none for a registered store", runtime.LinkError)
+	if start.LinkError != "" {
+		t.Fatalf("LinkError: %q, want none for a registered store", start.LinkError)
 	}
 	if selected.storeName != "acme" {
 		t.Errorf("storeName: got %q, want the store the link names", selected.storeName)
 	}
-	if runtime.OpenIssue != "acme-4x2kd4" || runtime.OpenQuery != nil {
-		t.Errorf("got OpenIssue %q and OpenQuery %v, want the issue of the link and no query", runtime.OpenIssue, runtime.OpenQuery)
+	if start.OpenIssue != "acme-4x2kd4" || start.OpenQuery != nil {
+		t.Errorf("got OpenIssue %q and OpenQuery %v, want the issue of the link and no query", start.OpenIssue, start.OpenQuery)
 	}
 }
 
@@ -36,28 +36,28 @@ func TestAQueryLinkCarriesItsFilterToTheSearch(t *testing.T) {
 		t.Fatalf("tasks.InitCentral: %v", err)
 	}
 
-	_, runtime := openLink(startupOptions{
+	_, start := openLink(startupOptions{
 		projectRoot: t.TempDir(),
 		link:        `taskmgr://acme/query?q=type+%3D%3D+%22bug%22&all=true&sort=updated&reverse=true&limit=5`,
 	})
-	if runtime.LinkError != "" {
-		t.Fatalf("LinkError: %q", runtime.LinkError)
+	if start.LinkError != "" {
+		t.Fatalf("LinkError: %q", start.LinkError)
 	}
-	q := runtime.OpenQuery
+	q := start.OpenQuery
 	if q == nil {
 		t.Fatal("OpenQuery: got nil, want the filter of the link")
 	}
 	if q.Expr != `type == "bug"` || !q.IncludeClosed || q.Sort != "updated" || !q.Reverse || q.Limit != 5 {
 		t.Errorf("OpenQuery: got %+v", *q)
 	}
-	if runtime.OpenIssue != "" {
-		t.Errorf("OpenIssue: got %q, want none for a query link", runtime.OpenIssue)
+	if start.OpenIssue != "" {
+		t.Errorf("OpenIssue: got %q, want none for a query link", start.OpenIssue)
 	}
 
 	// q of white space only selects every issue, as no q does.
-	_, runtime = openLink(startupOptions{projectRoot: t.TempDir(), link: "taskmgr://acme/query?q=%20"})
-	if runtime.OpenQuery == nil || runtime.OpenQuery.Expr != "" {
-		t.Errorf("q of white space: got %+v, want an empty expression", runtime.OpenQuery)
+	_, start = openLink(startupOptions{projectRoot: t.TempDir(), link: "taskmgr://acme/query?q=%20"})
+	if start.OpenQuery == nil || start.OpenQuery.Expr != "" {
+		t.Errorf("q of white space: got %+v, want an empty expression", start.OpenQuery)
 	}
 }
 
@@ -80,15 +80,15 @@ func TestALinkThatOpensNoStoreGivesTheReasonToTheErrorScreen(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			selected, runtime := openLink(startupOptions{projectRoot: t.TempDir(), link: tc.link})
+			selected, start := openLink(startupOptions{projectRoot: t.TempDir(), link: tc.link})
 			assertNoStoreRepository(t, selected)
 			for _, want := range tc.want {
-				if !strings.Contains(runtime.LinkError, want) {
-					t.Errorf("LinkError: want %q in %q", want, runtime.LinkError)
+				if !strings.Contains(start.LinkError, want) {
+					t.Errorf("LinkError: want %q in %q", want, start.LinkError)
 				}
 			}
-			if runtime.OpenIssue != "" || runtime.OpenQuery != nil {
-				t.Errorf("a failed link opens nothing, got OpenIssue %q and OpenQuery %v", runtime.OpenIssue, runtime.OpenQuery)
+			if start.OpenIssue != "" || start.OpenQuery != nil {
+				t.Errorf("a failed link opens nothing, got OpenIssue %q and OpenQuery %v", start.OpenIssue, start.OpenQuery)
 			}
 		})
 	}

@@ -15,6 +15,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
@@ -121,7 +122,7 @@ func seedInProgress(g *fakes.TrackedRepository, id, title string, issueType stri
 // switch builds a new search, which waits the real one.
 // Tests that specifically validate the sizeKnown=false/empty-view behaviour
 // should call NewModelWithOptions directly and leave sizeKnown at its zero value.
-func mustNewModel(t *testing.T, services Services) Model {
+func mustNewModel(t *testing.T, services core.Services) Model {
 	t.Helper()
 	m, err := NewModel(services)
 	if err != nil {
@@ -142,7 +143,7 @@ func mustNewModel(t *testing.T, services Services) Model {
 // mustNewModel). Tests that specifically validate the sizeKnown=false/empty-view
 // behaviour should call NewModelWithOptions directly and leave sizeKnown at its
 // zero value.
-func mustNewModelWithOptions(t *testing.T, services Services, runtime RuntimeOptions) Model {
+func mustNewModelWithOptions(t *testing.T, services core.Services, runtime RuntimeOptions) Model {
 	t.Helper()
 	m, err := NewModelWithOptions(services, runtime)
 	if err != nil {

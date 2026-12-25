@@ -133,6 +133,7 @@ it bans and why.
 | `internal/app` | the shell: mode lifecycle, routing, and selection and detail coordination (rule 8) |
 | `internal/mode` | the feature models of the surfaces, and the shell contracts they emit |
 | `internal/ui` | the renderers: a state struct in, a string out |
+| `internal/core` | what the app does, apart from any interface: the services, and the rules behind the actions. A function that blocks takes a context and returns a result; the shell calls it in a `tea.Cmd`. It starts no goroutine, locks nothing, and returns facts, never a toast |
 | `internal/repository` | the `Repository` interface and its backends: every issue read and write (rule 1) |
 | `internal/displaytext`, `internal/agent`, `internal/agentsession` | shared leaves: text cleaning, the agent host seam, the kept conversations |
 
@@ -151,7 +152,7 @@ put the probe in a new package under the directory the rule covers.
 - The one positional argument is a `taskmgr://` link. `cmd/` opens it with `tasks.ParseLink` and
   `repositorytaskmgr.ResolveLink`, never by its own parsing, and refuses it beside `--store-name` or
   `--repo=memory`. A link that does not open starts the app on the startup-error screen with
-  `RuntimeOptions.LinkError`, not an exit `1`: a link handler's window closes with the process.
+  `core.Startup.LinkError`, not an exit `1`: a link handler's window closes with the process.
 - `--print-config` prints the resolved source comment and YAML, then exits; launcher
   validation runs first, so an unsafe definition exits `1` here too.
 - `--check-config` loads config, emits warnings, validates the launcher definitions the

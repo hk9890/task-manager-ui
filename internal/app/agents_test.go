@@ -19,6 +19,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
@@ -61,7 +62,7 @@ func agentShellAt(t *testing.T, root string, agents ...agent.Agent) (Model, *fak
 	})
 
 	launcher := &fakes.FakeLauncher{}
-	services, err := NewServicesWithLauncher(gw, config.Default(), launcher)
+	services, err := core.NewServicesWithLauncher(gw, config.Default(), launcher)
 	if err != nil {
 		t.Fatalf("NewServicesWithLauncher returned error: %v", err)
 	}
@@ -399,7 +400,7 @@ func TestAPollMarksTheInProgressCardOfTheLinkedAgent(t *testing.T) {
 		ID: "c-2", Author: "claude", Session: "s-2", Body: "hello",
 		CreatedAt: time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC),
 	})
-	services, err := NewServicesWithLauncher(gw, config.Default(), &fakes.FakeLauncher{})
+	services, err := core.NewServicesWithLauncher(gw, config.Default(), &fakes.FakeLauncher{})
 	if err != nil {
 		t.Fatalf("NewServicesWithLauncher returned error: %v", err)
 	}

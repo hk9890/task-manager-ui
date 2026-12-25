@@ -53,6 +53,24 @@ linters:
               desc: "no shell in internal/mode: a mode emits shell contracts and the shell coordinates the modes, so the shell imports the modes and never the reverse"
             - pkg: github.com/hk9890/task-manager-ui/internal/app/
               desc: "no shell in internal/mode: a mode emits shell contracts and the shell coordinates the modes, so the shell imports the modes and never the reverse"
+        core-no-interface:
+          files:
+            - "${base-path}/internal/core/**"
+          deny:
+            - pkg: charm.land/
+              desc: "no charm.land module in internal/core: every interface calls the behaviour here, so it depends on no terminal library"
+            - pkg: github.com/hk9890/task-manager-ui/internal/app$
+              desc: "no terminal shell in internal/core: the shell imports core, and core holds what every interface shares, never what one of them draws"
+            - pkg: github.com/hk9890/task-manager-ui/internal/app/
+              desc: "no terminal shell in internal/core: the shell imports core, and core holds what every interface shares, never what one of them draws"
+            - pkg: github.com/hk9890/task-manager-ui/internal/mode$
+              desc: "no mode in internal/core: the modes import core, and core holds what every interface shares, never what one of them draws"
+            - pkg: github.com/hk9890/task-manager-ui/internal/mode/
+              desc: "no mode in internal/core: the modes import core, and core holds what every interface shares, never what one of them draws"
+            - pkg: github.com/hk9890/task-manager-ui/internal/ui$
+              desc: "no renderer in internal/core: core returns facts, and each interface draws them its own way"
+            - pkg: github.com/hk9890/task-manager-ui/internal/ui/
+              desc: "no renderer in internal/core: core returns facts, and each interface draws them its own way"
         # displaytext imports the standard library only, so the packages that
         # read a string from outside and the ones that draw it can both use it.
         displaytext-stdlib-only:

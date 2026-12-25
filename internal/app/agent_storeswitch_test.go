@@ -17,6 +17,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/agentsession"
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/repository"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
@@ -28,7 +29,7 @@ func switchToOtherStore(t *testing.T, m *Model) *fakes.TrackedRepository {
 	t.Helper()
 	other := fakes.NewTracked()
 	seedReady(other, "tm-1", "Other store", "task", 1)
-	services, err := NewServicesWithLauncher(other, config.Default(), &fakes.FakeLauncher{})
+	services, err := core.NewServicesWithLauncher(other, config.Default(), &fakes.FakeLauncher{})
 	if err != nil {
 		t.Fatalf("NewServicesWithLauncher: %v", err)
 	}

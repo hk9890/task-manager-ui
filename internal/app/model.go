@@ -13,6 +13,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/logging"
@@ -38,7 +39,7 @@ import (
 //   - Board prioritizes high-density triage browsing.
 //   - Full issue inspection stays in dedicated detail mode.
 type Model struct {
-	services Services
+	services core.Services
 	keys     config.ResolvedKeyBindings
 
 	// appCtx is the application lifecycle context, cancelled when the process
@@ -288,7 +289,7 @@ type Model struct {
 }
 
 // NewModel builds the root shell model.
-func NewModel(services Services) (Model, error) {
+func NewModel(services core.Services) (Model, error) {
 	return NewModelWithOptions(services, RuntimeOptions{})
 }
 
@@ -296,7 +297,7 @@ func NewModel(services Services) (Model, error) {
 // It returns an error if the keybindings in services.Config cannot be resolved,
 // which can happen when callers construct Config directly (tests, programmatic
 // embed) without going through config.Load.
-func NewModelWithOptions(services Services, runtime RuntimeOptions) (Model, error) {
+func NewModelWithOptions(services core.Services, runtime RuntimeOptions) (Model, error) {
 	keys, err := config.ResolveKeyBindings(services.Config.KeyBindings)
 	if err != nil {
 		return Model{}, fmt.Errorf("invalid keybindings in app model: %w", err)
@@ -348,7 +349,7 @@ func NewModelWithOptions(services Services, runtime RuntimeOptions) (Model, erro
 // It is the one construction path for those surfaces, at startup and on every
 // switch, so a switch cannot keep a field that a per-mode Reset() forgot to
 // clear.
-func (m *Model) bindStore(services Services) {
+func (m *Model) bindStore(services core.Services) {
 	if m.cancelStore != nil {
 		m.cancelStore()
 	}
@@ -356,7 +357,7 @@ func (m *Model) bindStore(services Services) {
 	m.storeEpoch++
 	m.services = services
 	m.storeOpen = true
-	m.projectRootMissing = projectRootMissing(services.ProjectRoot)
+	m.projectRootMissing = core.ProjectRootMissing(services.ProjectRoot)
 	// Before the first read of the store, or a change between the two is missed.
 	m.storeChanges = m.watchStore(services.Repo)
 	m.storeChangeSeq = 0
@@ -494,10 +495,7 @@ func (m Model) loadDetail(issueID string) tea.Cmd {
 // the work that decides which store is active, not work done inside one.
 func openStoreCmd(ctx context.Context, catalog storecatalog.Catalog, name string) tea.Cmd {
 	return func() tea.Msg {
-		if catalog == nil {
-			return storeOpenedMsg{name: name, err: errors.New("no store catalog is configured for this session")}
-		}
-		opened, err := catalog.Open(ctx, name)
+		opened, err := core.OpenStore(ctx, catalog, name)
 		return storeOpenedMsg{name: name, opened: opened, err: err}
 	}
 }
@@ -699,8 +697,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// happened to render.
 			m.logger().Error("task-manager health check failed", "error", check.err)
 
-			var gwErr domain.RepositoryError
-			if errors.As(check.err, &gwErr) && gwErr.Code == domain.ErrorCodeNoDatabaseFound {
+			if core.StoreMissing(check.err) {
 				m.fatalErrTitle = "No task-manager store here"
 				m.fatalErrBody = "No task-manager store resolved for this directory: no local .tasks store, and no central store registered for it.\n\nRun 'taskmgr init' to create one, use --cwd to point at a directory that has one, or use --store-name to open a central store by name ('taskmgr store list' shows them)."
 				return m, nil
@@ -913,13 +910,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, batchCmds(modeCmd, m.showToast(msg.reason, toaster.StyleWarn))
 	case storepickermode.OpenMsg:
 		entry := msg.Entry
-		if !entry.Health.Usable() {
-			refusal := fmt.Sprintf("Store %s is %s and cannot be opened", entry.Name, entry.Health)
-			// The reason takes a line of its own: the toast cuts each line at
-			// the terminal width, and the cause is at the end of the reason.
-			if entry.Detail != "" {
-				refusal += "\n" + entry.Detail
-			}
+		if refusal := core.StoreRefusal(entry); refusal != "" {
 			return m, batchCmds(modeCmd, m.showToast(refusal, toaster.StyleWarn))
 		}
 		// Already the active store: leave the picker and touch nothing, rather
@@ -1401,17 +1392,17 @@ func (m Model) handleShellKey(msg tea.KeyPressMsg, modeCmd tea.Cmd) (tea.Model, 
 		if m.active != mode.Detail {
 			return m, modeCmd
 		}
-		return m, batchCmds(modeCmd, m.launchCmd(LaunchActionNvim))
+		return m, batchCmds(modeCmd, m.launchCmd(core.LaunchActionNvim))
 	case m.keys.Match(config.ShellContext, config.ShellActionLaunchOpencode, msg):
 		if m.active != mode.Detail {
 			return m, modeCmd
 		}
-		return m, batchCmds(modeCmd, m.launchCmd(LaunchActionOpencode))
+		return m, batchCmds(modeCmd, m.launchCmd(core.LaunchActionOpencode))
 	case m.keys.Match(config.ShellContext, config.ShellActionLaunchShell, msg):
 		if m.active != mode.Detail {
 			return m, modeCmd
 		}
-		return m, batchCmds(modeCmd, m.launchCmd(LaunchActionShellCommand))
+		return m, batchCmds(modeCmd, m.launchCmd(core.LaunchActionShellCommand))
 	case m.keys.Match(config.ShellContext, config.ShellActionLaunchAgent, msg):
 		if !m.storeOpen || m.active == mode.StorePicker || m.active == mode.Config || m.active == mode.IssueEdit {
 			return m, modeCmd
