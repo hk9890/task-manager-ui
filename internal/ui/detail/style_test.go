@@ -79,7 +79,7 @@ func TestTheDetailLoadErrorIsAnErrorRowAfterTheGutter(t *testing.T) {
 func TestNoDependenciesIsAQuietRow(t *testing.T) {
 	testui.ForceTrueColor(t)
 
-	lines := renderDependenciesPaneLines(domain.IssueDetail{}, nil, "", 40, false, 0)
+	lines := renderDependenciesPaneLines(domain.IssueDetail{}, "", 40, false, 0)
 	if want := drawnIn(styles.TextMutedColor, "  "+noDependencies); len(lines) != 1 || !strings.HasPrefix(lines[0], want) {
 		t.Errorf("the pane draws %q, want one row that opens with %q", lines, want)
 	}

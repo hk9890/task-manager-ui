@@ -24,7 +24,8 @@ internal/
   core/                   what the app does, apart from any interface: the services an interface runs
                           on (services.go), what startup found (startup.go), and the rules to open
                           and create a store (stores.go), to start a launcher (launchers.go) and
-                          to write the config (uiconfig.go)
+                          to write the config (uiconfig.go). Also what Detail shows of an issue:
+                          the comment order, the relation groups and the linked agents (detail.go)
   ui/                     rendering: a state struct in, a string out (DESIGN-GUIDE.md)
     styles/                 every colour role, the themes, the glyph sets, the key legend, the
                             shared FormSection chrome and Screen, the chrome of the full screens

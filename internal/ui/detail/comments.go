@@ -2,13 +2,12 @@ package detail
 
 import (
 	"fmt"
-	"slices"
-	"sort"
 	"strings"
 	"time"
 
 	"charm.land/lipgloss/v2"
 
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/markdown"
@@ -21,27 +20,6 @@ const (
 	maxLogLikeCommentBodyLines = 28
 )
 
-// OrderedComments is comments in the order the Content pane draws them: the
-// newest first, and the one without a time last. The store keeps a time to
-// the second, so comments of one second come in the reverse of the order the
-// store wrote them, which is the order comments has.
-func OrderedComments(comments []domain.IssueComment) []domain.IssueComment {
-	ordered := slices.Clone(comments)
-	slices.Reverse(ordered)
-	sort.SliceStable(ordered, func(i, j int) bool {
-		left := ordered[i].CreatedAt
-		right := ordered[j].CreatedAt
-		if left.IsZero() {
-			return false
-		}
-		if right.IsZero() {
-			return true
-		}
-		return left.After(right)
-	})
-	return ordered
-}
-
 // renderComments draws the comments, and says for each line which comment it
 // belongs to: -1 for the three lines between two comments. Every comment line
 // starts with the selection gutter, so the line count does not follow the
@@ -49,7 +27,7 @@ func OrderedComments(comments []domain.IssueComment) []domain.IssueComment {
 // its lines and buttons at the right end of its header line; placed is their
 // cells.
 func renderComments(comments []domain.IssueComment, width, selected int, buttons ...string) (lines []string, owner []int, placed []cells) {
-	ordered := OrderedComments(comments)
+	ordered := core.OrderedComments(comments)
 	gutterPlain, _ := styles.SelectionPrefix(false, false)
 	gutterWidth := lipgloss.Width(gutterPlain)
 	textWidth := max(1, width-gutterWidth)

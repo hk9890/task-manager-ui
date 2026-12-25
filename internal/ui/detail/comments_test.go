@@ -14,7 +14,7 @@ import (
 )
 
 // commentsState is an issue with three comments at 100x30, with the keys the
-// detail mode passes for the buttons. OrderedComments puts carol first.
+// detail mode passes for the buttons. core.OrderedComments puts carol first.
 func commentsState(t *testing.T) State {
 	t.Helper()
 	return State{
@@ -393,28 +393,5 @@ func TestPlaceButtonsDropsTheButtonsWhenTheTextHasNoRoom(t *testing.T) {
 	line, placed = placeButtons("Comments (0)", width-1, button)
 	if placed != nil || line != "Comments (0)" {
 		t.Errorf("at width %d: %q with cells %v; want the text alone", width-1, line, placed)
-	}
-}
-
-// TestCommentsOfOneSecondAreDrawnLastWrittenFirst: the store keeps a time to
-// the second, so comments written in one second are drawn in the reverse of
-// the store's order, not by their random IDs.
-func TestCommentsOfOneSecondAreDrawnLastWrittenFirst(t *testing.T) {
-	t.Parallel()
-
-	second := mustTime(t, "2026-12-05T14:55:58Z")
-	written := []domain.IssueComment{
-		{ID: "xqymdk71", Body: "first", CreatedAt: second},
-		{ID: "gyvy7nb2", Body: "second", CreatedAt: second},
-		{ID: "odyghwpn", Body: "third", CreatedAt: second},
-		{ID: "w9njnx29", Body: "fourth", CreatedAt: second},
-	}
-
-	var got []string
-	for _, comment := range OrderedComments(written) {
-		got = append(got, comment.Body)
-	}
-	if want := []string{"fourth", "third", "second", "first"}; !slices.Equal(got, want) {
-		t.Errorf("OrderedComments = %v, want %v", got, want)
 	}
 }

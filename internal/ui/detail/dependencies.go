@@ -7,17 +7,12 @@ import (
 
 	"charm.land/lipgloss/v2"
 
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/issuerow"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
-
-// relationshipGroup is shared relation rendering input used by multiple rails.
-type relationshipGroup struct {
-	Label string
-	Refs  []domain.IssueReference
-}
 
 // refMarks names the reference rows that are marked: the cursor row the keys
 // move, which takes the selection gutter and band, and the row under the
@@ -43,19 +38,19 @@ func (state State) marks() refMarks {
 // noDependencies is what the pane draws when the issue has no relation.
 const noDependencies = "No dependencies"
 
-func renderDependenciesPaneLines(detail domain.IssueDetail, browserItems []domain.IssueReference, cursorIssueID string, width int, skeleton bool, skeletonPhase int) []string {
-	return renderRelationshipGroups(dependencyGroups(detail, browserItems), refMarks{cursor: cursorIssueID}, width, skeleton, skeletonPhase)
+func renderDependenciesPaneLines(detail domain.IssueDetail, cursorIssueID string, width int, skeleton bool, skeletonPhase int) []string {
+	return renderRelationshipGroups(core.RelationGroups(detail), refMarks{cursor: cursorIssueID}, width, skeleton, skeletonPhase)
 }
 
 // dependencyLineRefs is the reference ID each line of the dependency pane
 // holds, in the order renderRelationshipGroups draws them: "" for a divider
 // and for the line that says there is no relation. It mirrors that function's
 // structure so a line can be mapped to its reference without rendering.
-func dependencyLineRefs(groups []relationshipGroup) []string {
+func dependencyLineRefs(groups []core.RelationGroup) []string {
 	out := make([]string, 0, 32)
 	for _, group := range keptGroups(groups) {
 		out = append(out, "")
-		for _, ref := range orderedReferences(group.Refs) {
+		for _, ref := range group.Refs {
 			out = append(out, ref.ID)
 		}
 	}
@@ -66,52 +61,16 @@ func dependencyLineRefs(groups []relationshipGroup) []string {
 }
 
 // keptGroups is the groups that hold a relation, the ones the pane draws.
-func keptGroups(groups []relationshipGroup) []relationshipGroup {
-	return slices.DeleteFunc(slices.Clone(groups), func(group relationshipGroup) bool {
+func keptGroups(groups []core.RelationGroup) []core.RelationGroup {
+	return slices.DeleteFunc(slices.Clone(groups), func(group core.RelationGroup) bool {
 		return len(group.Refs) == 0
 	})
-}
-
-func dependencyGroups(detail domain.IssueDetail, browserItems []domain.IssueReference) []relationshipGroup {
-	// Group order: Blocked by, Blocks, Related, Children, Parent.
-	// The Parent group reads the parent ref directly from detail; browserItems
-	// is used only as a capacity hint for the dedup set below.
-	groups := []relationshipGroup{
-		{Label: "Blocked by", Refs: detail.BlockedBy},
-		{Label: "Blocks", Refs: detail.Blocks},
-		{Label: "Related", Refs: detail.Related},
-		{Label: "Children", Refs: detail.Children},
-	}
-	if parent := detail.ParentGroupBrowser.Parent; strings.TrimSpace(parent.ID) != "" {
-		groups = append(groups, relationshipGroup{Label: "Parent", Refs: []domain.IssueReference{parent}})
-	}
-
-	seen := make(map[string]struct{}, len(detail.BlockedBy)+len(detail.Blocks)+len(detail.Related)+len(detail.Children)+len(browserItems))
-	out := make([]relationshipGroup, 0, len(groups))
-	for _, group := range groups {
-		ordered := orderedReferences(group.Refs)
-		filtered := make([]domain.IssueReference, 0, len(ordered))
-		for _, ref := range ordered {
-			refID := strings.TrimSpace(ref.ID)
-			if refID == "" {
-				continue
-			}
-			if _, exists := seen[refID]; exists {
-				continue
-			}
-			filtered = append(filtered, ref)
-			seen[refID] = struct{}{}
-		}
-		out = append(out, relationshipGroup{Label: group.Label, Refs: filtered})
-	}
-
-	return out
 }
 
 // renderRelationshipGroups draws each group that holds a relation under a
 // list divider that names it and its count. The skeleton cannot know which
 // group is empty, so it draws every group with one skeleton row.
-func renderRelationshipGroups(groups []relationshipGroup, marks refMarks, width int, skeleton bool, skeletonPhase int) []string {
+func renderRelationshipGroups(groups []core.RelationGroup, marks refMarks, width int, skeleton bool, skeletonPhase int) []string {
 	out := make([]string, 0, 32)
 	if skeleton {
 		for _, group := range groups {
@@ -129,9 +88,8 @@ func renderRelationshipGroups(groups []relationshipGroup, marks refMarks, width 
 	cursorIssueID := strings.TrimSpace(marks.cursor)
 	cursorMatched := false
 	for _, group := range keptGroups(groups) {
-		ordered := orderedReferences(group.Refs)
-		out = append(out, styles.ListDivider(width, fmt.Sprintf("%s · %d", group.Label, len(ordered)), group.Label))
-		for _, ref := range ordered {
+		out = append(out, styles.ListDivider(width, fmt.Sprintf("%s · %d", group.Label, len(group.Refs)), group.Label))
+		for _, ref := range group.Refs {
 			isCursor := !cursorMatched && cursorIssueID != "" && ref.ID == cursorIssueID
 			if isCursor {
 				cursorMatched = true
@@ -175,7 +133,7 @@ func DependencyRefLineIndex(refIndex int, browserItems []domain.IssueReference, 
 		return -1
 	}
 
-	for line, refID := range dependencyLineRefs(dependencyGroups(detail, browserItems)) {
+	for line, refID := range dependencyLineRefs(core.RelationGroups(detail)) {
 		if refID != "" && strings.TrimSpace(refID) == targetID {
 			return line
 		}
@@ -195,7 +153,7 @@ func DependencyLineRelations(browserItems []domain.IssueReference, detail domain
 			firstIndex[id] = idx
 		}
 	}
-	lines := dependencyLineRefs(dependencyGroups(detail, browserItems))
+	lines := dependencyLineRefs(core.RelationGroups(detail))
 	owner := make([]int, len(lines))
 	for line, refID := range lines {
 		owner[line] = -1

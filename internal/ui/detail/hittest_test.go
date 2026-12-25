@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
@@ -45,8 +46,8 @@ func hitTestState(width, height int) State {
 // drawnRefs is every reference of the state's dependency groups.
 func drawnRefs(state State) []domain.IssueReference {
 	var refs []domain.IssueReference
-	for _, group := range dependencyGroups(state.Detail, state.BrowserItems) {
-		refs = append(refs, orderedReferences(group.Refs)...)
+	for _, group := range core.RelationGroups(state.Detail) {
+		refs = append(refs, group.Refs...)
 	}
 	return refs
 }
@@ -102,7 +103,7 @@ func TestHitTestFollowsTheScrolledDependenciesWindow(t *testing.T) {
 	}
 
 	pane := layoutPanes(state.Width, state.Height).dependencies
-	refs := dependencyLineRefs(dependencyGroups(state.Detail, state.BrowserItems))
+	refs := dependencyLineRefs(core.RelationGroups(state.Detail))
 	inner := pane.height - 2
 	for _, row := range []int{0, inner - 1} {
 		want := refs[state.DependenciesScrollOffset+row]

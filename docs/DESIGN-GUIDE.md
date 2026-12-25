@@ -296,7 +296,7 @@ click runs the row, no first click selects it.
   (`agent.StatusWord`) — padded to the longest in the group, then its title
   (`agent.Agent.Title`). The pane width cuts a long title, never the status. What it does is on
   the Agents tab. A live agent whose session wrote a comment on the issue is in the group on an
-  In Progress issue only (`linkedAgents`), as on the board and the Agents tab; a link label links
+  In Progress issue only (`core.LinkedAgents`), as on the board and the Agents tab; a link label links
   it on an issue of any status. A link label no live agent holds is `gone` after a poll that
   answered, on an issue last updated before that poll began. Before the first answer and after a
   failed poll the live agents are not known, so such a label draws no row (`agent.Linked`). The
@@ -490,14 +490,14 @@ store's project. It draws the list head of the board — the rule and the query 
   Within a group the agent that needs the operator most comes first (`agent.Rank`), then by title.
 - An agent is linked by a link label on any issue, closed ones included, or by a comment on an In
   Progress card (`Board.CommentLinks`); a label wins over a comment, and the first issue over a
-  later one (`agent.Link`, which `buildRows` and Detail's `linkedAgents` share). A link label no
+  later one (`agent.Link`, which `buildRows` and `core.LinkedAgents` share). A link label no
   live agent holds is a `gone` row, on an open issue only, only after a poll that answered, and
   only on an issue last updated before the second that poll began: a label written since may name
   an agent that poll did not see. Until the next poll such a label draws no row. While the
   selected row is withheld so, no row is selected: the row at its place may be an idle agent the
   close key closes without a question.
   The Details pane of Detail follows the same rule: a closed issue has no
-  `gone` agent (`linkedAgents`, `internal/mode/detail/model.go`), because the store refuses the
+  `gone` agent (`core.LinkedAgents`), because the store refuses the
   unlink of its label.
 - A row is two lines. The first is the agent's title (`agent.Agent.Title`: the harness's name, or
   the label without one), bold, its status word in the colour of `styles.AgentStatusStyle` (`gone`
@@ -1274,7 +1274,7 @@ conversation with one coding agent, over the live screen
 ## Text and markdown
 
 - Comments render newest-first, against the backend's oldest-first default, and the heading says so:
-  `Comments (N · newest first)`. `detail.OrderedComments` is that order, for the renderer and for
+  `Comments (N · newest first)`. `core.OrderedComments` is that order, for the renderer and for
   the model's cursor. The store keeps a time to the second, so comments of one second take the
   reverse of the backend's order, never an order by ID. An issue with no comment still draws the heading, as `Comments (0)`, because
   the `add` button stands on it.

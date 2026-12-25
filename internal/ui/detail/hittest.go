@@ -1,6 +1,10 @@
 package detail
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/hk9890/task-manager-ui/internal/core"
+)
 
 // Hit is the detail cell under a point: the pane, and what is drawn there.
 // RefID is "" anywhere but on a row of the Dependencies pane, and Button is
@@ -94,7 +98,7 @@ func HitTest(state State, x, y int) (hit Hit, ok bool) {
 		return hit, true
 	}
 
-	refs := dependencyLineRefs(dependencyGroups(state.Detail, state.BrowserItems))
+	refs := dependencyLineRefs(core.RelationGroups(state.Detail))
 	index := max(0, min(state.DependenciesScrollOffset, len(refs)-innerHeight)) + line
 	if index < len(refs) {
 		hit.RefID = refs[index]

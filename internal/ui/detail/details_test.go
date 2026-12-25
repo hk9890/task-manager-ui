@@ -10,6 +10,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
 
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/issuerow"
@@ -270,15 +271,7 @@ func TestRenderWideThreeColumnGolden(t *testing.T) {
 				{ID: "tm-3", Title: "Renderer cleanup", Type: "chore", Priority: 3, Status: "open"},
 			},
 		},
-		// The currently-viewed issue (tm-wide) is excluded from the browser panel;
-		// the navigable list is the flattened dependency rows followed by the
-		// parent row (no siblings). The cursor sits on the parent.
-		BrowserItems: []domain.IssueReference{
-			{ID: "tm-1", Title: "Auth migration"},
-			{ID: "tm-2", Title: "Docs update"},
-			{ID: "tm-3", Title: "Renderer cleanup"},
-			{ID: "tm-parent", Title: "Parent epic"},
-		},
+		// The cursor sits on the parent, the last row.
 		BrowserSelectedIssueID: "tm-parent",
 		Width:                  InspectorThreeColumnMinWidth,
 	})
@@ -449,11 +442,7 @@ func TestRenderWideLayoutWithBrowserUsesLeftIssueBrowserPanel(t *testing.T) {
 				Parent: domain.IssueReference{ID: "tm-parent", Title: "Parent"},
 			},
 		},
-		// Parent-only: the navigable list contains just the parent row; the
-		// cursor sits on it. Siblings/self are no longer surfaced.
-		BrowserItems: []domain.IssueReference{
-			{ID: "tm-parent", Title: "Parent"},
-		},
+		// The cursor sits on the parent, the only row.
 		BrowserSelectedIssueID: "tm-parent",
 		Width:                  InspectorThreeColumnMinWidth,
 	})
@@ -483,46 +472,11 @@ func TestRenderDependenciesOmitsParentGroupWhenNoParent(t *testing.T) {
 				{ID: "tm-3", Title: "C"},
 			},
 		},
-		BrowserItems: []domain.IssueReference{
-			{ID: "tm-1", Title: "A"},
-			{ID: "tm-2", Title: "B"},
-			{ID: "tm-3", Title: "C"},
-		},
 		Width: InspectorThreeColumnMinWidth,
 	})
 
 	if strings.Contains(view, "Parent ·") {
 		t.Fatalf("expected dependency-only view to omit the parent group, got:\n%s", view)
-	}
-}
-
-func TestDependencyGroupsDeduplicateIssueIDsAcrossVisibleGroups(t *testing.T) {
-	t.Parallel()
-
-	groups := dependencyGroups(domain.IssueDetail{
-		BlockedBy: []domain.IssueReference{{ID: "tm-1", Title: "Blocker"}},
-		Blocks:    []domain.IssueReference{{ID: "tm-2", Title: "Blocked child"}},
-		Related: []domain.IssueReference{
-			{ID: "tm-1", Title: "Duplicate from blocked-by"},
-			{ID: "tm-3", Title: "Related unique"},
-		},
-	}, nil)
-
-	// Now 4 groups: Blocked by, Blocks, Related, Children (Children is empty here).
-	if got := len(groups); got != 4 {
-		t.Fatalf("expected 4 dependency groups, got %d", got)
-	}
-	if got := len(groups[0].Refs); got != 1 || groups[0].Refs[0].ID != "tm-1" {
-		t.Fatalf("expected blocked-by to keep tm-1 once, got %#v", groups[0].Refs)
-	}
-	if got := len(groups[1].Refs); got != 1 || groups[1].Refs[0].ID != "tm-2" {
-		t.Fatalf("expected blocks to keep tm-2 once, got %#v", groups[1].Refs)
-	}
-	if got := len(groups[2].Refs); got != 1 || groups[2].Refs[0].ID != "tm-3" {
-		t.Fatalf("expected related to drop duplicate tm-1 and keep tm-3, got %#v", groups[2].Refs)
-	}
-	if got := len(groups[3].Refs); got != 0 {
-		t.Fatalf("expected children to be empty (none provided), got %#v", groups[3].Refs)
 	}
 }
 
@@ -536,7 +490,7 @@ func TestRenderDependenciesPaneLinesDoNotRenderDuplicateIssueRowsAcrossGroups(t 
 			{ID: "tm-1", Title: "Duplicate from blocked-by"},
 			{ID: "tm-3", Title: "Related unique"},
 		},
-	}, nil, "tm-3", 80, false, 0)
+	}, "tm-3", 80, false, 0)
 
 	joined := strings.Join(lines, "\n")
 	if got := strings.Count(joined, "tm-1"); got != 1 {
@@ -1245,7 +1199,6 @@ func TestRenderLongDepsWindowGolden(t *testing.T) {
 	view := Render(State{
 		SelectionID:              "tm-main",
 		Detail:                   detail,
-		BrowserItems:             append(append(detail.BlockedBy, detail.Blocks...), detail.Related...),
 		BrowserSelectedIssueID:   "tm-bb00",
 		DependenciesScrollOffset: 10,
 		Width:                    InspectorThreeColumnMinWidth,
@@ -1270,8 +1223,8 @@ func TestRenderLongDepsWindowGolden(t *testing.T) {
 // if DependencyRefLineIndex were not updated, arrow navigation onto a child would
 // scroll to the wrong line.
 //
-// The test uses IDs that are not in input order to catch sort-mismatch bugs
-// between orderedReferences (used by (a)/(c)) and sort.SliceStable (used by (b)).
+// The test uses IDs that are not in input order, so a line index in the
+// input order fails.
 func TestDependencyRefLineIndexChildrenConsistency(t *testing.T) {
 	t.Parallel()
 
@@ -1311,7 +1264,7 @@ func TestDependencyRefLineIndexChildrenConsistency(t *testing.T) {
 
 	// Verify every BrowserSelectedIndex maps to a rendered-line that contains
 	// the expected issue ID.
-	lines := renderDependenciesPaneLines(detail, browserItems, "", 80, false, 0)
+	lines := renderDependenciesPaneLines(detail, "", 80, false, 0)
 	joinedLines := strings.Join(lines, "\n")
 
 	for i, ref := range browserItems {
@@ -1394,10 +1347,6 @@ func TestRenderCursorRowUsesSelectionPrefixGolden(t *testing.T) {
 			BlockedBy: []domain.IssueReference{{ID: "tm-cursor", Title: "Cursor issue", Type: "task", Priority: 2, Status: "open"}},
 			Blocks:    []domain.IssueReference{{ID: "tm-other", Title: "Other issue", Type: "task", Priority: 3, Status: "open"}},
 		},
-		BrowserItems: []domain.IssueReference{
-			{ID: "tm-cursor", Title: "Cursor issue"},
-			{ID: "tm-other", Title: "Other issue"},
-		},
 		BrowserSelectedIssueID: "tm-cursor", // cursor on this row
 		FocusPane:              FocusPaneDependencies,
 		Width:                  InspectorTwoColumnMinWidth,
@@ -1428,10 +1377,6 @@ func TestRenderEpicChildrenCursorPrefixGolden(t *testing.T) {
 				{ID: "tm-child1", Title: "Child task one", Type: "task", Priority: 2, Status: "open"},
 				{ID: "tm-child2", Title: "Child task two", Type: "task", Priority: 2, Status: "open"},
 			},
-		},
-		BrowserItems: []domain.IssueReference{
-			{ID: "tm-child1", Title: "Child task one"},
-			{ID: "tm-child2", Title: "Child task two"},
 		},
 		BrowserSelectedIssueID: "tm-child1", // cursor on child1 → carries the prefix
 		FocusPane:              FocusPaneDependencies,
@@ -1521,7 +1466,7 @@ func TestRelationSkeletonDrawsEveryGroup(t *testing.T) {
 	t.Parallel()
 
 	const width = 30
-	groups := []relationshipGroup{{Label: "Blocked by"}, {Label: "Blocks"}, {Label: "Related"}, {Label: "Children"}}
+	groups := []core.RelationGroup{{Label: "Blocked by"}, {Label: "Blocks"}, {Label: "Related"}, {Label: "Children"}}
 
 	skeleton := renderRelationshipGroups(groups, refMarks{}, width, true, 0)
 	if len(skeleton) != 2*len(groups) {
@@ -1551,7 +1496,7 @@ func TestTheDependenciesPaneDrawsOnlyTheGroupsThatHoldARelation(t *testing.T) {
 
 	lines := renderDependenciesPaneLines(domain.IssueDetail{
 		Children: []domain.IssueReference{{ID: "tm-c1", Title: "Child"}},
-	}, nil, "", 40, false, 0)
+	}, "", 40, false, 0)
 	plain := textutil.StripANSI(strings.Join(lines, "\n"))
 	if want := "  Children · 1 ─"; !strings.HasPrefix(plain, want) {
 		t.Errorf("the pane does not open with %q:\n%s", want, plain)
@@ -1562,7 +1507,7 @@ func TestTheDependenciesPaneDrawsOnlyTheGroupsThatHoldARelation(t *testing.T) {
 		}
 	}
 
-	none := renderDependenciesPaneLines(domain.IssueDetail{}, nil, "", 40, false, 0)
+	none := renderDependenciesPaneLines(domain.IssueDetail{}, "", 40, false, 0)
 	if len(none) != 1 || textutil.StripANSI(none[0]) != "  "+noDependencies {
 		t.Errorf("an issue with no relation draws %q, want one line %q", none, "  "+noDependencies)
 	}
@@ -1581,7 +1526,7 @@ func TestDependencyRefLineIndexIsTheLineRenderDrawsTheChildOn(t *testing.T) {
 		},
 	}
 	items := detail.Children
-	view := testui.Downsample(Render(State{SelectionID: "tm-epic", Detail: detail, BrowserItems: items, Width: InspectorThreeColumnMinWidth, Height: 24}))
+	view := testui.Downsample(Render(State{SelectionID: "tm-epic", Detail: detail, Width: InspectorThreeColumnMinWidth, Height: 24}))
 	_, header := testui.FindCell(t, view, "Dependencies")
 	for idx, ref := range items {
 		_, y := testui.FindCell(t, view, ref.Title)
@@ -1602,7 +1547,6 @@ func TestTheDependenciesCursorIsDrawnOnlyWithTheFocus(t *testing.T) {
 			Summary:  domain.IssueSummary{ID: "tm-epic", Title: "Epic", Status: "open", Type: "epic", Priority: 1},
 			Children: []domain.IssueReference{{ID: "tm-c1", Title: "First child", Type: "task", Priority: 2, Status: "open"}},
 		},
-		BrowserItems:           []domain.IssueReference{{ID: "tm-c1", Title: "First child"}},
 		BrowserSelectedIssueID: "tm-c1",
 		Width:                  InspectorThreeColumnMinWidth,
 		Height:                 24,
