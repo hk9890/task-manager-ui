@@ -62,7 +62,7 @@ func (m *Model) openSelectionMenu(selected textSelection, text string, release s
 // move the selection before the entry is chosen. The ask reads the screen's
 // context when it runs.
 func (m *Model) selectionActions(text string) []selectionAction {
-	canAct := len(quotable(text)) > 0 && !m.showHelp && !m.showActionModal && m.storeOpen &&
+	canAct := quotableLine(text) != "" && !m.showHelp && !m.showActionModal && m.storeOpen &&
 		m.active != mode.StorePicker && m.active != mode.Config && m.active != mode.IssueEdit
 	quote := "Quote in a comment"
 	var issue domain.IssueSummary
@@ -249,6 +249,11 @@ func quotable(text string) []string {
 	return out
 }
 
+// quotableLine is quotable on one line, each run of spaces one space.
+func quotableLine(text string) string {
+	return strings.Join(strings.Fields(strings.Join(quotable(text), " ")), " ")
+}
+
 // isBorderRow reports a line of box-drawing glyphs and spaces alone: the top
 // or the bottom border of a pane, a rule, or an empty line.
 func isBorderRow(line string) bool {
@@ -283,7 +288,7 @@ func isSideBorder(r rune) bool {
 // is for the text: the first open's Init and the open's auto refresh both
 // leave a search in flight alone.
 func (m *Model) searchSelection(text string) tea.Cmd {
-	search := m.scoped(m.search.SetQuery(strings.Join(strings.Fields(strings.Join(quotable(text), " ")), " ")))
+	search := m.scoped(m.search.SetQuery(quotableLine(text)))
 	return batchCmds(search, m.openSearch())
 }
 

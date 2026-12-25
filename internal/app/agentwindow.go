@@ -2,14 +2,12 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -19,7 +17,6 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
-	"github.com/hk9890/task-manager-ui/internal/launcher"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/repository"
 	"github.com/hk9890/task-manager-ui/internal/ui/agentwindow"
@@ -27,40 +24,12 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
 )
 
-// boardContextLimit is the most issues of the board's query the agent gets.
-const boardContextLimit = 20
-
-// contextChip is one part of what the agent gets from the screen: an issue,
-// the issues a query leaves, or a selected text.
-type contextChip struct {
-	label    string
-	issueIDs []string
-	text     string
-	// issue marks the chip of the selected issue, and closed that it is
-	// closed: the store takes no link label on it.
-	issue  bool
-	closed bool
-	// sent marks a selected text a prompt carried already.
-	sent bool
-	// agent is the key of the agent of an agent chip: two agents may share
-	// a title.
-	agent string
-}
-
-// conversation is one agent conversation: what is kept of it, and the live
-// agent that holds it, zero until its first prompt started one.
-type conversation struct {
-	kept  agentsession.Session
-	agent agent.Agent
-	busy  bool
-}
-
 // agentWindow is the window over the screen where the operator talks to one
 // agent.
 type agentWindow struct {
 	visible bool
-	conv    *conversation
-	chips   []contextChip
+	conv    *core.Conversation
+	chips   []core.ContextChip
 	primary *domain.IssueDetail
 	input   string
 	history []string
@@ -82,7 +51,7 @@ type agentWindow struct {
 	hover int
 	// unread is the conversation whose answer a toast announced: the next
 	// alt+i shows it.
-	unread *conversation
+	unread *core.Conversation
 }
 
 // openAgentWindow opens the agent window on what the screen shows: the
@@ -92,14 +61,12 @@ func (m *Model) openAgentWindow(selected string) tea.Cmd {
 	if off := m.agentsOff(); off != "" {
 		return m.showToast(off, toaster.StyleWarn)
 	}
-	if m.services.AgentSessions != "" && !m.agentConvsLoaded {
-		m.loadConversations()
-	}
+	m.agentConvs.Load(m.logger(), m.services.AgentSessions, m.services.ActiveStorePath)
 	w := &m.agentWin
 	// Text selected in the window, in an answer, goes to the conversation
 	// on screen: the next prompt asks about it.
 	if w.visible && w.conv != nil && selected != "" {
-		w.chips = append(w.chips, selectionChips(selected)...)
+		w.chips = append(w.chips, core.AgentContext{SelectedText: quotableLine(selected)}.Chips()...)
 		return nil
 	}
 	// An answer a toast announced comes first: the toast points to this key.
@@ -108,22 +75,18 @@ func (m *Model) openAgentWindow(selected string) tea.Cmd {
 		w.visible, w.sessions, w.unread, w.scroll, w.input = true, false, nil, 0, ""
 		return batchCmds(read, m.catchUp(w.conv))
 	}
-	chips, primary := m.screenContext(selected)
+	shown := m.screenContext(selected)
+	chips := shown.Chips()
 	// The window hidden on the same context shows the same conversation again.
 	if w.conv != nil && selected == "" && sameChips(w.chips, chips) {
 		w.visible, w.sessions = true, false
 		return m.catchUp(w.conv)
 	}
 	w.visible, w.scroll, w.sessions, w.input, w.cmdCursor = true, 0, false, "", 0
-	w.chips, w.primary = chips, primary
+	w.chips, w.primary = chips, shown.Issue
 	w.wholeBoard = m.active == mode.Board && !m.board.HasQuery()
-	w.conv = m.conversationFor(w.chips, primary, selected != "")
-	if m.active == mode.Agents {
-		if row, ok := m.agents.SelectedRow(); ok {
-			w.conv = m.conversationOfAgent(row.Agent)
-		}
-	}
-	w.mayChange = w.conv.kept.MayChange
+	w.conv = m.agentConvs.For(shown)
+	w.mayChange = w.conv.Kept.MayChange
 	return batchCmds(m.catchUp(w.conv), m.join(w.conv))
 }
 
@@ -131,8 +94,8 @@ func (m *Model) openAgentWindow(selected string) tea.Cmd {
 // live agent, one scoped read of its last answer; and a note that the
 // earlier history is in its terminal tab. A conversation with a turn of its
 // own gets nothing.
-func (m *Model) join(c *conversation) tea.Cmd {
-	if len(c.kept.Turns) > 0 || c.kept.Session == "" {
+func (m *Model) join(c *core.Conversation) tea.Cmd {
+	if len(c.Kept.Turns) > 0 || c.Kept.Session == "" {
 		return nil
 	}
 	live, ok := m.liveAgentOf(c)
@@ -149,25 +112,25 @@ func (m *Model) join(c *conversation) tea.Cmd {
 
 // joinedMsg carries the last answer of an agent the window joined.
 type joinedMsg struct {
-	conv  *conversation
+	conv  *core.Conversation
 	reply string
 	err   error
 }
 
 func (m *Model) handleJoined(msg joinedMsg) {
 	c := msg.conv
-	if len(c.kept.Turns) > 0 {
+	if len(c.Kept.Turns) > 0 {
 		return
 	}
-	if text := withoutStatusLine(msg.reply); msg.err == nil && text != "" {
-		c.kept.Turns = append(c.kept.Turns, agentsession.Turn{Role: agentsession.RoleAgent, Text: text, At: time.Now()})
+	if text := core.WithoutStatusLine(msg.reply); msg.err == nil && text != "" {
+		c.Kept.Turns = append(c.Kept.Turns, agentsession.Turn{Role: agentsession.RoleAgent, Text: text, At: time.Now()})
 	}
 	m.noteOn(c, m.historyNote())
 }
 
 // historyNote says where the history of a joined conversation is.
 func (m *Model) historyNote() string {
-	return "The earlier history of this conversation is in its terminal tab: " + windowKeyTerminal + " opens it."
+	return "The earlier history of this conversation is in its terminal tab: Terminal opens it."
 }
 
 // catchUp reads the answer a conversation missed: its last turn is a prompt
@@ -177,9 +140,9 @@ func (m *Model) historyNote() string {
 // Only a prompt the agent took counts: a prompt that never reached it has no
 // answer, and a read would show the one before. An agent still at work on
 // the prompt is waited for.
-func (m *Model) catchUp(c *conversation) tea.Cmd {
-	turns := c.kept.Turns
-	if c.busy || len(turns) == 0 {
+func (m *Model) catchUp(c *core.Conversation) tea.Cmd {
+	turns := c.Kept.Turns
+	if c.Busy || len(turns) == 0 {
 		return nil
 	}
 	if last := turns[len(turns)-1]; last.Role != agentsession.RoleYou || !last.Sent {
@@ -190,12 +153,12 @@ func (m *Model) catchUp(c *conversation) tea.Cmd {
 	case !ok:
 		return nil
 	case live.Status == agent.Running:
-		c.busy = true
+		c.Busy = true
 		return m.waitForConversation(c, live)
 	case live.Status != agent.Idle:
 		return nil
 	}
-	c.busy = true
+	c.Busy = true
 	ctx, host := m.ctx, m.services.Agents
 	return m.scoped(func() tea.Msg {
 		reply, err := host.Read(ctx, live)
@@ -203,70 +166,56 @@ func (m *Model) catchUp(c *conversation) tea.Cmd {
 	})
 }
 
-func sameChips(a, b []contextChip) bool {
-	return slices.EqualFunc(a, b, func(x, y contextChip) bool {
-		return x.label == y.label && x.agent == y.agent && slices.Equal(x.issueIDs, y.issueIDs)
+func sameChips(a, b []core.ContextChip) bool {
+	return slices.EqualFunc(a, b, func(x, y core.ContextChip) bool {
+		return x.Label == y.Label && x.Agent == y.Agent && slices.Equal(x.IssueIDs, y.IssueIDs)
 	})
 }
 
-// screenContext is what the screen shows, as chips: the selected agent of
-// the Agents tab, the open issues the board's query leaves, the selected
-// issue, and the selected text when one is given; and the selected issue.
-func (m *Model) screenContext(selected string) (chips []contextChip, primary *domain.IssueDetail) {
+// screenContext is what the screen shows: on the Agents tab the selected
+// agent and its issue; elsewhere the open issues the board's query leaves and
+// the selected issue; and the selected text when one is given.
+func (m *Model) screenContext(selected string) core.AgentContext {
+	shown := core.AgentContext{SelectedText: quotableLine(selected)}
 	if m.active == mode.Agents {
 		if row, ok := m.agents.SelectedRow(); ok {
-			chips = append(chips, contextChip{label: "agent " + displaytext.OneLine(row.Agent.Title()), agent: row.Agent.Key()})
+			shown.Agent = &row.Agent
 			if row.Issue != nil {
-				primary = &domain.IssueDetail{Summary: *row.Issue}
-				chips = append(chips, issueChip(*row.Issue))
+				shown.Issue = &domain.IssueDetail{Summary: *row.Issue}
 			}
-			return append(chips, selectionChips(selected)...), primary
+			return shown
 		}
 	}
 	if m.active == mode.Board && m.board.HasQuery() {
-		issues, total := m.board.ShownOpen(boardContextLimit)
-		if len(issues) > 0 {
-			ids := make([]string, 0, len(issues))
-			for _, issue := range issues {
-				ids = append(ids, issue.ID)
-			}
-			count := fmt.Sprintf("%d open issues", total)
-			if total == 1 {
-				count = "1 open issue"
-			}
-			if total > len(issues) {
-				count = fmt.Sprintf("%d of %d open issues", len(issues), total)
-			}
-			chips = append(chips, contextChip{label: "query " + displaytext.OneLine(m.board.QueryText()) + " · " + count, issueIDs: ids})
-		}
+		shown.Query = m.board.QueryText()
+		shown.QueryIssues, shown.QueryTotal = m.board.ShownOpen(core.ContextIssueLimit)
 	}
 	if issue, ok := m.selectedIssueContext(); ok {
+		shown.LinkedAgents = m.linkedAgentsOf(m.currentSelection().Issue)
 		if m.issueClosed(issue.Summary) {
 			issue.Summary.Status = domain.StatusClosed
 		}
-		primary = &issue
-		chips = append(chips, issueChip(issue.Summary))
+		shown.Issue = &issue
 	}
-	return append(chips, selectionChips(selected)...), primary
+	return shown
 }
 
-func issueChip(issue domain.IssueSummary) contextChip {
-	return contextChip{label: "issue " + displaytext.OneLine(issue.ID), issueIDs: []string{issue.ID},
-		issue: true, closed: issue.Status == domain.StatusClosed}
-}
-
-func selectionChips(selected string) []contextChip {
-	text := strings.Join(strings.Fields(strings.Join(quotable(selected), " ")), " ")
-	if text == "" {
-		return nil
+// linkedAgentsOf is the agents linked to the selected issue. Detail knows the
+// links of its issue, comment sessions too. It reads that issue again only
+// while it is on screen: elsewhere the link labels name the agents, and issue
+// is the copy of the surface's own selection.
+func (m *Model) linkedAgentsOf(issue domain.IssueSummary) []agent.Agent {
+	if m.active == mode.Detail && m.detail.Detail.Summary.ID == issue.ID {
+		return m.detail.LinkedAgents()
 	}
-	return []contextChip{{label: fmt.Sprintf("selection · %d chars", utf8.RuneCountInString(text)), text: text}}
+	return agent.Linked(m.agentState.BySession(), m.agentState.PolledAt(),
+		agent.IssueLinks{Labels: issue.Labels, Closed: issue.Status == domain.StatusClosed, UpdatedAt: issue.UpdatedAt})
 }
 
 // primaryOf is the selected issue while its chip is still in the context.
 func (w *agentWindow) primaryOf() *domain.IssueDetail {
 	for _, chip := range w.chips {
-		if chip.issue && w.primary != nil && chip.issueIDs[0] == w.primary.Summary.ID {
+		if chip.Issue && w.primary != nil && chip.IssueIDs[0] == w.primary.Summary.ID {
 			return w.primary
 		}
 	}
@@ -279,113 +228,14 @@ func (m *Model) openAgentWindowFromBar() tea.Cmd {
 	return m.openAgentWindow("")
 }
 
-// conversationFor is the conversation the window opens on, when the context
-// is one issue: the one of the live agent linked to it; else the last one
-// kept on the issue; else one on the gone agent a link label names, so the
-// next prompt resumes it; else a new one. Detail knows the links of its
-// issue, comment sessions too; elsewhere the issue's link labels name them.
-func (m *Model) conversationFor(chips []contextChip, primary *domain.IssueDetail, fresh bool) *conversation {
-	if fresh || len(chips) != 1 || len(chips[0].issueIDs) != 1 {
-		return &conversation{}
-	}
-	id := chips[0].issueIDs[0]
-	linked := m.linkedAgentsOf(id, primary)
-	for _, a := range linked {
-		if a.Status != agent.Gone && a.Session != "" {
-			c := m.conversationOfAgent(a)
-			if len(c.kept.IssueIDs) == 0 {
-				c.kept.IssueIDs = []string{id}
-			}
-			return c
-		}
-	}
-	for _, c := range m.agentConvs {
-		if len(c.kept.IssueIDs) == 1 && c.kept.IssueIDs[0] == id {
-			return c
-		}
-	}
-	for _, a := range linked {
-		if a.Session != "" {
-			return &conversation{kept: agentsession.Session{Session: a.Session, Title: a.Title(), IssueIDs: []string{id}}}
-		}
-	}
-	return &conversation{}
-}
-
-// linkedAgentsOf is the agents linked to the issue id, live first.
-func (m *Model) linkedAgentsOf(id string, primary *domain.IssueDetail) []agent.Agent {
-	var linked []agent.Agent
-	// Detail reads its issue again only while it is on screen: elsewhere the
-	// surface's own selection is the newer copy, and primary may be Detail's
-	// (selectedIssueContext).
-	var issue *domain.IssueSummary
-	if selection := m.currentSelection(); selection != nil && selection.Issue.ID == id {
-		issue = &selection.Issue
-	} else if primary != nil && primary.Summary.ID == id {
-		issue = &primary.Summary
-	}
-	switch {
-	case m.active == mode.Detail && m.detail.Detail.Summary.ID == id:
-		linked = m.detail.LinkedAgents()
-	case issue != nil:
-		linked = agent.Linked(m.agentState.BySession(), m.agentState.PolledAt(),
-			agent.IssueLinks{Labels: issue.Labels, Closed: issue.Status == domain.StatusClosed, UpdatedAt: issue.UpdatedAt})
-	}
-	return slices.SortedStableFunc(slices.Values(linked), func(a, b agent.Agent) int {
-		return agent.Rank(a.Status) - agent.Rank(b.Status)
-	})
-}
-
-// conversationOfAgent is the conversation the agent holds, or a new one on
-// it, so a follow-up goes to that agent.
-func (m *Model) conversationOfAgent(a agent.Agent) *conversation {
-	for _, c := range m.agentConvs {
-		if a.Session != "" && c.kept.Session == a.Session {
-			c.agent = a
-			return c
-		}
-	}
-	return &conversation{agent: a, kept: agentsession.Session{Session: a.Session, Title: a.Title()}}
-}
-
-func (m *Model) loadConversations() {
-	m.agentConvsLoaded = true
-	sessions, err := agentsession.Load(m.services.AgentSessions, m.services.ActiveStorePath, time.Now())
-	if err != nil {
-		// A file that does not read is not overwritten: it may hold
-		// conversations a save would lose.
-		m.agentConvsUnreadable = true
-		m.logger().Warn("agent sessions not loaded", "error", err)
-		return
-	}
-	slices.SortFunc(sessions, func(a, b agentsession.Session) int { return b.Updated.Compare(a.Updated) })
-	m.agentConvs = nil
-	for _, s := range sessions {
-		m.agentConvs = append(m.agentConvs, &conversation{kept: s})
-	}
-}
-
 // saveConversations writes the conversations of the store in the background.
-// Saves run one at a time, and an older snapshot is never written over a
-// newer one (agentsession.Saver).
 func (m *Model) saveConversations() tea.Cmd {
-	dir, store := m.services.AgentSessions, m.services.ActiveStorePath
-	if dir == "" || store == "" || m.agentConvsUnreadable {
+	save := m.agentConvs.Save(m.logger(), m.services.AgentSessions, m.services.ActiveStorePath)
+	if save == nil {
 		return nil
 	}
-	m.agentSaveGen++
-	gen := m.agentSaveGen
-	sessions := make([]agentsession.Session, 0, len(m.agentConvs))
-	for _, c := range m.agentConvs {
-		s := c.kept
-		s.Turns = slices.Clone(s.Turns)
-		sessions = append(sessions, s)
-	}
-	logger, saver := m.logger(), m.agentSaver
 	return func() tea.Msg {
-		if err := saver.SaveNewest(dir, store, gen, sessions); err != nil {
-			logger.Warn("agent sessions not saved", "error", err)
-		}
+		save()
 		return nil
 	}
 }
@@ -575,20 +425,20 @@ func (m *Model) agentWindowPaste(msg tea.PasteMsg) {
 // intent fills its placeholders.
 // The issues are read again, scoped, so a closed one takes no link and no
 // intent, as on screen (savedIssuesMsg).
-func (m *Model) showSaved(c *conversation) tea.Cmd {
+func (m *Model) showSaved(c *core.Conversation) tea.Cmd {
 	w := &m.agentWin
-	w.conv, w.chips, w.primary, w.mayChange, w.wholeBoard = c, nil, nil, c.kept.MayChange, false
-	for _, id := range c.kept.IssueIDs {
-		w.chips = append(w.chips, contextChip{label: "saved · issue " + displaytext.OneLine(id), issueIDs: []string{id}})
+	w.conv, w.chips, w.primary, w.mayChange, w.wholeBoard = c, nil, nil, c.Kept.MayChange, false
+	for _, id := range c.Kept.IssueIDs {
+		w.chips = append(w.chips, core.ContextChip{Label: "saved · issue " + displaytext.OneLine(id), IssueIDs: []string{id}})
 	}
-	if len(c.kept.IssueIDs) == 1 {
-		w.chips[0].issue = true
-		w.primary = &domain.IssueDetail{Summary: domain.IssueSummary{ID: c.kept.IssueIDs[0]}}
+	if len(c.Kept.IssueIDs) == 1 {
+		w.chips[0].Issue = true
+		w.primary = &domain.IssueDetail{Summary: domain.IssueSummary{ID: c.Kept.IssueIDs[0]}}
 	}
-	if len(c.kept.IssueIDs) == 0 {
+	if len(c.Kept.IssueIDs) == 0 {
 		return nil
 	}
-	ctx, repo, ids := m.ctx, m.services.Repo, slices.Clone(c.kept.IssueIDs)
+	ctx, repo, ids := m.ctx, m.services.Repo, slices.Clone(c.Kept.IssueIDs)
 	return m.scoped(func() tea.Msg {
 		msg := savedIssuesMsg{conv: c, issues: map[string]domain.IssueDetail{}}
 		for _, id := range ids {
@@ -603,7 +453,7 @@ func (m *Model) showSaved(c *conversation) tea.Cmd {
 // savedIssuesMsg carries the issues of a kept conversation as the store holds
 // them now.
 type savedIssuesMsg struct {
-	conv   *conversation
+	conv   *core.Conversation
 	issues map[string]domain.IssueDetail
 }
 
@@ -615,11 +465,11 @@ func (m *Model) handleSavedIssues(msg savedIssuesMsg) {
 		return
 	}
 	for i := range w.chips {
-		if len(w.chips[i].issueIDs) != 1 {
+		if len(w.chips[i].IssueIDs) != 1 {
 			continue
 		}
-		if issue, ok := msg.issues[w.chips[i].issueIDs[0]]; ok && issue.Summary.Status == domain.StatusClosed {
-			w.chips[i].closed = true
+		if issue, ok := msg.issues[w.chips[i].IssueIDs[0]]; ok && issue.Summary.Status == domain.StatusClosed {
+			w.chips[i].Closed = true
 		}
 	}
 	if w.primary == nil {
@@ -651,32 +501,14 @@ func (m *Model) submitAgentInput() tea.Cmd {
 	return m.sendPrompt(text, prompt, true)
 }
 
-// intentPrompt is the prompt of the intent the command line names, its
-// placeholders filled from the selected issue and the rest of the line added.
-// An intent may change the issues. It adds a note, and reports false, for a
-// name no intent has and on a closed issue.
+// intentPrompt is the prompt of the intent the command line names. It adds a
+// note, and reports false, when there is none (core.Services.IntentPrompt).
 func (m *Model) intentPrompt(line string) (string, bool) {
-	name, rest, _ := strings.Cut(strings.TrimPrefix(line, "/"), " ")
-	for _, intent := range m.services.Config.Agent.Intents {
-		if intent.Name != name {
-			continue
-		}
-		primary := m.agentWin.primaryOf()
-		if primary != nil && primary.Summary.Status == domain.StatusClosed {
-			m.note("/" + name + " is off: " + displaytext.OneLine(primary.Summary.ID) + " is closed. Ask a question instead.")
-			return "", false
-		}
-		prompt := intent.Prompt
-		if primary != nil {
-			prompt = launcher.Interpolate(prompt, *primary, m.services.ProjectRoot)
-		}
-		if rest = strings.TrimSpace(rest); rest != "" {
-			prompt += " " + rest
-		}
-		return prompt, true
+	prompt, refusal := m.services.IntentPrompt(line, m.agentWin.primaryOf())
+	if refusal != "" {
+		m.note(refusal)
 	}
-	m.note("No command /" + name + ".")
-	return "", false
+	return prompt, refusal == ""
 }
 
 // note adds a line of the window to the transcript of the conversation.
@@ -686,19 +518,19 @@ func (m *Model) note(text string) {
 
 // liveAgentOf is the live agent that holds the conversation, from the last
 // poll.
-func (m *Model) liveAgentOf(c *conversation) (agent.Agent, bool) {
+func (m *Model) liveAgentOf(c *core.Conversation) (agent.Agent, bool) {
 	for _, a := range m.agentState.Live() {
-		if c.kept.Session != "" && a.Session == c.kept.Session {
+		if c.Kept.Session != "" && a.Session == c.Kept.Session {
 			return a, true
 		}
 		// An agent whose harness has not named its session yet is known by
 		// its handle alone.
-		if c.kept.Session == "" && c.agent.Ref != "" && a.Ref == c.agent.Ref {
+		if c.Kept.Session == "" && c.Agent.Ref != "" && a.Ref == c.Agent.Ref {
 			return a, true
 		}
 	}
-	if c.agent.Ref != "" && !m.agentState.Known() {
-		return c.agent, true
+	if c.Agent.Ref != "" && !m.agentState.Known() {
+		return c.Agent, true
 	}
 	return agent.Agent{}, false
 }
@@ -708,14 +540,14 @@ func (m *Model) liveAgentOf(c *conversation) (agent.Agent, bool) {
 // store they began on; the wait for the answer is scoped.
 type (
 	conversationStartedMsg struct {
-		conv    *conversation
+		conv    *core.Conversation
 		agent   agent.Agent
 		err     error
 		linkErr error
 		sent    sentPrompt
 	}
 	conversationPromptedMsg struct {
-		conv      *conversation
+		conv      *core.Conversation
 		agent     agent.Agent
 		err       error
 		linkErr   error
@@ -725,7 +557,7 @@ type (
 		resumed string
 	}
 	conversationAnsweredMsg struct {
-		conv      *conversation
+		conv      *core.Conversation
 		agent     agent.Agent
 		stoppedOn agent.Status
 		reply     string
@@ -759,57 +591,55 @@ func (m *Model) sendPrompt(shown, prompt string, mayChange bool) tea.Cmd {
 func (m *Model) startPrompt(shown, prompt string, mayChange, focus bool) tea.Cmd {
 	w := &m.agentWin
 	c := w.conv
-	if c.busy {
+	if c.Busy {
 		m.note("The agent is still on the last prompt. Wait for its answer.")
 		return nil
 	}
 	live, isLive := m.liveAgentOf(c)
 	switch {
 	case isLive && (live.Status == agent.Running || live.Status == agent.NeedsYou):
-		m.note("Not sent: the agent is " + agent.StatusWord(live.Status) + ". " + windowKeyTerminal + " brings it to the front.")
+		m.note("Not sent: the agent is " + agent.StatusWord(live.Status) + ". Terminal brings it to the front.")
 		return nil
-	case !isLive && c.kept.Session != "" && !m.agentState.Known():
+	case !isLive && c.Kept.Session != "" && !m.agentState.Known():
 		// Until a poll answered, a session not seen may still be open: a
 		// resume would open a second tab on it.
 		m.note("Not sent: the agents of the project are not known yet. Try again in a few seconds.")
 		return nil
-	case !isLive && c.kept.Session != "" && m.agentState.Resuming(c.kept.Session):
+	case !isLive && c.Kept.Session != "" && m.agentState.Resuming(c.Kept.Session):
 		m.note("Not sent: the agent is being resumed.")
 		return nil
 	}
 	now := time.Now()
-	c.kept.Turns = append(c.kept.Turns, agentsession.Turn{Role: agentsession.RoleYou, Text: shown, At: now})
+	c.Kept.Turns = append(c.Kept.Turns, agentsession.Turn{Role: agentsession.RoleYou, Text: shown, At: now})
 	// The switch is kept, not an intent's own permission: the conversation
 	// opens again as the operator set it.
-	c.kept.MayChange = w.mayChange
-	if c.kept.Created.IsZero() {
-		c.kept.Created = now
-		c.kept.Title = shown
-		c.kept.IssueIDs = chipIssueIDs(w.chips)
+	c.Kept.MayChange = w.mayChange
+	if c.Kept.Created.IsZero() {
+		c.Kept.Created = now
+		c.Kept.Title = shown
+		c.Kept.IssueIDs = core.ChipIssueIDs(w.chips)
 	}
-	c.kept.Updated = now
-	c.kept.Revise()
-	if !slices.Contains(m.agentConvs, c) {
-		m.agentConvs = slices.Insert(m.agentConvs, 0, c)
-	}
+	c.Kept.Updated = now
+	c.Kept.Revise()
+	m.agentConvs.Add(c)
 	host, repo, root := m.services.Agents, m.services.Repo, m.services.ProjectRoot
-	full := conversationPrompt(w.chips, prompt, mayChange, !c.kept.ContextSent, w.wholeBoard)
-	sent := sentPrompt{epoch: m.storeEpoch, dir: m.services.AgentSessions, store: m.services.ActiveStorePath, created: c.kept.Created, focus: focus}
+	full := core.ConversationPrompt(w.chips, prompt, mayChange, !c.Kept.ContextSent, w.wholeBoard)
+	sent := sentPrompt{epoch: m.storeEpoch, dir: m.services.AgentSessions, store: m.services.ActiveStorePath, created: c.Kept.Created, focus: focus}
 	for _, chip := range w.chips {
-		if chip.text != "" && !chip.sent {
-			sent.texts = append(sent.texts, chip.text)
+		if chip.Text != "" && !chip.Sent {
+			sent.texts = append(sent.texts, chip.Text)
 		}
 	}
-	c.busy = true
+	c.Busy = true
 	m.agentState.BeginPrompt()
 	save := m.saveConversations()
 
-	links := linkTargets(w.chips, mayChange)
+	links := core.LinkTargets(w.chips, mayChange)
 	if isLive {
 		return batchCmds(save, func() tea.Msg { return promptAgent(host, repo, c, live, full, links, sent) })
 	}
-	if c.kept.Session != "" {
-		session := c.kept.Session
+	if c.Kept.Session != "" {
+		session := c.Kept.Session
 		m.agentState.BeginResume(session)
 		return batchCmds(save, func() tea.Msg {
 			resumed, err := host.Resume(context.Background(), root, session)
@@ -833,15 +663,15 @@ func (m *Model) startPrompt(shown, prompt string, mayChange, focus bool) tea.Cmd
 
 // delivered marks what the agent took: the context, the last prompt, and the
 // selected texts it carried, also in the window when it shows c.
-func (m *Model) delivered(c *conversation, sent sentPrompt) {
-	markSent(&c.kept)
-	c.kept.Revise()
+func (m *Model) delivered(c *core.Conversation, sent sentPrompt) {
+	markSent(&c.Kept)
+	c.Kept.Revise()
 	if m.agentWin.conv != c {
 		return
 	}
 	for i := range m.agentWin.chips {
-		if slices.Contains(sent.texts, m.agentWin.chips[i].text) {
-			m.agentWin.chips[i].sent = true
+		if slices.Contains(sent.texts, m.agentWin.chips[i].Text) {
+			m.agentWin.chips[i].Sent = true
 		}
 	}
 }
@@ -885,9 +715,9 @@ func keepInLeftStore(sent sentPrompt, session string, took bool, logger *slog.Lo
 // reportUnseen reports how a prompt's delivery failed in the transcript, and in
 // a toast too when the window does not show the conversation: the toast names
 // the key that opens it.
-func (m *Model) reportUnseen(c *conversation, note, report string, style toaster.Style) tea.Cmd {
+func (m *Model) reportUnseen(c *core.Conversation, note, report string, style toaster.Style) tea.Cmd {
 	m.noteOn(c, note)
-	c.kept.Revise()
+	c.Kept.Revise()
 	if m.agentWin.visible && m.agentWin.conv == c {
 		return nil
 	}
@@ -896,35 +726,9 @@ func (m *Model) reportUnseen(c *conversation, note, report string, style toaster
 	return m.showReport(key+" to read · "+report, style)
 }
 
-// chipIssueIDs is the issues of the chips, each once, in chip order.
-func chipIssueIDs(chips []contextChip) []string {
-	var ids []string
-	for _, chip := range chips {
-		for _, id := range chip.issueIDs {
-			if !slices.Contains(ids, id) {
-				ids = append(ids, id)
-			}
-		}
-	}
-	return ids
-}
-
-// linkTargets is the issues a new agent is linked to: the selected issue for
-// a question, every issue in the context for a prompt that may change them.
-func linkTargets(chips []contextChip, mayChange bool) []string {
-	var ids []string
-	for _, chip := range chips {
-		if (mayChange || chip.issue) && !chip.closed {
-			ids = append(ids, chip.issueIDs...)
-		}
-	}
-	slices.Sort(ids)
-	return slices.Compact(ids)
-}
-
 // promptAgent sends a follow-up, on no store's context, as a start does, and
 // links the agent to the issues a prompt that may change them is about.
-func promptAgent(host agent.Host, repo repository.Repository, c *conversation, a agent.Agent, prompt string, links []string, sent sentPrompt) conversationPromptedMsg {
+func promptAgent(host agent.Host, repo repository.Repository, c *core.Conversation, a agent.Agent, prompt string, links []string, sent sentPrompt) conversationPromptedMsg {
 	err := host.Prompt(context.Background(), a, prompt)
 	msg := conversationPromptedMsg{conv: c, agent: a, err: err, stillIdle: errors.Is(err, agent.ErrStillIdle), sent: sent}
 	if err == nil && a.Session != "" && len(links) > 0 {
@@ -933,67 +737,13 @@ func promptAgent(host agent.Host, repo repository.Repository, c *conversation, a
 	return msg
 }
 
-func waitAndRead(ctx context.Context, host agent.Host, c *conversation, a agent.Agent) tea.Msg {
+func waitAndRead(ctx context.Context, host agent.Host, c *core.Conversation, a agent.Agent) tea.Msg {
 	stoppedOn, err := host.Wait(ctx, a)
 	if err != nil || stoppedOn == agent.NeedsYou {
 		return conversationAnsweredMsg{conv: c, agent: a, stoppedOn: stoppedOn, err: err}
 	}
 	reply, err := host.Read(ctx, a)
 	return conversationAnsweredMsg{conv: c, agent: a, stoppedOn: stoppedOn, reply: reply, err: err}
-}
-
-// conversationPrompt is the one line the agent gets: the context on the first
-// prompt, a selected text no prompt carried yet, what it may do, the request,
-// and the status line to end with. The context names the issue selected on
-// screen apart from the other issues of the context; wholeBoard says the
-// Board shows every open issue, with no filter to list them by.
-func conversationPrompt(chips []contextChip, request string, mayChange, first, wholeBoard bool) string {
-	var b strings.Builder
-	if first {
-		b.WriteString("You are asked from taskmgr-ui, the terminal UI of the taskmgr tracker of this project.")
-		selected, others := contextIssues(chips)
-		if len(selected) > 0 {
-			fmt.Fprintf(&b, " The issue selected on screen is taskmgr issue %s.", strings.Join(selected, ", "))
-		}
-		if len(others) > 0 {
-			fmt.Fprintf(&b, " The other issues of the context are %s.", strings.Join(others, ", "))
-		}
-		if wholeBoard {
-			b.WriteString(" The board shows every open issue of the store: taskmgr ready and taskmgr list list them.")
-		}
-		if len(selected)+len(others) > 0 || wholeBoard {
-			b.WriteString(" Read an issue with taskmgr show <id>.")
-		}
-	}
-	for _, chip := range chips {
-		if chip.text != "" && !chip.sent {
-			fmt.Fprintf(&b, " The operator selected this text on screen: %q.", chip.text)
-		}
-	}
-	if mayChange {
-		b.WriteString(" You may change the taskmgr issues and the code to do this.")
-	} else {
-		b.WriteString(" Answer only: change no issue, no file and no code.")
-	}
-	fmt.Fprintf(&b, " Request: %s", request)
-	b.WriteString(` End your reply with exactly one line of JSON: {"status":"done"|"failed"|"question","summary":"<one sentence>"}.`)
-	return strings.TrimSpace(b.String())
-}
-
-// contextIssues is the issues of the chips: the selected ones, and the others,
-// each once, in chip order.
-func contextIssues(chips []contextChip) (selected, others []string) {
-	for _, chip := range chips {
-		if chip.issue {
-			selected = append(selected, chip.issueIDs...)
-		}
-	}
-	for _, id := range chipIssueIDs(chips) {
-		if !slices.Contains(selected, id) {
-			others = append(others, id)
-		}
-	}
-	return selected, others
 }
 
 // handleConversationStarted records the agent a first prompt started, and
@@ -1009,27 +759,27 @@ func (m *Model) handleConversationStarted(msg conversationStartedMsg) tea.Cmd {
 	}
 	label := displaytext.OneLine(msg.agent.Title())
 	if msg.agent.Session == "" {
-		c.busy = false
+		c.Busy = false
 		err := msg.err
 		if err == nil {
 			err = errors.New("the agent host reported no session")
 		}
 		if msg.agent.Ref != "" {
-			c.agent = msg.agent
+			c.Agent = msg.agent
 		}
 		report := m.reportUnseen(c, fmt.Sprintf("Could not start an agent: %v", err), fmt.Sprintf("Could not start an agent: %v", err), toaster.StyleError)
 		return batchCmds(report, m.saveConversations())
 	}
-	c.agent, c.kept.Session = msg.agent, msg.agent.Session
-	c.kept.Revise()
+	c.Agent, c.Kept.Session = msg.agent, msg.agent.Session
+	c.Kept.Revise()
 	if msg.linkErr != nil {
 		m.logWriteFailure("", msg.linkErr)
 		m.noteOn(c, fmt.Sprintf("Not linked to every issue: %v", msg.linkErr))
 	}
 	added := m.addStartedAgent(msg.agent)
-	reload := m.reloadAfterLink(c.kept.IssueIDs...)
+	reload := m.reloadAfterLink(c.Kept.IssueIDs...)
 	if msg.err != nil {
-		c.busy = false
+		c.Busy = false
 		report := m.reportUnseen(c, fmt.Sprintf("Started %s, but the prompt failed: %v", label, msg.err),
 			fmt.Sprintf("%s started, but the prompt failed: %v", label, msg.err), toaster.StyleError)
 		return batchCmds(added, reload, report, m.saveConversations())
@@ -1072,7 +822,7 @@ func (m *Model) handleConversationPrompted(msg conversationPromptedMsg) tea.Cmd 
 	}
 	var added tea.Cmd
 	if msg.agent.Ref != "" {
-		c.agent = msg.agent
+		c.Agent = msg.agent
 		if msg.resumed != "" {
 			added = m.addStartedAgent(msg.agent)
 		}
@@ -1081,26 +831,26 @@ func (m *Model) handleConversationPrompted(msg conversationPromptedMsg) tea.Cmd 
 		m.logWriteFailure("", msg.linkErr)
 		m.noteOn(c, fmt.Sprintf("Not linked to every issue: %v", msg.linkErr))
 	}
-	label := displaytext.OneLine(c.agent.Title())
+	label := displaytext.OneLine(c.Agent.Title())
 	switch {
 	case msg.stillIdle:
-		c.busy = false
-		report := m.reportUnseen(c, "The agent took the text but did not start on it: check its tab ("+windowKeyTerminal+").",
+		c.Busy = false
+		report := m.reportUnseen(c, "The agent took the text but did not start on it: check its tab (Terminal).",
 			label+" did not start on the prompt", toaster.StyleWarn)
 		return batchCmds(added, report, m.saveConversations())
 	case msg.err != nil:
-		c.busy = false
+		c.Busy = false
 		report := m.reportUnseen(c, fmt.Sprintf("Not sent: %v", msg.err), fmt.Sprintf("Not sent to %s: %v", label, msg.err), toaster.StyleError)
 		return batchCmds(added, report, m.saveConversations())
 	}
 	m.delivered(c, msg.sent)
-	return batchCmds(added, m.saveConversations(), m.reloadAfterLink(c.kept.IssueIDs...), m.waitForConversation(c, msg.agent))
+	return batchCmds(added, m.saveConversations(), m.reloadAfterLink(c.Kept.IssueIDs...), m.waitForConversation(c, msg.agent))
 }
 
 // waitForConversation waits for the agent's turn and reads its answer, on the
 // store's context and scoped: a store switch ends the wait and drops the
 // answer.
-func (m *Model) waitForConversation(c *conversation, a agent.Agent) tea.Cmd {
+func (m *Model) waitForConversation(c *core.Conversation, a agent.Agent) tea.Cmd {
 	ctx, host := m.ctx, m.services.Agents
 	return m.scoped(func() tea.Msg { return waitAndRead(ctx, host, c, a) })
 }
@@ -1109,39 +859,39 @@ func (m *Model) waitForConversation(c *conversation, a agent.Agent) tea.Cmd {
 // in a toast when the window does not show the conversation.
 func (m *Model) handleConversationAnswered(msg conversationAnsweredMsg) tea.Cmd {
 	c := msg.conv
-	c.busy = false
+	c.Busy = false
 	if msg.agent.Ref != "" {
-		c.agent = msg.agent
+		c.Agent = msg.agent
 	}
 	// The turn ended: the agent is no longer running, though the last poll,
 	// or the start, said so.
 	if msg.err == nil && msg.stoppedOn != "" {
-		c.agent.Status = msg.stoppedOn
-		m.agentState.EndTurn(c.agent.Session, msg.stoppedOn)
+		c.Agent.Status = msg.stoppedOn
+		m.agentState.EndTurn(c.Agent.Session, msg.stoppedOn)
 	}
-	label := displaytext.OneLine(c.agent.Title())
+	label := displaytext.OneLine(c.Agent.Title())
 	report, style := label+" answered", toaster.StyleSuccess
 	switch {
 	case msg.err != nil:
 		m.noteOn(c, fmt.Sprintf("No answer: %v", msg.err))
 		report, style = fmt.Sprintf("%s did not answer: %v", label, msg.err), toaster.StyleError
 	case msg.stoppedOn == agent.NeedsYou:
-		m.noteOn(c, "The agent waits for you in its tab: "+windowKeyTerminal+" brings it to the front.")
+		m.noteOn(c, "The agent waits for you in its tab: Terminal brings it to the front.")
 		report, style = label+" waits for you", toaster.StyleWarn
 	default:
-		parsed, _ := parseStatusReport(msg.reply)
-		c.kept.Turns = append(c.kept.Turns, agentsession.Turn{Role: agentsession.RoleAgent, Text: withoutStatusLine(msg.reply), At: time.Now()})
+		parsed, _ := core.ParseStatusReport(msg.reply)
+		c.Kept.Turns = append(c.Kept.Turns, agentsession.Turn{Role: agentsession.RoleAgent, Text: core.WithoutStatusLine(msg.reply), At: time.Now()})
 		report = withSummary(report, parsed.Summary)
 		switch parsed.Status {
-		case reportFailed:
+		case core.ReportFailed:
 			style = toaster.StyleError
-		case reportQuestion:
+		case core.ReportQuestion:
 			style = toaster.StyleWarn
 		}
 	}
-	c.kept.Updated = time.Now()
-	c.kept.Revise()
-	cmds := []tea.Cmd{m.saveConversations(), m.pollAgentsAgain(), m.reloadAfterLink(c.kept.IssueIDs...)}
+	c.Kept.Updated = time.Now()
+	c.Kept.Revise()
+	cmds := []tea.Cmd{m.saveConversations(), m.pollAgentsAgain(), m.reloadAfterLink(c.Kept.IssueIDs...)}
 	if !m.agentWin.visible || m.agentWin.conv != c {
 		m.agentWin.unread = c
 		// The key comes first: a report too long for the box is cut at its
@@ -1154,21 +904,8 @@ func (m *Model) handleConversationAnswered(msg conversationAnsweredMsg) tea.Cmd 
 
 // noteOn adds a note to the transcript of c. It does not revise c: a note
 // alone does not make an older copy the newer one (agentsession.Session.Revise).
-func (m *Model) noteOn(c *conversation, text string) {
-	c.kept.Turns = append(c.kept.Turns, agentsession.Turn{Role: agentsession.RoleNote, Text: text, At: time.Now()})
-}
-
-// withoutStatusLine is reply without the JSON status line it ends with, as
-// the operator reads it.
-func withoutStatusLine(reply string) string {
-	lines := strings.Split(strings.TrimRight(displaytext.Lines(reply), "\n "), "\n")
-	for i := len(lines) - 1; i >= 0; i-- {
-		if _, ok := parseStatusReport(lines[i]); ok {
-			lines = append(lines[:i], lines[i+1:]...)
-			break
-		}
-	}
-	return strings.TrimSpace(strings.Join(lines, "\n"))
+func (m *Model) noteOn(c *core.Conversation, text string) {
+	c.Kept.Turns = append(c.Kept.Turns, agentsession.Turn{Role: agentsession.RoleNote, Text: text, At: time.Now()})
 }
 
 // agentWindowState is what the window draws.
@@ -1183,13 +920,13 @@ func (m Model) agentWindowState() agentwindow.State {
 	}
 	c := w.conv
 	if c == nil {
-		c = &conversation{}
+		c = &core.Conversation{}
 	}
 	s.Title = "Agent · new conversation"
-	if c.kept.Session != "" || c.agent.Ref != "" {
-		s.Title = "Agent · " + displaytext.OneLine(c.agent.Title())
-		if c.agent.Title() == "" {
-			s.Title = "Agent · " + displaytext.OneLine(c.kept.Title)
+	if c.Kept.Session != "" || c.Agent.Ref != "" {
+		s.Title = "Agent · " + displaytext.OneLine(c.Agent.Title())
+		if c.Agent.Title() == "" {
+			s.Title = "Agent · " + displaytext.OneLine(c.Kept.Title)
 		}
 		switch live, ok := m.liveAgentOf(c); {
 		case ok:
@@ -1198,13 +935,13 @@ func (m Model) agentWindowState() agentwindow.State {
 			s.Status = agent.Gone
 		}
 	}
-	if c.busy {
+	if c.Busy {
 		s.Status = agent.Running
 	}
 	for _, chip := range w.chips {
-		s.Chips = append(s.Chips, chip.label)
+		s.Chips = append(s.Chips, chip.Label)
 	}
-	for _, t := range c.kept.Turns {
+	for _, t := range c.Kept.Turns {
 		s.Lines = append(s.Lines, agentwindow.Line{Role: t.Role, Text: displaytext.Lines(t.Text)})
 	}
 	if w.sessions {
@@ -1235,30 +972,30 @@ func (m Model) sessionRows() []agentwindow.Command {
 
 // sessionStatus is the status of an entry of the Sessions list: its agent's,
 // or for a kept conversation its live agent's, gone, or no agent at all.
-func (m *Model) sessionStatus(e sessionEntry) agent.Status {
+func (m *Model) sessionStatus(e core.SessionEntry) agent.Status {
 	switch {
-	case e.agent.Status != "" || e.conv == nil:
-		return e.agent.Status
-	case e.conv.kept.Session == "" && e.conv.agent.Ref == "":
+	case e.Agent.Status != "" || e.Conv == nil:
+		return e.Agent.Status
+	case e.Conv.Kept.Session == "" && e.Conv.Agent.Ref == "":
 		return "no agent"
 	}
-	if live, ok := m.liveAgentOf(e.conv); ok {
+	if live, ok := m.liveAgentOf(e.Conv); ok {
 		return live.Status
 	}
 	return agent.Gone
 }
 
 // sessionLabel is the title and the issues of an entry of the Sessions list.
-func sessionLabel(e sessionEntry) string {
-	title, issues := e.agent.Title(), ""
-	if e.conv != nil && e.conv.kept.Title != "" {
-		title = e.conv.kept.Title
+func sessionLabel(e core.SessionEntry) string {
+	title, issues := e.Agent.Title(), ""
+	if e.Conv != nil && e.Conv.Kept.Title != "" {
+		title = e.Conv.Kept.Title
 	}
 	switch {
-	case e.issue != nil:
-		issues = e.issue.ID
-	case e.conv != nil:
-		issues = strings.Join(e.conv.kept.IssueIDs, " ")
+	case e.Issue != nil:
+		issues = e.Issue.ID
+	case e.Conv != nil:
+		issues = strings.Join(e.Conv.Kept.IssueIDs, " ")
 	}
 	return strings.TrimSpace(title + "  " + issues)
 }
@@ -1287,44 +1024,9 @@ func (m *Model) reloadAfterLink(issueIDs ...string) tea.Cmd {
 	return reload
 }
 
-// The statuses an agent reports on the last line of its answer.
-const (
-	reportDone     = "done"
-	reportFailed   = "failed"
-	reportQuestion = "question"
-)
-
-// statusReport is the JSON line an agent ends its answer with.
-type statusReport struct {
-	Status  string `json:"status"`
-	Summary string `json:"summary"`
-}
-
 func withSummary(head, summary string) string {
 	if summary = strings.TrimSpace(summary); summary == "" {
 		return head
 	}
 	return head + ": " + summary
-}
-
-// parseStatusReport reads the status line of an answer: the last line that
-// is a JSON object with a known status. A fence or backticks around it are
-// allowed.
-func parseStatusReport(reply string) (statusReport, bool) {
-	lines := strings.Split(reply, "\n")
-	for i := len(lines) - 1; i >= 0; i-- {
-		line := strings.Trim(strings.TrimSpace(lines[i]), "`")
-		if !strings.HasPrefix(line, "{") {
-			continue
-		}
-		var report statusReport
-		if json.Unmarshal([]byte(line), &report) != nil {
-			continue
-		}
-		switch report.Status {
-		case reportDone, reportFailed, reportQuestion:
-			return report, true
-		}
-	}
-	return statusReport{}, false
 }

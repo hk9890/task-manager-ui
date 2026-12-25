@@ -8,6 +8,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/ui/agentwindow"
@@ -53,7 +54,7 @@ func (m *Model) pressButton(b windowButton) tea.Cmd {
 	w := &m.agentWin
 	switch b {
 	case buttonNew:
-		w.conv, w.mayChange, w.sessions, w.scroll = &conversation{}, false, false, 0
+		w.conv, w.mayChange, w.sessions, w.scroll = &core.Conversation{}, false, false, 0
 		return nil
 	case buttonSessions:
 		return m.toggleSessions()
@@ -71,80 +72,32 @@ func (m *Model) pressButton(b windowButton) tea.Cmd {
 	return nil
 }
 
-// sessionEntry is one row of the Sessions list: an agent of the project,
-// with the conversation kept on it, or a kept conversation of no listed agent.
-type sessionEntry struct {
-	agent agent.Agent
-	issue *domain.IssueSummary
-	conv  *conversation
-}
-
-func (e sessionEntry) session() string {
-	if e.agent.Session != "" || e.conv == nil {
-		return e.agent.Session
-	}
-	return e.conv.kept.Session
-}
-
-// sessionEntries is the Sessions list: the rows of the Agents tab, then the
-// kept conversations of no such agent, the last changed first.
-func (m *Model) sessionEntries() []sessionEntry {
-	var entries []sessionEntry
-	seen := make(map[string]bool)
-	for _, row := range m.agents.AllRows() {
-		entry := sessionEntry{agent: row.Agent, issue: row.Issue}
-		for _, c := range m.agentConvs {
-			if row.Agent.Session != "" && c.kept.Session == row.Agent.Session {
-				entry.conv = c
-			}
-		}
-		seen[row.Agent.Key()] = true
-		entries = append(entries, entry)
-	}
-	kept := slices.Clone(m.agentConvs)
-	slices.SortStableFunc(kept, func(a, b *conversation) int { return b.kept.Updated.Compare(a.kept.Updated) })
-	for _, c := range kept {
-		if c.kept.Session != "" && seen[c.kept.Session] {
-			continue
-		}
-		entries = append(entries, sessionEntry{conv: c})
-	}
-	return entries
-}
-
-// key tells the entry from the others of the list, whatever its row: a poll
-// sorts the agents again, and an answer the kept conversations.
-func (e sessionEntry) key() string {
-	if key := e.agent.Key(); key != "" {
-		return key
-	}
-	if e.conv.kept.Session != "" {
-		return e.conv.kept.Session
-	}
-	return "kept " + e.conv.kept.Created.String()
+// sessionEntries is the Sessions list, on the rows of the Agents tab.
+func (m *Model) sessionEntries() []core.SessionEntry {
+	return m.agentConvs.SessionEntries(m.agents.AllRows())
 }
 
 // sessionCursor is the row of the entry the cursor is on: the first row
 // until the cursor moved. ok is false when that entry left the list.
-func (m *Model) sessionCursor(entries []sessionEntry) (row int, ok bool) {
+func (m *Model) sessionCursor(entries []core.SessionEntry) (row int, ok bool) {
 	if m.agentWin.sessionKey == "" {
 		return 0, len(entries) > 0
 	}
-	row = slices.IndexFunc(entries, func(e sessionEntry) bool { return e.key() == m.agentWin.sessionKey })
+	row = slices.IndexFunc(entries, func(e core.SessionEntry) bool { return e.Key() == m.agentWin.sessionKey })
 	return row, row >= 0
 }
 
 // selectedSession is the entry under the cursor of the Sessions list. An
 // entry that left the list since the cursor moved to it is no entry: a note
 // says so, and nothing acts on another one.
-func (m *Model) selectedSession() (sessionEntry, bool) {
+func (m *Model) selectedSession() (core.SessionEntry, bool) {
 	entries := m.sessionEntries()
 	row, ok := m.sessionCursor(entries)
 	if !ok {
 		if m.agentWin.sessionKey != "" {
 			m.note("The selected session left the list.")
 		}
-		return sessionEntry{}, false
+		return core.SessionEntry{}, false
 	}
 	return entries[row], true
 }
@@ -156,7 +109,7 @@ func (m *Model) moveSession(delta int) {
 		return
 	}
 	row, _ := m.sessionCursor(entries)
-	m.agentWin.sessionKey = entries[min(max(row+delta, 0), len(entries)-1)].key()
+	m.agentWin.sessionKey = entries[min(max(row+delta, 0), len(entries)-1)].Key()
 }
 
 // toggleSessions opens the Sessions list, or closes it while it is open. It
@@ -209,20 +162,20 @@ func (m Model) sessionsKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 // showSession puts the window on the session of entry.
-func (m *Model) showSession(entry sessionEntry) tea.Cmd {
+func (m *Model) showSession(entry core.SessionEntry) tea.Cmd {
 	w := &m.agentWin
-	if entry.conv != nil {
-		read := m.showSaved(entry.conv)
-		if entry.agent.Ref != "" {
-			entry.conv.agent = entry.agent
+	if entry.Conv != nil {
+		read := m.showSaved(entry.Conv)
+		if entry.Agent.Ref != "" {
+			entry.Conv.Agent = entry.Agent
 		}
-		return batchCmds(read, m.catchUp(entry.conv))
+		return batchCmds(read, m.catchUp(entry.Conv))
 	}
-	w.conv, w.chips, w.primary, w.mayChange, w.wholeBoard = m.conversationOfAgent(entry.agent), nil, nil, false, false
-	if entry.issue != nil {
-		w.chips = []contextChip{issueChip(*entry.issue)}
-		w.primary = &domain.IssueDetail{Summary: *entry.issue}
-		w.conv.kept.IssueIDs = []string{entry.issue.ID}
+	w.conv, w.chips, w.primary, w.mayChange, w.wholeBoard = m.agentConvs.OfAgent(entry.Agent), nil, nil, false, false
+	if entry.Issue != nil {
+		w.primary = &domain.IssueDetail{Summary: *entry.Issue}
+		w.chips = core.AgentContext{Issue: w.primary}.Chips()
+		w.conv.Kept.IssueIDs = []string{entry.Issue.ID}
 	}
 	return m.join(w.conv)
 }
@@ -233,12 +186,12 @@ func (m *Model) sessionToTerminal() tea.Cmd {
 	if !ok {
 		return nil
 	}
-	if entry.conv != nil && entry.agent.Ref == "" {
-		if live, isLive := m.liveAgentOf(entry.conv); isLive {
+	if entry.Conv != nil && entry.Agent.Ref == "" {
+		if live, isLive := m.liveAgentOf(entry.Conv); isLive {
 			return m.focusOneAgent(live)
 		}
 	}
-	return m.terminalOf(entry.agent, entry.session())
+	return m.terminalOf(entry.Agent, entry.Session())
 }
 
 // closeSession closes the live agent of the entry under the cursor, or
@@ -250,17 +203,17 @@ func (m *Model) closeSession() tea.Cmd {
 	}
 	w := &m.agentWin
 	w.sessions = false
-	if entry.agent.Ref != "" {
+	if entry.Agent.Ref != "" {
 		w.visible = false
-		return m.requestAgentClose(entry.agent)
+		return m.requestAgentClose(entry.Agent)
 	}
-	if entry.conv != nil {
-		if live, isLive := m.liveAgentOf(entry.conv); isLive {
+	if entry.Conv != nil {
+		if live, isLive := m.liveAgentOf(entry.Conv); isLive {
 			w.visible = false
 			return m.requestAgentClose(live)
 		}
 	}
-	return m.unlinkSession(entry.session())
+	return m.unlinkSession(entry.Session())
 }
 
 // unlinkSession unlinks the gone agent of session. Until a poll answered, an
@@ -316,10 +269,10 @@ func (m *Model) toTerminal() tea.Cmd {
 	}
 	// The agent is not live: a session is resumed; a start whose harness
 	// named no session has nothing to resume.
-	if c.kept.Session != "" || c.agent.Ref != "" {
-		return m.terminalOf(agent.Agent{Label: c.agent.Label, Name: c.agent.Name}, c.kept.Session)
+	if c.Kept.Session != "" || c.Agent.Ref != "" {
+		return m.terminalOf(agent.Agent{Label: c.Agent.Label, Name: c.Agent.Name}, c.Kept.Session)
 	}
-	if c.busy {
+	if c.Busy {
 		m.note("The agent is starting. Wait for it.")
 		return nil
 	}
@@ -350,13 +303,13 @@ func (m *Model) closeConversationAgent() tea.Cmd {
 		w.visible = false
 		return m.requestAgentClose(live)
 	}
-	if c.kept.Session != "" {
+	if c.Kept.Session != "" {
 		// The window hides when the unlink goes ahead; a refusal stays on
 		// screen as a note.
-		w.visible = !m.agentState.Known() || m.agentState.Resuming(c.kept.Session)
-		return m.unlinkSession(c.kept.Session)
+		w.visible = !m.agentState.Known() || m.agentState.Resuming(c.Kept.Session)
+		return m.unlinkSession(c.Kept.Session)
 	}
-	if c.busy {
+	if c.Busy {
 		m.note("The agent is starting. Wait for it.")
 		return nil
 	}

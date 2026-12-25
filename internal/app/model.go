@@ -12,7 +12,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
-	"github.com/hk9890/task-manager-ui/internal/agentsession"
 	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
@@ -178,17 +177,9 @@ type Model struct {
 	agentClose      *agent.Agent
 
 	// agentWin is the agent window, and agentConvs the agent conversations
-	// of the store, the newest first, read from the session file once
-	// (agentConvsLoaded).
-	agentWin         agentWindow
-	agentConvs       []*conversation
-	agentConvsLoaded bool
-	// agentConvsUnreadable is true when the session file did not read: the
-	// window then saves nothing over it. agentSaveGen numbers the saves,
-	// and agentSaver, this instance's own, drops one that comes late.
-	agentConvsUnreadable bool
-	agentSaveGen         int
-	agentSaver           *agentsession.Saver
+	// of the store.
+	agentWin   agentWindow
+	agentConvs core.Conversations
 	// agentButtonHover is true while the pointer is on the agent button of
 	// the tab line.
 	agentButtonHover bool
@@ -299,7 +290,6 @@ func NewModelWithOptions(services core.Services, runtime RuntimeOptions) (Model,
 		scheduleAgentPoll:    defaultScheduleAgentPoll,
 		awaitStoreChange:     defaultAwaitStoreChange,
 		copyText:             tea.SetClipboard,
-		agentSaver:           &agentsession.Saver{},
 	}
 	m.bindStore(services)
 	m.storePicker.SetCreateTarget(runtime.StorelessDir)
@@ -348,7 +338,8 @@ func (m *Model) bindStore(services core.Services) {
 	// starts after the bind resolves the new one.
 	m.agentState.LeaveStore()
 	m.agentPollOwed = false
-	m.agentWin, m.agentConvs, m.agentConvsLoaded, m.agentConvsUnreadable = agentWindow{}, nil, false, false
+	m.agentWin = agentWindow{}
+	m.agentConvs.LeaveStore()
 	m.agents.SetAgents(nil, false, time.Time{}, m.services.AgentsAbsent(m.projectRootMissing, nil), nil)
 	m.applyWorkspaceSizeToBrowseModes()
 

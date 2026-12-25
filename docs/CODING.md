@@ -67,7 +67,7 @@ mise run quality     # the merge gate; see What the tools enforce
    - An agent is linked to an issue by the label `agent.LinkLabel(session)`, written with
      `UpdateIssueInput.AddLabels`, which keeps every other label (`core.LinkAgent`). An answers-only
      prompt links the selected issue; a prompt that may change the issues links every open issue
-     of the window's context; a closed issue gets no link (`linkTargets`). An agent the host
+     of the window's context; a closed issue gets no link (`core.LinkTargets`). An agent the host
      returns with a session is linked even when its start failed at a later step: it is open and
      may work on the issues.
    - The conversations of a store are kept on this machine, one file per store, by
@@ -136,7 +136,7 @@ it bans and why.
 | `internal/app` | the shell: mode lifecycle, routing, and selection and detail coordination (rule 8) |
 | `internal/mode` | the feature models of the surfaces, and the shell contracts they emit |
 | `internal/ui` | the renderers: a state struct in, a string out |
-| `internal/core` | what the app does, apart from any interface: the services, what the lists show, the rules behind the actions, and the state of the live agents (`AgentState`). One interface owns a state value and serialises every call to it. A function that blocks takes a context and returns a result; the shell calls it in a `tea.Cmd`. It starts no goroutine and locks nothing. It returns the reason for a refusal as plain text, never a toast, a style or a key name |
+| `internal/core` | what the app does, apart from any interface: the services, what the lists show, the rules behind the actions, and the state of the live agents (`AgentState`) and of the agent conversations (`Conversations`). One interface owns a state value and serialises every call to it. A function that blocks takes a context and returns a result; the shell calls it in a `tea.Cmd`. It starts no goroutine and locks nothing. It returns the reason for a refusal as plain text, never a toast, a style or a key name |
 | `internal/repository` | the `Repository` interface and its backends: every issue read and write (rule 1) |
 | `internal/displaytext`, `internal/agent`, `internal/agentsession` | shared leaves: text cleaning, the agent host seam, the kept conversations |
 
