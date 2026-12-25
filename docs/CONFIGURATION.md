@@ -175,7 +175,6 @@ indentation and CRLF line ends.
 - The write is whole or nothing: a temp file in the same directory, synced, then a rename. An
   existing file keeps its mode, and a symlinked config stays a link, with its target written. A
   link whose target is missing is replaced by a regular file.
-- One write runs at a time in the process (`setMu`), so two that change different keys both land.
 - A file the operator cannot write is refused with the permission error, although the rename
   needs the directory only: `chmod a-w` on the config file holds against the screen.
 

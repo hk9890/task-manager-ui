@@ -3,6 +3,7 @@
 //
 // It imports no interface. A function that blocks takes a context and returns
 // a result, and the caller decides where it runs. The package starts no
-// goroutine, locks nothing, and returns facts: each interface writes its own
-// messages and names its own keys.
+// goroutine and locks nothing. A refusal is returned as its reason in plain
+// text, which names no key and has no style: each interface decides how to
+// show it.
 package core
