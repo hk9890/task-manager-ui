@@ -283,6 +283,24 @@ func TestABoxOfBordersAloneLeavesQuoteAndSearchOff(t *testing.T) {
 	}
 }
 
+// TestTheMenuActsOnlyOnASelectionWithText: a drag over the selection bar alone
+// leaves no text to ask about, search for or quote.
+func TestTheMenuActsOnlyOnASelectionWithText(t *testing.T) {
+	m, _, _, _ := agentShell(t)
+	for text, disabled := range map[string]bool{
+		"▌":         true,
+		"▌\n▌":      true,
+		"│▌ \n│▌ ":  true,
+		"▌ a title": false,
+	} {
+		for _, action := range m.selectionActions(text)[:3] {
+			if action.entry.Disabled != disabled {
+				t.Errorf("selection %q: %q is off = %v, want %v", text, action.entry.Label, action.entry.Disabled, disabled)
+			}
+		}
+	}
+}
+
 // The menu offers Ask first, then the search, then the quote, and closes last;
 // each entry stands behind its icon from the glyph set.
 func TestTheSelectionMenuOrdersItsEntriesWithIcons(t *testing.T) {

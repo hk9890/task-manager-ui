@@ -62,7 +62,7 @@ func (m *Model) openSelectionMenu(selected textSelection, text string, release s
 // move the selection before the entry is chosen. The ask reads the screen's
 // context when it runs.
 func (m *Model) selectionActions(text string) []selectionAction {
-	canAct := len(quotable(text)) > 0 && !m.showHelp && !m.showActionModal && m.storeOpen &&
+	canAct := quotableLine(text) != "" && !m.showHelp && !m.showActionModal && m.storeOpen &&
 		m.active != mode.StorePicker && m.active != mode.Config && m.active != mode.IssueEdit
 	quote := "Quote in a comment"
 	var issue domain.IssueSummary
