@@ -75,7 +75,7 @@ func (m *Model) selectionActions(text string) []selectionAction {
 	ask := "Ask the agent about it"
 	// Ask opens the window, which starts the agent: off where no agent can
 	// start, and while the last poll says the host fails.
-	canAsk := canAct && m.agentsOff() == "" && m.agentPollErr == nil
+	canAsk := canAct && m.agentsOff() == "" && m.agentState.PollErr() == nil
 	// Ask first, then search, then quote: the way out of the menu is last.
 	// Quote and search leave for a surface that takes the keys: the agent
 	// window, which takes every key while it is up, hides first.

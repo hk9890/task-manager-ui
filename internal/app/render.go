@@ -620,7 +620,7 @@ func (m Model) workInFlight() bool {
 			return true
 		}
 	}
-	if m.agentStarts > 0 || len(m.agentResumes) > 0 {
+	if m.agentState.Working() {
 		return true
 	}
 	// The picker draws its own spinner, and this is what arms the tick that

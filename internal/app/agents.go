@@ -2,18 +2,14 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"slices"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
-	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
-	"github.com/hk9890/task-manager-ui/internal/repository"
 	"github.com/hk9890/task-manager-ui/internal/ui/modal"
 	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
 )
@@ -30,23 +26,13 @@ func (m Model) armAgentPoll() tea.Cmd {
 }
 
 // pollAgentsCmd asks the agent host for the live agents of the store's
-// project. It starts nothing while a poll is in flight, without a host, and
-// without a project path to ask about. After the host said the root is no
-// project of its own, the next poll runs only after projectRetryTicks ticks,
-// or on the next store bind.
+// project. It starts nothing with no store open, without a host or a project
+// path to ask about, and while core.AgentState.BeginPoll holds the poll back.
 func (m *Model) pollAgentsCmd() tea.Cmd {
-	host := m.services.Agents
-	root := m.services.ProjectRoot
-	if host == nil || m.agentPollInFlight || !m.storeOpen || root == "" || m.projectRootMissing {
+	if !m.storeOpen || m.services.AgentsAbsent(m.projectRootMissing, nil) != "" || !m.agentState.BeginPoll(modelNow()) {
 		return nil
 	}
-	if m.projectLookupWait > 0 {
-		m.projectLookupWait--
-		return nil
-	}
-	m.agentPollInFlight = true
-	m.agentPollStartedAt = modelNow()
-	ctx := m.ctx
+	ctx, host, root := m.ctx, m.services.Agents, m.services.ProjectRoot
 	return m.scoped(func() tea.Msg {
 		agents, err := host.List(ctx, root)
 		return agentsListedMsg{agents: agents, err: err}
@@ -57,46 +43,26 @@ func (m *Model) pollAgentsCmd() tea.Cmd {
 // also when the host said a minute ago that the root is no project of its
 // own.
 func (m *Model) pollAgentsNow() tea.Cmd {
-	m.projectLookupWait = 0
+	m.agentState.EndLookupWait()
 	return m.pollAgentsCmd()
 }
 
 // pollAgentsAgain lists the agents after the app started or closed one: at
-// once, or after the poll in flight, whose result is dropped. That poll began
-// before the change, and would put a closed agent back or leave a started
-// one out.
+// once, or after the poll in flight, whose result is dropped
+// (core.AgentState.OutdatePoll).
 func (m *Model) pollAgentsAgain() tea.Cmd {
-	if m.agentPollInFlight {
-		m.agentPollStale = true
+	if m.agentState.OutdatePoll() {
 		return nil
 	}
 	return m.pollAgentsCmd()
 }
 
-// applyAgentList takes the listed agents as the live ones. A failed poll
-// clears them, and is logged once until a poll succeeds again: the poll runs
-// every few seconds. A poll that began before the app started or closed an
-// agent is dropped, and another one runs.
+// applyAgentList takes the listed agents as the live ones, or polls again
+// when the list was outdated before it came (core.AgentState.EndPoll).
 func (m *Model) applyAgentList(msg agentsListedMsg) tea.Cmd {
-	m.agentPollInFlight = false
-	if m.agentPollStale {
-		m.agentPollStale = false
+	if !m.agentState.EndPoll(m.logger(), m.services.ProjectRoot, msg.agents, msg.err) {
 		return m.pollAgentsCmd()
 	}
-	if msg.err != nil {
-		if errors.Is(msg.err, agent.ErrNoProject) {
-			m.projectLookupWait = projectRetryTicks
-		}
-		if !m.agentPollFailing {
-			m.logAgentPollFailure(msg.err)
-		}
-		m.agentPollFailing = true
-		m.liveAgents, m.liveAgentsKnown, m.agentPollErr = nil, false, msg.err
-		return m.publishAgents()
-	}
-	m.agentPollFailing = false
-	m.liveAgents, m.liveAgentsKnown, m.agentPollErr = msg.agents, true, nil
-	m.liveAgentsPolledAt = m.agentPollStartedAt
 	return m.publishAgents()
 }
 
@@ -104,72 +70,35 @@ func (m *Model) applyAgentList(msg agentsListedMsg) tea.Cmd {
 // statuses to the board, keyed by session. The Agents tab takes the board's
 // comment links with them.
 func (m *Model) publishAgents() tea.Cmd {
-	var bySession map[string]agent.Agent
+	bySession := m.agentState.BySession()
 	var statusBySession map[string]agent.Status
-	if m.liveAgentsKnown {
-		bySession = make(map[string]agent.Agent, len(m.liveAgents))
-		statusBySession = make(map[string]agent.Status, len(m.liveAgents))
-		for _, live := range m.liveAgents {
-			if live.Session != "" {
-				bySession[live.Session] = live
-				statusBySession[live.Session] = live.Status
-			}
+	if bySession != nil {
+		statusBySession = make(map[string]agent.Status, len(bySession))
+		for session, live := range bySession {
+			statusBySession[session] = live.Status
 		}
 	}
-	m.detail.SetLiveAgents(bySession, m.liveAgentsPolledAt)
+	m.detail.SetLiveAgents(bySession, m.agentState.PolledAt())
 	m.board.SetLiveAgents(statusBySession)
-	return m.scoped(m.agents.SetAgents(m.liveAgents, m.liveAgentsKnown, m.liveAgentsPolledAt, m.agentsAbsent(m.agentPollErr), m.board.CommentLinks()))
+	return m.scoped(m.agents.SetAgents(m.agentState.Live(), m.agentState.Known(), m.agentState.PolledAt(),
+		m.services.AgentsAbsent(m.projectRootMissing, m.agentState.PollErr()), m.board.CommentLinks()))
 }
 
 // addStartedAgent puts an agent the app started among the live agents at
-// once, and lists them again: until a poll holds it, its link label would
-// draw it gone. While the live agents are not known nothing is drawn gone,
-// so it waits for the poll.
+// once, and lists them again (core.AgentState.Add).
 func (m *Model) addStartedAgent(started agent.Agent) tea.Cmd {
 	var publish tea.Cmd
-	isStarted := func(a agent.Agent) bool { return a.Key() == started.Key() }
-	if m.liveAgentsKnown && started.Session != "" && !slices.ContainsFunc(m.liveAgents, isStarted) {
-		m.liveAgents = append(slices.Clone(m.liveAgents), started)
+	if m.agentState.Add(started) {
 		publish = m.publishAgents()
 	}
 	return batchCmds(publish, m.pollAgentsAgain())
 }
 
-// agentsAbsent is why the Agents tab may show no agent: no host, no project
-// path to ask about, a root that is no project of the host, or the error the
-// last poll failed with, such as a host that is not installed; "" when
-// nothing keeps the host from answering.
-func (m Model) agentsAbsent(pollErr error) string {
-	root := m.services.ProjectRoot
-	switch {
-	case m.services.Agents == nil:
-		return "no agent host: agents are off"
-	case root == "":
-		return "the store has no project path to ask the agent host about"
-	case m.projectRootMissing:
-		return "the project path is not accessible: " + root
-	case errors.Is(pollErr, agent.ErrNoProject):
-		return root + " is no project of the agent host"
-	case pollErr != nil:
-		return "the agent host failed: " + pollErr.Error()
-	}
-	return ""
-}
-
-// agentsOff says why no agent can start in the store's project: no host, no
-// project path, or a path that is not accessible; "" when one can.
+// agentsOff says why no agent can start in the store's project, "" when one
+// can. It checks the project path again, as launchCmd does.
 func (m *Model) agentsOff() string {
-	root := m.services.ProjectRoot
-	m.projectRootMissing = core.ProjectRootMissing(root)
-	switch {
-	case m.services.Agents == nil:
-		return "No agent host: agents are off"
-	case root == "":
-		return "Agents are off: the store has no project path"
-	case m.projectRootMissing:
-		return "Agents are off: project path not accessible: " + root
-	}
-	return ""
+	m.projectRootMissing = core.ProjectRootMissing(m.services.ProjectRoot)
+	return m.services.AgentsOff(m.projectRootMissing)
 }
 
 // selectAgent switches to the Agents tab with the agent of session selected.
@@ -177,17 +106,6 @@ func (m *Model) agentsOff() string {
 func (m *Model) selectAgent(session string) tea.Cmd {
 	switchCmd := m.switchToTab(mode.Agents)
 	return batchCmds(switchCmd, m.scoped(m.agents.Select(session)))
-}
-
-func (m Model) logAgentPollFailure(err error) {
-	if errors.Is(err, agent.ErrNoProject) {
-		// Not a fault: most projects are not revier projects.
-		m.logger().Debug("project is not a revier project; agent status not shown",
-			"project_root", m.services.ProjectRoot, "error", err.Error())
-		return
-	}
-	m.logger().Warn("revier agent listing failed; agent status not shown",
-		"project_root", m.services.ProjectRoot, "error", err.Error())
 }
 
 func (m *Model) focusOneAgent(a agent.Agent) tea.Cmd {
@@ -212,47 +130,35 @@ func (m *Model) openAgent(a agent.Agent) tea.Cmd {
 // resumeAgent reopens the conversation of a gone agent in the store's
 // project and brings it to the front. The harness of the new tab takes
 // seconds to come up, so an info toast says the resume started, and a second
-// resume of the session while one is in flight starts nothing: it would open
-// a second tab on the same conversation. As a start, it is unscoped and runs
-// on no store's context: a store switch must not stop it half done, and the
-// host then closes the tab it opened. The host bounds every call itself.
+// resume of the session while one is in flight starts nothing. As a start, it
+// is unscoped and runs on no store's context: a store switch must not stop it
+// half done, and the host then closes the tab it opened. The host bounds every
+// call itself.
 func (m *Model) resumeAgent(gone agent.Agent) tea.Cmd {
 	label := displaytext.OneLine(gone.Title())
-	if m.agentResumes[gone.Session] {
+	if !m.agentState.BeginResume(gone.Session) {
 		return m.showToast("Already resuming "+label+"…", toaster.StyleInfo)
 	}
-	if m.agentResumes == nil {
-		m.agentResumes = make(map[string]bool)
-	}
-	m.agentResumes[gone.Session] = true
 	host, root, epoch := m.services.Agents, m.services.ProjectRoot, m.storeEpoch
 	resume := func() tea.Msg {
-		ctx := context.Background()
-		resumed, err := host.Resume(ctx, root, gone.Session)
-		if err == nil {
-			err = host.Focus(ctx, resumed)
-		}
+		resumed, err := core.ResumeAgent(context.Background(), host, root, gone.Session)
 		return agentResumedMsg{epoch: epoch, agent: gone, resumed: resumed, err: err}
 	}
 	return batchCmds(m.showToast("Resuming "+label+"…", toaster.StyleInfo), resume)
 }
 
-// requestAgentClose closes an idle agent at once. It asks first before it
-// closes one that is running or waits for the operator: the host refuses
-// those unless forced, and the turn in them is lost. A gone agent has
-// nothing to close, so it is unlinked, unless a resume of it is in flight.
+// requestAgentClose closes a, asks first, or unlinks it, as
+// core.AgentState.CloseStep says.
 func (m *Model) requestAgentClose(a agent.Agent) tea.Cmd {
-	switch {
-	case m.services.Agents == nil:
+	if m.services.Agents == nil {
 		return m.showToast("No agent host: agents are off", toaster.StyleWarn)
-	case a.Status == agent.Gone && m.agentResumes[a.Session]:
-		// The resume opens a tab on the session: an unlink now would leave
-		// that agent running and linked to no issue.
-		return m.showToast("Not closed: the agent is being resumed. Try again once it is up.", toaster.StyleWarn)
-	case a.Status == agent.Gone:
-		return m.unlinkGoneAgent(a)
 	}
-	if a.Status != agent.Running && a.Status != agent.NeedsYou {
+	switch m.agentState.CloseStep(a) {
+	case core.CloseAgentWaits:
+		return m.showToast("Not closed: the agent is being resumed. Try again once it is up.", toaster.StyleWarn)
+	case core.CloseAgentUnlinks:
+		return m.unlinkGoneAgent(a)
+	case core.CloseAgentNow:
 		return m.closeAgent(a, false)
 	}
 	m.agentClose = &a
@@ -281,9 +187,7 @@ func (m *Model) confirmAgentClose() tea.Cmd {
 	return m.closeAgent(a, true)
 }
 
-// closeAgent closes a, and then unlinks it: it removes the link label of its
-// session from every open issue that carries it. The store refuses every
-// change to a closed issue, so a closed one keeps its label.
+// closeAgent closes a, and then unlinks it (core.CloseAgent).
 //
 // As a start, it is unscoped and runs on no store's context: a store switch
 // between the close and the unlink must not lose the unlink nor the report
@@ -291,12 +195,8 @@ func (m *Model) confirmAgentClose() tea.Cmd {
 func (m *Model) closeAgent(a agent.Agent, force bool) tea.Cmd {
 	host, repo, epoch := m.services.Agents, m.services.Repo, m.storeEpoch
 	return func() tea.Msg {
-		ctx := context.Background()
-		if err := host.Close(ctx, a, force); err != nil {
-			return agentClosedMsg{epoch: epoch, agent: a, err: err}
-		}
-		unlinked, err := unlinkAgent(ctx, repo, a.Session)
-		return agentClosedMsg{epoch: epoch, agent: a, unlinked: unlinked, unlinkErr: err}
+		unlinked, err, unlinkErr := core.CloseAgent(context.Background(), host, repo, a, force)
+		return agentClosedMsg{epoch: epoch, agent: a, err: err, unlinked: unlinked, unlinkErr: unlinkErr}
 	}
 }
 
@@ -305,7 +205,7 @@ func (m *Model) closeAgent(a agent.Agent, force bool) tea.Cmd {
 func (m *Model) unlinkGoneAgent(a agent.Agent) tea.Cmd {
 	ctx, repo := m.ctx, m.services.Repo
 	return m.scoped(func() tea.Msg {
-		unlinked, err := unlinkAgent(ctx, repo, a.Session)
+		unlinked, err := core.UnlinkAgent(ctx, repo, a.Session)
 		return agentUnlinkedMsg{agent: a, unlinked: unlinked, err: err}
 	})
 }
@@ -326,38 +226,11 @@ func (m *Model) handleAgentUnlinked(msg agentUnlinkedMsg) tea.Cmd {
 
 // dropAgent takes an agent the app closed and unlinked off the Details pane
 // and the Agents tab at once: until the reload lands, its link label would
-// draw it gone, and Enter on that row would resume it. A poll in flight
-// began before the close, so its result is dropped.
+// draw it gone, and Enter on that row would resume it.
 func (m *Model) dropAgent(a agent.Agent) tea.Cmd {
-	m.liveAgents = slices.DeleteFunc(slices.Clone(m.liveAgents), func(live agent.Agent) bool { return live.Key() == a.Key() })
-	if m.agentPollInFlight {
-		m.agentPollStale = true
-	}
+	m.agentState.Drop(a)
 	m.detail.DropAgent(a)
 	return m.scoped(m.agents.DropAgent(a))
-}
-
-// unlinkAgent removes the link label of session from the open issues that
-// carry it, and returns the IDs of the issues it was removed from.
-func unlinkAgent(ctx context.Context, repo repository.Repository, session string) ([]string, error) {
-	label, err := agent.LinkLabel(session)
-	if err != nil {
-		// No issue carries a label the store refuses: the agent was never linked.
-		return nil, nil
-	}
-	page, err := repo.Search(ctx, domain.SearchIssuesQuery{Labels: []string{label}})
-	if err != nil {
-		return nil, err
-	}
-	var unlinked []string
-	for _, result := range page.Results {
-		id := result.Issue.ID
-		if err := repo.UpdateIssue(ctx, id, domain.UpdateIssueInput{RemoveLabels: []string{label}}); err != nil {
-			return unlinked, fmt.Errorf("%s: %w", id, err)
-		}
-		unlinked = append(unlinked, id)
-	}
-	return unlinked, nil
 }
 
 // handleAgentClosed reports a close. An agent closed but not unlinked is

@@ -228,7 +228,7 @@ func TestSessionsUnlinksNothingWhileTheAgentsAreNotKnown(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	m = withLinkLabel(t, m, "s-gone")
 	m = withKept(t, m, keptOn("s-gone", "tm-1"))
-	m.liveAgentsKnown = false
+	m.agentState.LeaveStore()
 	m = pressKey(t, m, "alt+i")
 	m = pressKey(t, m, "alt+s")
 	m = pressKey(t, m, "alt+x")

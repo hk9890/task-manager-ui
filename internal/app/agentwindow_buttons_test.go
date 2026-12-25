@@ -91,7 +91,7 @@ func TestTheWindowShowsTheLastAnswerOfAnAgentItDidNotDrive(t *testing.T) {
 // window could start no agent.
 func TestAskIsOffWhileTheAgentHostFails(t *testing.T) {
 	m, _, _, _ := agentShell(t)
-	m.agentPollErr = errors.New("revier is not installed")
+	m.agentState.EndPoll(m.logger(), "", nil, errors.New("revier is not installed"))
 	for _, action := range m.selectionActions("some text") {
 		if action.entry.Label == "Ask the agent about it" && !action.entry.Disabled {
 			t.Error("Ask is on while the agent host fails")
@@ -211,7 +211,7 @@ func TestTerminalStartsUnderTheSwitchWithTheLineTyped(t *testing.T) {
 func TestTerminalWaitsUntilTheAgentsAreKnown(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	m = withKept(t, m, keptOn("s-gone-0123", "tm-1"))
-	m.liveAgentsKnown = false
+	m.agentState.LeaveStore()
 	m = pressKey(t, m, "alt+i")
 	m = pressKey(t, m, "alt+t")
 	if got := hostCalls(client, "Resume", "Focus", "Start"); len(got) != 0 {
@@ -236,7 +236,7 @@ func TestCloseAgentWaitsForAResumeInFlight(t *testing.T) {
 			m = withKept(t, m, keptOn("s-gone-0123", "tm-1"))
 			m = send(t, m, agentPollTickMsg{})
 			m = pressKey(t, m, "alt+i")
-			m.agentResumes = map[string]bool{"s-gone-0123": true}
+			m.agentState.BeginResume("s-gone-0123")
 
 			m = close(t, m)
 			if labels := labelsIn(t, m.services.Repo, "tm-1"); !reflect.DeepEqual(labels, []string{"agent-session:s-gone-0123"}) {
