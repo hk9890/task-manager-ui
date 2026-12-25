@@ -14,8 +14,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/agentsession"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
@@ -125,27 +125,8 @@ func TestOnTheBoardTheContextIsTheQueryResult(t *testing.T) {
 
 	testui.AssertContainsAll(t, plainShell(m), "query ready · 1 open issue", "issue tm-1")
 	m = pressKey(t, m, "alt+d")
-	if len(m.agentWin.chips) != 1 {
-		t.Errorf("chips after alt+d = %+v, want one", m.agentWin.chips)
-	}
-}
-
-// The end of a turn is the agent's status until the next poll answers: a poll
-// begun during the turn, or the start, said running, and a follow-up must not
-// be refused for it.
-func TestTheEndOfATurnReplacesARunningStatus(t *testing.T) {
-	m, _, _, _ := agentShell(t)
-	m = pressKey(t, m, "alt+i")
-	running := startedOnTab9()
-	running.Status = agent.Running
-	c := m.agentWin.conv
-	c.Kept.Session, c.Agent, c.Busy = running.Session, running, true
-	m.agentState.EndPoll(m.logger(), "", []agent.Agent{running}, nil)
-
-	m = updateOnly(m, conversationAnsweredMsg{conv: c, agent: running, stoppedOn: agent.Idle, reply: "Done."})
-
-	if live, ok := m.liveAgentOf(c); !ok || live.Status != agent.Idle {
-		t.Errorf("liveAgentOf = %+v, %v; want the agent idle", live, ok)
+	if len(m.agentWin.conv.Chips) != 1 {
+		t.Errorf("chips after alt+d = %+v, want one", m.agentWin.conv.Chips)
 	}
 }
 
@@ -307,8 +288,8 @@ func TestAConversationOfAStoreLeftIsNotFollowed(t *testing.T) {
 	c := m.agentWin.conv
 	stale := m.storeEpoch - 1
 
-	m = send(t, m, conversationStartedMsg{conv: c, agent: startedOnTab9(), sent: sentPrompt{epoch: stale}})
-	m = send(t, m, conversationPromptedMsg{conv: c, agent: startedOnTab9(), sent: sentPrompt{epoch: stale}})
+	m = send(t, m, promptDeliveredMsg{epoch: stale, delivery: core.PromptDelivery{Conv: c, Agent: startedOnTab9(), Started: true}})
+	m = send(t, m, promptDeliveredMsg{epoch: stale, delivery: core.PromptDelivery{Conv: c, Agent: startedOnTab9()}})
 
 	if got := hostCalls(client, "Wait", "Read"); len(got) != 0 {
 		t.Errorf("calls = %+v, want no wait and no read", got)

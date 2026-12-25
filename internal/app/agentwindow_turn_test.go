@@ -7,7 +7,6 @@ package app
 import (
 	"context"
 	"errors"
-	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -22,26 +21,6 @@ import (
 func updateOnly(m Model, msg tea.Msg) Model {
 	next, _ := m.Update(msg)
 	return next.(Model)
-}
-
-// The wait and the read of the answer run on the agent the prompt started,
-// without the focus, and no close.
-func TestAPromptWaitsForTheTurnAndReadsTheAnswer(t *testing.T) {
-	m, client, _, _ := agentShell(t)
-	client.Started = startedOnTab9()
-	client.Said = "Shortened."
-
-	m = pressKey(t, m, "alt+i")
-	command(t, m, "make the title shorter")
-
-	got := hostCalls(client, "Wait", "Read", "Focus", "Close")
-	want := []fakes.AgentHostCall{{Method: "Wait", Arg: "demo:home:9"}, {Method: "Read", Arg: "demo:home:9"}}
-	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
-		t.Fatalf("calls = %+v, want %+v", got, want)
-	}
-	if specs := startCalls(client); len(specs) != 1 || strings.Contains(specs[0].Prompt, "\n") {
-		t.Errorf("Start calls = %+v, want one prompt on one line", specs)
-	}
 }
 
 // An agent whose turn stopped to wait for the operator is not read: it has

@@ -45,7 +45,7 @@ func TestAPollInFlightAtAStartDoesNotDrawTheNewAgentGone(t *testing.T) {
 		t.Fatalf("fixture: %v", err)
 	}
 	conv := &core.Conversation{Kept: agentsession.Session{IssueIDs: []string{"tm-1"}}}
-	m = send(t, m, conversationStartedMsg{sent: sentPrompt{epoch: m.storeEpoch}, conv: conv, agent: startedOnTab9()})
+	m = send(t, m, promptDeliveredMsg{epoch: m.storeEpoch, delivery: core.PromptDelivery{Conv: conv, Agent: startedOnTab9(), Started: true}})
 	client.Agents = []agent.Agent{startedOnTab9()}
 	for _, msg := range stale {
 		m = updateOnly(m, msg)
@@ -147,10 +147,24 @@ func TestTheSpinnerTurnsUntilTheAgentHostFirstAnswers(t *testing.T) {
 	}
 }
 
-// contextHost is the fake host whose Resume and Close fail on a context
-// that ended, as the real host's calls do.
+// contextHost is the fake host whose Start, Wait, Resume and Close fail on a
+// context that ended, as the real host's calls do.
 type contextHost struct {
 	*fakes.FakeAgentHost
+}
+
+func (h contextHost) Start(ctx context.Context, spec agent.Spec) (agent.Agent, error) {
+	if err := ctx.Err(); err != nil {
+		return agent.Agent{}, err
+	}
+	return h.FakeAgentHost.Start(ctx, spec)
+}
+
+func (h contextHost) Wait(ctx context.Context, a agent.Agent) (agent.Status, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	return h.FakeAgentHost.Wait(ctx, a)
 }
 
 func (h contextHost) Resume(ctx context.Context, root, session string) (agent.Agent, error) {

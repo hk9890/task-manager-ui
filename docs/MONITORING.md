@@ -157,7 +157,7 @@ suppressed for the interactive session.
   read or parsed when the agent window opened (`internal/core/conversations.go`). The window opens
   with no stored conversation; the Sessions list shows no stored conversation.
 - `agent sessions not saved` (WARN, with `error`) — a conversation could not be written to the
-  session file (`internal/core/conversations.go`, and `internal/app/agentwindow.go` for the store
+  session file (`internal/core/conversations.go`, and `internal/core/agentflow.go` for the store
   the operator left). The window still shows it; it is gone after a restart.
 - `issue write failed` (WARN, with `error`, `cause`, and `issue` where one is known) — the
   store refused a write or could not take it (`Model.logWriteFailure`, `internal/app/model.go`):

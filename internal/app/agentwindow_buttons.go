@@ -54,7 +54,7 @@ func (m *Model) pressButton(b windowButton) tea.Cmd {
 	w := &m.agentWin
 	switch b {
 	case buttonNew:
-		w.conv, w.mayChange, w.sessions, w.scroll = &core.Conversation{}, false, false, 0
+		w.conv, w.mayChange, w.sessions, w.scroll = &core.Conversation{Chips: slices.Clone(w.conv.Chips)}, false, false, 0
 		return nil
 	case buttonSessions:
 		return m.toggleSessions()
@@ -171,10 +171,11 @@ func (m *Model) showSession(entry core.SessionEntry) tea.Cmd {
 		}
 		return batchCmds(read, m.catchUp(entry.Conv))
 	}
-	w.conv, w.chips, w.primary, w.mayChange, w.wholeBoard = m.agentConvs.OfAgent(entry.Agent), nil, nil, false, false
+	w.conv, w.primary, w.mayChange, w.wholeBoard = m.agentConvs.OfAgent(entry.Agent), nil, false, false
+	w.conv.Chips = nil
 	if entry.Issue != nil {
 		w.primary = &domain.IssueDetail{Summary: *entry.Issue}
-		w.chips = core.AgentContext{Issue: w.primary}.Chips()
+		w.conv.Chips = core.AgentContext{Issue: w.primary}.Chips()
 		w.conv.Kept.IssueIDs = []string{entry.Issue.ID}
 	}
 	return m.join(w.conv)
@@ -187,7 +188,7 @@ func (m *Model) sessionToTerminal() tea.Cmd {
 		return nil
 	}
 	if entry.Conv != nil && entry.Agent.Ref == "" {
-		if live, isLive := m.liveAgentOf(entry.Conv); isLive {
+		if live, isLive := m.agentState.AgentOf(entry.Conv); isLive {
 			return m.focusOneAgent(live)
 		}
 	}
@@ -208,7 +209,7 @@ func (m *Model) closeSession() tea.Cmd {
 		return m.requestAgentClose(entry.Agent)
 	}
 	if entry.Conv != nil {
-		if live, isLive := m.liveAgentOf(entry.Conv); isLive {
+		if live, isLive := m.agentState.AgentOf(entry.Conv); isLive {
 			w.visible = false
 			return m.requestAgentClose(live)
 		}
@@ -264,7 +265,7 @@ func (m *Model) terminalOf(a agent.Agent, session string) tea.Cmd {
 func (m *Model) toTerminal() tea.Cmd {
 	w := &m.agentWin
 	c := w.conv
-	if live, ok := m.liveAgentOf(c); ok {
+	if live, ok := m.agentState.AgentOf(c); ok {
 		return m.focusOneAgent(live)
 	}
 	// The agent is not live: a session is resumed; a start whose harness
@@ -290,7 +291,7 @@ func (m *Model) toTerminal() tea.Cmd {
 		request, mayChange = prompt, true
 	}
 	w.input = ""
-	return m.startPrompt(shown, request, mayChange, true)
+	return m.sendPrompt(shown, request, mayChange, true)
 }
 
 // closeConversationAgent closes the agent of the window's conversation, as
@@ -299,7 +300,7 @@ func (m *Model) toTerminal() tea.Cmd {
 func (m *Model) closeConversationAgent() tea.Cmd {
 	w := &m.agentWin
 	c := w.conv
-	if live, ok := m.liveAgentOf(c); ok {
+	if live, ok := m.agentState.AgentOf(c); ok {
 		w.visible = false
 		return m.requestAgentClose(live)
 	}
@@ -313,6 +314,6 @@ func (m *Model) closeConversationAgent() tea.Cmd {
 		m.note("The agent is starting. Wait for it.")
 		return nil
 	}
-	w.conv, w.chips, w.primary, w.visible = nil, nil, nil, false
+	w.conv, w.primary, w.visible = nil, nil, false
 	return nil
 }

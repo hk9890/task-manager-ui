@@ -550,7 +550,7 @@ func TestASessionTheStoreRefusesIsReportedWithTheStartError(t *testing.T) {
 func TestALinkOnAnotherIssueDoesNotReloadDetail(t *testing.T) {
 	m, _, _, _ := agentShell(t)
 	c := &core.Conversation{Kept: agentsession.Session{IssueIDs: []string{"tm-other"}}}
-	m.handleConversationStarted(conversationStartedMsg{conv: c, agent: startedOnTab9(), sent: sentPrompt{epoch: m.storeEpoch}})
+	m.handlePromptDelivered(promptDeliveredMsg{epoch: m.storeEpoch, delivery: core.PromptDelivery{Conv: c, Agent: startedOnTab9(), Started: true}})
 	if m.detail.IsLoading() {
 		t.Fatal("a link on another issue reloaded Detail")
 	}
@@ -564,7 +564,7 @@ func TestTheLinkOfAStartedAgentReloadsTheIssue(t *testing.T) {
 		t.Fatal("fixture store is watched")
 	}
 	c := &core.Conversation{Kept: agentsession.Session{IssueIDs: []string{"tm-1"}}}
-	m.handleConversationStarted(conversationStartedMsg{conv: c, agent: startedOnTab9(), sent: sentPrompt{epoch: m.storeEpoch}})
+	m.handlePromptDelivered(promptDeliveredMsg{epoch: m.storeEpoch, delivery: core.PromptDelivery{Conv: c, Agent: startedOnTab9(), Started: true}})
 	if !m.detail.IsLoading() {
 		t.Fatal("the link of a started agent did not reload the issue")
 	}
