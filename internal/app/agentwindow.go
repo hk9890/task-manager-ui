@@ -16,6 +16,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/agentsession"
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/launcher"
@@ -327,27 +328,12 @@ func (m *Model) linkedAgentsOf(id string, primary *domain.IssueDetail) []agent.A
 	case m.active == mode.Detail && m.detail.Detail.Summary.ID == id:
 		linked = m.detail.LinkedAgents()
 	case issue != nil:
-		linked = agent.Linked(m.liveAgentsBySession(), m.liveAgentsPolledAt,
+		linked = agent.Linked(m.agentState.BySession(), m.agentState.PolledAt(),
 			agent.IssueLinks{Labels: issue.Labels, Closed: issue.Status == domain.StatusClosed, UpdatedAt: issue.UpdatedAt})
 	}
 	return slices.SortedStableFunc(slices.Values(linked), func(a, b agent.Agent) int {
 		return agent.Rank(a.Status) - agent.Rank(b.Status)
 	})
-}
-
-// liveAgentsBySession is the live agents of the last poll by session, nil
-// while they are not known.
-func (m *Model) liveAgentsBySession() map[string]agent.Agent {
-	if !m.liveAgentsKnown {
-		return nil
-	}
-	live := make(map[string]agent.Agent, len(m.liveAgents))
-	for _, a := range m.liveAgents {
-		if a.Session != "" {
-			live[a.Session] = a
-		}
-	}
-	return live
 }
 
 // conversationOfAgent is the conversation the agent holds, or a new one on
@@ -701,7 +687,7 @@ func (m *Model) note(text string) {
 // liveAgentOf is the live agent that holds the conversation, from the last
 // poll.
 func (m *Model) liveAgentOf(c *conversation) (agent.Agent, bool) {
-	for _, a := range m.liveAgents {
+	for _, a := range m.agentState.Live() {
 		if c.kept.Session != "" && a.Session == c.kept.Session {
 			return a, true
 		}
@@ -711,7 +697,7 @@ func (m *Model) liveAgentOf(c *conversation) (agent.Agent, bool) {
 			return a, true
 		}
 	}
-	if c.agent.Ref != "" && !m.liveAgentsKnown {
+	if c.agent.Ref != "" && !m.agentState.Known() {
 		return c.agent, true
 	}
 	return agent.Agent{}, false
@@ -782,12 +768,12 @@ func (m *Model) startPrompt(shown, prompt string, mayChange, focus bool) tea.Cmd
 	case isLive && (live.Status == agent.Running || live.Status == agent.NeedsYou):
 		m.note("Not sent: the agent is " + agent.StatusWord(live.Status) + ". " + windowKeyTerminal + " brings it to the front.")
 		return nil
-	case !isLive && c.kept.Session != "" && !m.liveAgentsKnown:
+	case !isLive && c.kept.Session != "" && !m.agentState.Known():
 		// Until a poll answered, a session not seen may still be open: a
 		// resume would open a second tab on it.
 		m.note("Not sent: the agents of the project are not known yet. Try again in a few seconds.")
 		return nil
-	case !isLive && c.kept.Session != "" && m.agentResumes[c.kept.Session]:
+	case !isLive && c.kept.Session != "" && m.agentState.Resuming(c.kept.Session):
 		m.note("Not sent: the agent is being resumed.")
 		return nil
 	}
@@ -815,7 +801,7 @@ func (m *Model) startPrompt(shown, prompt string, mayChange, focus bool) tea.Cmd
 		}
 	}
 	c.busy = true
-	m.agentStarts++
+	m.agentState.BeginPrompt()
 	save := m.saveConversations()
 
 	links := linkTargets(w.chips, mayChange)
@@ -824,10 +810,7 @@ func (m *Model) startPrompt(shown, prompt string, mayChange, focus bool) tea.Cmd
 	}
 	if c.kept.Session != "" {
 		session := c.kept.Session
-		if m.agentResumes == nil {
-			m.agentResumes = make(map[string]bool)
-		}
-		m.agentResumes[session] = true
+		m.agentState.BeginResume(session)
 		return batchCmds(save, func() tea.Msg {
 			resumed, err := host.Resume(context.Background(), root, session)
 			if err != nil {
@@ -842,7 +825,7 @@ func (m *Model) startPrompt(shown, prompt string, mayChange, focus bool) tea.Cmd
 		started, err := host.Start(context.Background(), agent.Spec{Root: root, Prompt: full})
 		msg := conversationStartedMsg{conv: c, agent: started, err: err, sent: sent}
 		if started.Session != "" {
-			msg.linkErr = linkIssues(repo, started.Session, links)
+			msg.linkErr = core.LinkAgent(context.Background(), repo, started.Session, links)
 		}
 		return msg
 	})
@@ -939,27 +922,13 @@ func linkTargets(chips []contextChip, mayChange bool) []string {
 	return slices.Compact(ids)
 }
 
-func linkIssues(repo repository.Repository, session string, ids []string) error {
-	label, err := agent.LinkLabel(session)
-	if err != nil {
-		return err
-	}
-	var errs []error
-	for _, id := range ids {
-		if err := repo.UpdateIssue(context.Background(), id, domain.UpdateIssueInput{AddLabels: []string{label}}); err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", id, err))
-		}
-	}
-	return errors.Join(errs...)
-}
-
 // promptAgent sends a follow-up, on no store's context, as a start does, and
 // links the agent to the issues a prompt that may change them is about.
 func promptAgent(host agent.Host, repo repository.Repository, c *conversation, a agent.Agent, prompt string, links []string, sent sentPrompt) conversationPromptedMsg {
 	err := host.Prompt(context.Background(), a, prompt)
 	msg := conversationPromptedMsg{conv: c, agent: a, err: err, stillIdle: errors.Is(err, agent.ErrStillIdle), sent: sent}
 	if err == nil && a.Session != "" && len(links) > 0 {
-		msg.linkErr = linkIssues(repo, a.Session, links)
+		msg.linkErr = core.LinkAgent(context.Background(), repo, a.Session, links)
 	}
 	return msg
 }
@@ -1032,7 +1001,7 @@ func contextIssues(chips []contextChip) (selected, others []string) {
 // A start or a prompt of the store the operator left is not followed: its
 // conversation belongs to that store, and no wait runs on it.
 func (m *Model) handleConversationStarted(msg conversationStartedMsg) tea.Cmd {
-	m.agentStarts = max(m.agentStarts-1, 0)
+	m.agentState.EndPrompt()
 	c := msg.conv
 	if msg.sent.epoch != m.storeEpoch {
 		keep := keepInLeftStore(msg.sent, msg.agent.Session, msg.err == nil && msg.agent.Session != "", m.logger())
@@ -1092,9 +1061,9 @@ func (m *Model) reportLeftStore(what string, a agent.Agent, err, linkErr error) 
 // took. An agent that took the text and did not start on it has no turn to
 // wait for.
 func (m *Model) handleConversationPrompted(msg conversationPromptedMsg) tea.Cmd {
-	m.agentStarts = max(m.agentStarts-1, 0)
+	m.agentState.EndPrompt()
 	if msg.resumed != "" {
-		delete(m.agentResumes, msg.resumed)
+		m.agentState.EndResume(msg.resumed)
 	}
 	c := msg.conv
 	if msg.sent.epoch != m.storeEpoch {
@@ -1148,11 +1117,7 @@ func (m *Model) handleConversationAnswered(msg conversationAnsweredMsg) tea.Cmd 
 	// or the start, said so.
 	if msg.err == nil && msg.stoppedOn != "" {
 		c.agent.Status = msg.stoppedOn
-		for i := range m.liveAgents {
-			if m.liveAgents[i].Session != "" && m.liveAgents[i].Session == c.agent.Session {
-				m.liveAgents[i].Status = msg.stoppedOn
-			}
-		}
+		m.agentState.EndTurn(c.agent.Session, msg.stoppedOn)
 	}
 	label := displaytext.OneLine(c.agent.Title())
 	report, style := label+" answered", toaster.StyleSuccess
@@ -1229,7 +1194,7 @@ func (m Model) agentWindowState() agentwindow.State {
 		switch live, ok := m.liveAgentOf(c); {
 		case ok:
 			s.Status = live.Status
-		case m.liveAgentsKnown:
+		case m.agentState.Known():
 			s.Status = agent.Gone
 		}
 	}

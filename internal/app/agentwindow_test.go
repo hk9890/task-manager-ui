@@ -140,7 +140,7 @@ func TestTheEndOfATurnReplacesARunningStatus(t *testing.T) {
 	running.Status = agent.Running
 	c := m.agentWin.conv
 	c.kept.Session, c.agent, c.busy = running.Session, running, true
-	m.liveAgents, m.liveAgentsKnown = []agent.Agent{running}, true
+	m.agentState.EndPoll(m.logger(), "", []agent.Agent{running}, nil)
 
 	m = updateOnly(m, conversationAnsweredMsg{conv: c, agent: running, stoppedOn: agent.Idle, reply: "Done."})
 
@@ -313,8 +313,8 @@ func TestAConversationOfAStoreLeftIsNotFollowed(t *testing.T) {
 	if got := hostCalls(client, "Wait", "Read"); len(got) != 0 {
 		t.Errorf("calls = %+v, want no wait and no read", got)
 	}
-	if c.kept.Session != "" || len(m.liveAgents) != 0 {
-		t.Errorf("session %q, live agents %+v; want none taken from the store left", c.kept.Session, m.liveAgents)
+	if c.kept.Session != "" || len(m.agentState.Live()) != 0 {
+		t.Errorf("session %q, live agents %+v; want none taken from the store left", c.kept.Session, m.agentState.Live())
 	}
 }
 

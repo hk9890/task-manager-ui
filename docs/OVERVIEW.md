@@ -25,10 +25,12 @@ internal/
                           on (services.go), what startup found (startup.go), and the rules to open
                           and create a store (stores.go), to write an issue or a comment
                           (issue_writes.go), to start a launcher (launchers.go) and to write the
-                          config (uiconfig.go). What the lists show: the filter text
-                          (query.go), the reads and their order (lists.go) and the rows of the
-                          Agents tab (agentrows.go). Also what Detail shows of an issue: the
-                          comment order, the relation groups and the linked agents (detail.go)
+                          config (uiconfig.go). The live agents and the work on them in flight
+                          (agentstate.go), and what the app does to an agent (agentactions.go).
+                          What the lists show: the filter text (query.go), the reads and their
+                          order (lists.go) and the rows of the Agents tab (agentrows.go). Also
+                          what Detail shows of an issue: the comment order, the relation groups
+                          and the linked agents (detail.go)
   ui/                     rendering: a state struct in, a string out (DESIGN-GUIDE.md)
     styles/                 every colour role, the themes, the glyph sets, the key legend, the
                             shared FormSection chrome and Screen, the chrome of the full screens

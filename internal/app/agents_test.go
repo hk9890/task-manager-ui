@@ -138,7 +138,7 @@ func TestATickDuringAPollStartsNoSecondPoll(t *testing.T) {
 	if armed != 2 {
 		t.Errorf("two ticks armed the timer %d times", armed)
 	}
-	if m.agentPollInFlight {
+	if !m.agentState.BeginPoll(modelNow()) {
 		t.Error("a poll is still in flight after its result")
 	}
 }
@@ -236,12 +236,12 @@ func TestTheNoProjectWaitCountsDownWhileBlurred(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	client.ListErr = errNoProject
 	m = send(t, m, agentPollTickMsg{})
-	if m.projectLookupWait != projectRetryTicks {
-		t.Fatalf("fixture: wait = %d, want %d", m.projectLookupWait, projectRetryTicks)
+	if !m.agentState.LookupWaits() {
+		t.Fatal("fixture: the poll does not wait")
 	}
 
 	m = send(t, m, tea.BlurMsg{})
-	for range projectRetryTicks {
+	for range core.AgentPollRetryTicks {
 		m = send(t, m, agentPollTickMsg{})
 	}
 	send(t, m, tea.FocusMsg{})
@@ -305,27 +305,23 @@ func TestBindingAStoreClearsTheAgentsOfThePreviousOne(t *testing.T) {
 		t.Fatalf("fixture: linked %v", m.detail.LinkedAgents())
 	}
 	m.bindStore(m.services)
-	if m.agentPollInFlight || len(m.detail.LinkedAgents()) != 0 {
-		t.Errorf("after a bind: in flight %v, linked %v", m.agentPollInFlight, m.detail.LinkedAgents())
+	if polls := m.agentState.BeginPoll(modelNow()); !polls || len(m.detail.LinkedAgents()) != 0 {
+		t.Errorf("after a bind: may poll %v, linked %v", polls, m.detail.LinkedAgents())
 	}
 }
 
-// A failing poll clears the agents and logs once, at WARN, until a poll
-// succeeds; the next failure logs again. A project root that is no project
-// of the host logs once at DEBUG. No poll raises a toast.
-func TestAFailingPollLogsOncePerFailure(t *testing.T) {
-	m, client, _, log := agentShell(t, runningOnTab3())
+// A failing poll takes the agents off the screen until one succeeds, and
+// raises no toast.
+func TestAFailingPollClearsTheAgents(t *testing.T) {
+	m, client, _, _ := agentShell(t, runningOnTab3())
 
 	client.ListErr = errors.New("revier list: exit status 1")
-	m = send(t, send(t, m, agentPollTickMsg{}), agentPollTickMsg{})
+	m = send(t, m, agentPollTickMsg{})
 	if len(m.detail.LinkedAgents()) != 0 || strings.Contains(plainShell(m), "running  Tab 3") {
 		t.Errorf("a failed poll left the agents on screen:\n%s", plainShell(m))
 	}
-	if got := strings.Count(log.String(), "level=WARN msg=\"revier agent listing failed"); got != 1 {
-		t.Errorf("two failed polls logged %d WARN records:\n%s", got, log)
-	}
-	if !strings.Contains(log.String(), "project_root="+m.services.ProjectRoot+" error=\"revier list: exit status 1\"") {
-		t.Errorf("the record does not name the project root and the error:\n%s", log)
+	if m.toast.Visible() {
+		t.Errorf("a failed poll raised the toast %q", m.toast.View())
 	}
 
 	client.ListErr = nil
@@ -333,63 +329,11 @@ func TestAFailingPollLogsOncePerFailure(t *testing.T) {
 	if len(m.detail.LinkedAgents()) != 1 {
 		t.Errorf("a poll that succeeded again links %v", m.detail.LinkedAgents())
 	}
-	client.ListErr = errors.New("revier list: exit status 1")
-	m = send(t, m, agentPollTickMsg{})
-	if got := strings.Count(log.String(), "level=WARN"); got != 2 {
-		t.Errorf("a failure after a success logged %d WARN records in all, want 2", got)
-	}
-
-	m, client, _, log = agentShell(t)
-	log.Reset()
-	client.ListErr = errNoProject
-	m = send(t, send(t, m, agentPollTickMsg{}), agentPollTickMsg{})
-	if got := strings.Count(log.String(), "level=DEBUG msg=\"project is not a revier project"); got != 1 || strings.Contains(log.String(), "level=WARN") {
-		t.Errorf("two polls outside a revier project logged:\n%s", log)
-	}
-	if m.toast.Visible() {
-		t.Errorf("a failed poll raised the toast %q", m.toast.View())
-	}
 }
 
 // errNoProject is the error of a host asked about a root that is no project of
 // its own.
 var errNoProject = fmt.Errorf("not a revier project (%w)", agent.ErrNoProject)
-
-// Outside a project of the host every poll fails. After such a failure the
-// poll runs again only after projectRetryTicks ticks, and at once after a
-// store bind, so it does not run the host every tick for the whole session.
-// Any other failure is tried again on the next tick.
-func TestAPollOutsideAProjectWaitsBeforeItRunsAgain(t *testing.T) {
-	m, client, _, _ := agentShell(t)
-	client.ListErr = errNoProject
-	before := len(callsOf(client, "List"))
-
-	m = send(t, m, agentPollTickMsg{})
-	for range projectRetryTicks {
-		m = send(t, m, agentPollTickMsg{})
-	}
-	if got := len(callsOf(client, "List")) - before; got != 1 {
-		t.Errorf("a poll outside a project and %d ticks ran %d polls, want 1", projectRetryTicks, got)
-	}
-	m = send(t, m, agentPollTickMsg{})
-	if got := len(callsOf(client, "List")) - before; got != 2 {
-		t.Errorf("the tick after the wait ran %d polls in all, want 2", got)
-	}
-
-	m.bindStore(m.services)
-	m = send(t, m, agentPollTickMsg{})
-	if got := len(callsOf(client, "List")) - before; got != 3 {
-		t.Errorf("a tick after a store bind ran %d polls in all, want 3", got)
-	}
-
-	m.bindStore(m.services)
-	client.ListErr = errors.New("revier list: exit status 1")
-	m = send(t, m, agentPollTickMsg{})
-	m = send(t, m, agentPollTickMsg{})
-	if got := len(callsOf(client, "List")) - before; got != 5 {
-		t.Errorf("a listing failure and the next tick ran %d polls in all, want 5", got)
-	}
-}
 
 // A poll hands the board the live agents: the In Progress card of an issue the
 // agent commented on draws the agent mark, and a failed poll takes it away.

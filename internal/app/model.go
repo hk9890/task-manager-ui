@@ -208,43 +208,12 @@ type Model struct {
 	storeChanges   <-chan struct{}
 	storeChangeSeq int
 
-	// agentPollInFlight is true while a poll runs, so ticks do not pile polls
-	// up behind a slow agent host. agentPollFailing is true from a failed poll
-	// to the next one that succeeds: a failure is logged once, not every
-	// tick. projectLookupWait is the ticks left before a poll is tried again
-	// after the host said the project root is no project of its own: outside
-	// one every poll fails, and each one runs the host. agentPollOwed is set
-	// when a tick skipped its poll because the terminal was not focused, so
-	// the focus-in polls once and a quick focus change does not.
-	agentPollInFlight bool
-	agentPollFailing  bool
-	projectLookupWait int
-	agentPollOwed     bool
-	// agentPollStartedAt is when the poll in flight began, and
-	// liveAgentsPolledAt when the poll that gave liveAgents began: an issue
-	// updated since may carry a label that poll did not see (agent.Link).
-	agentPollStartedAt time.Time
-	liveAgentsPolledAt time.Time
-
-	// liveAgents is the agents of the last poll that answered, with each
-	// agent the app started since put in and each it closed taken out.
-	// liveAgentsKnown is false before the first answer and after a failed
-	// poll, and agentPollErr is the error of that poll. agentPollStale is
-	// set when the app started or closed an agent while a poll was in
-	// flight: that poll began before the change, so its result is dropped
-	// and another poll runs.
-	liveAgents      []agent.Agent
-	liveAgentsKnown bool
-	agentPollErr    error
-	agentPollStale  bool
-
-	// agentStarts is the prompts of the agent window in flight, a start or a
-	// prompt after an optional resume, and agentResumes the sessions a resume is in
-	// flight for. A start or a resume waits for the agent's harness, which
-	// takes seconds, so the header spinner turns while either is not empty.
-	// Neither is cleared by a store switch: the result of each still comes.
-	agentStarts  int
-	agentResumes map[string]bool
+	// agentState is the live agents and the work on them in flight, which the
+	// header spinner turns for. agentPollOwed is set when a tick skipped its
+	// poll because the terminal was not focused, so the focus-in polls once
+	// and a quick focus change does not.
+	agentState    core.AgentState
+	agentPollOwed bool
 
 	spinnerFrame int
 
@@ -377,14 +346,10 @@ func (m *Model) bindStore(services core.Services) {
 	m.detail = detail.Model{Keys: m.keys}
 	// The agents belong to the previous store's project. The poll a caller
 	// starts after the bind resolves the new one.
-	m.agentPollInFlight = false
-	m.agentPollFailing = false
-	m.projectLookupWait = 0
+	m.agentState.LeaveStore()
 	m.agentPollOwed = false
-	m.agentPollStartedAt, m.liveAgentsPolledAt = time.Time{}, time.Time{}
-	m.liveAgents, m.liveAgentsKnown, m.agentPollErr, m.agentPollStale = nil, false, nil, false
 	m.agentWin, m.agentConvs, m.agentConvsLoaded, m.agentConvsUnreadable = agentWindow{}, nil, false, false
-	m.agents.SetAgents(nil, false, time.Time{}, m.agentsAbsent(nil), nil)
+	m.agents.SetAgents(nil, false, time.Time{}, m.services.AgentsAbsent(m.projectRootMissing, nil), nil)
 	m.applyWorkspaceSizeToBrowseModes()
 
 	m.active = mode.Board
@@ -651,7 +616,7 @@ func (m *Model) regainFocus() tea.Cmd {
 	// While the wait after a root that is no project runs, the poll stays
 	// owed: only a tick counts the wait down.
 	var pollCmd tea.Cmd
-	if m.agentPollOwed && m.projectLookupWait == 0 {
+	if m.agentPollOwed && !m.agentState.LookupWaits() {
 		m.agentPollOwed = false
 		pollCmd = m.pollAgentsCmd()
 	}
@@ -838,9 +803,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// the wait after a root that is no project still counts down.
 		if m.terminalBlurred() {
 			m.agentPollOwed = true
-			if m.projectLookupWait > 0 {
-				m.projectLookupWait--
-			}
+			m.agentState.SkipPoll()
 			return m, batchCmds(modeCmd, m.scheduleAgentPoll())
 		}
 		return m, batchCmds(modeCmd, m.scheduleAgentPoll(), m.pollAgentsCmd())
@@ -859,7 +822,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case conversationAnsweredMsg:
 		return m, batchCmds(modeCmd, m.handleConversationAnswered(msg))
 	case agentResumedMsg:
-		delete(m.agentResumes, msg.agent.Session)
+		m.agentState.EndResume(msg.agent.Session)
 		// Until a poll lists it, the resumed agent is live by the resume: a
 		// second resume would open a second tab on its session, and a close
 		// would unlink it instead.

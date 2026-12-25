@@ -65,7 +65,7 @@ mise run quality     # the merge gate; see What the tools enforce
      (`Model.sendPrompt`). The check reads the last poll, so it can race: revier then queues the
      prompt.
    - An agent is linked to an issue by the label `agent.LinkLabel(session)`, written with
-     `UpdateIssueInput.AddLabels`, which keeps every other label (`linkIssues`). An answers-only
+     `UpdateIssueInput.AddLabels`, which keeps every other label (`core.LinkAgent`). An answers-only
      prompt links the selected issue; a prompt that may change the issues links every open issue
      of the window's context; a closed issue gets no link (`linkTargets`). An agent the host
      returns with a session is linked even when its start failed at a later step: it is open and
@@ -86,7 +86,7 @@ mise run quality     # the merge gate; see What the tools enforce
      comment sessions, merged with the last poll. `agent.Link` is the one copy of that rule; Detail
      and the Agents tab both call it. A link label no live agent holds is `agent.Gone`, on an issue
      that is not closed only, and only on an issue last updated before the second the poll
-     began (`IssueLinks.UpdatedAt`, `Model.liveAgentsPolledAt`).
+     began (`IssueLinks.UpdatedAt`, `core.AgentState.PolledAt`).
    - A close from the app removes the link label from the open issues after the host closes the
      agent, as `RemoveLabels`, in one unscoped command (`Model.closeAgent`,
      `internal/app/agents.go`). An unlink of a gone agent is the same removal without the host

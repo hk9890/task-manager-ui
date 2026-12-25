@@ -4,7 +4,6 @@ package app
 // the keys that act on the selected one through the agent host.
 
 import (
-	"context"
 	"errors"
 	"path/filepath"
 	"reflect"
@@ -422,18 +421,5 @@ func TestAFailedUnlinkIsReportedAndKeepsTheLabel(t *testing.T) {
 				t.Errorf("labels of tm-1 = %v, want %v", got, want)
 			}
 		})
-	}
-}
-
-// A session that makes no valid label was never linked: the unlink searches
-// and writes nothing.
-func TestTheUnlinkOfASessionThatMakesNoLabelWritesNothing(t *testing.T) {
-	repo := fakes.NewTracked()
-	unlinked, err := unlinkAgent(context.Background(), repo, "Not A Session!")
-	if unlinked != nil || err != nil {
-		t.Errorf("unlinkAgent = %v, %v; want nothing", unlinked, err)
-	}
-	if calls := repo.Calls(); len(calls) != 0 {
-		t.Errorf("repository calls = %+v, want none", calls)
 	}
 }

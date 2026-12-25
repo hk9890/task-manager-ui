@@ -509,7 +509,7 @@ store's project. It draws the list head of the board — the rule and the query 
 - Without a row the box says `No agents` after the selection gutter in `TextMutedColor`, as an
   empty board column does, and, wrapped under it at the same edge and muted, why: no agent host,
   no project path, the path not accessible, no project of the host, or the error of the last poll
-  (`Model.agentsAbsent`). Until the first poll answers, the box draws skeleton rows and its count
+  (`Services.AgentsAbsent`, `internal/core/agentactions.go`). Until the first poll answers, the box draws skeleton rows and its count
   is `issuerow.SkeletonGlyph`, as a board column on its first load.
 - The agents outside the window are counted on the bottom border, as on a board column
   (`styles.ExtentNote`). A row counts as outside while its first line is.

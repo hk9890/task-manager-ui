@@ -72,7 +72,7 @@ func TestAPollInFlightAtACloseDoesNotPutTheAgentBack(t *testing.T) {
 	if view := plainShell(m); strings.Contains(view, "Tab 3  running") {
 		t.Errorf("the Agents tab draws the closed agent again:\n%s", view)
 	}
-	if !m.agentPollInFlight {
+	if m.agentState.BeginPoll(modelNow()) {
 		t.Error("the dropped poll started no other poll")
 	}
 }
@@ -81,7 +81,7 @@ func TestAPollInFlightAtACloseDoesNotPutTheAgentBack(t *testing.T) {
 // with no auto refresh and while a lookup that found no project waits.
 func TestTheReloadKeyOfTheAgentsTabPollsTheHost(t *testing.T) {
 	m, client := agentsTab(t)
-	m.projectLookupWait = projectRetryTicks
+	m.agentState.EndPoll(m.logger(), "", nil, errNoProject)
 	before := len(hostCalls(client, "List"))
 
 	m = pressKey(t, m, "alt+r")

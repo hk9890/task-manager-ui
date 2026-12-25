@@ -271,12 +271,12 @@ func (m *Model) unlinkSession(session string) tea.Cmd {
 	case session == "":
 		m.note("This conversation has no agent to close or unlink.")
 		return nil
-	case m.agentResumes[session]:
+	case m.agentState.Resuming(session):
 		// The resume opens a tab on the session: an unlink now would leave
 		// that agent running and linked to no issue.
 		m.note("Not closed: the agent is being resumed. Try again once it is up.")
 		return nil
-	case !m.liveAgentsKnown:
+	case !m.agentState.Known():
 		m.note("Not unlinked: the agents of the project are not known yet. Try again in a few seconds.")
 		return nil
 	}
@@ -292,7 +292,7 @@ func (m *Model) terminalOf(a agent.Agent, session string) tea.Cmd {
 	case session == "":
 		m.note("This conversation has no agent yet.")
 		return nil
-	case !m.liveAgentsKnown:
+	case !m.agentState.Known():
 		// Until a poll answered, a session not seen may still be open: a
 		// resume would open a second tab on it.
 		m.note("Not opened: the agents of the project are not known yet. Try again in a few seconds.")
@@ -353,7 +353,7 @@ func (m *Model) closeConversationAgent() tea.Cmd {
 	if c.kept.Session != "" {
 		// The window hides when the unlink goes ahead; a refusal stays on
 		// screen as a note.
-		w.visible = !m.liveAgentsKnown || m.agentResumes[c.kept.Session]
+		w.visible = !m.agentState.Known() || m.agentState.Resuming(c.kept.Session)
 		return m.unlinkSession(c.kept.Session)
 	}
 	if c.busy {

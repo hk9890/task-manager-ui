@@ -121,7 +121,7 @@ func TestAFollowUpToARunningAgentIsNotSent(t *testing.T) {
 	m = command(t, m, "first")
 	running := startedOnTab9()
 	running.Status = agent.Running
-	m.liveAgents, m.liveAgentsKnown = []agent.Agent{running}, true
+	m.agentState.EndPoll(m.logger(), "", []agent.Agent{running}, nil)
 
 	m = command(t, m, "and then?")
 
