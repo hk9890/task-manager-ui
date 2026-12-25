@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/mode/rowlist"
@@ -17,9 +18,6 @@ import (
 )
 
 const (
-	// docType is the task-manager issue type this mode lists.
-	docType = "doc"
-
 	// columnTitle is the title of the single docs column.
 	columnTitle = "Docs"
 
@@ -35,9 +33,9 @@ const (
 	noDocsRow = "No docs"
 )
 
-// docsLoadedMsg carries the result of a docs Search repository call.
+// docsLoadedMsg carries the result of a docs read.
 type docsLoadedMsg struct {
-	page domain.SearchResultPage
+	docs []domain.IssueSummary
 	err  error
 }
 
@@ -230,7 +228,7 @@ func (m *Model) AutoRefresh() tea.Cmd {
 	return m.startReload(mode.RefreshAuto)
 }
 
-// startReload dispatches the docs Search call. reset clears the cursor (cold
+// startReload dispatches the read of the docs. reset clears the cursor (cold
 // start and manual reload); otherwise the current issue is anchored so an
 // auto-refresh does not move the selection under the user.
 func (m *Model) startReload(rm mode.RefreshMode) tea.Cmd {
@@ -251,13 +249,7 @@ func (m *Model) startReload(rm mode.RefreshMode) tea.Cmd {
 		m.anchorIssueID = selection.Issue.ID
 	}
 
-	// Limit 0 means "no limit" in both backends: the doc set is small and the
-	// column scrolls, so paging it would add state with nothing to show for it.
-	// Docs deliberately span the closed history: a doc is reference material, and
-	// closing one archives it rather than finishing work. The Search default is
-	// open-only (see domain.SearchIssuesQuery.IncludeClosed), so this opts in.
-	query := domain.SearchIssuesQuery{Types: []string{docType}, IncludeClosed: true}
-	return loadDocsCmd(m.ctx, m.repo, query)
+	return loadDocsCmd(m.ctx, m.repo)
 }
 
 // apply settles the model from a completed docs load.
@@ -273,14 +265,9 @@ func (m *Model) apply(msg docsLoadedMsg) tea.Cmd {
 		return m.selectionChangedCmd()
 	}
 
-	issues := make([]domain.IssueSummary, 0, len(msg.page.Results))
-	for _, result := range msg.page.Results {
-		issues = append(issues, result.Issue)
-	}
-	domain.SortByLastChange(issues)
-	m.issues = issues
-	m.shown = m.query.Filter(issues)
-	m.total = len(issues)
+	m.issues = msg.docs
+	m.shown = m.query.Filter(m.issues)
+	m.total = len(m.issues)
 
 	if anchor := m.anchorIssueID; anchor != "" {
 		if idx, ok := m.findIssue(anchor); ok {
@@ -364,9 +351,9 @@ func (m *Model) selectionChangedCmd() tea.Cmd {
 	}
 }
 
-func loadDocsCmd(ctx context.Context, repo repository.Repository, query domain.SearchIssuesQuery) tea.Cmd {
+func loadDocsCmd(ctx context.Context, repo repository.Repository) tea.Cmd {
 	return func() tea.Msg {
-		page, err := repo.Search(ctx, query)
-		return docsLoadedMsg{page: page, err: err}
+		docs, err := core.ListDocs(ctx, repo)
+		return docsLoadedMsg{docs: docs, err: err}
 	}
 }

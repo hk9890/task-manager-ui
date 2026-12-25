@@ -479,8 +479,8 @@ store's project. It draws the list head of the board — the rule and the query 
 (`board.RenderQueryLine`) — then one box titled `Agents` with the number of agents and, from
 `styles.SplitMinWidth` columns, the Agent pane beside it, at the widths `styles.SplitWidths` gives.
 
-- The query filters the rows in memory (`Model.matching`): every word is in the agent's title, its
-  label or what it does, or in the ID or the title of its issue (`Query.MatchesAny`). The selection
+- The query filters the rows in memory (`core.Query.FilterAgents`): every word is in the agent's title, its
+  label or what it does, or in the ID or the title of its issue. The selection
   follows the [query-line rules](#keys-and-the-query-line). The rows mark each query word
   (`issuerow.MarkMatches`). A query that matches nothing says `No matches`, as a board column does.
 
@@ -489,8 +489,8 @@ store's project. It draws the list head of the board — the rule and the query 
   issue, then `Not linked`, the live agents linked to none. A group with no agent is left out.
   Within a group the agent that needs the operator most comes first (`agent.Rank`), then by title.
 - An agent is linked by a link label on any issue, closed ones included, or by a comment on an In
-  Progress card (`Board.CommentLinks`); a label wins over a comment, and the first issue over a
-  later one (`agent.Link`, which `buildRows` and `core.LinkedAgents` share). A link label no
+  Progress card (`core.CommentLinks`); a label wins over a comment, and the first issue over a
+  later one (`agent.Link`, which `core.AgentRows` and `core.LinkedAgents` share). A link label no
   live agent holds is a `gone` row, on an open issue only, only after a poll that answered, and
   only on an issue last updated before the second that poll began: a label written since may name
   an agent that poll did not see. Until the next poll such a label draws no row. While the
@@ -567,7 +567,7 @@ store's project. It draws the list head of the board — the rule and the query 
   one `agents.Model.SetAgents`. The poll runs every few seconds and skips its ticks while the
   terminal reports that it lost the focus; the focus-in, a key or a click then polls once
   (`Model.regainFocus`). The tab reads the issues with a link label itself, with
-  `SearchIssuesQuery.LabelContains`, on its first entry, its reload and its auto refresh. Its
+  `core.AgentLinkedIssues`, on its first entry, its reload and its auto refresh. Its
   reload, the key and the `reload` button, also polls the host at once (`ActionPollAgents`,
   `Model.pollAgentsNow`), with no auto refresh too.
 - An agent the app starts is live at once (`Model.addStartedAgent`), and one it closes leaves at
@@ -615,7 +615,7 @@ focuses it.
     paste arrives as a `tea.PasteMsg`, which `HandlePaste` types into the focused field, and so
     does a key message that carries more than one rune.
 - The query has no cursor and is edited at its end only, so the arrow keys stay with the list.
-  `mode.QueryLimit` caps it.
+  `core.QueryLimit` caps it.
 - A paste (`tea.PasteMsg`) goes where a typed key goes: the active query (`Query.Paste`), an open
   dialog's input, or the issue editor. Help and a drag selection drop it, as they drop a key.
 - On a tab or the store search, Escape clears a non-empty query before it leaves the surface or
@@ -623,7 +623,7 @@ focuses it.
   reports nothing cleared. Two things come first: an Escape that arrives while the issue editor is
   still opening cancels that open and leaves the query as it is (`pendingEditor`, `handleShellKey`),
   and an Escape under a held toast hides that toast and does nothing else.
-- A tab's query is a filter over the rows in memory: `Query.Filter` keeps the rows where every word
+- A tab's query is a filter over the rows in memory: `core.Query.Filter` keeps the rows where every word
   is in the title or the ID, in their order. The model keeps the loaded rows and the matching rows
   apart (`issues` and `shown` in `internal/mode/board/model.go`); selection, scroll, hit test and
   `View` read the matching rows, paging reads the loaded ones.

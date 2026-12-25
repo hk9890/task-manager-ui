@@ -283,7 +283,7 @@ func TestTheAgentsTabDoesNotUnlinkAnAgentBeingResumed(t *testing.T) {
 	if got, want := labelsOf(t, m, "tm-1"), []string{"agent-session:s-1", "agent-session:s-gone-0123"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("labels of tm-1 after the resume = %v, want %v", got, want)
 	}
-	resumedRow := slices.IndexFunc(m.agents.AllRows(), func(row uiagents.Row) bool {
+	resumedRow := slices.IndexFunc(m.agents.AllRows(), func(row core.AgentRow) bool {
 		return row.Agent.Session == "s-gone-0123" && row.Agent.Status != agent.Gone
 	})
 	if resumedRow < 0 {

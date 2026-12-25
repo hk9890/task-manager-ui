@@ -14,8 +14,8 @@ internal/
                           coordination, the screen margin, the shell half of the issue editor
                           (issue_editor.go) and the content of the help screen (help.go)
   mode/                   board, docs, agents, search, detail, storepicker, configscreen and issueedit
-                          feature models, plus the shell message contracts and Query, the typed
-                          filter text (query.go).
+                          feature models, plus the shell message contracts and Query, the keys
+                          that type the filter text (query.go).
                           Type.IsWork() is false for doc, so doc issues reach no board column —
                           docs/ is the tab that browses them. search/ is the store search: a
                           browse surface that is not a tab. rowlist/ is the list code those
@@ -24,8 +24,10 @@ internal/
   core/                   what the app does, apart from any interface: the services an interface runs
                           on (services.go), what startup found (startup.go), and the rules to open
                           and create a store (stores.go), to start a launcher (launchers.go) and
-                          to write the config (uiconfig.go). Also what Detail shows of an issue:
-                          the comment order, the relation groups and the linked agents (detail.go)
+                          to write the config (uiconfig.go). What the lists show: the filter text
+                          (query.go), the reads and their order (lists.go) and the rows of the
+                          Agents tab (agentrows.go). Also what Detail shows of an issue: the
+                          comment order, the relation groups and the linked agents (detail.go)
   ui/                     rendering: a state struct in, a string out (DESIGN-GUIDE.md)
     styles/                 every colour role, the themes, the glyph sets, the key legend, the
                             shared FormSection chrome and Screen, the chrome of the full screens

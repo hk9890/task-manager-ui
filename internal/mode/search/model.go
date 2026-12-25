@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
@@ -19,10 +20,6 @@ import (
 )
 
 const (
-	// resultLimit is the page a search asks the store for. The header says so
-	// when the store holds more matches than that.
-	resultLimit = 100
-
 	// queryPlaceholder is what the query line says while nothing is typed.
 	queryPlaceholder = "search the store"
 
@@ -59,13 +56,14 @@ const (
 	landInPlace
 )
 
-// loadedMsg carries the result of one Search repository call.
+// loadedMsg carries the result of one store search.
 type loadedMsg struct {
 	// generation is the search this result answers. Every edit starts a new
 	// one, so only the result of the latest is applied.
 	generation int
 	landing    landing
-	page       domain.SearchResultPage
+	issues     []domain.IssueSummary
+	total      int
 	err        error
 }
 
@@ -361,21 +359,10 @@ func (m *Model) nextGeneration() int {
 // searchCmd runs the search of generation for the query and scope as they are
 // now.
 func (m *Model) searchCmd(generation int, land landing) tea.Cmd {
-	ctx, repo := m.ctx, m.repo
-	query := domain.SearchIssuesQuery{
-		Text:          m.query.Text(),
-		IncludeClosed: m.includeClosed,
-		Limit:         resultLimit,
-	}
-	if m.link != nil {
-		query.Expr, query.Sort, query.Reverse = m.link.Expr, m.link.Sort, m.link.Reverse
-		if m.link.Limit > 0 {
-			query.Limit = min(m.link.Limit, resultLimit)
-		}
-	}
+	ctx, repo, text, includeClosed, link := m.ctx, m.repo, m.query.Text(), m.includeClosed, m.link
 	return func() tea.Msg {
-		page, err := repo.Search(ctx, query)
-		return loadedMsg{generation: generation, landing: land, page: page, err: err}
+		issues, total, err := core.SearchStore(ctx, repo, text, includeClosed, link)
+		return loadedMsg{generation: generation, landing: land, issues: issues, total: total, err: err}
 	}
 }
 
@@ -404,11 +391,7 @@ func (m *Model) apply(msg loadedMsg) tea.Cmd {
 	// screen while it is in flight, and the operator can move on them.
 	selectedIssueID := m.selectedIssueID()
 
-	m.issues = make([]domain.IssueSummary, 0, len(msg.page.Results))
-	for _, result := range msg.page.Results {
-		m.issues = append(m.issues, result.Issue)
-	}
-	m.total = msg.page.Metadata.Total
+	m.issues, m.total = msg.issues, msg.total
 
 	if msg.landing != landInPlace {
 		m.list.SelectedRow, m.list.ScrollOffset = 0, 0

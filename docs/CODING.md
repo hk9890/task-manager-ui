@@ -28,7 +28,7 @@ mise run quality     # the merge gate; see What the tools enforce
 
 3. **Repository is source-specific.** A `taskmgr.Repository` instance is bound to one task-manager store (one project directory). Federation is a future layer above repositories, not a change to the core interface.
 
-4. **Dashboard composition is centralized.** `internal/dashboard.Compose` is pure: `dashboard.Inputs` in, `dashboard.Columns` out. The board model maps one `repository.DashboardData` result into `Inputs` (`internal/mode/board/model.go`) and owns query routing; the renderer stays independent of where the data came from.
+4. **Dashboard composition is centralized.** `internal/dashboard.Compose` is pure: `dashboard.Inputs` in, `dashboard.Columns` out. `core.DashboardInputs` and `core.ClosedPageInputs` map one `repository.DashboardData` result into `Inputs` (`internal/core/lists.go`), and the board model owns query routing; the renderer stays independent of where the data came from.
 
 5. **Issue editing is one in-app screen.** The issue editor is a full screen in two packages: `internal/mode/issueedit` holds the widgets and the keys, `internal/ui/issueedit` draws it.
 
@@ -136,7 +136,7 @@ it bans and why.
 | `internal/app` | the shell: mode lifecycle, routing, and selection and detail coordination (rule 8) |
 | `internal/mode` | the feature models of the surfaces, and the shell contracts they emit |
 | `internal/ui` | the renderers: a state struct in, a string out |
-| `internal/core` | what the app does, apart from any interface: the services, and the rules behind the actions. A function that blocks takes a context and returns a result; the shell calls it in a `tea.Cmd`. It starts no goroutine and locks nothing. It returns the reason for a refusal as plain text, never a toast, a style or a key name |
+| `internal/core` | what the app does, apart from any interface: the services, what the lists show, and the rules behind the actions. A function that blocks takes a context and returns a result; the shell calls it in a `tea.Cmd`. It starts no goroutine and locks nothing. It returns the reason for a refusal as plain text, never a toast, a style or a key name |
 | `internal/repository` | the `Repository` interface and its backends: every issue read and write (rule 1) |
 | `internal/displaytext`, `internal/agent`, `internal/agentsession` | shared leaves: text cleaning, the agent host seam, the kept conversations |
 

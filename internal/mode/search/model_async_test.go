@@ -15,6 +15,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
@@ -370,8 +371,8 @@ func TestSearchControllerAsyncContracts(t *testing.T) {
 			},
 		}
 		want := map[string]domain.SearchIssuesQuery{
-			"scope key": {Text: "tri", IncludeClosed: true, Limit: resultLimit},
-			"escape":    {Limit: resultLimit},
+			"scope key": {Text: "tri", IncludeClosed: true, Limit: core.SearchLimit},
+			"escape":    {Limit: core.SearchLimit},
 		}
 		for name, act := range supersede {
 			gw := fakes.NewTracked()
