@@ -795,7 +795,7 @@ the surface it was opened from (`Model.closeEditor`).
   shell hears of it, so a second save key starts no second write. Until the result is back the
   button line reads `Saving…` and the screen takes no key but quit and help, Escape included,
   so the result always finds the typed values on screen.
-- The screen writes nothing itself: Save emits `issueedit.SubmitMsg`, and the shell builds the
+- The screen writes nothing itself: Save emits `issueedit.SubmitMsg`, and the shell starts the
   write ([CODING.md](CODING.md)'s rule 5).
 - A request to edit or close an issue reads the issue and the catalogs first, and one to create
   an issue reads the catalogs. Any key, click or wheel notch before the answer drops the request

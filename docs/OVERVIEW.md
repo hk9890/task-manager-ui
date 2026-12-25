@@ -23,8 +23,9 @@ internal/
                           an issue or not
   core/                   what the app does, apart from any interface: the services an interface runs
                           on (services.go), what startup found (startup.go), and the rules to open
-                          and create a store (stores.go), to start a launcher (launchers.go) and
-                          to write the config (uiconfig.go). What the lists show: the filter text
+                          and create a store (stores.go), to write an issue or a comment
+                          (issue_writes.go), to start a launcher (launchers.go) and to write the
+                          config (uiconfig.go). What the lists show: the filter text
                           (query.go), the reads and their order (lists.go) and the rows of the
                           Agents tab (agentrows.go). Also what Detail shows of an issue: the
                           comment order, the relation groups and the linked agents (detail.go)

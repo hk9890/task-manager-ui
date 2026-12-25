@@ -4,7 +4,7 @@
 // It is not a browse tab. Like the configuration screen it sits above all of
 // them, so it is absent from mode.BrowseModes and renders instead of the shell
 // rather than inside it (docs/DESIGN-GUIDE.md). It writes nothing: a save
-// emits SubmitMsg and the shell builds the write.
+// emits SubmitMsg and the shell starts the write.
 package issueedit
 
 import (
@@ -21,6 +21,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	uiissueedit "github.com/hk9890/task-manager-ui/internal/ui/issueedit"
@@ -43,26 +44,13 @@ const (
 	KindCommentEdit
 )
 
-// Values is what the fields hold.
-type Values struct {
-	Title    string
-	Status   string
-	Type     string
-	Priority int
-	Assignee string
-	// Labels is the labels as typed, comma separated.
-	Labels string
-	Reason string
-	Text   string
-}
-
 // Options is what the screen opens with.
 type Options struct {
 	Kind     Kind
 	IssueID  string
 	Subtitle string
 	// Values is what the fields start with.
-	Values   Values
+	Values   core.IssueValues
 	Statuses []string
 	Types    []string
 	// Close steps the status to closed and puts the focus on the reason.
@@ -74,7 +62,7 @@ type Options struct {
 
 // SubmitMsg asks the shell to write. Before is what the screen opened with, as
 // the widgets hold it, so a field the operator did not touch is no change.
-type SubmitMsg struct{ Before, After Values }
+type SubmitMsg struct{ Before, After core.IssueValues }
 
 // CancelMsg is the Cancel button.
 type CancelMsg struct{}
@@ -105,7 +93,7 @@ type Model struct {
 	typ      int
 	priority int
 
-	baseline Values
+	baseline core.IssueValues
 	focus    uiissueedit.Field
 	errText  string
 	saving   bool
@@ -276,8 +264,8 @@ func (m *Model) typeValue() string {
 	return m.types[m.typ]
 }
 
-func (m *Model) values() Values {
-	return Values{
+func (m *Model) values() core.IssueValues {
+	return core.IssueValues{
 		Title:    m.title.Value(),
 		Status:   m.statusValue(),
 		Type:     m.typeValue(),

@@ -397,7 +397,7 @@ func TestSaveOfACommentEditReplacesTheCommentAndNoChangeWritesNothing(t *testing
 
 	open := func(m Model) Model {
 		m.showEditor(editorTarget{kind: issueeditmode.KindCommentEdit, issueID: "tm-1", commentID: "c-1"},
-			issueeditmode.Options{Values: issueeditmode.Values{Text: "as it was"}})
+			issueeditmode.Options{Values: core.IssueValues{Text: "as it was"}})
 		return m
 	}
 
@@ -512,7 +512,7 @@ func TestEscapeDiscardsTheTypedTextAndWritesNothing(t *testing.T) {
 func TestSubmitThatArrivesWithNoEditorOpenWritesNothing(t *testing.T) {
 	m, gw := editorShell(t)
 
-	m = applyMessages(t, m, []tea.Msg{issueeditmode.SubmitMsg{After: issueeditmode.Values{Title: "late"}}})
+	m = applyMessages(t, m, []tea.Msg{issueeditmode.SubmitMsg{After: core.IssueValues{Title: "late"}}})
 
 	if m.active != mode.Board {
 		t.Errorf("the submit left the shell on %q, want the Board", m.active)
@@ -736,76 +736,6 @@ func TestSaveWritesTheIssueTheEditorWasOpenedOn(t *testing.T) {
 	calls := gw.CallsFor(fakes.MethodUpdateIssue)
 	if len(calls) != 1 || calls[0].IssueID != "tm-1" {
 		t.Fatalf("UpdateIssue calls = %#v, want one on tm-1", calls)
-	}
-}
-
-func TestIssueUpdateIsTheDifferenceField(t *testing.T) {
-	t.Parallel()
-
-	before := issueeditmode.Values{Title: "Task", Status: "open", Type: "task", Priority: 1, Assignee: "alice", Labels: "ui, docs", Text: "body"}
-	str := func(s string) *string { return &s }
-
-	tests := []struct {
-		name        string
-		change      func(*issueeditmode.Values)
-		want        domain.UpdateIssueInput
-		wantChanged bool
-		wantClosing bool
-	}{
-		{name: "nothing", change: func(*issueeditmode.Values) {}},
-		{name: "white space around a one-line field is no change", change: func(v *issueeditmode.Values) { v.Title, v.Assignee = " Task ", "alice " }},
-		{name: "the labels in another order are no change", change: func(v *issueeditmode.Values) { v.Labels = "docs,ui, ui" }},
-		{name: "a cleared assignee unassigns", change: func(v *issueeditmode.Values) { v.Assignee = "" }, want: domain.UpdateIssueInput{Assignee: str("")}, wantChanged: true},
-		{name: "cleared labels are removed", change: func(v *issueeditmode.Values) { v.Labels = " " }, want: domain.UpdateIssueInput{RemoveLabels: []string{"docs", "ui"}}, wantChanged: true},
-		{name: "other labels are added and removed, never set", change: func(v *issueeditmode.Values) { v.Labels = "ui, api" }, want: domain.UpdateIssueInput{AddLabels: []string{"api"}, RemoveLabels: []string{"docs"}}, wantChanged: true},
-		{name: "the text is compared as typed", change: func(v *issueeditmode.Values) { v.Text = "body " }, want: domain.UpdateIssueInput{Description: str("body ")}, wantChanged: true},
-		{name: "a status but closed is a field", change: func(v *issueeditmode.Values) { v.Status = "blocked" }, want: domain.UpdateIssueInput{Status: str("blocked")}, wantChanged: true},
-		{name: "closed is a close, not a field", change: func(v *issueeditmode.Values) { v.Status = "closed" }, wantClosing: true},
-		{name: "a close with another field", change: func(v *issueeditmode.Values) { v.Status, v.Type = "closed", "bug" }, want: domain.UpdateIssueInput{Type: str("bug")}, wantChanged: true, wantClosing: true},
-	}
-	for _, tt := range tests {
-		after := before
-		tt.change(&after)
-		input, changed, closing := issueUpdate(before, after)
-
-		if changed != tt.wantChanged || closing != tt.wantClosing {
-			t.Errorf("%s: changed %v, closing %v; want %v, %v", tt.name, changed, closing, tt.wantChanged, tt.wantClosing)
-		}
-		deref := func(p *string) string {
-			if p == nil {
-				return "<nil>"
-			}
-			return *p
-		}
-		for field, pair := range map[string][2]*string{
-			"title": {input.Title, tt.want.Title}, "status": {input.Status, tt.want.Status}, "type": {input.Type, tt.want.Type},
-			"assignee": {input.Assignee, tt.want.Assignee}, "description": {input.Description, tt.want.Description},
-		} {
-			if deref(pair[0]) != deref(pair[1]) {
-				t.Errorf("%s: %s = %s, want %s", tt.name, field, deref(pair[0]), deref(pair[1]))
-			}
-		}
-		if !slices.Equal(input.AddLabels, tt.want.AddLabels) || !slices.Equal(input.RemoveLabels, tt.want.RemoveLabels) ||
-			input.Labels != nil || input.ClearLabels || input.Priority != nil {
-			t.Errorf("%s: add %v, remove %v, set %v, clear %v, priority %v", tt.name, input.AddLabels, input.RemoveLabels, input.Labels, input.ClearLabels, input.Priority)
-		}
-	}
-
-	after := before
-	after.Priority = 3
-	if input, changed, _ := issueUpdate(before, after); !changed || input.Priority == nil || *input.Priority != 3 {
-		t.Errorf("a changed priority gives %+v (changed %v)", input, changed)
-	}
-
-	closedBefore := before
-	closedBefore.Status = "closed"
-	reopened := closedBefore
-	reopened.Status = "open"
-	if input, changed, closing := issueUpdate(closedBefore, reopened); !changed || closing || input.Status == nil || *input.Status != "open" {
-		t.Errorf("a reopen gives %+v (changed %v, closing %v)", input, changed, closing)
-	}
-	if _, changed, closing := issueUpdate(closedBefore, closedBefore); changed || closing {
-		t.Error("a closed issue left closed is a change")
 	}
 }
 
