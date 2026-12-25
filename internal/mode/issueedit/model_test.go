@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
@@ -30,8 +31,8 @@ var (
 	types    = []string{"task", "bug", "feature"}
 )
 
-func issueValues() Values {
-	return Values{Title: "Fix the header", Status: "open", Type: "bug", Priority: 1, Assignee: "hans", Labels: "ui, docs", Text: "first line\nsecond line"}
+func issueValues() core.IssueValues {
+	return core.IssueValues{Title: "Fix the header", Status: "open", Type: "bug", Priority: 1, Assignee: "hans", Labels: "ui, docs", Text: "first line\nsecond line"}
 }
 
 func open(t *testing.T, opts Options) *Model {
@@ -115,7 +116,7 @@ func TestFocusWalksEveryFieldOfEachKindAndWraps(t *testing.T) {
 		{"close", Options{Kind: KindEdit, Values: issueValues(), Close: true}, []uiissueedit.Field{f.reason, f.typ, f.priority, f.assignee, f.labels, f.text, f.save, f.cancel, f.title, f.status}},
 		{"an issue closed before", Options{Kind: KindEdit, Values: closedBefore}, []uiissueedit.Field{f.title, f.status, f.typ, f.priority, f.assignee, f.labels, f.text, f.save, f.cancel}},
 		{"comment add", Options{Kind: KindCommentAdd}, []uiissueedit.Field{f.text, f.save, f.cancel}},
-		{"comment edit", Options{Kind: KindCommentEdit, Values: Values{Text: "a comment"}}, []uiissueedit.Field{f.text, f.save, f.cancel}},
+		{"comment edit", Options{Kind: KindCommentEdit, Values: core.IssueValues{Text: "a comment"}}, []uiissueedit.Field{f.text, f.save, f.cancel}},
 	}
 	for _, tt := range tests {
 		m := open(t, tt.opts)
@@ -264,7 +265,7 @@ func TestStepsWrapAndAValueOutsideTheCatalogComesFirst(t *testing.T) {
 func TestCreateStartsOnTheFirstTypeAndTheGivenPriority(t *testing.T) {
 	t.Parallel()
 
-	m := open(t, Options{Kind: KindCreate, Values: Values{Priority: 2}})
+	m := open(t, Options{Kind: KindCreate, Values: core.IssueValues{Priority: 2}})
 	if got := m.values(); got.Type != "task" || got.Priority != 2 {
 		t.Errorf("a new issue starts on type %q and P%d, want task and P2", got.Type, got.Priority)
 	}
@@ -885,7 +886,7 @@ func TestRunesThatArriveTogetherAreTextAlsoWhenTheySpellAKey(t *testing.T) {
 	words := []string{"esc", "tab", "up", "down", "left", "right", "enter", "pgup", "delete", "backspace", "home"}
 	for _, focus := range []uiissueedit.Field{uiissueedit.FieldAssignee, uiissueedit.FieldText} {
 		for _, word := range words {
-			m := openOn(t, Options{Kind: KindEdit, Values: Values{Status: "open", Type: "task"}}, focus)
+			m := openOn(t, Options{Kind: KindEdit, Values: core.IssueValues{Status: "open", Type: "task"}}, focus)
 			press(t, m, testui.Runes(word))
 
 			got := m.values().Assignee

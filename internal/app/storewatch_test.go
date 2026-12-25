@@ -352,7 +352,7 @@ func TestOneCommentSubmitIsOneBoardRead(t *testing.T) {
 			m = withEditorOn(m, issueeditmode.KindCommentAdd, "tm-1")
 
 			mark := repo.CallCount()
-			m = applyMessages(t, m, []tea.Msg{issueeditmode.SubmitMsg{After: issueeditmode.Values{Text: "seen"}}})
+			m = applyMessages(t, m, []tea.Msg{issueeditmode.SubmitMsg{After: core.IssueValues{Text: "seen"}}})
 			if m.storeWatched() {
 				applyMessages(t, m, []tea.Msg{storeChangedMsg{}})
 			}

@@ -3,13 +3,12 @@ package app
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
@@ -23,11 +22,9 @@ import (
 )
 
 // The shell half of the issue editor: it opens the screen, reads what the
-// screen starts with, builds the write from what the screen holds, and closes
-// it. The screen itself writes nothing (internal/mode/issueedit).
-
-// newIssuePriority is the priority a new issue starts on.
-const newIssuePriority = 2
+// screen starts with, hands what the screen holds to the writes of
+// internal/core, and closes it. The screen itself writes nothing
+// (internal/mode/issueedit).
 
 // editorTarget is what the editor on screen writes to.
 type editorTarget struct {
@@ -125,7 +122,7 @@ func (m *Model) openCommentAdd() tea.Cmd {
 func (m *Model) openCommentOn(issue domain.IssueSummary, text string) {
 	m.showEditor(editorTarget{kind: issueeditmode.KindCommentAdd, issueID: issue.ID}, issueeditmode.Options{
 		Subtitle:  issue.Title,
-		Values:    issueeditmode.Values{Text: text},
+		Values:    core.IssueValues{Text: text},
 		TextAtEnd: true,
 	})
 }
@@ -141,7 +138,7 @@ func (m *Model) openCommentEdit() tea.Cmd {
 	issue := m.detail.Detail.Summary
 	m.showEditor(editorTarget{kind: issueeditmode.KindCommentEdit, issueID: issue.ID, commentID: comment.ID}, issueeditmode.Options{
 		Subtitle: issue.Title,
-		Values:   issueeditmode.Values{Text: comment.Body},
+		Values:   core.IssueValues{Text: comment.Body},
 	})
 	return nil
 }
@@ -186,7 +183,7 @@ func (m *Model) deleteComment() tea.Cmd {
 	m.showActionModal = false
 	m.commentDelete = commentDelete{}
 	return m.scoped(func() tea.Msg {
-		err := repo.DeleteComment(context.Background(), target.issueID, target.commentID)
+		err := core.DeleteComment(context.Background(), repo, target.issueID, target.commentID)
 		return commentDeletedMsg{issueID: target.issueID, err: err}
 	})
 }
@@ -247,7 +244,7 @@ func (m *Model) handleEditorLoaded(msg editorLoadedMsg) tea.Cmd {
 
 	opts := issueeditmode.Options{
 		Subtitle: "a new issue",
-		Values:   issueeditmode.Values{Priority: newIssuePriority},
+		Values:   core.IssueValues{Priority: core.DefaultPriority},
 		Close:    msg.closing,
 	}
 	if store := strings.TrimSpace(m.services.StoreName); store != "" {
@@ -261,16 +258,7 @@ func (m *Model) handleEditorLoaded(msg editorLoadedMsg) tea.Cmd {
 	}
 	if msg.kind == issueeditmode.KindEdit {
 		opts.Subtitle = issue.Title
-		opts.Values = issueeditmode.Values{
-			Title:    issue.Title,
-			Status:   issue.Status,
-			Type:     issue.Type,
-			Priority: issue.Priority,
-			Assignee: issue.Assignee,
-			Labels:   strings.Join(agent.VisibleLabels(issue.Labels), ", "),
-			Reason:   msg.issue.CloseReason,
-			Text:     msg.issue.Description,
-		}
+		opts.Values = core.ValuesOf(msg.issue)
 	}
 	m.showEditor(editorTarget{kind: msg.kind, issueID: issue.ID}, opts)
 	return nil
@@ -339,118 +327,25 @@ func (m *Model) handleEditorSaved(msg editorSavedMsg) tea.Cmd {
 	return batchCmds(append(cmds, m.showToast(done, style))...)
 }
 
-// saveEditor writes what the editor holds. It checks nothing itself: an empty
-// title, an empty comment, a bad label and a hook refusal come back from the
-// store and are shown on the screen.
+// saveEditor writes what the editor holds. The store checks it, and what the
+// store refuses is shown on the screen.
 //
 // Uncancellable on purpose: this is the write of what the operator typed.
-func saveEditor(repo repository.Repository, target editorTarget, before, after issueeditmode.Values) editorSavedMsg {
+func saveEditor(repo repository.Repository, target editorTarget, before, after core.IssueValues) editorSavedMsg {
 	ctx := context.Background()
 	switch target.kind {
 	case issueeditmode.KindCreate:
-		priority := after.Priority
-		result, err := repo.CreateIssue(ctx, domain.CreateIssueInput{
-			Title:       strings.TrimSpace(after.Title),
-			Description: after.Text,
-			Type:        after.Type,
-			Priority:    &priority,
-			Assignee:    strings.TrimSpace(after.Assignee),
-			Labels:      parseCommaList(after.Labels),
-		})
-		return editorSavedMsg{createdID: result.IssueID, wrote: err == nil, err: err}
+		createdID, err := core.CreateIssue(ctx, repo, after)
+		return editorSavedMsg{createdID: createdID, wrote: err == nil, err: err}
 	case issueeditmode.KindCommentAdd:
-		// A quote opens with an empty line under it for the cursor; a comment
-		// saved without more text does not keep it.
-		err := repo.AddComment(ctx, target.issueID, domain.AddCommentInput{Body: strings.TrimRight(after.Text, "\n")})
+		err := core.AddComment(ctx, repo, target.issueID, after.Text)
 		return editorSavedMsg{wrote: err == nil, err: err}
 	case issueeditmode.KindCommentEdit:
-		if after.Text == before.Text {
-			return editorSavedMsg{noChange: true}
-		}
-		err := repo.EditComment(ctx, target.issueID, target.commentID, domain.EditCommentInput{Body: after.Text})
-		return editorSavedMsg{wrote: err == nil, err: err}
+		wrote, err := core.EditComment(ctx, repo, target.issueID, target.commentID, before.Text, after.Text)
+		return editorSavedMsg{noChange: !wrote && err == nil, wrote: wrote, err: err}
 	}
-
-	input, changed, closing := issueUpdate(before, after)
-	if !changed && !closing {
-		return editorSavedMsg{noChange: true}
-	}
-	if changed {
-		if err := repo.UpdateIssue(ctx, target.issueID, input); err != nil {
-			return editorSavedMsg{err: err}
-		}
-	}
-	if closing {
-		// The store takes a reason on a close only, and refuses every other
-		// change to a closed issue: the other fields are written first.
-		if err := repo.CloseIssue(ctx, target.issueID, domain.CloseIssueInput{Reason: strings.TrimSpace(after.Reason)}); err != nil {
-			return editorSavedMsg{wrote: changed, err: err}
-		}
-	}
-	return editorSavedMsg{closed: closing, wrote: true}
-}
-
-// issueUpdate is the difference between what the editor opened with and what
-// it holds, as one update. closing says the status was stepped to closed: the
-// status is then left out, because the close is a write of its own.
-func issueUpdate(before, after issueeditmode.Values) (input domain.UpdateIssueInput, changed, closing bool) {
-	closing = after.Status == domain.StatusClosed && before.Status != domain.StatusClosed
-
-	text := func(field **string, was, is string) {
-		if is != was {
-			*field = &is
-			changed = true
-		}
-	}
-	text(&input.Title, strings.TrimSpace(before.Title), strings.TrimSpace(after.Title))
-	if !closing {
-		text(&input.Status, before.Status, after.Status)
-	}
-	text(&input.Type, before.Type, after.Type)
-	text(&input.Assignee, strings.TrimSpace(before.Assignee), strings.TrimSpace(after.Assignee))
-	text(&input.Description, before.Text, after.Text)
-
-	if after.Priority != before.Priority {
-		input.Priority = &after.Priority
-		changed = true
-	}
-
-	// The labels are written as what was added and what was removed, never as
-	// a new set: the editor does not show the link labels, and a set would
-	// drop them, and drop a label written since the editor opened.
-	was, is := labelSet(parseCommaList(before.Labels)), labelSet(parseCommaList(after.Labels))
-	for _, label := range is {
-		if !slices.Contains(was, label) {
-			input.AddLabels = append(input.AddLabels, label)
-		}
-	}
-	for _, label := range was {
-		if !slices.Contains(is, label) {
-			input.RemoveLabels = append(input.RemoveLabels, label)
-		}
-	}
-	if len(input.AddLabels) > 0 || len(input.RemoveLabels) > 0 {
-		changed = true
-	}
-	return input, changed, closing
-}
-
-// labelSet is labels in one order with each label once.
-func labelSet(labels []string) []string {
-	return slices.Compact(slices.Sorted(slices.Values(labels)))
-}
-
-func parseCommaList(value string) []string {
-	parts := strings.Split(value, ",")
-	labels := make([]string, 0, len(parts))
-	for _, part := range parts {
-		label := strings.TrimSpace(part)
-		if label == "" {
-			continue
-		}
-		labels = append(labels, label)
-	}
-	return labels
+	saved, err := core.SaveIssue(ctx, repo, target.issueID, before, after)
+	return editorSavedMsg{closed: saved.Closed, noChange: !saved.Wrote && err == nil, wrote: saved.Wrote, err: err}
 }
 
 // reloadDetailAfterMutationCmd starts the post-mutation detail reload, pairing
