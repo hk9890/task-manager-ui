@@ -160,6 +160,7 @@ func (m *Model) handleJoined(msg joinedMsg) {
 	}
 	if text := withoutStatusLine(msg.reply); msg.err == nil && text != "" {
 		c.kept.Turns = append(c.kept.Turns, agentsession.Turn{Role: agentsession.RoleAgent, Text: text, At: time.Now()})
+		c.kept.Revise()
 	}
 	m.noteOn(c, m.historyNote())
 }
@@ -294,6 +295,7 @@ func (m *Model) conversationFor(chips []contextChip, primary *domain.IssueDetail
 			c := m.conversationOfAgent(a)
 			if len(c.kept.IssueIDs) == 0 {
 				c.kept.IssueIDs = []string{id}
+				c.kept.Revise()
 			}
 			return c
 		}
@@ -381,7 +383,7 @@ func (m *Model) loadConversations() {
 
 // saveConversations writes the conversations of the store in the background.
 // Saves run one at a time, and an older snapshot is never written over a
-// newer one (agentsession.SaveNewest).
+// newer one (agentsession.Saver).
 func (m *Model) saveConversations() tea.Cmd {
 	dir, store := m.services.AgentSessions, m.services.ActiveStorePath
 	if dir == "" || store == "" || m.agentConvsUnreadable {
@@ -395,9 +397,9 @@ func (m *Model) saveConversations() tea.Cmd {
 		s.Turns = slices.Clone(s.Turns)
 		sessions = append(sessions, s)
 	}
-	logger := m.logger()
+	logger, saver := m.logger(), m.agentSaver
 	return func() tea.Msg {
-		if err := agentsession.SaveNewest(dir, store, gen, sessions); err != nil {
+		if err := saver.SaveNewest(dir, store, gen, sessions); err != nil {
 			logger.Warn("agent sessions not saved", "error", err)
 		}
 		return nil
@@ -695,8 +697,7 @@ func (m *Model) intentPrompt(line string) (string, bool) {
 
 // note adds a line of the window to the transcript of the conversation.
 func (m *Model) note(text string) {
-	c := m.agentWin.conv
-	c.kept.Turns = append(c.kept.Turns, agentsession.Turn{Role: agentsession.RoleNote, Text: text, At: time.Now()})
+	m.noteOn(m.agentWin.conv, text)
 }
 
 // liveAgentOf is the live agent that holds the conversation, from the last
@@ -803,6 +804,7 @@ func (m *Model) startPrompt(shown, prompt string, mayChange, focus bool) tea.Cmd
 		c.kept.IssueIDs = chipIssueIDs(w.chips)
 	}
 	c.kept.Updated = now
+	c.kept.Revise()
 	if !slices.Contains(m.agentConvs, c) {
 		m.agentConvs = slices.Insert(m.agentConvs, 0, c)
 	}
@@ -852,6 +854,7 @@ func (m *Model) startPrompt(shown, prompt string, mayChange, focus bool) tea.Cmd
 // selected texts it carried, also in the window when it shows c.
 func (m *Model) delivered(c *conversation, sent sentPrompt) {
 	markSent(&c.kept)
+	c.kept.Revise()
 	if m.agentWin.conv != c {
 		return
 	}
@@ -1049,6 +1052,7 @@ func (m *Model) handleConversationStarted(msg conversationStartedMsg) tea.Cmd {
 		return batchCmds(report, m.saveConversations())
 	}
 	c.agent, c.kept.Session = msg.agent, msg.agent.Session
+	c.kept.Revise()
 	if msg.linkErr != nil {
 		m.logWriteFailure("", msg.linkErr)
 		m.noteOn(c, fmt.Sprintf("Not linked to every issue: %v", msg.linkErr))
@@ -1171,6 +1175,7 @@ func (m *Model) handleConversationAnswered(msg conversationAnsweredMsg) tea.Cmd 
 		}
 	}
 	c.kept.Updated = time.Now()
+	c.kept.Revise()
 	cmds := []tea.Cmd{m.saveConversations(), m.pollAgentsAgain(), m.reloadAfterLink(c.kept.IssueIDs...)}
 	if !m.agentWin.visible || m.agentWin.conv != c {
 		m.agentWin.unread = c
@@ -1184,6 +1189,7 @@ func (m *Model) handleConversationAnswered(msg conversationAnsweredMsg) tea.Cmd 
 
 func (m *Model) noteOn(c *conversation, text string) {
 	c.kept.Turns = append(c.kept.Turns, agentsession.Turn{Role: agentsession.RoleNote, Text: text, At: time.Now()})
+	c.kept.Revise()
 }
 
 // withoutStatusLine is reply without the JSON status line it ends with, as

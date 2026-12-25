@@ -223,6 +223,7 @@ func (m *Model) showSession(entry sessionEntry) tea.Cmd {
 		w.chips = []contextChip{issueChip(*entry.issue)}
 		w.primary = &domain.IssueDetail{Summary: *entry.issue}
 		w.conv.kept.IssueIDs = []string{entry.issue.ID}
+		w.conv.kept.Revise()
 	}
 	return m.join(w.conv)
 }

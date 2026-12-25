@@ -74,7 +74,8 @@ mise run quality     # the merge gate; see What the tools enforce
      `internal/agentsession`, in the directory `Services.AgentSessions` names
      ([decision 0010](decisions/0010-taskmgr-ui-keeps-the-agent-conversations-of-a-store-on-this-machine.md)).
      No session file is written with no store directory: the memory backend and the no-store
-     state keep none.
+     state keep none. Call `Session.Revise` after every change to a kept conversation: a save
+     merges with the file and keeps the copy revised last, and `Updated` is the last turn only.
    - The Agents tab reads the last message of the selected agent itself, through the `Host.Read`
      the shell hands `agentsmode.NewModel` as `agents.Read`, nil without a host. It is a read, as
      the tab's issue read is, so it runs on the store's context and is scoped with the tab's other

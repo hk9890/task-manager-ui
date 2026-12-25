@@ -55,7 +55,24 @@ type Session struct {
 	ContextSent bool      `json:"context_sent,omitempty"`
 	Turns       []Turn    `json:"turns,omitempty"`
 	Created     time.Time `json:"created"`
-	Updated     time.Time `json:"updated"`
+	// Updated is the time of the last turn: MaxAge and the order of the list
+	// count from it.
+	Updated time.Time `json:"updated"`
+	// Revised is the time of the last change of any kind (Revise). It is zero
+	// in a file written before it was kept.
+	Revised time.Time `json:"revised,omitzero"`
+}
+
+// Revise records that the conversation changed now. Call it after every
+// change: a save keeps the copy revised last.
+func (s *Session) Revise() { s.Revised = time.Now() }
+
+// revision is when the conversation last changed, as far as its file says.
+func (s Session) revision() time.Time {
+	if s.Revised.IsZero() {
+		return s.Updated
+	}
+	return s.Revised
 }
 
 type storeFile struct {
@@ -94,21 +111,29 @@ func Load(dir, storeDir string, now time.Time) ([]Session, error) {
 	return kept, nil
 }
 
-var (
-	saveMu  sync.Mutex
-	written = map[string]int{}
-)
+// saveMu lets one change of a session file run at a time in the process,
+// whichever Saver makes it.
+var saveMu sync.Mutex
+
+// Saver saves the snapshots of one instance of the app, which numbers them.
+// Two instances in one process each hold their own. The zero value is ready
+// to use.
+type Saver struct {
+	// written is the number of the last snapshot written to each file.
+	written map[string]int
+}
 
 // SaveNewest is Save for the snapshot numbered gen, one save at a time: a
-// snapshot older than one already written for the store is dropped. Saves
-// run in the background, in no order. The snapshot is merged with the file:
-// a conversation another app wrote meanwhile stays, and of one both hold the
-// newer wins. A file that does not read is not written over.
-func SaveNewest(dir, storeDir string, gen int, sessions []Session) error {
+// snapshot older than one this Saver already wrote for the store is dropped.
+// Saves run in the background, in no order. The snapshot is merged with the
+// file: a conversation another instance wrote meanwhile stays, and of one
+// both hold the copy revised last wins. A file that does not read is not
+// written over.
+func (v *Saver) SaveNewest(dir, storeDir string, gen int, sessions []Session) error {
 	saveMu.Lock()
 	defer saveMu.Unlock()
 	target := path(dir, storeDir)
-	if gen <= written[target] {
+	if gen <= v.written[target] {
 		return nil
 	}
 	onDisk, err := Load(dir, storeDir, time.Now())
@@ -118,7 +143,10 @@ func SaveNewest(dir, storeDir string, gen int, sessions []Session) error {
 	if err := Save(dir, storeDir, merge(sessions, onDisk)); err != nil {
 		return err
 	}
-	written[target] = gen
+	if v.written == nil {
+		v.written = make(map[string]int)
+	}
+	v.written[target] = gen
 	return nil
 }
 
@@ -136,6 +164,7 @@ func Amend(dir, storeDir string, created time.Time, change func(*Session)) error
 	for i := range sessions {
 		if key(sessions[i]) == want {
 			change(&sessions[i])
+			sessions[i].Revise()
 			return Save(dir, storeDir, sessions)
 		}
 	}
@@ -143,7 +172,7 @@ func Amend(dir, storeDir string, created time.Time, change func(*Session)) error
 }
 
 // merge is ours with each conversation of theirs that ours does not hold,
-// and the newer of the two where both hold one.
+// and the copy revised last where both hold one.
 func merge(ours, theirs []Session) []Session {
 	out := append([]Session(nil), ours...)
 	index := make(map[string]int, len(out))
@@ -155,7 +184,7 @@ func merge(ours, theirs []Session) []Session {
 		switch {
 		case !ok:
 			out = append(out, s)
-		case s.Updated.After(out[i].Updated):
+		case s.revision().After(out[i].revision()):
 			out[i] = s
 		}
 	}

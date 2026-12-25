@@ -106,6 +106,35 @@ func TestAStartOfAStoreLeftIsKeptInItsFile(t *testing.T) {
 	}
 }
 
+// A second instance that read the conversation before its agent was started
+// keeps the session and the sent mark when it saves its own copy.
+func TestAnotherInstanceKeepsTheSessionOfAStartedAgent(t *testing.T) {
+	first, client, _, _ := agentShell(t)
+	client.Started = startedOnTab9()
+	first = withKept(t, first)
+	first = pressKey(t, first, "alt+i")
+	first = typeInto(t, first, "hello")
+	started := runBatch(first.submitAgentInput())
+	second, _, _, _ := agentShell(t)
+	second.services.AgentSessions, second.services.ActiveStorePath = first.services.AgentSessions, first.services.ActiveStorePath
+	second = pressKey(t, second, "alt+i")
+	if len(second.agentConvs) != 1 || second.agentConvs[0].kept.Session != "" {
+		t.Fatalf("fixture: the second instance holds %+v, want the conversation with no session yet", second.agentConvs)
+	}
+
+	// The start is recorded, and its answer is still to come.
+	for _, msg := range started {
+		_, record := first.Update(msg)
+		runBatch(record)
+	}
+	runBatch(second.saveConversations())
+
+	kept, err := agentsession.Load(first.services.AgentSessions, first.services.ActiveStorePath, time.Now())
+	if err != nil || len(kept) != 1 || kept[0].Session != "s-9" || !kept[0].Turns[0].Sent {
+		t.Fatalf("kept = %+v, %v; want the session and the prompt marked sent", kept, err)
+	}
+}
+
 // Until a poll answered, Sessions unlinks nothing: the agent may still run.
 func TestSessionsUnlinksNothingWhileTheAgentsAreNotKnown(t *testing.T) {
 	m, client, _, _ := agentShell(t)

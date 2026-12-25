@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
+	"github.com/hk9890/task-manager-ui/internal/agentsession"
 	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
@@ -183,9 +184,11 @@ type Model struct {
 	agentConvs       []*conversation
 	agentConvsLoaded bool
 	// agentConvsUnreadable is true when the session file did not read: the
-	// window then saves nothing over it. agentSaveGen numbers the saves.
+	// window then saves nothing over it. agentSaveGen numbers the saves,
+	// and agentSaver, this instance's own, drops one that comes late.
 	agentConvsUnreadable bool
 	agentSaveGen         int
+	agentSaver           *agentsession.Saver
 	// agentButtonHover is true while the pointer is on the agent button of
 	// the tab line.
 	agentButtonHover bool
@@ -327,6 +330,7 @@ func NewModelWithOptions(services core.Services, runtime RuntimeOptions) (Model,
 		scheduleAgentPoll:    defaultScheduleAgentPoll,
 		awaitStoreChange:     defaultAwaitStoreChange,
 		copyText:             tea.SetClipboard,
+		agentSaver:           &agentsession.Saver{},
 	}
 	m.bindStore(services)
 	m.storePicker.SetCreateTarget(runtime.StorelessDir)
