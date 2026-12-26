@@ -140,7 +140,6 @@ Shared helpers live under `internal/testing/ui`:
   arrive after the sent one and win.
 - `AssertMatchesGoldenNormalized`: **the default.** Compares with trailing-space normalization, colour codes kept.
 - `AssertMatchesGoldenStripANSI`: same, with colour escapes removed. Use only where the golden pins column geometry and colour would be noise.
-- `AssertMatchesGolden`: byte-for-byte comparison. Trailing spaces are invisible in a diff and this helper fails on them, so prefer the normalized variant for rendered layout.
 - `WaitForOutputContainsAll`: waits for real runtime output containing required UI snippets before assertions.
 
 Flow helpers (`internal/testing/ui/scenarios.go`): `ApplyKeySequence` with `OpenDetailKeys` /

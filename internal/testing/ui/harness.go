@@ -88,14 +88,14 @@ func updateGolden(tb testing.TB, got []byte, name string) {
 	}
 }
 
-// AssertMatchesGolden compares output against a package-local golden file
+// assertMatchesGolden compares output against a package-local golden file
 // byte-for-byte, colour codes included. It strips \r from the golden file
 // before comparison to handle Windows CRLF line endings that may be present in
 // existing checkouts. Set TASKMGR_UI_UPDATE_GOLDEN=1 to regenerate.
 //
-// Prefer AssertMatchesGoldenNormalized for rendered layout: trailing spaces are
-// invisible in a diff and this helper fails on them.
-func AssertMatchesGolden(tb testing.TB, output []byte, name string) {
+// It is private because trailing spaces are invisible in a diff and this helper
+// fails on them: other packages compare with AssertMatchesGoldenNormalized.
+func assertMatchesGolden(tb testing.TB, output []byte, name string) {
 	tb.Helper()
 
 	output = downsampleToTestProfile(output)
