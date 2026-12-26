@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -26,6 +27,12 @@ const MaxAge = 30 * 24 * time.Hour
 const (
 	dirMode  = 0o700
 	fileMode = 0o600
+
+	// lockWait is how long a change waits for another process to end its own.
+	// It is limited because a process that is suspended in a change keeps the
+	// lock.
+	lockWait = 2 * time.Second
+	lockPoll = 5 * time.Millisecond
 )
 
 // Turn is one prompt of the operator or one answer of the agent.
@@ -225,6 +232,29 @@ func Load(dir, storeDir string, now time.Time) ([]Session, error) {
 // whichever Saver makes it.
 var saveMu sync.Mutex
 
+// lockStore keeps the other processes from the session file of the store at
+// storeDir until the returned file is closed, or the process ends. The lock is
+// on a file of its own, which stays: Save replaces the session file, and with
+// it a lock on it.
+func lockStore(dir, storeDir string) (*os.File, error) {
+	if err := os.MkdirAll(dir, dirMode); err != nil {
+		return nil, err
+	}
+	lock, err := os.OpenFile(path(dir, storeDir)+".lock", os.O_CREATE|os.O_RDWR, fileMode)
+	if err != nil {
+		return nil, err
+	}
+	for deadline := time.Now().Add(lockWait); ; time.Sleep(lockPoll) {
+		err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if err == nil {
+			return lock, nil
+		}
+		if !errors.Is(err, syscall.EWOULDBLOCK) || time.Now().After(deadline) {
+			return nil, errors.Join(fmt.Errorf("lock %s: %w", lock.Name(), err), lock.Close())
+		}
+	}
+}
+
 // Saver saves the snapshots of one instance of the app, which numbers them.
 // Two instances in one process each hold their own. The zero value is ready
 // to use.
@@ -246,6 +276,11 @@ func (v *Saver) SaveNewest(dir, storeDir string, gen int, sessions []Session) er
 	if gen <= v.written[target] {
 		return nil
 	}
+	lock, err := lockStore(dir, storeDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lock.Close() }()
 	onDisk, err := Load(dir, storeDir, time.Now())
 	if err != nil {
 		return err
@@ -266,6 +301,11 @@ func (v *Saver) SaveNewest(dir, storeDir string, gen int, sessions []Session) er
 func Amend(dir, storeDir string, created time.Time, change func(*Session)) error {
 	saveMu.Lock()
 	defer saveMu.Unlock()
+	lock, err := lockStore(dir, storeDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lock.Close() }()
 	sessions, err := Load(dir, storeDir, time.Now())
 	if err != nil {
 		return err
@@ -312,7 +352,9 @@ func key(s Session) string {
 // Save writes the conversations of the store at storeDir to dir, readable by
 // the operator alone. It writes a temporary file and renames it, so a crash
 // leaves the old file whole. The data is synced before the rename, so a power
-// loss does not leave the name on an empty file.
+// loss does not leave the name on an empty file. It does not read the file
+// first and takes no lock: SaveNewest and Amend change a file that another
+// instance can hold.
 func Save(dir, storeDir string, sessions []Session) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return err

@@ -44,8 +44,10 @@ Implemented behavior:
   deleted regardless of age; errors from individual prune operations are
   silently ignored so that cleanup never aborts startup
 - the state directory also holds `sessions/`: the agent conversations of each store, one
-  `<hash of the store directory>.json` file each, mode 0600 (`internal/agentsession`). The log
-  prune does not touch it; a conversation older than 30 days is dropped when the file is read
+  `<hash of the store directory>.json` file each, mode 0600 (`internal/agentsession`), and beside it
+  an empty `.json.lock` file, which a save locks against another process. The lock file stays after
+  the save; do not delete it while the app runs. The log prune does not touch the directory; a
+  conversation older than 30 days is dropped when the file is read
 - the state directory also holds `web/login.json`, mode 0600: the host name and the login key of the
   web interface (`internal/web/login.go`). `--ui=web` and `--ui=both` make it once and never change
   it. Its key is a secret: never print the file into a log, an issue or a chat. A delete gives a new
@@ -186,7 +188,10 @@ and errors reach stderr too.
   file again, and the record comes once until a read succeeds.
 - `agent sessions not saved` (WARN, with `error`) — a conversation could not be written to the
   session file (`internal/core/conversations.go`, and `internal/core/agentflow.go` for the store
-  the operator left). The window still shows it; it is gone after a restart.
+  the operator left). The window still shows it; it is gone after a restart. An `error` that starts
+  with `lock` and names a `.json.lock` file means that another process held the lock for more than
+  two seconds, such as a suspended one. The next save of the open store repeats the write; the write
+  for a store the operator left is not repeated.
 - `issue write failed` (WARN, with `error`, `cause`, and `issue` where one is known) — the
   store refused a write or could not take it (`core.LogWriteFailure`, `internal/core/issue_writes.go`):
   an issue editor save, a comment delete, or the agent link label written or removed. With

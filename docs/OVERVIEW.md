@@ -95,8 +95,8 @@ internal/
   agent/                  the agent Host: start, list, focus, resume, prompt, wait on, read and close
                           the coding agents of a project
     revier/                 the Host over the revier command line
-  agentsession/           the agent conversations of a store, kept in one file per store under
-                          the state dir
+  agentsession/           the agent conversations of a store, kept in one file per store, with a lock
+                          file beside it, under the state dir
   logging/                the single logging entrypoint: session IDs, JSON Lines sink, stderr mirroring
   testing/                repository fakes, the UI test harness, and repofixture — the writer for
                           the `--repo-file` JSONL that filestorage only reads
