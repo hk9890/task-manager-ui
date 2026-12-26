@@ -46,10 +46,10 @@ func NewBoard(in dashboard.Inputs) Board {
 	}
 	return Board{
 		Columns: []BoardColumn{
-			column("Not Ready", "open", composed.NotReady),
-			column("Ready", "open", composed.Ready),
-			column("In Progress", domain.StatusInProgress, composed.InProgress),
-			column("Done", domain.StatusClosed, composed.Done),
+			column(ColumnNotReady, "open", composed.NotReady),
+			column(ColumnReady, "open", composed.Ready),
+			column(ColumnInProgress, domain.StatusInProgress, composed.InProgress),
+			column(ColumnDone, domain.StatusClosed, composed.Done),
 		},
 		Warnings: composed.Warnings,
 	}

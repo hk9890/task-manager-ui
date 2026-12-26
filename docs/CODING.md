@@ -190,6 +190,11 @@ And for the code around them:
   switch is saved in its own store, so it gets the same answer and never a 409.
 - Post what a form opened with beside what it holds, and compare text with LF line ends
   (`core.LineFeeds`): a browser sends CRLF.
+- Move a card through `POST /issues/{id}/move` (`Server.serveMove`, `internal/web/board_move.go`) only.
+  `core.DropStatus` holds what each column writes and each refusal. `app.js` clicks the button of the
+  column in the menu of the card for a drop, and moves no card: the refresh does.
+- The region of a page does not change while a card is dragged or its menu is open (`isHeld`,
+  `internal/web/static/app.js`): a refresh waits, and so does an answer on its way.
 - Mark the part of a page that stays at the end of the window with `data-foot`, so the notices stand
   over it.
 - Every timer of the agent poll is in `Server.followAgents` (`internal/web/agentactions.go`): it polls

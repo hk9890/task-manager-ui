@@ -49,7 +49,7 @@ func TestTheIssuePageShowsTheWholeIssue(t *testing.T) {
 	if !strings.HasPrefix(region, `<article id="region"`) || !strings.Contains(body, strings.TrimSpace(region)) {
 		t.Errorf("the region is not the part of the page:\n%s", region)
 	}
-	assertHas(t, h.get("/board").Body.String(), `<a href="/issues/demo-1">Fix the parser</a>`)
+	assertHas(t, h.get("/board").Body.String(), `<a href="/issues/demo-1" draggable="false">Fix the parser</a>`)
 }
 
 func TestTheIssuePageShowsHowLongAClosedIssueWasOpen(t *testing.T) {

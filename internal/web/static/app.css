@@ -58,6 +58,23 @@ mark { color: var(--text); font-weight: 700; background: var(--surface0); box-sh
 .card .title a::after { content: ""; position: absolute; inset: 0; border-radius: .4rem; }
 .card:hover .title a { text-decoration: underline; }
 
+/* A card is dragged from anywhere on it, so its text cannot be selected. The
+   columns grow to one height during a drag, and each says what a drop does. */
+.card[draggable] { user-select: none; }
+.card[draggable] .title { padding-right: 1.8rem; }
+.dragged { opacity: .5; }
+.board.dragging { align-items: stretch; min-height: calc(100vh - 10rem); }
+.board.dragging > section:not(:has(.dragged)) { outline: 2px dashed var(--overlay1); outline-offset: .3rem; border-radius: .2rem; }
+.board.dragging > section.over { outline: 3px solid var(--mauve); }
+.board.dragging > section:not(:has(.dragged)) > h2::after { content: attr(data-drop); position: absolute; right: 0; padding-left: .4rem; font-size: .85rem; font-weight: 400; background: var(--base); }
+.menu-button { position: absolute; top: .3rem; right: .3rem; padding: 0 .45rem; }
+.menu { inset: auto; margin: .2rem 0; padding: .4rem; color: var(--text); background: var(--base); border: 1px solid var(--overlay1); border-radius: .4rem; position-area: bottom span-left; position-try-fallbacks: flip-block; }
+.menu > a, .menu > button { display: block; width: 100%; min-width: 9rem; padding: .3rem .6rem; text-align: left; text-decoration: none; background: none; border: 0; border-radius: .3rem; }
+.menu > :is(a, button:enabled):hover { background: var(--surface0); }
+.menu > p { margin-top: .3rem; padding: .3rem .6rem; font-size: .85rem; color: var(--subtext1); border-top: 1px solid var(--surface1); }
+.form .buttons { display: flex; gap: .6rem; }
+.notice p { white-space: pre-line; }
+
 .issue { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 0 2rem; align-items: start; }
 .issue > header { position: sticky; top: 0; z-index: 1; grid-column: 1 / -1; padding: .6rem 0; background: var(--base); border-bottom: 1px solid var(--surface1); }
 .issue > header .meta { display: flex; flex-wrap: wrap; gap: .2rem .7rem; font-size: .85rem; color: var(--subtext1); }
