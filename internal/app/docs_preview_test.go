@@ -48,7 +48,7 @@ func docsPreviewShell(t *testing.T) (Model, *fakes.TrackedRepository) {
 // read of it.
 func docBody(m Model) string {
 	if m.docs.Previewing() {
-		return plainShell(m)
+		return testui.Plain(testui.View(m))
 	}
 	return ""
 }
@@ -81,7 +81,7 @@ func TestTheDocsPreviewDrawsAFailedRead(t *testing.T) {
 	gw.SetError(fakes.MethodIssue, errors.New("store is gone"))
 	m = pressKey(t, m, "down")
 
-	testui.AssertContainsAll(t, plainShell(m), "load failed: store is gone")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "load failed: store is gone")
 }
 
 // TestEscapeFromADrillInDrawsTheSelectedDocAgain opens a doc in Detail, drills
@@ -103,7 +103,7 @@ func TestEscapeFromADrillInDrawsTheSelectedDocAgain(t *testing.T) {
 	if m.active != mode.Docs {
 		t.Fatalf("escape left Detail for %q, want docs", m.active)
 	}
-	view := plainShell(m)
+	view := testui.Plain(testui.View(m))
 	if !strings.Contains(view, body) || strings.Contains(view, "Body of the login task.") {
 		t.Fatalf("after the drill-in the preview does not draw the doc %s:\n%s", doc, view)
 	}
@@ -121,13 +121,13 @@ func TestATabRoundTripKeepsThePreviewScrolled(t *testing.T) {
 	m = pressKey(t, m, "down")
 	m = pressKey(t, m, "up")
 	m = pressKey(t, m, "pgdown")
-	if !strings.Contains(plainShell(m), " earlier · ") {
-		t.Fatalf("setup: pgdown did not scroll the preview:\n%s", plainShell(m))
+	if !strings.Contains(testui.Plain(testui.View(m)), " earlier · ") {
+		t.Fatalf("setup: pgdown did not scroll the preview:\n%s", testui.Plain(testui.View(m)))
 	}
 
 	m = pressKey(t, m, "shift+tab")
 	m = pressKey(t, m, "tab")
-	if view := plainShell(m); !strings.Contains(view, " earlier · ") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, " earlier · ") {
 		t.Fatalf("the round trip opened the doc at its top:\n%s", view)
 	}
 }

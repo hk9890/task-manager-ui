@@ -45,7 +45,7 @@ func agentsTab(t *testing.T) (Model, *fakes.FakeAgentHost) {
 // each with its status and what it does; the legend names its keys.
 func TestTheAgentsTabListsTheLinkedAgentsAndTheOthers(t *testing.T) {
 	m, _ := agentsTab(t)
-	testui.AssertContainsAll(t, plainShell(m),
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)),
 		"Board   Docs   Agents",
 		"Linked · 1", "Tab 3  running", "tm-1  Ready first",
 		"Not linked · 1", "scratch  idle · waiting", "Tab 4",
@@ -83,7 +83,7 @@ func TestTheAgentsTabFocusesAnAgentAndOpensItsIssue(t *testing.T) {
 func TestTheAgentsTabClosesTheSelectedAgent(t *testing.T) {
 	m, client := agentsTab(t)
 	m = pressKey(t, m, "alt+x")
-	testui.AssertContainsAll(t, plainShell(m), "Close agent", "Tab 3 is running. Close it anyway?")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Close agent", "Tab 3 is running. Close it anyway?")
 	m = pressKey(t, m, "y")
 	if got := labelsOf(t, m, "tm-1"); len(got) != 0 {
 		t.Errorf("labels of tm-1 after the close = %v, want the link label removed", got)
@@ -106,7 +106,7 @@ func TestTheAgentsTabResumesAGoneAgent(t *testing.T) {
 	client.Resumed = agent.Agent{Ref: "demo:home:5", Session: "s-gone-0123", Label: "Tab 5", Status: agent.Idle}
 	m = withLinkLabel(t, m, "s-gone-0123")
 	m = send(t, m, agentPollTickMsg{})
-	testui.AssertContainsAll(t, plainShell(m), "Linked · 2", "Session s-gone-0  gone")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Linked · 2", "Session s-gone-0  gone")
 
 	m = pressKey(t, m, "down")
 	pressKey(t, m, "enter")
@@ -127,7 +127,7 @@ func TestTheAgentsTabWithoutAHostSaysWhy(t *testing.T) {
 	m := mustNewModel(t, services)
 	m = applyMessages(t, m, runBatch(m.Init()))
 	m = pressKey(t, m, "shift+tab")
-	testui.AssertContainsAll(t, plainShell(m), "No agents", "no agent host: agents are off")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "No agents", "no agent host: agents are off")
 }
 
 // The close key on a gone agent unlinks it: no host call, the link label
@@ -156,7 +156,7 @@ func TestTheAgentsTabUnlinksAGoneAgent(t *testing.T) {
 		t.Errorf("toast = %q, want the unlink reported", m.toast.View())
 	}
 	m = pressKey(t, m, "alt+r")
-	if view := plainShell(m); strings.Contains(view, "s-gone-0  gone") || !strings.Contains(view, "Linked · 1") {
+	if view := testui.Plain(testui.View(m)); strings.Contains(view, "s-gone-0  gone") || !strings.Contains(view, "Linked · 1") {
 		t.Errorf("the tab after the unlink:\n%s", view)
 	}
 }
@@ -389,7 +389,7 @@ func TestAgentsAreOffWithoutAnAccessibleProjectPath(t *testing.T) {
 
 			m = pressKey(t, m, "esc")
 			m = pressKey(t, m, "shift+tab")
-			testui.AssertContainsAll(t, plainShell(m), "No agents", tc.empty)
+			testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "No agents", tc.empty)
 			if calls := client.Calls(); len(calls) != 0 {
 				t.Errorf("the host was called: %+v", calls)
 			}

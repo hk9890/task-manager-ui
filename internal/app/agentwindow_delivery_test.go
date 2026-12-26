@@ -30,7 +30,7 @@ func TestAReopenedConversationWaitsForAnAgentAtWork(t *testing.T) {
 	if got := hostCalls(client, "Wait"); len(got) != 1 {
 		t.Fatalf("Wait calls = %+v, want one", got)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "Done at last.")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Done at last.")
 }
 
 // A start that fails while the window is hidden is reported in a toast that
@@ -116,7 +116,7 @@ func TestAnotherInstanceKeepsTheSessionOfAStartedAgent(t *testing.T) {
 			}
 			if line != "" {
 				second = command(t, second, line)
-				testui.AssertContainsAll(t, plainShell(second), "No command /nope.")
+				testui.AssertContainsAll(t, testui.Plain(testui.View(second)), "No command /nope.")
 			}
 			saveCopy(second)
 
@@ -140,7 +140,7 @@ func TestANoteOnAnOlderCopyKeepsTheAnswerOfAnotherInstance(t *testing.T) {
 	first = applyMessages(t, first, started)
 
 	second = command(t, second, "/nope")
-	testui.AssertContainsAll(t, plainShell(second), "No command /nope.")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(second)), "No command /nope.")
 	saveCopy(second)
 
 	kept := keptConversation(t, first)
@@ -229,7 +229,7 @@ func TestTheWindowOpenedAgainShowsTheTurnsOfAnotherInterface(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	testui.AssertContainsAll(t, plainShell(pressKey(t, m, "alt+i")), "web asks", "to the web")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(pressKey(t, m, "alt+i"))), "web asks", "to the web")
 }
 
 // Until a poll answered, Sessions unlinks nothing: the agent may still run.

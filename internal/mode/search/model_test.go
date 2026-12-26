@@ -83,10 +83,6 @@ func resultIDs(m *Model) string {
 	return strings.Join(ids, ",")
 }
 
-func plainView(m *Model) string {
-	return testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
-}
-
 // lastSearch is the query of the latest Search call the repository received.
 func lastSearch(t *testing.T, gw *fakes.TrackedRepository) domain.SearchIssuesQuery {
 	t.Helper()
@@ -131,7 +127,7 @@ func TestOpeningWithAnEmptyQueryListsTheOpenIssues(t *testing.T) {
 	if got := resultIDs(m); got != "tm-1,tm-2,tm-3" {
 		t.Fatalf("the opening search lists %q, want the open issues", got)
 	}
-	view := plainView(m)
+	view := testui.Plain(m.View(0))
 	for _, want := range []string{"❯ search the store", "─ Results · open ", " 3 ─", "Fix login prompt"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the surface does not draw %q:\n%s", want, view)
@@ -157,7 +153,7 @@ func TestEveryEditSearchesTheStoreForTheQuery(t *testing.T) {
 	if got := resultIDs(m); got != "tm-1,tm-3" {
 		t.Fatalf("the results are %q, want tm-1,tm-3", got)
 	}
-	view := plainView(m)
+	view := testui.Plain(m.View(0))
 	for _, want := range []string{"❯ login", " 2 ─", "Session notes"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the surface does not draw %q:\n%s", want, view)
@@ -204,7 +200,7 @@ func TestAPasteSearchesAsTypedTextDoes(t *testing.T) {
 	if got := resultIDs(m); got != "tm-1" {
 		t.Fatalf("the results are %q, want tm-1", got)
 	}
-	if view := plainView(m); !strings.Contains(view, "❯ login prompt") {
+	if view := testui.Plain(m.View(0)); !strings.Contains(view, "❯ login prompt") {
 		t.Errorf("the query line does not draw the pasted text:\n%s", view)
 	}
 
@@ -246,7 +242,7 @@ func TestScopeKeyTogglesBetweenOpenAndAllAndSearchesAgain(t *testing.T) {
 	if got := resultIDs(m); got != "tm-1,tm-3,tm-4" {
 		t.Fatalf("the results are %q, want the closed tm-4 too", got)
 	}
-	if view := plainView(m); !strings.Contains(view, "─ Results · all ") {
+	if view := testui.Plain(m.View(0)); !strings.Contains(view, "─ Results · all ") {
 		t.Fatalf("the column title does not name the scope:\n%s", view)
 	}
 
@@ -254,7 +250,7 @@ func TestScopeKeyTogglesBetweenOpenAndAllAndSearchesAgain(t *testing.T) {
 	if got := lastSearch(t, gw); got.IncludeClosed {
 		t.Fatal("a second ctrl+t did not return to open issues")
 	}
-	if view := plainView(m); !strings.Contains(view, "─ Results · open ") {
+	if view := testui.Plain(m.View(0)); !strings.Contains(view, "─ Results · open ") {
 		t.Fatalf("the column title does not name the scope:\n%s", view)
 	}
 }
@@ -267,12 +263,12 @@ func TestAMissNamesTheScopeItSearched(t *testing.T) {
 	m := openedModel(t, gw)
 	resolve(t, m, typeText(m, "zzz"))
 
-	if view := plainView(m); !strings.Contains(view, "│  No open issue matches ") {
+	if view := testui.Plain(m.View(0)); !strings.Contains(view, "│  No open issue matches ") {
 		t.Fatalf("the open scope does not name its miss:\n%s", view)
 	}
 
 	resolve(t, m, m.Update(testui.Press("ctrl+t")))
-	view := plainView(m)
+	view := testui.Plain(m.View(0))
 	if !strings.Contains(view, "│  No matches ") || strings.Contains(view, "No open issue matches") {
 		t.Fatalf("the all scope does not say No matches:\n%s", view)
 	}
@@ -317,7 +313,7 @@ func TestHeaderCountsThePageAgainstEveryMatchWhenTheStoreHoldsMore(t *testing.T)
 	if len(m.issues) != core.SearchLimit {
 		t.Fatalf("the page holds %d results, want %d", len(m.issues), core.SearchLimit)
 	}
-	view := plainView(m)
+	view := testui.Plain(m.View(0))
 	if !strings.Contains(view, fmt.Sprintf("─ %d of %d ─╮", core.SearchLimit, core.SearchLimit+5)) {
 		t.Fatalf("the header does not count the page against every match:\n%s", view)
 	}
@@ -475,7 +471,7 @@ func TestFailedSearchKeepsTheRowsAndSaysSo(t *testing.T) {
 	if m.IsLoading() {
 		t.Fatal("a failed search left the surface loading")
 	}
-	view := plainView(m)
+	view := testui.Plain(m.View(0))
 	for _, want := range []string{"load failed: store unreadable", "Fix login prompt"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the surface does not draw %q:\n%s", want, view)

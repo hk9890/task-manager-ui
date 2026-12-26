@@ -140,6 +140,8 @@ Shared helpers live under `internal/testing/ui`:
   arrive after the sent one and win.
 - `AssertMatchesGoldenNormalized`: **the default.** Compares with trailing-space normalization, colour codes kept.
 - `AssertMatchesGoldenStripANSI`: same, with colour escapes removed. Use only where the golden pins column geometry and colour would be noise.
+- `Plain`: removes the colour escapes from a string, for an assertion on the text alone. Use `ansi.Strip`
+  only where a test must remove other escape sequences too.
 - `WaitForOutputContainsAll`: waits for real runtime output containing required UI snippets before assertions.
 
 Flow helpers (`internal/testing/ui/scenarios.go`): `ApplyKeySequence` with `OpenDetailKeys` /

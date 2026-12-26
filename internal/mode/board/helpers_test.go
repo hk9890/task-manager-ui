@@ -32,7 +32,7 @@ func assertSelectionDrawn(t *testing.T, m *Model) {
 	if selection == nil {
 		t.Fatal("assertSelectionDrawn: the board has no selection")
 	}
-	plain := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	plain := testui.Plain(m.View(0))
 	lines := strings.Split(plain, "\n")
 	for idx := 0; idx+1 < len(lines); idx++ {
 		if strings.Contains(lines[idx], selectedGutter) && strings.Contains(lines[idx], selection.Issue.Title) &&

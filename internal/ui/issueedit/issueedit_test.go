@@ -83,10 +83,6 @@ func commentState() State {
 	return withText(state)
 }
 
-func plain(view string) string {
-	return testui.AnsiEscapePattern.ReplaceAllString(view, "")
-}
-
 func TestRenderGoldens(t *testing.T) {
 	t.Parallel()
 
@@ -127,7 +123,7 @@ func TestEveryFieldIsDrawnAt80x24(t *testing.T) {
 	for name, state := range states {
 		for _, focus := range []Field{FieldTitle, FieldStatus, FieldReason, FieldType, FieldPriority, FieldAssignee, FieldLabels, FieldText, FieldSave, FieldCancel} {
 			state.Focus = focus
-			view := plain(Render(state))
+			view := testui.Plain(Render(state))
 
 			if lines := strings.Count(view, "\n") + 1; lines != 24 {
 				t.Fatalf("%s, focus %d: the screen is %d lines, want 24", name, focus, lines)
@@ -161,7 +157,7 @@ func TestErrorIsCutToFourLinesWithTheMark(t *testing.T) {
 			t.Errorf("an error line is %d cells wide on a screen of 80", width)
 		}
 	}
-	if last := plain(lines[maxErrorLines-1]); !strings.HasSuffix(last, "…") {
+	if last := testui.Plain(lines[maxErrorLines-1]); !strings.HasSuffix(last, "…") {
 		t.Errorf("the last error line does not end in the cut mark: %q", last)
 	}
 }
@@ -178,7 +174,7 @@ func TestShortScreenDrawsTheFocusedField(t *testing.T) {
 	}
 	for focus, text := range drawn {
 		state.Focus = focus
-		view := plain(Render(state))
+		view := testui.Plain(Render(state))
 		if !strings.Contains(view, text) {
 			t.Errorf("focus %d: %q is not drawn:\n%s", focus, text, view)
 		}
@@ -204,7 +200,7 @@ func TestShortScreenWithAnErrorDrawsTheFocusedField(t *testing.T) {
 		state = withText(state)
 		for focus, text := range drawn {
 			state.Focus = focus
-			view := plain(Render(state))
+			view := testui.Plain(Render(state))
 			if !strings.Contains(view, text) {
 				t.Errorf("height %d, focus %d: %q is not drawn:\n%s", height, focus, text, view)
 			}
@@ -212,7 +208,7 @@ func TestShortScreenWithAnErrorDrawsTheFocusedField(t *testing.T) {
 				t.Errorf("height %d, focus %d: the screen is %d lines", height, focus, lines)
 			}
 		}
-		if height >= 7 && !strings.Contains(plain(Render(state)), "the store refused") {
+		if height >= 7 && !strings.Contains(testui.Plain(Render(state)), "the store refused") {
 			t.Errorf("height %d: the error is not drawn", height)
 		}
 	}
@@ -227,7 +223,7 @@ func TestErrorLeavesTheTextItsRowsOnAShortScreen(t *testing.T) {
 	state.Error = refusal
 	state.Focus = FieldText
 	state = withText(state)
-	view := plain(Render(state))
+	view := testui.Plain(Render(state))
 	for _, want := range []string{"the store refused", "Description", "text line 1", "text line 2", "text line 3"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("%q is not drawn:\n%s", want, view)
@@ -242,7 +238,7 @@ func TestReadOnlyAndSteppedValuesAreCutWithTheMark(t *testing.T) {
 	long := strings.Repeat("a long close reason ", 8)
 	state := sampleState("Edit issue tm-1", editRows(&Row{Field: FieldReason, Label: "Reason", Value: long, ReadOnly: true}), 80, 24)
 	state.Rows[1].Value = strings.Repeat("status", 20)
-	for _, line := range strings.Split(plain(Render(state)), "\n") {
+	for _, line := range strings.Split(testui.Plain(Render(state)), "\n") {
 		trimmed := strings.TrimRight(line, " ")
 		switch {
 		case strings.Contains(line, "Reason"):
@@ -269,7 +265,7 @@ func TestHitTestReportsTheFieldDrawnAtACell(t *testing.T) {
 		"short, on Save":    short,
 	} {
 		view := Render(state)
-		drawn := plain(view)
+		drawn := testui.Plain(view)
 		targets := map[string]Field{
 			"Save ctrl+s": FieldSave, "Cancel esc": FieldCancel,
 			state.TextLabel: FieldText, fmt.Sprintf("text line %d", len(state.Text)): FieldText,
@@ -313,7 +309,7 @@ func TestHitTestReportsNothingWhereNothingIsPressed(t *testing.T) {
 	if _, ok := HitTest(state, x, y); ok {
 		t.Error("the button line reports a button during a save")
 	}
-	if drawn := plain(Render(state)); !strings.Contains(drawn, "Saving…") || strings.Contains(drawn, "Cancel esc") {
+	if drawn := testui.Plain(Render(state)); !strings.Contains(drawn, "Saving…") || strings.Contains(drawn, "Cancel esc") {
 		t.Errorf("a save draws the buttons, want Saving…:\n%s", drawn)
 	}
 }
@@ -353,7 +349,7 @@ func TestErrorAndFocusedButtonAreDrawnInTheirRoles(t *testing.T) {
 func TestTheFormStandsOnTwoLeftEdges(t *testing.T) {
 	t.Parallel()
 
-	if line := plain(errorLines(closedWithError())[0]); !strings.HasPrefix(line, "   the store refused") {
+	if line := testui.Plain(errorLines(closedWithError())[0]); !strings.HasPrefix(line, "   the store refused") {
 		t.Errorf("the refusal does not start in column 3: %q", line)
 	}
 
@@ -371,9 +367,9 @@ func TestTheFormStandsOnTwoLeftEdges(t *testing.T) {
 		t.Errorf("the gutter is in column %d, want 1", x)
 	}
 
-	lines := strings.Split(plain(view), "\n")
+	lines := strings.Split(testui.Plain(view), "\n")
 	if !strings.Contains(lines[len(lines)-3], "Save ctrl+s") || strings.TrimSpace(lines[len(lines)-2]) != "" {
-		t.Errorf("no blank line between the buttons and the legend:\n%s", plain(view))
+		t.Errorf("no blank line between the buttons and the legend:\n%s", testui.Plain(view))
 	}
 
 	state.Saving = true

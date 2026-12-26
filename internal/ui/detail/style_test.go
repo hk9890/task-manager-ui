@@ -9,7 +9,6 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
-	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
@@ -43,7 +42,7 @@ func TestTheContentPaneDrawsItsTextAfterTheGutter(t *testing.T) {
 	lines := content.lines
 	plain := make([]string, len(lines))
 	for idx, line := range lines {
-		plain[idx] = textutil.StripANSI(line)
+		plain[idx] = testui.Plain(line)
 	}
 
 	for idx, want := range []string{"  F P1 OPN tm-1", "  Expose the ledger", "──────", "  Description", "  ## Context", "", "  The service layer.", "", "  Notes", "  plain notes"} {

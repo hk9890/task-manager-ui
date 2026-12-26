@@ -156,7 +156,7 @@ func AssertMatchesGoldenNormalized(tb testing.TB, output []byte, name string) {
 // StripANSI removes SGR colour escapes and then normalizes, for goldens that
 // pin layout and text but deliberately not colour.
 func StripANSI(output []byte) []byte {
-	return NormalizeOutput(AnsiEscapePattern.ReplaceAll(output, nil))
+	return NormalizeOutput([]byte(Plain(string(output))))
 }
 
 // AssertMatchesGoldenStripANSI compares output against a golden with colour
@@ -170,7 +170,7 @@ func AssertMatchesGoldenStripANSI(tb testing.TB, output []byte, name string) {
 	got := StripANSI(downsampleToTestProfile(output))
 	updateGolden(tb, got, name)
 
-	want := normalizeGolden(AnsiEscapePattern.ReplaceAll(ReadGolden(tb, name), nil))
+	want := normalizeGolden([]byte(Plain(string(ReadGolden(tb, name)))))
 	if !bytes.Equal(got, want) {
 		tb.Fatalf("output mismatch for %s\n--- want ---\n%s\n--- got ---\n%s", name, string(want), string(got))
 	}

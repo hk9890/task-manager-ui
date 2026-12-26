@@ -33,7 +33,7 @@ func TestSessionsListsTheSessionsLinkedToAnIssue(t *testing.T) {
 
 	m = pressKey(t, m, "alt+i")
 	m = pressKey(t, m, "alt+s")
-	testui.AssertContainsAll(t, plainShell(m), "sessions of this project", "running", "Tab 3", "gone", "Session s-gone-0")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "sessions of this project", "running", "Tab 3", "gone", "Session s-gone-0")
 
 	m = pressKey(t, m, "down")
 	pressKey(t, m, "alt+t")
@@ -49,7 +49,7 @@ func TestAClickOnAButtonRunsIt(t *testing.T) {
 	m = pressKey(t, m, "alt+i")
 	x, y := testui.FindCell(t, testui.View(m), "Sessions alt+s")
 	m = send(t, m, testui.Click(x+1, y, tea.MouseLeft))
-	testui.AssertContainsAll(t, plainShell(m), "sessions of this project")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "sessions of this project")
 }
 
 // On the Board, the window opens on the live agent linked to the selected
@@ -82,7 +82,7 @@ func TestTheWindowShowsTheLastAnswerOfAnAgentItDidNotDrive(t *testing.T) {
 	if got := callsOf(client, "Read")[before:]; !reflect.DeepEqual(got, []string{"demo:home:4"}) {
 		t.Errorf("the window read %v, want one read of demo:home:4", got)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "I renamed the column.", "earlier history", "Terminal opens it")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "I renamed the column.", "earlier history", "Terminal opens it")
 }
 
 // Ask the agent about it is off while the last poll says the host fails: the
@@ -116,7 +116,7 @@ func TestSessionsShowsALinkedAgentWithNoKeptConversation(t *testing.T) {
 	if got := callsOf(client, "Read")[before:]; !reflect.DeepEqual(got, []string{"demo:home:3"}) {
 		t.Errorf("the window read %v, want one read of demo:home:3", got)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "issue tm-1", "The last answer.")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "issue tm-1", "The last answer.")
 }
 
 // A live agent whose harness named no session yet is listed and continued in
@@ -126,7 +126,7 @@ func TestTerminalOnAnAgentWithNoSessionYetFocusesIt(t *testing.T) {
 	m = send(t, m, agentPollTickMsg{})
 	m = pressKey(t, m, "alt+i")
 	m = pressKey(t, m, "alt+s")
-	testui.AssertContainsAll(t, plainShell(m), "Tab 6")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Tab 6")
 	pressKey(t, m, "alt+t")
 	if got := callsOf(client, "Focus"); !reflect.DeepEqual(got, []string{"demo:home:6"}) {
 		t.Errorf("Focus calls = %v, want demo:home:6", got)
@@ -197,7 +197,7 @@ func TestTerminalWaitsUntilTheAgentsAreKnown(t *testing.T) {
 	if got := hostCalls(client, "Resume", "Focus", "Start"); len(got) != 0 {
 		t.Errorf("calls = %+v, want none while the agents are not known", got)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "the agents of the project are not known yet")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "the agents of the project are not known yet")
 }
 
 // While a resume of the session runs, Close agent unlinks nothing, in the
@@ -225,7 +225,7 @@ func TestCloseAgentWaitsForAResumeInFlight(t *testing.T) {
 			if got := hostCalls(client, "Close"); len(got) != 0 {
 				t.Errorf("Close calls = %+v, want none", got)
 			}
-			testui.AssertContainsAll(t, plainShell(m), "the agent is being resumed")
+			testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "the agent is being resumed")
 		})
 	}
 }
@@ -259,7 +259,7 @@ func TestTerminalRunsAnIntentTyped(t *testing.T) {
 		if got := startCalls(client); len(got) != 0 {
 			t.Fatalf("starts = %+v, want none on a closed issue", got)
 		}
-		testui.AssertContainsAll(t, plainShell(m), "/implement is off")
+		testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "/implement is off")
 	})
 }
 

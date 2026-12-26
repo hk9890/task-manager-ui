@@ -195,7 +195,7 @@ func TestModelDetailScrollMovesViewportForLongContent(t *testing.T) {
 // in order.
 func drawnLines(view string) []int {
 	var numbers []int
-	for _, line := range strings.Split(textutil.StripANSI(view), "\n") {
+	for _, line := range strings.Split(testui.Plain(view), "\n") {
 		_, rest, ok := strings.Cut(line, "Line ")
 		if !ok {
 			continue
@@ -248,7 +248,7 @@ func TestModelDetailPageDownSkipsNoLineUnderThePinnedHeader(t *testing.T) {
 // order.
 func drawnRelations(view string) []int {
 	var numbers []int
-	for _, line := range strings.Split(textutil.StripANSI(view), "\n") {
+	for _, line := range strings.Split(testui.Plain(view), "\n") {
 		_, rest, ok := strings.Cut(line, "dep-")
 		if !ok {
 			continue
@@ -325,7 +325,7 @@ func TestModelDetailPageKeysInTheDependenciesPaneKeepTheCursorDrawn(t *testing.T
 		if !ok {
 			t.Fatalf("step %d (%s): no relation selected", step, press)
 		}
-		view := textutil.StripANSI(m.View(80, 30, false, 0))
+		view := testui.Plain(m.View(80, 30, false, 0))
 		drawn := false
 		for _, line := range strings.Split(view, "\n") {
 			if strings.HasPrefix(line, "│"+bar) && strings.Contains(line, ref.ID+" ") {
@@ -410,7 +410,7 @@ func TestModelDetailPageKeysPassTheGroupDividersOfAOneRowDependenciesPane(t *tes
 		if got, _ := m.selectedRelatedIssue(); got.ID != tc.want {
 			t.Fatalf("step %d (%s): the cursor is on %s, want %s", step, tc.press, got.ID, tc.want)
 		}
-		if !strings.Contains(textutil.StripANSI(m.View(width, height, false, 0)), tc.want+" ") {
+		if !strings.Contains(testui.Plain(m.View(width, height, false, 0)), tc.want+" ") {
 			t.Fatalf("step %d (%s): %s is not drawn", step, tc.press, tc.want)
 		}
 	}
@@ -966,7 +966,7 @@ func TestRefreshSameIssueKeepsStaleContent(t *testing.T) {
 	}
 
 	view := testui.Downsample(m.View(100, 20, false, 0))
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 
 	// Must NOT be a full-screen loading takeover.
 	if strings.Contains(plain, "Loading details for") {
@@ -1000,7 +1000,7 @@ func TestRefreshDifferentPreviouslyLoadedIssueKeepsStaleContent(t *testing.T) {
 	}
 
 	view := testui.Downsample(m.View(100, 20, false, 0))
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 
 	// Must NOT be a full-screen loading takeover.
 	if strings.Contains(plain, "Loading details for") {
@@ -1461,7 +1461,7 @@ func TestRenderDetailChildrenAnchoredToBaseDetail(t *testing.T) {
 	// Verify the rendered view shows Children group with correct count in the deps pane.
 	// Use a wide terminal for layout stability.
 	view := m.View(detail.InspectorThreeColumnMinWidth, 24, false, 0)
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	if !strings.Contains(plain, "Children · 2") {
 		t.Errorf("expected 'Children · 2' in rendered deps pane, got:\n%s", plain)
 	}

@@ -41,7 +41,7 @@ func TestTheFrameIsNeverTallerThanTheTerminal(t *testing.T) {
 	for height := 6; height <= 12; height++ {
 		t.Run(fmt.Sprintf("%d rows", height), func(t *testing.T) {
 			m := newShortShell(t, mode.Board, height)
-			view := testui.AnsiEscapePattern.ReplaceAllString(testui.View(m), "")
+			view := testui.Plain(testui.View(m))
 			lines := strings.Split(view, "\n")
 			if len(lines) != height {
 				t.Fatalf("View() is %d lines in a terminal of %d:\n%s", len(lines), height, view)
@@ -50,7 +50,7 @@ func TestTheFrameIsNeverTallerThanTheTerminal(t *testing.T) {
 				t.Fatalf("the header is not on the first rows:\n%s", view)
 			}
 			// A terminal this short keeps the side margin and has no blank row.
-			if legend := "  " + testui.AnsiEscapePattern.ReplaceAllString(m.renderFooter(), ""); strings.TrimRight(lines[height-1], " ") != legend {
+			if legend := "  " + testui.Plain(m.renderFooter()); strings.TrimRight(lines[height-1], " ") != legend {
 				t.Fatalf("the last row is %q, want the key legend %q", lines[height-1], legend)
 			}
 		})

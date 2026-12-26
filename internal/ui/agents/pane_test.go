@@ -9,7 +9,6 @@ import (
 	"charm.land/lipgloss/v2"
 
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
-	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
@@ -170,7 +169,7 @@ func TestThePaneDrawsItsTextAfterTheGutter(t *testing.T) {
 	lines := paneLines(state.Pane, selectedRow(state), 50)
 	var starts []string
 	for _, line := range lines {
-		plain := textutil.StripANSI(line)
+		plain := testui.Plain(line)
 		if plain == "" || strings.HasPrefix(plain, "──") {
 			continue
 		}
@@ -180,7 +179,7 @@ func TestThePaneDrawsItsTextAfterTheGutter(t *testing.T) {
 		starts = append(starts, strings.Fields(plain)[0])
 	}
 	for _, want := range []string{"  Tab 4", "  Editing", "  Issue", "  Session", "  Last message", "  ## Done", "  I moved", "  • the list"} {
-		if !slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(textutil.StripANSI(line), want) }) {
+		if !slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(testui.Plain(line), want) }) {
 			t.Errorf("no line starts with %q: %q", want, starts)
 		}
 	}

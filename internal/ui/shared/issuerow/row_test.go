@@ -22,7 +22,7 @@ import (
 func plainLines(lines []string) []string {
 	plain := make([]string, len(lines))
 	for i, line := range lines {
-		plain[i] = testui.AnsiEscapePattern.ReplaceAllString(line, "")
+		plain[i] = testui.Plain(line)
 	}
 	return plain
 }
@@ -232,8 +232,8 @@ func TestRenderReferenceCompactSelectionDistinct(t *testing.T) {
 		t.Fatalf("expected selected and unselected rows to differ, got selected=%q idle=%q", selected, idle)
 	}
 
-	selectedPlain := testui.AnsiEscapePattern.ReplaceAllString(selected, "")
-	idlePlain := testui.AnsiEscapePattern.ReplaceAllString(idle, "")
+	selectedPlain := testui.Plain(selected)
+	idlePlain := testui.Plain(idle)
 
 	if !strings.HasPrefix(selectedPlain, "▌ ") {
 		t.Fatalf("expected selected row indicator prefix, got %q", selectedPlain)
@@ -348,7 +348,7 @@ func TestRenderCompactSkeletonPhaseCyclesColor(t *testing.T) {
 	for phase := 0; phase < 3; phase++ {
 		row := strings.Join(RenderCompactSkeleton(SkeletonOpts{Width: width, Seed: seed, Phase: phase, Styled: true}), "\n")
 		outputs[phase] = row
-		plains[phase] = testui.AnsiEscapePattern.ReplaceAllString(row, "")
+		plains[phase] = testui.Plain(row)
 	}
 
 	// Plain text must be identical across all three phases.

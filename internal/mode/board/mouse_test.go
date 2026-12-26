@@ -252,7 +252,7 @@ func clippedBoard(t *testing.T) *Model {
 // first three columns, "‹ Not Ready" when it draws the last three.
 func assertHiddenColumns(t *testing.T, m *Model, want string) {
 	t.Helper()
-	view := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	view := testui.Plain(m.View(0))
 	for _, line := range strings.Split(view, "\n") {
 		if strings.Contains(line, "❯") {
 			if !strings.HasSuffix(line, "   "+want) {
@@ -266,7 +266,7 @@ func assertHiddenColumns(t *testing.T, m *Model, want string) {
 
 func assertColumnsDrawn(t *testing.T, m *Model, want string) {
 	t.Helper()
-	if view := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), ""); !strings.Contains(view, want) {
+	if view := testui.Plain(m.View(0)); !strings.Contains(view, want) {
 		t.Fatalf("the board does not draw %q:\n%s", want, view)
 	}
 }

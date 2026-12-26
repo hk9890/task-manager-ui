@@ -69,10 +69,6 @@ func typeInto(m *Model, shell ShellState, text string) {
 	m.HandleKey(testui.Runes(text), shell)
 }
 
-func plainView(m *Model, shell ShellState) string {
-	return testui.AnsiEscapePattern.ReplaceAllString(m.View(shell), "")
-}
-
 // wantPrompt is the one prompt in requests.
 func wantPrompt(t *testing.T, requests []tea.Msg) StepMsg {
 	t.Helper()
@@ -89,9 +85,9 @@ func wantPrompt(t *testing.T, requests []tea.Msg) StepMsg {
 func TestSlashListsTheCommandsAndTabCompletesOne(t *testing.T) {
 	m, shell := openWindow(t)
 	typeInto(m, shell, "/")
-	testui.AssertContainsAll(t, plainView(m, shell), "/implement", "/review", "/groom")
+	testui.AssertContainsAll(t, testui.Plain(m.View(shell)), "/implement", "/review", "/groom")
 	for _, gone := range []string{"/new", "/sessions", "/focus", "/close"} {
-		if strings.Contains(plainView(m, shell), gone) {
+		if strings.Contains(testui.Plain(m.View(shell)), gone) {
 			t.Errorf("the list still offers %s, now a button", gone)
 		}
 	}
@@ -136,7 +132,7 @@ func TestASlashAloneRunsNothing(t *testing.T) {
 	if requests := press(m, shell, "enter"); len(requests) != 0 {
 		t.Errorf("requests = %+v, want none", requests)
 	}
-	testui.AssertContainsAll(t, plainView(m, shell), "No command /.")
+	testui.AssertContainsAll(t, testui.Plain(m.View(shell)), "No command /.")
 }
 
 // Up and down walk the history past a recalled slash command.
@@ -187,7 +183,7 @@ func TestASessionThatLeftTheListIsNotOpened(t *testing.T) {
 	if requests := press(m, shell, "enter"); len(requests) != 0 || m.Chat().Conv != asked {
 		t.Errorf("requests = %+v on session %q, want none on the conversation that was open", requests, m.Chat().Conv.Kept.Session)
 	}
-	testui.AssertContainsAll(t, plainView(m, shell), "The selected session left the list.")
+	testui.AssertContainsAll(t, testui.Plain(m.View(shell)), "The selected session left the list.")
 }
 
 // The keys and the wheel scroll the transcript, and stop at its first and at
@@ -201,23 +197,23 @@ func TestTheTranscriptStopsAtItsEnds(t *testing.T) {
 	wheel := func(kind mode.MouseKind) { m.HandleMouse(mode.MouseMsg{Kind: kind}, shell) }
 	firstNote, lastNote := "note 0.", fmt.Sprintf("note %d.", last)
 
-	atEnd := plainView(m, shell)
+	atEnd := testui.Plain(m.View(shell))
 	testui.AssertContainsAll(t, atEnd, lastNote)
 	wheel(mode.MouseWheelUp)
-	testui.AssertNotContainsAny(t, plainView(m, shell), lastNote)
+	testui.AssertNotContainsAny(t, testui.Plain(m.View(shell)), lastNote)
 	wheel(mode.MouseWheelDown)
 	wheel(mode.MouseWheelDown)
-	if plainView(m, shell) != atEnd {
-		t.Errorf("the wheel scrolled past the last row:\n%s", plainView(m, shell))
+	if testui.Plain(m.View(shell)) != atEnd {
+		t.Errorf("the wheel scrolled past the last row:\n%s", testui.Plain(m.View(shell)))
 	}
 
 	for range last {
 		press(m, shell, "pgup")
 	}
-	atStart := plainView(m, shell)
+	atStart := testui.Plain(m.View(shell))
 	testui.AssertContainsAll(t, atStart, firstNote)
 	wheel(mode.MouseWheelUp)
-	if plainView(m, shell) != atStart {
-		t.Errorf("the wheel scrolled past the first row:\n%s", plainView(m, shell))
+	if testui.Plain(m.View(shell)) != atStart {
+		t.Errorf("the wheel scrolled past the first row:\n%s", testui.Plain(m.View(shell)))
 	}
 }

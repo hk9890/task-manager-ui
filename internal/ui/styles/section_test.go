@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
@@ -16,7 +15,7 @@ import (
 func TestFormSectionBottomNoteKeepsTheBoxWidth(t *testing.T) {
 	for _, note := range []string{"4 more", "3 earlier · 18 more", "a note far too long for this box"} {
 		box := FormSection(FormSectionConfig{Width: 24, Height: 4, TopLeft: "Ready", TopRight: "12", BottomRight: note})
-		lines := strings.Split(ansi.Strip(box), "\n")
+		lines := strings.Split(testui.Plain(box), "\n")
 		bottom := lines[len(lines)-1]
 		if got := lipgloss.Width(bottom); got != 24 {
 			t.Errorf("note %q: bottom border is %d cells, want 24: %q", note, got, bottom)
@@ -103,7 +102,7 @@ func TestOverlayFrameInlaysTheTitleAndTheNoteInItsRoles(t *testing.T) {
 	}
 	for i, line := range lines {
 		if got := lipgloss.Width(line); got != 30 {
-			t.Errorf("line %d is %d wide, want 30: %q", i, got, ansi.Strip(line))
+			t.Errorf("line %d is %d wide, want 30: %q", i, got, testui.Plain(line))
 		}
 	}
 }
@@ -111,7 +110,7 @@ func TestOverlayFrameInlaysTheTitleAndTheNoteInItsRoles(t *testing.T) {
 // TestOverlayFrameCutsALongTitleAndKeepsADash: a title wider than the frame
 // is cut, and one dash stays between it and the corner.
 func TestOverlayFrameCutsALongTitleAndKeepsADash(t *testing.T) {
-	top := strings.Split(ansi.Strip(OverlayFrame(OverlayFrameConfig{Title: strings.Repeat("x", 40), Width: 20})), "\n")[0]
+	top := strings.Split(testui.Plain(OverlayFrame(OverlayFrameConfig{Title: strings.Repeat("x", 40), Width: 20})), "\n")[0]
 	if got := lipgloss.Width(top); got != 20 {
 		t.Errorf("the top border is %d wide, want 20: %q", got, top)
 	}
@@ -138,7 +137,7 @@ func TestFormSectionTopBorderKeepsBothCornersWhenTheTitlesDoNotFit(t *testing.T)
 	}
 	for _, c := range cases {
 		box := FormSection(FormSectionConfig{Width: c.width, Height: 3, TopLeft: c.left, TopRight: c.right})
-		if top := strings.Split(ansi.Strip(box), "\n")[0]; top != c.want {
+		if top := strings.Split(testui.Plain(box), "\n")[0]; top != c.want {
 			t.Errorf("width %d, %q and %q: top border %q, want %q", c.width, c.left, c.right, top, c.want)
 		}
 	}

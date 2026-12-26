@@ -110,7 +110,7 @@ func press(t *testing.T, m *Model, keys ...tea.Msg) tea.Msg {
 }
 
 func plainView(m *Model) string {
-	return testui.AnsiEscapePattern.ReplaceAllString(m.View(mode.ShellState{Version: "v1"}), "")
+	return testui.Plain(m.View(mode.ShellState{Version: "v1"}))
 }
 
 func TestFocusWalksEveryFieldOfEachKindAndWraps(t *testing.T) {
@@ -235,7 +235,7 @@ func TestReasonOfAnIssueClosedBeforeIsReadOnly(t *testing.T) {
 	m := open(t, Options{Kind: KindEdit, Form: formOf(values)})
 
 	view := m.View(mode.ShellState{Version: "v1"})
-	if !strings.Contains(testui.AnsiEscapePattern.ReplaceAllString(view, ""), "shipped") {
+	if !strings.Contains(testui.Plain(view), "shipped") {
 		t.Fatal("the reason of the closed issue is not drawn")
 	}
 	x, y := testui.FindCell(t, view, "shipped")

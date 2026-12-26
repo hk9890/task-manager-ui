@@ -1,14 +1,13 @@
 package markdown
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
+	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
 
 // hardBody holds what glamour's own wrap could not keep inside a pane: words
@@ -30,7 +29,7 @@ const hardBody = "## Context\n\n" +
 
 func renderedLines(t *testing.T, body string, width int) []string {
 	t.Helper()
-	return strings.Split(textutil.StripANSI(NewRenderer().RenderReadOnly(body, width)), "\n")
+	return strings.Split(testui.Plain(NewRenderer().RenderReadOnly(body, width)), "\n")
 }
 
 // ink is the text of lines without the cells a wrap may add or take away:
@@ -232,12 +231,12 @@ func TestNoControlCharacterOfTheSourceReachesTheTerminal(t *testing.T) {
 		"# Heading\r\n\r\npara\x1b[2Jgraph\rmore\vend",
 	} {
 		rendered := NewRenderer().RenderReadOnly(body, 40)
-		// StripANSI takes the sequence of the source away with the styles, so
+		// Plain takes the sequence of the source away with the styles, so
 		// the rendered text is searched for it first.
 		if strings.Contains(rendered, "\x1b[2J") {
 			t.Errorf("the escape sequence of the source reaches the terminal: %q", rendered)
 		}
-		got := textutil.StripANSI(rendered)
+		got := testui.Plain(rendered)
 		for _, r := range got {
 			if r != '\n' && r < ' ' {
 				t.Errorf("control character %q reaches the terminal: %q", r, got)
@@ -276,7 +275,7 @@ func TestNoCharacterReferenceHidesText(t *testing.T) {
 		{"in a code block", "```\na&#27;b\n```", "a&#27;b"},
 	} {
 		rendered := NewRenderer().RenderReadOnly("# H\n\n"+tc.body, 80)
-		got := regexp.MustCompile("\x1b\\[[0-9;]*m").ReplaceAllString(rendered, "")
+		got := testui.Plain(rendered)
 		if got = strings.TrimSpace(strings.TrimPrefix(got, "# H")); got != strings.TrimSpace(tc.want) {
 			t.Errorf("%s: %q gives %q, want %q", tc.name, tc.body, got, tc.want)
 		}
@@ -381,7 +380,7 @@ func TestAWrappedLineCarriesItsOwnStyles(t *testing.T) {
 			t.Errorf("line does not open and close its style: %q", line)
 		}
 	}
-	if got := strings.Join(strings.Fields(textutil.StripANSI(strings.Join(lines, " "))), " "); got != "aaa bbb ccc ddd eee fff" {
+	if got := strings.Join(strings.Fields(testui.Plain(strings.Join(lines, " "))), " "); got != "aaa bbb ccc ddd eee fff" {
 		t.Errorf("the words changed: %q", got)
 	}
 }

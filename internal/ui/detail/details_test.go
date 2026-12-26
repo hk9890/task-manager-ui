@@ -155,7 +155,7 @@ func TestRenderDependencyRowsHighlightSelectedIssue(t *testing.T) {
 	})
 
 	// The movable cursor row uses the app-wide selection prefix.
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	if !strings.Contains(plain, selectionGutter()) {
 		t.Fatalf("expected cursor row to carry the %q selection prefix, got:\n%s", selectionGutter(), plain)
 	}
@@ -534,7 +534,7 @@ func TestRenderUsesMarkdownRendererForDescriptionAndNotes(t *testing.T) {
 		Height:     40,
 	})
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	for _, want := range []string{"Ship markdown", "first", "Follow up", "link"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("expected %q in rendered markdown detail:\n%s", want, plain)
@@ -559,7 +559,7 @@ func TestRenderUsesMarkdownRendererForCommentBodies(t *testing.T) {
 		Height:     40,
 	})
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	if !strings.Contains(plain, "literal markdown-like bullet") {
 		t.Fatalf("expected markdown-rendered comment text to be present, got:\n%s", plain)
 	}
@@ -676,11 +676,11 @@ func TestRenderCommentHeavyMarkdownStaysPaneBounded(t *testing.T) {
 	lines := strings.Split(view, "\n")
 	for i, line := range lines {
 		if got := lipgloss.Width(line); got > state.Width {
-			t.Fatalf("line %d exceeds detail width (%d > %d): %q", i+1, got, state.Width, testui.AnsiEscapePattern.ReplaceAllString(line, ""))
+			t.Fatalf("line %d exceeds detail width (%d > %d): %q", i+1, got, state.Width, testui.Plain(line))
 		}
 	}
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	if !strings.Contains(plain, "Comments (1 · newest first)") {
 		t.Fatalf("expected comments section to render, got:\n%s", plain)
 	}
@@ -698,7 +698,7 @@ func TestRenderShowsTheConfiguredKeysOnTheContentButtons(t *testing.T) {
 		Width:      120,
 	})
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	for _, want := range []string{"edit ctrl+e", "add ctrl+a"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("expected the button %q in view:\n%s", want, plain)
@@ -1112,7 +1112,7 @@ func TestSkeletonRenderDoesNotShowLiteralZeroOrNoneInCountsAndDeps(t *testing.T)
 		Height:      30,
 	})
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	assertNoZeroCountOrEmptyState(t, plain)
 
 	// Skeleton glyph must be present (confirms loading-state treatment is active).
@@ -1135,7 +1135,7 @@ func TestSkeletonRenderAtTwoColumnWidthDoesNotShowLiteralZeroOrNone(t *testing.T
 		Height:      30,
 	})
 
-	assertNoZeroCountOrEmptyState(t, testui.AnsiEscapePattern.ReplaceAllString(view, ""))
+	assertNoZeroCountOrEmptyState(t, testui.Plain(view))
 }
 
 // assertNoZeroCountOrEmptyState fails when a skeleton draws a count or an
@@ -1174,7 +1174,7 @@ func TestSkeletonFalseStillShowsRealCountsAndDeps(t *testing.T) {
 		Height:     30,
 	})
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 
 	if !strings.Contains(plain, "2 comments") {
 		t.Errorf("expected real comment count '2 comments' when skeleton=false, got:\n%s", plain)
@@ -1225,7 +1225,7 @@ func TestRenderLongDepsWindowGolden(t *testing.T) {
 		Height:                   15,
 	})
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 
 	// The header reads every relation; the bottom border counts the ones
 	// outside the window, never lines.
@@ -1378,7 +1378,7 @@ func TestRenderCursorRowUsesSelectionPrefixGolden(t *testing.T) {
 	testui.AssertMatchesGoldenNormalized(t, []byte(view), "cursor_row_selection_prefix_w2col.golden")
 
 	// The cursor row, and only it, must carry the selection prefix.
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	if got := strings.Count(plain, selectionGutter()+"T P2 O"); got != 1 {
 		t.Errorf("expected the cursor row alone to carry the %q selection prefix, got %d:\n%s", selectionGutter(), got, plain)
 	}
@@ -1409,7 +1409,7 @@ func TestRenderEpicChildrenCursorPrefixGolden(t *testing.T) {
 
 	testui.AssertMatchesGoldenNormalized(t, []byte(view), "epic_children_cursor_w3col.golden")
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	// The cursor row (tm-child1) must carry the selection prefix.
 	if !strings.Contains(plain, selectionGutter()) {
 		t.Errorf("expected cursor row (tm-child1) to carry the %q selection prefix, got:\n%s", selectionGutter(), plain)
@@ -1499,7 +1499,7 @@ func TestRelationSkeletonDrawsEveryGroup(t *testing.T) {
 		if got := lipgloss.Width(line); got > width {
 			t.Errorf("skeleton line %d is %d cells wide, want at most %d: %q", idx, got, width, line)
 		}
-		plain := textutil.StripANSI(line)
+		plain := testui.Plain(line)
 		if idx%2 == 0 {
 			if want := "  " + groups[idx/2].Label + " · " + issuerow.SkeletonGlyph; !strings.HasPrefix(plain, want) {
 				t.Errorf("skeleton line %d is %q, want the divider %q", idx, plain, want)
@@ -1520,7 +1520,7 @@ func TestTheDependenciesPaneDrawsOnlyTheGroupsThatHoldARelation(t *testing.T) {
 	lines := renderDependenciesPaneLines(domain.IssueDetail{
 		Children: []domain.IssueReference{{ID: "tm-c1", Title: "Child"}},
 	}, "", 40, false, 0)
-	plain := textutil.StripANSI(strings.Join(lines, "\n"))
+	plain := testui.Plain(strings.Join(lines, "\n"))
 	if want := "  Children · 1 ─"; !strings.HasPrefix(plain, want) {
 		t.Errorf("the pane does not open with %q:\n%s", want, plain)
 	}
@@ -1531,7 +1531,7 @@ func TestTheDependenciesPaneDrawsOnlyTheGroupsThatHoldARelation(t *testing.T) {
 	}
 
 	none := renderDependenciesPaneLines(domain.IssueDetail{}, "", 40, false, 0)
-	if len(none) != 1 || textutil.StripANSI(none[0]) != "  "+noDependencies {
+	if len(none) != 1 || testui.Plain(none[0]) != "  "+noDependencies {
 		t.Errorf("an issue with no relation draws %q, want one line %q", none, "  "+noDependencies)
 	}
 }
@@ -1761,7 +1761,7 @@ func TestContentPaneCountsOneCommentInTheSingular(t *testing.T) {
 			Width:      80,
 			Height:     10,
 		})
-		top := strings.Split(testui.AnsiEscapePattern.ReplaceAllString(pane, ""), "\n")[0]
+		top := strings.Split(testui.Plain(pane), "\n")[0]
 		if !strings.Contains(top, want) {
 			t.Errorf("%d comments: top border %q, want it to hold %q", count, top, want)
 		}

@@ -20,6 +20,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
+	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/issuerow"
 )
 
@@ -69,7 +70,7 @@ func TestAPollInFlightAtACloseDoesNotPutTheAgentBack(t *testing.T) {
 		m = updateOnly(m, msg)
 	}
 
-	if view := plainShell(m); strings.Contains(view, "Tab 3  running") {
+	if view := testui.Plain(testui.View(m)); strings.Contains(view, "Tab 3  running") {
 		t.Errorf("the Agents tab draws the closed agent again:\n%s", view)
 	}
 	if m.agentState.BeginPoll(modelNow()) {
@@ -108,7 +109,7 @@ func TestTheAgentsArePolledAtStartupWithNoAutoRefresh(t *testing.T) {
 	m = send(t, m, tea.WindowSizeMsg{Width: 100, Height: 30})
 	m = pressKey(t, m, "shift+tab")
 
-	if view := plainShell(m); strings.Contains(view, issuerow.SkeletonGlyph) || !strings.Contains(view, "scratch  idle") {
+	if view := testui.Plain(testui.View(m)); strings.Contains(view, issuerow.SkeletonGlyph) || !strings.Contains(view, "scratch  idle") {
 		t.Errorf("the Agents tab with no auto refresh:\n%s", view)
 	}
 }

@@ -6,7 +6,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
+	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
 
 // TestADetailErrorWithALineBreakKeepsItsLines: the error text is the store's
@@ -40,7 +40,7 @@ func TestALongDetailErrorWrapsToTheView(t *testing.T) {
 			t.Errorf("a line of the error is %d cells, want at most %d: %q", got, width, line)
 		}
 	}
-	if got := strings.Join(strings.Fields(textutil.StripANSI(view)), " "); !strings.HasSuffix(got, "load failed: tm-1: "+message) {
+	if got := strings.Join(strings.Fields(testui.Plain(view)), " "); !strings.HasSuffix(got, "load failed: tm-1: "+message) {
 		t.Errorf("the wrapped error lost text:\n%s", view)
 	}
 

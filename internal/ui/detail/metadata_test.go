@@ -1,7 +1,6 @@
 package detail
 
 import (
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -12,8 +11,6 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
-
-var metadataANSIPattern = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 
 func TestMetadataFieldsOrderAndCoverage(t *testing.T) {
 	t.Parallel()
@@ -113,7 +110,7 @@ func TestRenderMetadataRailIndentsEveryLineAndMarksNone(t *testing.T) {
 	}
 
 	for _, line := range lines {
-		plain := metadataANSIPattern.ReplaceAllString(line, "")
+		plain := testui.Plain(line)
 		if !strings.HasPrefix(plain, "  ") {
 			t.Fatalf("expected the indent on all metadata lines, got %q", plain)
 		}
@@ -138,8 +135,8 @@ func TestRenderMetadataRailLabelLinesAlignWithFieldColumn(t *testing.T) {
 	typeLine := findLineContaining(t, lines, "Type")
 	labelLine := findLineContaining(t, lines, "• backend")
 
-	typePlain := metadataANSIPattern.ReplaceAllString(typeLine, "")
-	labelPlain := metadataANSIPattern.ReplaceAllString(labelLine, "")
+	typePlain := testui.Plain(typeLine)
+	labelPlain := testui.Plain(labelLine)
 
 	typeOffset := lipgloss.Width(typePlain[:strings.Index(typePlain, "Type")])
 	bulletOffset := lipgloss.Width(labelPlain[:strings.Index(labelPlain, "•")])
@@ -164,7 +161,7 @@ func TestRenderMetadataRailHeadsEachGroupWithAListDivider(t *testing.T) {
 	}, 32)
 
 	for _, title := range []string{"Core", "Labels"} {
-		plain := metadataANSIPattern.ReplaceAllString(findLineContaining(t, lines, title), "")
+		plain := testui.Plain(findLineContaining(t, lines, title))
 		if !strings.HasPrefix(plain, "  "+title+" ─") {
 			t.Errorf("the %s group does not stand under a divider: %q", title, plain)
 		}
@@ -184,7 +181,7 @@ func TestRenderMetadataRailIsOneTable(t *testing.T) {
 		Creator: "hans",
 	}, 40)
 
-	view := metadataANSIPattern.ReplaceAllString(strings.Join(lines, "\n"), "")
+	view := testui.Plain(strings.Join(lines, "\n"))
 	for _, want := range []string{"  Type      task", "  Priority  P1", "  Owner     hans", "  Assignee  alice"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the pane does not draw %q:\n%s", want, view)
@@ -232,7 +229,7 @@ func TestRenderMetadataRailAlignsTheLabels(t *testing.T) {
 
 	plainLines := make([]string, 0, len(lines))
 	for _, line := range lines {
-		plainLines = append(plainLines, metadataANSIPattern.ReplaceAllString(line, ""))
+		plainLines = append(plainLines, testui.Plain(line))
 	}
 
 	var priorityLine, statusLine string

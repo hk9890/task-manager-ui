@@ -49,7 +49,7 @@ func sampleState(width, height int) State {
 }
 
 func plainLines(view string) []string {
-	return strings.Split(textutil.StripANSI(view), "\n")
+	return strings.Split(testui.Plain(view), "\n")
 }
 
 // allLines is every line of the sections at width, without colour.
@@ -442,8 +442,8 @@ func TestRenderColoursAWrappedLineAndMutesTheIndicator(t *testing.T) {
 	text := foreground(styles.TextPrimaryColor)
 
 	line := lineOf(t, view, "opened from; hide a toast")
-	if !strings.HasPrefix(textutil.StripANSI(line), strings.Repeat(" ", 3+len("shift+tab/ctrl+pgup")+2)+"opened") {
-		t.Fatalf("fixture: %q is not a wrapped line of a description", textutil.StripANSI(line))
+	if !strings.HasPrefix(testui.Plain(line), strings.Repeat(" ", 3+len("shift+tab/ctrl+pgup")+2)+"opened") {
+		t.Fatalf("fixture: %q is not a wrapped line of a description", testui.Plain(line))
 	}
 	if got := sgrBefore(line, "opened from; hide a toast"); got != text {
 		t.Errorf("the wrapped line is drawn with %q, want the text colour %q", got, text)

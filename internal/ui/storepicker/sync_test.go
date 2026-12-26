@@ -61,7 +61,7 @@ func TestSyncLineNamesTheStateAndTheBranch(t *testing.T) {
 		{Sync{Branch: "machine/a", LastSync: syncNow.Add(-50 * time.Hour)}, "Last sync 2 d ago · machine/a"},
 		{Sync{Branch: "machine/a\nb"}, "Not synced yet · machine/a b"},
 	} {
-		got := testui.AnsiEscapePattern.ReplaceAllString(renderSync(tc.sync, syncNow, 60), "")
+		got := testui.Plain(renderSync(tc.sync, syncNow, 60))
 		if want := "  " + tc.want; got != want {
 			t.Errorf("renderSync(%+v):\n got %q\nwant %q", tc.sync, got, want)
 		}
@@ -74,7 +74,7 @@ func TestSyncLineCutsTheFrontOfTheBranchAndKeepsTheTime(t *testing.T) {
 	t.Parallel()
 
 	sync := Sync{Branch: "machine/a-rather-long-machine-id", LastSync: syncNow.Add(-2 * time.Hour)}
-	got := testui.AnsiEscapePattern.ReplaceAllString(renderSync(sync, syncNow, 30), "")
+	got := testui.Plain(renderSync(sync, syncNow, 30))
 	if want := "  Last sync 2 h ago · …hine-id"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
@@ -113,7 +113,7 @@ func TestSyncLineSitsBelowTheRowsAndHitTestAgrees(t *testing.T) {
 			}
 
 			view := Render(state)
-			lines := strings.Split(testui.AnsiEscapePattern.ReplaceAllString(view, ""), "\n")
+			lines := strings.Split(testui.Plain(view), "\n")
 			if len(lines) != height {
 				t.Fatalf("height %d, error %v: the frame is %d lines", height, hasError, len(lines))
 			}

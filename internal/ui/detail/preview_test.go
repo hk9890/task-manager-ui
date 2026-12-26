@@ -9,7 +9,6 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
-	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
@@ -49,7 +48,7 @@ func TestThePreviewDrawsItsTextAfterTheGutter(t *testing.T) {
 	state.Detail.Notes = "## Part"
 	lines, _ := previewLines(state, 58, 10)
 	for idx, want := range []string{"  D P0 OPN tm-7", "  Auth redesign", "──────", "  Session notes, plain.", "", "  Notes", "  ## Part"} {
-		if got := textutil.StripANSI(lines[idx]); !strings.HasPrefix(got, want) || (want == "" && got != "") {
+		if got := testui.Plain(lines[idx]); !strings.HasPrefix(got, want) || (want == "" && got != "") {
 			t.Errorf("line %d is %q, want it to start with %q", idx, got, want)
 		}
 	}

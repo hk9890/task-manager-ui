@@ -72,7 +72,7 @@ func selectedCommentID(m *Model) string {
 func barLines(m *Model) []string {
 	bar, _ := styles.SelectionPrefix(true, false)
 	var lines []string
-	for _, line := range strings.Split(testui.AnsiEscapePattern.ReplaceAllString(m.View(commentsWidth, commentsHeight, false, 0), ""), "\n") {
+	for _, line := range strings.Split(testui.Plain(m.View(commentsWidth, commentsHeight, false, 0)), "\n") {
 		if strings.HasPrefix(line, "│"+bar) {
 			lines = append(lines, line)
 		}
@@ -148,7 +148,7 @@ func TestAPageKeyKeepsTheSelectedCommentDrawn(t *testing.T) {
 		lines := barLines(m)
 		if len(lines) == 0 {
 			t.Fatalf("step %d (%s): the selected comment %s is not drawn:\n%s", step, press, comment.ID,
-				testui.AnsiEscapePattern.ReplaceAllString(m.View(commentsWidth, commentsHeight, false, 0), ""))
+				testui.Plain(m.View(commentsWidth, commentsHeight, false, 0)))
 		}
 		if step < 3 && m.ContentScrollOffset <= before {
 			t.Fatalf("step %d (%s): offset %d after %d, want the pane scrolled down", step, press, m.ContentScrollOffset, before)
@@ -211,7 +211,7 @@ func TestTheWheelKeepsTheSelectedCommentDrawn(t *testing.T) {
 		}
 		if m.FocusPane != uidetail.FocusPaneComments || len(barLines(m)) == 0 {
 			t.Fatalf("step %d: focus %d, the selected comment %s is not drawn:\n%s", step, m.FocusPane, selectedCommentID(m),
-				testui.AnsiEscapePattern.ReplaceAllString(m.View(commentsWidth, commentsHeight, false, 0), ""))
+				testui.Plain(m.View(commentsWidth, commentsHeight, false, 0)))
 		}
 	}
 }
@@ -306,7 +306,7 @@ func TestTheHeaderOfATallSelectedCommentIsDrawn(t *testing.T) {
 	for step, press := range []string{"down", "down", "down", "up", "up", "end", "home"} {
 		key(t, m, testui.Press(press))
 		comment, _ := m.SelectedComment()
-		view := testui.AnsiEscapePattern.ReplaceAllString(m.View(commentsWidth, commentsHeight, false, 0), "")
+		view := testui.Plain(m.View(commentsWidth, commentsHeight, false, 0))
 		lines := barLines(m)
 		if len(lines) == 0 || !strings.Contains(lines[0], comment.Author) {
 			t.Fatalf("step %d (%s): the header of %s is not drawn under the bar:\n%s", step, press, comment.Author, view)
@@ -517,7 +517,7 @@ func TestTheDetailsPaneNeverTakesTheFocus(t *testing.T) {
 	bar, _ := styles.SelectionPrefix(true, false)
 	metadataHasNoCursor := func(m *Model) {
 		t.Helper()
-		view := testui.AnsiEscapePattern.ReplaceAllString(m.View(width, height, false, 0), "")
+		view := testui.Plain(m.View(width, height, false, 0))
 		for _, field := range []string{"Status", "Priority"} {
 			if strings.Contains(view, bar+field) {
 				t.Fatalf("the Details pane draws a cursor on %s:\n%s", field, view)

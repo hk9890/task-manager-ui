@@ -28,7 +28,7 @@ func TestAltIOpensTheAgentWindowOnTheIssueInDetail(t *testing.T) {
 	if !m.agentWin.Visible() {
 		t.Fatal("alt+i opened no agent window")
 	}
-	testui.AssertContainsAll(t, plainShell(m), "Agent · new conversation", "issue tm-1", "answers only")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Agent · new conversation", "issue tm-1", "answers only")
 	m = pressKey(t, m, "esc")
 	if m.agentWin.Visible() || m.active != mode.Detail {
 		t.Errorf("esc: window %v on %q, want it hidden on Detail", m.agentWin.Visible(), m.active)
@@ -53,7 +53,7 @@ func TestAQuestionStartsAnAgentThatAnswersInTheWindow(t *testing.T) {
 			t.Errorf("prompt %q does not hold %q", specs[0].Prompt, part)
 		}
 	}
-	view := plainShell(m)
+	view := testui.Plain(testui.View(m))
 	testui.AssertContainsAll(t, view, "you:", "is this true?", "agent:", "Partly true.")
 	if strings.Contains(view, `"status"`) {
 		t.Errorf("the transcript shows the status line:\n%s", view)
@@ -82,7 +82,7 @@ func TestTheNextPromptGoesToTheSameAgent(t *testing.T) {
 	if len(prompts) != 1 || prompts[0].Arg != "demo:home:9" || !strings.Contains(prompts[0].Spec.Prompt, "and then?") {
 		t.Fatalf("Prompt calls = %+v, want one to demo:home:9 with the follow-up", prompts)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "First answer.", "and then?", "Second answer.")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "First answer.", "and then?", "Second answer.")
 }
 
 func TestAnIntentCommandMayChangeTheIssue(t *testing.T) {
@@ -105,7 +105,7 @@ func TestOnTheBoardTheContextIsTheQueryResult(t *testing.T) {
 	m = typeInto(t, m, "ready")
 	m = pressKey(t, m, "alt+i")
 
-	testui.AssertContainsAll(t, plainShell(m), "query ready · 1 open issue", "issue tm-1")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "query ready · 1 open issue", "issue tm-1")
 	m = pressKey(t, m, "alt+d")
 	if len(m.agentWin.Chat().Chips) != 1 {
 		t.Errorf("chips after alt+d = %+v, want one", m.agentWin.Chat().Chips)
@@ -133,8 +133,8 @@ func TestADragInTheWindowAsksAboutTheAnswer(t *testing.T) {
 		t.Fatal("a drag in the window opened no selection menu")
 	}
 	m = pressKey(t, m, "enter")
-	if m.agentWin.Chat().Conv != conv || !strings.Contains(plainShell(m), "selection ·") {
-		t.Fatalf("Ask left the conversation or added no selection chip:\n%s", plainShell(m))
+	if m.agentWin.Chat().Conv != conv || !strings.Contains(testui.Plain(testui.View(m)), "selection ·") {
+		t.Fatalf("Ask left the conversation or added no selection chip:\n%s", testui.Plain(testui.View(m)))
 	}
 
 	m = typeInto(t, m, "why?")
@@ -206,7 +206,7 @@ func TestTheKeyOfTheAnswerToastOpensTheConversationThatAnswered(t *testing.T) {
 	}
 	m = pressKey(t, m, "esc")
 	m = pressKey(t, m, "alt+i")
-	testui.AssertContainsAll(t, plainShell(m), "which is easiest?", "Answered while away.")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "which is easiest?", "Answered while away.")
 }
 
 // On a closed issue a question links nothing, and an intent starts nothing.
@@ -244,7 +244,7 @@ func TestAltIAfterEscShowsTheSameConversation(t *testing.T) {
 	m = pressKey(t, m, "enter")
 	m = pressKey(t, m, "esc")
 	m = pressKey(t, m, "alt+i")
-	testui.AssertContainsAll(t, plainShell(m), "which is easiest?", "Kept in view.")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "which is easiest?", "Kept in view.")
 }
 
 // A session file that does not read is not written over.
@@ -313,5 +313,5 @@ func TestAConversationIsKeptAndListedBySessions(t *testing.T) {
 		t.Fatalf("the Sessions list has %d entries, want 1", len(entries))
 	}
 	m = pressKey(t, m, "enter")
-	testui.AssertContainsAll(t, plainShell(m), "remember me")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "remember me")
 }

@@ -7,7 +7,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/domain"
-	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
+	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
 
 // assertWholeFrame fails when view is not a frame of height rows, each exactly
@@ -22,11 +22,11 @@ func assertWholeFrame(t *testing.T, view string, width, height int) {
 	}
 	for _, line := range lines {
 		if got := lipgloss.Width(line); got != width {
-			t.Errorf("a row is %d cells wide, want %d: %q", got, width, textutil.StripANSI(line))
+			t.Errorf("a row is %d cells wide, want %d: %q", got, width, testui.Plain(line))
 		}
-		for _, r := range textutil.StripANSI(line) {
+		for _, r := range testui.Plain(line) {
 			if r < ' ' {
-				t.Errorf("control character %q in a row: %q", r, textutil.StripANSI(line))
+				t.Errorf("control character %q in a row: %q", r, testui.Plain(line))
 			}
 		}
 	}

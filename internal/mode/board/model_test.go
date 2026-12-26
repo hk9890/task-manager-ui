@@ -1074,7 +1074,7 @@ func TestBoardModeScrollWindowRendererSlicesRows(t *testing.T) {
 	m.SetSize(120, 26) // capacity = 22 lines, eleven two-line issues
 
 	view := m.View(0)
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 
 	// The header counts all 80; the 20 above and the 49 below the window
 	// of rows 20..30 are on the bottom border.

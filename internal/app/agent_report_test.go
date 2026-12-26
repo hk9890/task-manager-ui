@@ -25,7 +25,7 @@ func TestTheWindowAndTheAnswerToastNameTheAgentByItsTitle(t *testing.T) {
 
 	m = pressKey(t, m, "alt+i")
 	m = typeInto(t, m, "make the title shorter")
-	testui.AssertContainsAll(t, plainShell(m), "Agent · new conversation")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Agent · new conversation")
 	m, cmd := submitPrompt(t, m)
 	m.agentWin.Hide()
 	m = applyMessages(t, m, runBatch(cmd))
@@ -34,7 +34,7 @@ func TestTheWindowAndTheAnswerToastNameTheAgentByItsTitle(t *testing.T) {
 		t.Errorf("toast = %q, want the answer reported by the agent's name", view)
 	}
 	m = pressKey(t, m, "alt+i")
-	testui.AssertContainsAll(t, plainShell(m), "Agent · task-manager-ui-9")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Agent · task-manager-ui-9")
 }
 
 // The Detail legend leaves the agent key to the agent button, which stands

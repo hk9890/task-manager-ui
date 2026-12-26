@@ -7,7 +7,15 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
+
+	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 )
+
+// Plain returns s without its SGR sequences: the text a test asserts on when
+// colour and weight do not matter.
+func Plain(s string) string {
+	return textutil.StripANSI(s)
+}
 
 // FindCell returns the terminal cell where text starts in a rendered view,
 // with (0, 0) the view's first cell. It is how a hit-test test asks "where was
@@ -17,7 +25,7 @@ func FindCell(tb testing.TB, view, text string) (x, y int) {
 	tb.Helper()
 
 	found := false
-	for row, line := range strings.Split(AnsiEscapePattern.ReplaceAllString(view, ""), "\n") {
+	for row, line := range strings.Split(Plain(view), "\n") {
 		idx := strings.Index(line, text)
 		if idx < 0 {
 			continue
@@ -69,7 +77,7 @@ func Downsample(s string) string {
 	case activeProfile == colorprofile.TrueColor:
 		return s
 	case activeProfile <= colorprofile.NoTTY:
-		return AnsiEscapePattern.ReplaceAllString(s, "")
+		return Plain(s)
 	}
 	var out strings.Builder
 	w := colorprofile.Writer{Forward: &out, Profile: activeProfile}

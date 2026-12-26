@@ -2,7 +2,6 @@ package markdown
 
 import (
 	"errors"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -11,8 +10,6 @@ import (
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
-
-var ansiStripPattern = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 
 // A body is drawn flush, so the pane puts every line after its gutter and a
 // markdown body starts in the column of a plain one.
@@ -26,7 +23,7 @@ func TestABodyStartsFlushWithNoBlankLineAbove(t *testing.T) {
 		{"- one\n- two", "• one"},
 		{"text with **bold**\n\n## Part", "text with bold"},
 	} {
-		first, _, _ := strings.Cut(ansiStripPattern.ReplaceAllString(r.RenderReadOnly(tc.body, 40), ""), "\n")
+		first, _, _ := strings.Cut(testui.Plain(r.RenderReadOnly(tc.body, 40)), "\n")
 		if first != tc.first {
 			t.Errorf("%q: first line %q, want %q", tc.body, first, tc.first)
 		}
@@ -51,7 +48,7 @@ func TestAHeadingIsDrawnInTheTextRoleWithNoBackground(t *testing.T) {
 	for _, heading := range []struct{ marks, word string }{{"# ", "Title"}, {"## ", "Part"}} {
 		line := ""
 		for _, candidate := range strings.Split(got, "\n") {
-			if strings.Contains(ansiStripPattern.ReplaceAllString(candidate, ""), heading.marks+heading.word) {
+			if strings.Contains(testui.Plain(candidate), heading.marks+heading.word) {
 				line = candidate
 			}
 		}
@@ -107,7 +104,7 @@ func TestRenderMarkdownRendersTextThatLooksPlain(t *testing.T) {
 	if got := r.RenderReadOnly("I filed **the task** in `store.go`.", 60); !strings.Contains(got, "**the task**") {
 		t.Fatalf("fixture: RenderReadOnly no longer guesses plain text: %q", got)
 	}
-	got := ansiStripPattern.ReplaceAllString(r.RenderMarkdown("I filed **the task** in `store.go`.", 60), "")
+	got := testui.Plain(r.RenderMarkdown("I filed **the task** in `store.go`.", 60))
 	if strings.Contains(got, "**") || strings.Contains(got, "`") || !strings.Contains(got, "the task") {
 		t.Fatalf("expected the markers rendered away, got %q", got)
 	}
@@ -131,7 +128,7 @@ func TestRenderReadOnlyUsesMarkdownRendererWhenMarkdownSyntaxPresent(t *testing.
 
 	r := NewRenderer()
 	got := r.RenderReadOnly("# Header\n\n- one\n- two", 40)
-	plain := ansiStripPattern.ReplaceAllString(got, "")
+	plain := testui.Plain(got)
 
 	if !strings.Contains(plain, "Header") {
 		t.Fatalf("expected header text in rendered markdown, got %q", plain)
@@ -151,7 +148,7 @@ func TestRenderReadOnlyDrawsALinkAsItsTextAlone(t *testing.T) {
 	if strings.Contains(got, "\x1b]") {
 		t.Fatalf("expected no OSC sequence, got %q", got)
 	}
-	plain := ansiStripPattern.ReplaceAllString(got, "")
+	plain := testui.Plain(got)
 	if !strings.Contains(plain, "the docs") || !strings.Contains(plain, "https://example.org") {
 		t.Fatalf("expected the text of both links, got %q", plain)
 	}

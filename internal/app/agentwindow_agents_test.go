@@ -121,16 +121,16 @@ func labelsOf(t *testing.T, m Model, id string) []string {
 // issue, as alt+i does.
 func TestTheDetailAgentButtonOpensTheAgentWindow(t *testing.T) {
 	m, _, _, _ := agentShell(t, runningOnTab3())
-	x, y := testui.FindCell(t, plainShell(m), "agent alt+i")
-	if line := strings.Split(plainShell(m), "\n")[y]; !strings.Contains(line, "tm-1") {
+	x, y := testui.FindCell(t, testui.Plain(testui.View(m)), "agent alt+i")
+	if line := strings.Split(testui.Plain(testui.View(m)), "\n")[y]; !strings.Contains(line, "tm-1") {
 		t.Fatalf("fixture: the agent button found on %q, want the ID line of tm-1", line)
 	}
 	m = send(t, m, testui.Click(x, y, tea.MouseLeft))
 	if !m.agentWin.Visible() {
-		t.Fatalf("the agent button opened no agent window:\n%s", plainShell(m))
+		t.Fatalf("the agent button opened no agent window:\n%s", testui.Plain(testui.View(m)))
 	}
 	// tm-1 has the agent on Tab 3 linked: the window opens its conversation.
-	testui.AssertContainsAll(t, plainShell(m), "Agent · Tab 3", "issue tm-1")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Agent · Tab 3", "issue tm-1")
 }
 
 // On an issue with no kept conversation, alt+i opens one on the agent linked
@@ -162,7 +162,7 @@ func TestAStartedAgentShowsInTheAgentsGroupByItsLabel(t *testing.T) {
 	client.Agents = []agent.Agent{client.Started}
 	m = send(t, m, agentPollTickMsg{})
 
-	view := plainShell(m)
+	view := testui.Plain(testui.View(m))
 	testui.AssertContainsAll(t, view, "Agents", "running  Tab 9")
 	if strings.Contains(view, "agent-session:s-9") {
 		t.Errorf("Detail draws the link label:\n%s", view)
@@ -179,7 +179,7 @@ func TestSessionsResumesAGoneAgentOnTheNextPrompt(t *testing.T) {
 
 	m = pressKey(t, m, "alt+i")
 	m = pressKey(t, m, "alt+s")
-	testui.AssertContainsAll(t, plainShell(m), "sessions of this project", "kept s-gone-0123")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "sessions of this project", "kept s-gone-0123")
 	m = pressKey(t, m, "enter")
 	m = command(t, m, "go on")
 
@@ -188,7 +188,7 @@ func TestSessionsResumesAGoneAgentOnTheNextPrompt(t *testing.T) {
 		calls[1].Method != "Prompt" || calls[1].Arg != "demo:home:5" || !strings.Contains(calls[1].Spec.Prompt, "go on") {
 		t.Fatalf("calls = %+v, want a resume of s-gone-0123 and then the prompt to demo:home:5", calls)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "go on", "Back again.")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "go on", "Back again.")
 }
 
 // The close_agent key in Sessions unlinks the conversation of a gone agent:
@@ -225,7 +225,7 @@ func TestSessionsAsksBeforeItClosesARunningAgent(t *testing.T) {
 	if !m.showActionModal || m.agentWin.Visible() {
 		t.Fatalf("alt+x on a running agent: question %v, window %v; want the question alone", m.showActionModal, m.agentWin.Visible())
 	}
-	testui.AssertContainsAll(t, plainShell(m), "Close agent", "Tab 3 is running. Close it anyway?")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Close agent", "Tab 3 is running. Close it anyway?")
 	m = pressKey(t, m, "n")
 	if m.showActionModal || m.agentClose != nil || len(hostCalls(client, "Close")) != 0 {
 		t.Fatalf("no: question up %v, calls %+v", m.showActionModal, client.Calls())
@@ -343,7 +343,7 @@ func TestTheDetailsPaneOfAClosedIssueShowsNoGoneAgent(t *testing.T) {
 	m, _, _, _ := agentShell(t)
 	m = withLinkLabel(t, m, "s-gone-0123")
 	m.detail.Detail.Summary.Status = domain.StatusClosed
-	if view := plainShell(m); strings.Contains(view, "Session s-gone-0") {
+	if view := testui.Plain(testui.View(m)); strings.Contains(view, "Session s-gone-0") {
 		t.Errorf("the Details pane of a closed issue shows the gone agent:\n%s", view)
 	}
 }
@@ -354,12 +354,12 @@ func TestTheDetailsPaneOfAClosedIssueShowsNoGoneAgent(t *testing.T) {
 func TestAFailedPollReportsNoLinkedAgentGone(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	m = withLinkLabel(t, m, "s-gone-0123")
-	testui.AssertContainsAll(t, plainShell(m), "gone  Session s-gone-0")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "gone  Session s-gone-0")
 	client.ListErr = errors.New("revier is down")
 	m = send(t, m, agentPollTickMsg{})
 
-	if strings.Contains(plainShell(m), "gone") {
-		t.Errorf("Detail draws a gone agent after a failed poll:\n%s", plainShell(m))
+	if strings.Contains(testui.Plain(testui.View(m)), "gone") {
+		t.Errorf("Detail draws a gone agent after a failed poll:\n%s", testui.Plain(testui.View(m)))
 	}
 	m = withKept(t, m, keptOn("s-gone-0123", "tm-1"))
 	m = pressKey(t, m, "alt+i")
@@ -367,7 +367,7 @@ func TestAFailedPollReportsNoLinkedAgentGone(t *testing.T) {
 	if got := hostCalls(client, "Resume", "Prompt", "Start"); len(got) != 0 {
 		t.Errorf("calls = %+v, want none while the agents are not known", got)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "the agents of the project are not known yet")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "the agents of the project are not known yet")
 }
 
 // Close agent unlinks the agent: its link label leaves every open issue that
@@ -400,8 +400,8 @@ func TestClosingAnAgentRemovesItsLinkLabelFromTheOpenIssues(t *testing.T) {
 	if !strings.Contains(m.toast.View(), "Closed Tab 3") {
 		t.Errorf("toast = %q, want the close reported", m.toast.View())
 	}
-	if strings.Contains(plainShell(m), "idle  Tab 3") {
-		t.Errorf("Detail still lists the unlinked agent:\n%s", plainShell(m))
+	if strings.Contains(testui.Plain(testui.View(m)), "idle  Tab 3") {
+		t.Errorf("Detail still lists the unlinked agent:\n%s", testui.Plain(testui.View(m)))
 	}
 }
 
@@ -453,7 +453,7 @@ func TestEnterOnTheAgentCloseQuestionClosesNothing(t *testing.T) {
 func TestAClickOnAnAgentRowSelectsItOnTheAgentsTab(t *testing.T) {
 	click := func(t *testing.T, m Model, text string) Model {
 		t.Helper()
-		x, y := testui.FindCell(t, plainShell(m), text)
+		x, y := testui.FindCell(t, testui.Plain(testui.View(m)), text)
 		return send(t, m, testui.Click(x, y, tea.MouseLeft))
 	}
 
@@ -521,7 +521,7 @@ func TestAFailedStartIsShownInTheTranscript(t *testing.T) {
 		m = pressKey(t, m, "alt+i")
 		m = command(t, m, "hello")
 
-		testui.AssertContainsAll(t, plainShell(m), "Could not start an agent: revier is not running")
+		testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Could not start an agent: revier is not running")
 		if labels := labelsOf(t, m, "tm-1"); len(labels) != 0 {
 			t.Fatalf("labels of tm-1 = %v, want none", labels)
 		}
@@ -540,7 +540,7 @@ func TestAFailedStartIsShownInTheTranscript(t *testing.T) {
 		m = pressKey(t, m, "alt+i")
 		m = command(t, m, "hello")
 
-		testui.AssertContainsAll(t, plainShell(m), "Could not start an agent: the agent host reported no session")
+		testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Could not start an agent: the agent host reported no session")
 		if labels := labelsOf(t, m, "tm-1"); len(labels) != 0 {
 			t.Fatalf("labels of tm-1 = %v, want none", labels)
 		}
@@ -560,7 +560,7 @@ func TestASessionTheStoreRefusesIsReportedWithTheStartError(t *testing.T) {
 	if labels := labelsOf(t, m, "tm-1"); len(labels) != 0 {
 		t.Fatalf("labels of tm-1 = %v, want none", labels)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "Not linked to every issue", "makes no valid issue label",
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Not linked to every issue", "makes no valid issue label",
 		"Started Tab 9, but the prompt failed: the focus was refused")
 }
 
@@ -619,7 +619,7 @@ func TestAStartThatFailsAfterTheSessionIsKnownStillLinksTheAgent(t *testing.T) {
 	if got := hostCalls(client, "Wait", "Read"); len(got) != 0 {
 		t.Fatalf("calls = %+v, want no wait and no read", got)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "Started Tab 9, but the prompt failed: the prompt was refused")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Started Tab 9, but the prompt failed: the prompt was refused")
 }
 
 // A started agent's row is idle at once, not gone until the next poll tick:
@@ -632,7 +632,7 @@ func TestAStartedAgentIsNotDrawnGoneBeforeTheNextPoll(t *testing.T) {
 	m = command(t, m, "hello")
 	m = pressKey(t, m, "esc")
 
-	view := plainShell(m)
+	view := testui.Plain(testui.View(m))
 	if strings.Contains(view, "gone  Session s-9") {
 		t.Errorf("Detail draws the started agent gone:\n%s", view)
 	}
@@ -657,7 +657,7 @@ func assertMissedAnswerRead(t *testing.T, m Model, client *fakes.FakeAgentHost) 
 	if got := hostCalls(client, "Read"); len(got) != 1 || got[0].Arg != "demo:home:3" {
 		t.Fatalf("Read calls = %+v, want one to demo:home:3", got)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "still there?", "The answer you missed.")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "still there?", "The answer you missed.")
 }
 
 // A conversation whose last prompt has no answer — a store switch ended its
@@ -736,7 +736,7 @@ func TestAReopenedConversationRefusesAnIntentOnAClosedIssue(t *testing.T) {
 	if got := hostCalls(client, "Resume", "Prompt"); len(got) != 0 {
 		t.Errorf("calls = %+v, want none on a closed issue", got)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "is closed")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "is closed")
 }
 
 // The help key opens help over the window; Escape returns to the window.
@@ -744,8 +744,8 @@ func TestHelpOpensOverTheAgentWindow(t *testing.T) {
 	m, _, _, _ := agentShell(t)
 	m = pressKey(t, m, "alt+i")
 	m = pressKey(t, m, "alt+h")
-	if !m.showHelp || strings.Contains(plainShell(m), "Agent · ") {
-		t.Fatalf("help %v, window drawn over help:\n%s", m.showHelp, plainShell(m))
+	if !m.showHelp || strings.Contains(testui.Plain(testui.View(m)), "Agent · ") {
+		t.Fatalf("help %v, window drawn over help:\n%s", m.showHelp, testui.Plain(testui.View(m)))
 	}
 	m = pressKey(t, m, "esc")
 	if m.showHelp || !m.agentWin.Visible() {
