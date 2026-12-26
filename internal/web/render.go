@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/theme"
 	"github.com/hk9890/task-manager-ui/internal/version"
@@ -39,7 +40,7 @@ func pageTemplate(files ...string) *template.Template {
 	for _, file := range files {
 		paths = append(paths, "templates/"+file)
 	}
-	return template.Must(template.ParseFS(templateFiles, paths...))
+	return template.Must(template.New("").Funcs(template.FuncMap{"queryLimit": func() int { return core.QueryLimit }}).ParseFS(templateFiles, paths...))
 }
 
 // page is what the layout shows around the content of one page.

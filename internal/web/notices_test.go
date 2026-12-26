@@ -85,6 +85,22 @@ func TestANoticeIsDismissed(t *testing.T) {
 	}
 }
 
+func TestTheEndOfOneStartKeepsTheNoticeOfTheOther(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, t.TempDir())
+	const text = "Starting an agent…"
+	first, second := h.notifyProgress(text), h.notifyProgress(text)
+	second()
+	if got := h.noticeTexts(); !slices.Equal(got, []string{text}) {
+		t.Errorf("one start still runs, and the notices are %q", got)
+	}
+	first()
+	if got := h.noticeTexts(); len(got) != 0 {
+		t.Errorf("both starts are over, and the notices are %q", got)
+	}
+}
+
 // A refresh that fails each minute is one notice.
 func TestTheSameOutcomeIsOneNotice(t *testing.T) {
 	t.Parallel()
