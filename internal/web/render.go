@@ -18,7 +18,7 @@ var templateFiles embed.FS
 // Each page is the layout with the templates "page" and, where the page has a
 // live part, "region" of its own file.
 var (
-	boardTemplate   = pageTemplate("board.html")
+	boardTemplate   = pageTemplate("board.html", "rows.html")
 	docsTemplate    = pageTemplate("docs.html", "rows.html")
 	searchTemplate  = pageTemplate("search.html", "rows.html")
 	issueTemplate   = pageTemplate("issue.html")

@@ -15,8 +15,8 @@
 {{if .Cards}}<ul>
 {{range .Cards}}{{range .Dividers}}<li class="divider" id="{{.ID}}">{{.Text}}</li>
 {{end}}<li class="card" id="card-{{.ID}}" data-type="{{.Type}}">
-<p class="title"><a href="{{.URL}}">{{range .Title}}{{if .Matched}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}</a></p>
-<p class="meta"><span class="type">{{.Type}}</span> <span class="priority" data-priority="{{.Priority}}">P{{.Priority}}</span>{{if .ShowStatus}} <span class="status">{{.Status}}</span>{{end}} <span class="id">{{range .IDRuns}}{{if .Matched}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}</span></p>
+<p class="title"><a href="{{.URL}}">{{template "runs" .Title}}</a></p>
+{{template "meta" .}}
 </li>
 {{end}}</ul>
 {{else}}<p class="empty">No issues</p>

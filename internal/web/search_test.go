@@ -160,6 +160,20 @@ func TestTheFieldInTheHeadSearchesFromEveryPage(t *testing.T) {
 		}
 	}
 
+	// Back, Forward and a page load have their entry in the history already.
+	for name, header := range map[string]string{"a history restore": "HX-History-Restore-Request", "a page load": ""} {
+		r := h.request(http.MethodGet, "/search?q=parser")
+		if header != "" {
+			r.Header.Set(header, "true")
+			r.Header.Set("HX-Request-Type", "full")
+		}
+		w := h.do(r)
+		assertHas(t, w.Body.String(), "<html", "Fix the")
+		if push, replace := w.Header().Get("HX-Push-Url"), w.Header().Get("HX-Replace-Url"); push+replace != "" {
+			t.Errorf("%s changes the history: push %q, replace %q", name, push, replace)
+		}
+	}
+
 	h.repo.SetError(fakes.MethodSearch, errors.New("the disk is gone"))
 	if w := search("/board"); w.Code != http.StatusInternalServerError || strings.Contains(w.Body.String(), "<html") || !strings.Contains(w.Body.String(), "the disk is gone") {
 		t.Errorf("a failed search: %d with %q, want 500 with the reason alone", w.Code, w.Body.String())

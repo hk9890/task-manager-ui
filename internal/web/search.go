@@ -86,11 +86,14 @@ func (s *Server) serveSearch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// The field in the head searches from every page. Back from the results
-	// leads to that page, and not to each text on the way.
-	if from, err := url.Parse(r.Header.Get("HX-Current-URL")); err == nil && from.Path == "/search" {
-		w.Header().Set("HX-Replace-Url", "true")
-	} else {
-		w.Header().Set("HX-Push-Url", "true")
+	// leads to that page, and not to each text on the way. A history restore
+	// gets neither header: it would add an entry on each Back.
+	if isHtmxRequest(r) {
+		if from, err := url.Parse(r.Header.Get("HX-Current-URL")); err == nil && from.Path == "/search" {
+			w.Header().Set("HX-Replace-Url", "true")
+		} else {
+			w.Header().Set("HX-Push-Url", "true")
+		}
 	}
 	s.writePage(w, r, http.StatusOK, searchTemplate, "Search", "/search", newSearchView(issues, total, query, includeClosed, link))
 }
