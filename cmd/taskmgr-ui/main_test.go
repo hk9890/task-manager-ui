@@ -5,7 +5,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -60,11 +59,6 @@ func TestResolveAndValidateCWDRejectsFile(t *testing.T) {
 }
 
 func TestResolveAndValidateCWDRejectsInaccessibleDir(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		// TODO: Windows ACLs do not honour Unix permission
-		// bits set via os.Chmod(0o000), so locked dirs remain accessible.
-		t.Skip("Unix permission bits have no effect on Windows")
-	}
 	if os.Getuid() == 0 {
 		t.Skip("root bypasses permission checks")
 	}
@@ -89,11 +83,6 @@ func TestResolveAndValidateCWDRejectsInaccessibleDir(t *testing.T) {
 // TestRunCWDInaccessibleExitsWithCode1 verifies the full run() path returns exit
 // code 1 with a clear message when --cwd points to an unreadable directory.
 func TestRunCWDInaccessibleExitsWithCode1(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		// TODO: Windows ACLs do not honour Unix permission
-		// bits set via os.Chmod(0o000), so locked dirs remain accessible.
-		t.Skip("Unix permission bits have no effect on Windows")
-	}
 	if os.Getuid() == 0 {
 		t.Skip("root bypasses permission checks")
 	}
@@ -155,13 +144,7 @@ func TestRunDebugWithHelpExitsZeroNoDebugLines(t *testing.T) {
 // triggered by os.Open when the directory has execute permission but no read
 // permission (mode 0o111).  This is distinct from the 0o000 case: os.Stat
 // succeeds (directory exists and is a dir), but the Open probe returns EACCES.
-// On Windows, Unix permission bits have no effect so this scenario cannot be
-// reproduced with os.Chmod.
 func TestResolveAndValidateCWDRejectsExecuteOnlyDir(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		// TODO: find a Windows-native way to test inaccessible-directory rejection.
-		t.Skip("Unix execute-only permission bits have no effect on Windows")
-	}
 	if os.Getuid() == 0 {
 		t.Skip("root bypasses permission checks")
 	}
@@ -187,13 +170,7 @@ func TestResolveAndValidateCWDRejectsExecuteOnlyDir(t *testing.T) {
 // code 1 with a clear message when --cwd points to an execute-only directory
 // (mode 0o111).  This exercises the EACCES path through the os.Open probe in
 // resolveAndValidateCWD where os.Stat succeeds but Open fails.
-// On Windows, Unix permission bits (os.Chmod) have no effect, so execute-only
-// directories are fully accessible and this scenario cannot be reproduced.
 func TestRunCWDExecuteOnlyExitsWithCode1(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		// TODO: find a Windows-native way to test inaccessible-directory rejection.
-		t.Skip("Unix execute-only permission bits have no effect on Windows")
-	}
 	if os.Getuid() == 0 {
 		t.Skip("root bypasses permission checks")
 	}
@@ -703,27 +680,23 @@ func TestRunRepoMemoryWithoutFileExitsCode2(t *testing.T) {
 }
 
 // TestResolveAuthor covers the author-attribution precedence that stamps the
-// creator on every issue created through the taskmgr backend: $USER wins, then
-// $USERNAME, with whitespace trimmed and a stable fallback when both are empty.
+// creator on every issue created through the taskmgr backend: $USER with
+// whitespace trimmed, and a stable fallback when it is empty.
 func TestResolveAuthor(t *testing.T) {
 	tests := []struct {
-		name     string
-		user     string
-		username string
-		want     string
+		name string
+		user string
+		want string
 	}{
-		{"USER set wins", "ada", "winhost", "ada"},
-		{"USER empty falls to USERNAME", "", "winhost", "winhost"},
-		{"USER whitespace falls to USERNAME", "   ", "winhost", "winhost"},
-		{"USER trimmed", "  ada  ", "", "ada"},
-		{"both empty -> default", "", "", "taskmgr-ui"},
-		{"both whitespace -> default", "  ", "  ", "taskmgr-ui"},
+		{"USER set", "ada", "ada"},
+		{"USER trimmed", "  ada  ", "ada"},
+		{"USER empty -> default", "", "taskmgr-ui"},
+		{"USER whitespace -> default", "  ", "taskmgr-ui"},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("USER", tc.user)
-			t.Setenv("USERNAME", tc.username)
 			if got := resolveAuthor(); got != tc.want {
 				t.Errorf("resolveAuthor() = %q, want %q", got, tc.want)
 			}

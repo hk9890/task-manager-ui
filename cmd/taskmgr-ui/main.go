@@ -526,12 +526,10 @@ func runWithLogger(args []string, stdout, stderr io.Writer, load func(config.Loa
 
 // resolveAuthor determines the identity recorded as the creator of new issues
 // and the author of comments for the task-manager backend. It prefers $USER
-// ($USERNAME on Windows) and falls back to a stable default.
+// and falls back to a stable default.
 func resolveAuthor() string {
-	for _, env := range []string{"USER", "USERNAME"} {
-		if u := strings.TrimSpace(os.Getenv(env)); u != "" {
-			return u
-		}
+	if u := strings.TrimSpace(os.Getenv("USER")); u != "" {
+		return u
 	}
 	return "taskmgr-ui"
 }
