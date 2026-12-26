@@ -193,6 +193,11 @@ it is built so. Five rules hold for every page and route in `internal/web`:
 
 And for the code around them:
 
+- A rule about state goes in `internal/web/static/rules.js`: when to read a region again, what the tab keeps
+  of the agent panel and of a sent comment, what a page does after a store switch. It takes events and
+  facts, returns what to do, and names nothing of the browser, so a unit test runs it
+  ([TESTING.md](TESTING.md#where-does-my-new-test-go)). `app.js` reads the page, calls the rule and does
+  what it returns. DOM work with no rule in it stays there.
 - A region names what it shows in `data-topics` and has an `id` and `hx-sync="this:abort"`. `app.js`
   reads it again when the event stream names one of these topics (`internal/web/live.go`). Give each
   card and row a stable `id`, or a refresh loses the focus and the open folds in it.
@@ -247,8 +252,8 @@ And for the code around them:
   reads the transcript again when the stream is at another value by the time the panel is drawn: an event
   that came before that found no transcript.
 - Set `core.Conversation.Refused` where a prompt did not reach the agent. The panel marks that prompt, and
-  `app.js` puts its text back into an empty field. Leave it unset when the agent has the text and did not
-  start on it: a second send would give it twice.
+  its text goes back into an empty field (`makeChat` in `rules.js`). Leave it unset when the agent has
+  the text and did not start on it: a second send would give it twice.
 - Apply an answer in `Server.awaitAnswer` only: it drops one that ends with the context of the store. A
   note in its place would keep `core.CatchUp` from the real answer after the next start.
 - `Server.report` leaves a notice about a conversation only when no visible page shows it. The event

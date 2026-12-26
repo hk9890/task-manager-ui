@@ -271,7 +271,7 @@ func TestAChangeWhileThePanelIsReadIsAfterItsValue(t *testing.T) {
 	})
 }
 
-// app.js puts the text of a prompt that the agent did not get back into the
+// rules.js gives the text of a prompt that the agent did not get back to the
 // field. It knows the prompt by the mark that the answer to the send gave.
 func TestThePanelMarksAPromptThatTheAgentDidNotGet(t *testing.T) {
 	t.Parallel()

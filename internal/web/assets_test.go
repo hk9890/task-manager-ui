@@ -115,7 +115,7 @@ func TestOnlyTheFilesOfAPageAreServed(t *testing.T) {
 
 	h := newHarness(t, t.TempDir())
 	for target, want := range map[string]string{
-		"/static/app.js": "text/javascript; charset=utf-8", "/static/htmx.min.js": "text/javascript; charset=utf-8",
+		"/static/app.js": "text/javascript; charset=utf-8", "/static/rules.js": "text/javascript; charset=utf-8", "/static/htmx.min.js": "text/javascript; charset=utf-8",
 		"/static/app.css": "text/css; charset=utf-8", "/static/theme.css": "text/css; charset=utf-8", "/static/icon.svg": "image/svg+xml",
 	} {
 		if w := h.get(target); w.Code != http.StatusOK || w.Header().Get("Content-Type") != want {

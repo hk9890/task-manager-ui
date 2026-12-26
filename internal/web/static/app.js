@@ -1,4 +1,5 @@
-// The script of the web interface. It holds no rule about issues or agents.
+// The script of the web interface. It reads the page, asks rules.js what to do
+// and does it. It holds no rule about issues or agents.
 (() => {
   "use strict";
 
@@ -88,20 +89,13 @@
 
   const page = document.documentElement.dataset;
   let since = page.since;
-  let following = true;
   let stream = null;
   let retry = 0;
   let lost = 0;
 
   // A region names its topics in data-topics, and its address in data-url when
-  // that is not the one of the page. It is read again 100 ms after a change,
-  // and never while another request for it runs: that one can be of an older
-  // filter, or from before the change.
-  const regions = new Map();
-  const stateOf = (id) => {
-    if (!regions.has(id)) regions.set(id, { requests: 0, due: false, timer: 0 });
-    return regions.get(id);
-  };
+  // that is not the one of the page.
+  const refreshes = rules.makeRefreshes();
 
   // The region stays as it is while a card is dragged, its menu is open or the
   // menu of a selected text is: a refresh waits, and so does an answer that is on
@@ -114,7 +108,7 @@
     if (isHeld()) return;
     whenFree.resolve();
     whenFree = Promise.withResolvers();
-    if (stateOf("region").due) refresh("region");
+    if (refreshes.released("region")) readSoon("region");
   };
   document.addEventListener("htmx:before:request", (event) => {
     const { ctx } = event.detail;
@@ -210,14 +204,10 @@
     }
   });
 
-  const refresh = (id) => {
-    const state = stateOf(id);
-    state.due = true;
-    state.timer ||= setTimeout(() => {
-      state.timer = 0;
+  const readSoon = (id) => {
+    setTimeout(() => {
       const region = document.getElementById(id);
-      if (!region || !following || state.requests > 0 || (id === "region" && isHeld())) return;
-      state.due = false;
+      if (!refreshes.mayRead(id, { drawn: region !== null, held: id === "region" && isHeld() })) return;
       if ("whole" in region.dataset) {
         location.reload();
         return;
@@ -229,9 +219,12 @@
       });
     }, 100);
   };
+  const refresh = (id) => {
+    if (refreshes.changed(id)) readSoon(id);
+  };
 
   document.addEventListener("htmx:before:request", (event) => {
-    stateOf(drawnBy(event.detail.ctx.target)).requests++;
+    refreshes.requestBegins(drawnBy(event.detail.ctx.target));
   });
   document.addEventListener("htmx:finally:request", (event) => {
     const { target, response } = event.detail.ctx;
@@ -240,9 +233,7 @@
       document.getElementById("region")?.setAttribute("data-whole", "");
     }
     const id = drawnBy(target);
-    const state = stateOf(id);
-    state.requests = Math.max(0, state.requests - 1);
-    if (state.due) refresh(id);
+    if (refreshes.requestEnds(id)) readSoon(id);
   });
 
   // A page with changed text stays when its store number is an old one. The
@@ -295,18 +286,18 @@
     field.value = "";
   };
 
-  // The tab also keeps the text that it sent until the answer comes. A page left
-  // before that does not get the answer, so the next one looks for the text in
-  // the comments. A send that still runs on this page has its answer to come.
   const sentKey = () => `sent ${draftKey()}`;
   const dropSentDraft = () => {
     const field = newComment();
-    if (!field || field.matches(":disabled")) return;
-    const text = sessionStorage.getItem(sentKey());
-    if (text === null) return;
-    if (![...document.querySelectorAll(".comment")].some(({ dataset }) => dataset.text === text.trim())) return;
-    sessionStorage.removeItem(sentKey());
-    if (field.value === text) emptyDraft();
+    if (!field) return;
+    const { dropSent, dropDraft } = rules.settleComment({
+      sent: sessionStorage.getItem(sentKey()),
+      typed: field.value,
+      sending: field.matches(":disabled"),
+      comments: [...document.querySelectorAll(".comment")].map(({ dataset }) => dataset.text),
+    });
+    if (dropSent) sessionStorage.removeItem(sentKey());
+    if (dropDraft) emptyDraft();
   };
   dropSentDraft();
   document.addEventListener("htmx:after:swap", dropSentDraft);
@@ -400,15 +391,15 @@
   const panel = () => document.getElementById("agent");
   const chatForm = () => document.getElementById("chat-form");
   const chatKey = `chat ${page.storeName}`;
-  const chat = { number: "", open: false, dropped: [], mayChange: false, text: "", sent: "", taken: null, ...JSON.parse(sessionStorage.getItem(chatKey)) };
-  const keepChat = () => sessionStorage.setItem(chatKey, JSON.stringify(chat));
-  const promptTurns = () => [...panel().querySelectorAll("[data-role=you]")].map(({ dataset }) => dataset);
-  const prompts = () => promptTurns().map(({ text }) => text);
+  const chat = rules.makeChat(sessionStorage.getItem(chatKey));
+  const keepChat = () => sessionStorage.setItem(chatKey, chat.kept());
+  const prompts = () =>
+    [...panel().querySelectorAll("[data-role=you]")].map(({ dataset: { text, prompt, refused } }) => ({ text, prompt, refused: refused !== undefined }));
 
   const setPrompt = (text) => {
     const field = chatForm().elements.prompt;
     field.value = text;
-    chat.text = text;
+    chat.write(text);
     keepChat();
     field.focus();
     field.setSelectionRange(text.length, text.length);
@@ -422,38 +413,16 @@
     log.scrollTop = log.scrollHeight;
   };
 
-  // The server took the sent text as the prompt with this mark. The text comes
-  // back into an empty field when the transcript says that the agent did not get
-  // that prompt.
-  const takeText = (prompt) => {
-    if (!chat.sent) return;
-    if (chat.text === chat.sent) chat.text = "";
-    chat.taken = { prompt, text: chat.sent };
-    chat.sent = "";
-  };
-  const returnRefused = () => {
-    if (!promptTurns().some((turn) => "refused" in turn && turn.prompt === chat.taken?.prompt)) return;
-    chat.text ||= chat.taken.text;
-    chat.taken = null;
-    keepChat();
-    chatForm().elements.prompt.value = chat.text;
-  };
-
   const drawChat = () => {
     const { chat: number, since: read } = panel().querySelector("[data-chat]").dataset;
     const form = chatForm();
-    if (number !== chat.number) Object.assign(chat, { number, dropped: [], mayChange: form?.elements["may-change"].value === "1" });
-    chat.open = true;
-    // A page left before the answer does not know that the server took the text.
-    const last = promptTurns().at(-1);
-    if (last?.text === chat.sent.trim().split(/\s*\n\s*/).join(" ")) takeText(last.prompt);
-    chat.sent = "";
+    chat.drawn({ number, mayChange: form?.elements["may-change"].value === "1", prompts: prompts() });
     keepChat();
     if (form) {
-      form.elements["may-change"].value = chat.mayChange ? "1" : "";
-      form.elements.prompt.value = chat.text;
+      const { mayChange, text } = chat.state();
+      form.elements["may-change"].value = mayChange ? "1" : "";
+      form.elements.prompt.value = text;
     }
-    returnRefused();
     turns = 0;
     showLastTurn();
     followChat();
@@ -462,10 +431,11 @@
     if (read !== since) refresh("transcript");
   };
   const loadChat = () => {
-    if (chat.open) htmx.ajax("GET", `/chats/${chat.number || "none"}`, { source: panel(), target: panel(), swap: "innerHTML" });
+    const { open, number } = chat.state();
+    if (open) htmx.ajax("GET", `/chats/${number || "none"}`, { source: panel(), target: panel(), swap: "innerHTML" });
   };
   const hideChat = () => {
-    chat.open = false;
+    chat.hide();
     keepChat();
     panel().replaceChildren();
     followChat();
@@ -480,13 +450,14 @@
     // htmx leaves out the value of a button in a form that does not send it.
     if (source.matches("button[name]")) body.set(source.name, source.value);
     body.set("page", location.pathname + location.search);
-    if (chat.number) body.set("chat", chat.number);
-    for (const key of chat.dropped) body.append("dropped", key);
-    if (chat.open) body.set("open", "1");
+    const { number, dropped, open } = chat.state();
+    if (number) body.set("chat", number);
+    for (const key of dropped) body.append("dropped", key);
+    if (open) body.set("open", "1");
   });
   document.addEventListener("htmx:before:request", (event) => {
     if (!/^\/chats\/[^/]+\/(send|terminal)$/.test(event.detail.ctx.request.action)) return;
-    chat.sent = chat.text;
+    chat.send();
     keepChat();
   });
   document.addEventListener("htmx:after:swap", (event) => {
@@ -497,46 +468,46 @@
       if (request.method === "POST") chatForm()?.elements.prompt.focus();
     }
     if (target.id === "transcript") {
-      returnRefused();
+      if (chat.returnRefused(prompts())) {
+        keepChat();
+        chatForm().elements.prompt.value = chat.state().text;
+      }
       showLastTurn();
     }
     if (target === document.body) loadChat();
   });
   document.addEventListener("chat-taken", ({ detail }) => {
     const field = chatForm()?.elements.prompt;
-    takeText(detail.prompt);
+    chat.taken(detail.prompt, prompts());
     keepChat();
-    if (field) field.value = chat.text;
-    returnRefused();
+    if (field) field.value = chat.state().text;
   });
   document.addEventListener("chat-hidden", hideChat);
   // The panel offers the issue of the page.
   for (const change of ["htmx:after:history:push", "htmx:after:history:replace"]) {
-    document.addEventListener(change, () => { if (chat.open) refresh("transcript"); });
+    document.addEventListener(change, () => { if (chat.state().open) refresh("transcript"); });
   }
 
   document.addEventListener("input", ({ target }) => {
     if (target.form !== chatForm() || !target.form) return;
-    if (target.name === "prompt") chat.text = target.value;
-    else chat.mayChange = target.value === "1";
+    if (target.name === "prompt") chat.write(target.value);
+    else chat.allow(target.value === "1");
     keepChat();
   });
   document.addEventListener("click", ({ target }) => {
     const { does, intent } = target.dataset;
-    if (intent) setPrompt(`${intent} ${chat.text.replace(/^\/\S*\s*/, "")}`);
+    if (intent) setPrompt(`${intent} ${chat.state().text.replace(/^\/\S*\s*/, "")}`);
     if (does === "conversation.hide") hideChat();
     if (does === "conversation.recall-prompt") setPrompt(target.closest("[data-text]").dataset.text);
     if (does === "conversation.drop-chip") {
       const chip = target.closest("[data-chip]");
-      chat.dropped.push(chip.dataset.chip);
+      chat.drop(chip.dataset.chip);
       keepChat();
       chip.remove();
       refresh("transcript");
       chatForm().elements.prompt.focus();
     }
   });
-  // Up in an empty field recalls the last prompt, and again an earlier one.
-  let recalled = 0;
   document.addEventListener("keydown", (event) => {
     const { key, target } = event;
     if (!chatForm() || target !== chatForm().elements.prompt || event.isComposing) return;
@@ -545,13 +516,10 @@
       chatForm().requestSubmit();
     }
     if (key !== "ArrowUp" && key !== "ArrowDown") return;
-    const sent = [...prompts(), ""];
-    if (target.value === "") recalled = sent.length - 1;
-    const next = recalled + (key === "ArrowUp" ? -1 : 1);
-    if (target.value !== sent[recalled] || sent[next] === undefined) return;
+    const text = chat.recall(key, target.value, prompts());
+    if (text === null) return;
     event.preventDefault();
-    recalled = next;
-    setPrompt(sent[next]);
+    setPrompt(text);
   });
 
   // A selected text opens a menu. Each entry works on the text of the moment the
@@ -641,47 +609,30 @@
     location.reload();
   };
 
-  // A post of this page can open the new store itself. The page waits for the
-  // answer, and one that leads to another page leaves nothing to decide.
-  const posts = new Set();
-  let leaving = false;
-  let newStore = "";
-
+  const storeSwitch = rules.makeStoreSwitch({ number: page.store, name: page.storeName });
   const leaveOldStore = () => {
-    if (!newStore || posts.size > 0 || leaving) return;
-    // The first part of the number is one process of the app.
-    const switched = newStore.split("-")[0] === page.store.split("-")[0];
-    if (hasChangedText()) {
-      const why = !switched ? "taskmgr-ui was started again"
-        : page.storeName ? `This page belongs to the store ${page.storeName}, which is not open now`
-        : "A store was opened in another tab";
-      show(`${why}, so this page cannot save. Copy your text and load the page again.`);
-    } else if (switched) {
-      location.assign("/board");
-    } else {
-      loadAgain();
-    }
+    const { does, text } = storeSwitch.next(hasChangedText());
+    if (does === "tell") show(text);
+    if (does === "open-board") location.assign("/board");
+    if (does === "load-again") loadAgain();
   };
 
   document.addEventListener("htmx:before:request", (event) => {
     const { ctx } = event.detail;
-    if (ctx.request.method === "POST") posts.add(ctx);
+    if (ctx.request.method === "POST") storeSwitch.postBegins(ctx);
   });
   document.addEventListener("htmx:finally:request", (event) => {
     const { ctx } = event.detail;
-    if (!posts.delete(ctx)) return;
-    leaving ||= Boolean(ctx.hx?.redirect);
-    leaveOldStore();
+    if (storeSwitch.postEnds(ctx, Boolean(ctx.hx?.redirect))) leaveOldStore();
   });
 
   const receive = (event) => {
     since = event.lastEventId;
     const [topic, value] = event.data.split(" ");
     if (topic === "theme") page.theme = value;
-    if (topic === "store" && value !== page.store) {
-      following = false;
+    if (topic === "store" && storeSwitch.opens(value)) {
+      refreshes.stop();
       stream.close();
-      newStore = value;
       leaveOldStore();
     }
     for (const region of document.querySelectorAll("[data-topics]")) {
@@ -697,7 +648,10 @@
   };
 
   // The stream names the chat that the page shows, so its answer needs no notice.
-  const shownChat = () => (chat.open ? chat.number : "");
+  const shownChat = () => {
+    const { open, number } = chat.state();
+    return open ? number : "";
+  };
   let streamChat = "";
   const connect = () => {
     clearTimeout(retry);
@@ -722,7 +676,7 @@
 
   // A connected page is a visible page.
   const follow = () => {
-    if (!following) return;
+    if (!refreshes.isFollowing()) return;
     if (document.visibilityState === "visible") {
       connect();
       return;

@@ -23,7 +23,7 @@ const (
 )
 
 // textTaken is the event for the prompt asked then. It names the prompt, so that
-// app.js finds it in the transcript when the agent did not get it.
+// rules.js finds it in the transcript when the agent did not get it.
 func textTaken(asked time.Time) string {
 	return fmt.Sprintf(`{"%s":{"prompt":"%s"}}`, eventTextTaken, promptMark(asked))
 }
