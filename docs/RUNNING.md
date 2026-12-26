@@ -196,6 +196,11 @@ must report `changed: false`.
   such as `<script>alert(1)</script>` shows as text. A click on a card opens the issue, a click on a
   relation opens that issue, and "Back to the list" and the Back key each return to the board with its
   filter and scroll position. A comment, a tag and an image in a description show as text and as a link.
+  `taskmgr update <id> --status in_progress` in the store moves the card, and changes the page of the
+  issue, with no reload. With more than 50 closed issues, the end of Done loads the next 50 when it
+  comes into view. A stopped app shows a bar after about 3 s, and a start on the same
+  `--port` and `XDG_STATE_HOME` takes it away. `chmod 000` on the `.tasks` directory and then Reload
+  shows a notice over the old rows.
 
 ## Behaviours that need a large store
 

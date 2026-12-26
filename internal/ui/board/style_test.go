@@ -8,6 +8,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
@@ -64,7 +65,7 @@ func TestAnAgeDividerIsAMutedLabelOverAQuietRule(t *testing.T) {
 		{ID: "a", UpdatedAt: now.Add(-time.Hour)},
 		{ID: "b", UpdatedAt: now.Add(-48 * time.Hour)},
 	}
-	line := renderAgeMarker(ageMarkers(rows, now)[0], 40, true)
+	line := renderAgeMarker(core.AgeMarkers(rows, now)[0], 40, true)
 	if !strings.Contains(line, drawnIn(styles.TextMutedColor, "  older than 1 day · 1")) {
 		t.Errorf("the label is not muted: %q", line)
 	}

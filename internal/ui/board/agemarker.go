@@ -4,60 +4,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/hk9890/task-manager-ui/internal/domain"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/issuerow"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
-
-// ageThreshold is one age marker: a divider row drawn before the first issue
-// whose last change is older than Age. The rows must already be ordered by
-// UpdatedAt descending, so every issue below the divider is at least that old.
-type ageThreshold struct {
-	Age   time.Duration
-	Label string
-	Short string
-}
-
-var ageThresholds = [...]ageThreshold{
-	{Age: 24 * time.Hour, Label: "older than 1 day", Short: "> 1 day"},
-	{Age: 7 * 24 * time.Hour, Label: "older than 1 week", Short: "> 1 week"},
-}
-
-// ageMarker is a divider to draw before the issue at index Before. Count is
-// the number of issues at or after Before that carry a change date.
-type ageMarker struct {
-	threshold ageThreshold
-	Before    int
-	Count     int
-}
-
-// ageMarkers returns the dividers for rows at now, in the order they are drawn.
-// Two markers may share the same Before index; they then stack. An issue with
-// no change date is never counted as old: an unknown date is not evidence of
-// age, so it neither places a divider nor counts below one.
-func ageMarkers(rows []domain.IssueSummary, now time.Time) []ageMarker {
-	markers := make([]ageMarker, 0, len(ageThresholds))
-	for _, threshold := range ageThresholds {
-		for idx, issue := range rows {
-			if !issue.UpdatedAt.IsZero() && now.Sub(issue.UpdatedAt) > threshold.Age {
-				markers = append(markers, ageMarker{threshold: threshold, Before: idx, Count: datedFrom(rows, idx)})
-				break
-			}
-		}
-	}
-	return markers
-}
-
-func datedFrom(rows []domain.IssueSummary, idx int) int {
-	count := 0
-	for _, issue := range rows[idx:] {
-		if !issue.UpdatedAt.IsZero() {
-			count++
-		}
-	}
-	return count
-}
 
 // rowLayout is where each issue of a column lands among the lines the
 // renderer draws for it, dividers included and the pinned error row excluded.
@@ -65,7 +16,7 @@ func datedFrom(rows []domain.IssueSummary, idx int) int {
 // above it is included; issueRow[i] is the first of the issuerow.Height lines
 // of the issue itself.
 type rowLayout struct {
-	markers    []ageMarker
+	markers    []core.AgeMarker
 	issueStart []int
 	issueRow   []int
 }
@@ -76,7 +27,7 @@ func layoutRows(col Column, now time.Time) rowLayout {
 		issueRow:   make([]int, len(col.Rows)),
 	}
 	if col.AgeMarkers {
-		layout.markers = ageMarkers(col.Rows, now)
+		layout.markers = core.AgeMarkers(col.Rows, now)
 	}
 	line := 0
 	pending := layout.markers
@@ -173,12 +124,12 @@ func MaxOffset(col Column, capacity int, now time.Time) int {
 // the label and the count, then a rule to one cell short of the edge. The
 // label falls back to its short form when the long one does not fit, and the
 // count is dropped after that.
-func renderAgeMarker(marker ageMarker, width int, styled bool) string {
+func renderAgeMarker(marker core.AgeMarker, width int, styled bool) string {
 	count := strconv.Itoa(marker.Count)
 	divider := styles.ListDivider(width,
-		marker.threshold.Label+" · "+count,
-		marker.threshold.Short+" · "+count,
-		marker.threshold.Short,
+		marker.Threshold.Label+" · "+count,
+		marker.Threshold.Short+" · "+count,
+		marker.Threshold.Short,
 	)
 	if !styled {
 		return textutil.StripANSI(divider)

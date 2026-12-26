@@ -50,6 +50,8 @@ type relationView struct {
 }
 
 type referenceView struct {
+	// Anchor names the relation too: one issue can stand in two of them.
+	Anchor   string
 	URL      string
 	ID       string
 	Title    string
@@ -117,6 +119,7 @@ func newIssueView(detail domain.IssueDetail) issueView {
 		relation := relationView{Label: group.Label}
 		for _, ref := range group.Refs {
 			relation.Issues = append(relation.Issues, referenceView{
+				Anchor:   strings.ReplaceAll(strings.ToLower(group.Label), " ", "-") + "-" + displaytext.OneLine(ref.ID),
 				URL:      issueURL(ref.ID),
 				ID:       displaytext.OneLine(ref.ID),
 				Title:    issueTitle(ref.Title),

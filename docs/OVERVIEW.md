@@ -36,11 +36,12 @@ internal/
                           order (lists.go) and the rows of the Agents tab (agentrows.go). Also
                           what Detail shows of an issue: the comment order, the relation groups,
                           the time it was open and the linked agents (detail.go)
-                          The board as data (board.go), and the ID of every operator action
+                          The board as data (board.go) with its age dividers (agemarker.go), and the ID of every operator action
                           (actions.go)
   web/                    the web interface: the server and its stop (web.go), the login file (login.go),
                           the gate every request passes (gate.go), the route table (routes.go), the
-                          open store (state.go), the templates and the colours (render.go), the
+                          open store (state.go), the event stream, store watch and refresh timer (live.go),
+                          the notices (notices.go), the templates and the colours (render.go), the
                           Markdown of an issue as HTML (markdown.go) and the pages (board.go,
                           issue.go). templates/ is the HTML; static/ the style, the script and
                           the vendored htmx

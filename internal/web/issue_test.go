@@ -93,9 +93,10 @@ func TestAnUnknownIssueIsA404ThatNamesTheStore(t *testing.T) {
 		t.Errorf("status %d, want 404", w.Code)
 	}
 	assertHas(t, w.Body.String(), "<html", "No such issue", "The store demo has no issue demo-9&lt;b&gt;.")
-	if w := h.region("/issues/demo-9"); w.Code != http.StatusNotFound || strings.Contains(w.Body.String(), "<html") {
-		t.Errorf("the region: %d with %q, want 404 with the reason alone", w.Code, w.Body.String())
+	if w := h.region("/issues/demo-9"); w.Code != http.StatusNotFound || w.Body.Len() > 0 {
+		t.Errorf("the region: %d with %q, want 404 with no text", w.Code, w.Body.String())
 	}
+	assertHas(t, h.get("/notices").Body.String(), "No such issue. The store demo has no issue demo-9.")
 }
 
 func TestAnIssueThatIsNotReadSaysWhy(t *testing.T) {

@@ -2,7 +2,7 @@
 {{template "region" .}}
 {{end}}
 
-{{define "region"}}<article id="region" class="issue" data-topics="issues">
+{{define "region"}}<article id="region" class="issue" data-topics="issues" hx-sync="this:abort">
 <header>
 <p class="meta"><span class="id">{{.ID}}</span> <span class="type">{{.Type}}</span> <span class="priority" data-priority="{{.Priority}}">P{{.Priority}}</span> <span class="status">{{.Status}}</span></p>
 <h1>{{.Title}}</h1>
@@ -37,7 +37,7 @@
 {{range .Relations}}<section>
 <h2>{{.Label}} <span class="count">{{len .Issues}}</span></h2>
 <ul>
-{{range .Issues}}<li class="card" data-type="{{.Type}}">
+{{range .Issues}}<li class="card" id="{{.Anchor}}" data-type="{{.Type}}">
 <p class="title"><a href="{{.URL}}">{{.Title}}</a></p>
 <p class="meta"><span class="type">{{.Type}}</span> <span class="priority" data-priority="{{.Priority}}">P{{.Priority}}</span> <span class="status">{{.Status}}</span> <span class="id">{{.ID}}</span></p>
 </li>

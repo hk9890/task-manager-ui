@@ -21,11 +21,12 @@ var (
 	boardTemplate   = pageTemplate("board.html")
 	issueTemplate   = pageTemplate("issue.html")
 	problemTemplate = pageTemplate("problem.html")
+	noticesTemplate = template.Must(template.ParseFS(templateFiles, "templates/notices.html"))
 	refusedTemplate = template.Must(template.ParseFS(templateFiles, "templates/refused.html"))
 )
 
 func pageTemplate(file string) *template.Template {
-	return template.Must(template.ParseFS(templateFiles, "templates/layout.html", "templates/"+file))
+	return template.Must(template.ParseFS(templateFiles, "templates/layout.html", "templates/notices.html", "templates/"+file))
 }
 
 // page is what the layout shows around the content of one page.
@@ -34,7 +35,10 @@ type page struct {
 	Theme       string
 	StoreName   string
 	StoreNumber string
-	Version     string
+	// Since is the value of the feed from before the page was read.
+	Since   string
+	Notices []notice
+	Version string
 	// Tab is the path of the tab the page belongs to.
 	Tab     string
 	Content any
@@ -50,6 +54,8 @@ func (s *Server) writePage(w http.ResponseWriter, r *http.Request, status int, t
 		Theme:       store.services.Config.UI.Theme,
 		StoreName:   displaytext.OneLine(store.services.StoreName),
 		StoreNumber: store.number,
+		Since:       stateOf(r.Context()).since,
+		Notices:     s.currentNotices(),
 		Version:     displaytext.OneLine(version.Version),
 		Tab:         tab,
 		Content:     content,

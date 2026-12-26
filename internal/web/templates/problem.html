@@ -1,4 +1,6 @@
-{{define "page"}}<div class="problem">
+{{define "page"}}{{template "region" .}}{{end}}
+
+{{define "region"}}<div id="region" class="problem" data-topics="issues" data-whole>
 <h1>{{.Title}}</h1>
 <p>{{.Text}}</p>
 </div>

@@ -8,6 +8,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
@@ -42,47 +43,10 @@ func selectedLines(idx int) []string {
 	}
 }
 
-func TestAgeMarkersPlaceOneDividerPerCrossedThreshold(t *testing.T) {
-	t.Parallel()
-
-	undated := agedRows(time.Hour, 8*day)
-	undated = append(undated, domain.IssueSummary{ID: "tm-undated"})
-
-	cases := []struct {
-		name string
-		rows []domain.IssueSummary
-		want []ageMarker
-	}{
-		{name: "all fresh", rows: agedRows(time.Hour, 23*time.Hour), want: nil},
-		{name: "crosses a day only", rows: agedRows(time.Hour, 2*day),
-			want: []ageMarker{{threshold: ageThresholds[0], Before: 1, Count: 1}}},
-		{name: "crosses both", rows: agedRows(time.Hour, 2*day, 3*day, 8*day, 30*day),
-			want: []ageMarker{{threshold: ageThresholds[0], Before: 1, Count: 4}, {threshold: ageThresholds[1], Before: 3, Count: 2}}},
-		{name: "all stale stacks both at the top", rows: agedRows(8*day, 9*day),
-			want: []ageMarker{{threshold: ageThresholds[0], Before: 0, Count: 2}, {threshold: ageThresholds[1], Before: 0, Count: 2}}},
-		{name: "no change date is not old", rows: []domain.IssueSummary{{ID: "tm-0"}}, want: nil},
-		{name: "no change date is not counted below a divider", rows: undated,
-			want: []ageMarker{{threshold: ageThresholds[0], Before: 1, Count: 1}, {threshold: ageThresholds[1], Before: 1, Count: 1}}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := ageMarkers(tc.rows, markerNow)
-			if len(got) != len(tc.want) {
-				t.Fatalf("got %d markers %+v, want %d %+v", len(got), got, len(tc.want), tc.want)
-			}
-			for i := range got {
-				if got[i] != tc.want[i] {
-					t.Errorf("marker %d = %+v, want %+v", i, got[i], tc.want[i])
-				}
-			}
-		})
-	}
-}
-
 func TestRenderAgeMarkerFillsTheWidthAndDegradesLabelThenCount(t *testing.T) {
 	t.Parallel()
 
-	marker := ageMarker{threshold: ageThresholds[1], Before: 2, Count: 12}
+	marker := core.AgeMarker{Threshold: core.AgeThreshold{Label: "older than 1 week", Short: "> 1 week"}, Before: 2, Count: 12}
 	cases := []struct {
 		width int
 		want  string

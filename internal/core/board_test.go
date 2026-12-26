@@ -36,7 +36,7 @@ func TestNewBoardHasTheFourColumns(t *testing.T) {
 	}
 	for i, w := range want {
 		got := board.Columns[i]
-		if got.Title != w.title || got.Status != w.status || got.Total != w.total || got.Exact != w.exact {
+		if got.Title != w.title || got.Status != w.status || got.Total != w.total || got.Exact != w.exact || got.AgeMarkers != (w.title != "Done") {
 			t.Errorf("column %d: got %+v, want %+v", i, got, w)
 		}
 		if len(got.Issues) != 1 || got.Issues[0].ID != w.id {

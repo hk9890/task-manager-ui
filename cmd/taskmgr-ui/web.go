@@ -28,6 +28,7 @@ func listenWeb(services core.Services, start core.Startup, opts startupOptions, 
 		Port:           opts.port,
 		BesideTUI:      besideTUI,
 		AddressChanged: addressChanged,
+		NoAutoRefresh:  !opts.autoRefresh,
 	})
 }
 

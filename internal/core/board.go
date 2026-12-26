@@ -5,6 +5,10 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/domain"
 )
 
+// ClosedPageSize is how many closed issues Done loads at least when its end
+// comes into view.
+const ClosedPageSize = 50
+
 // BoardColumn is one column of the board.
 type BoardColumn struct {
 	Title string
@@ -17,6 +21,10 @@ type BoardColumn struct {
 	Issues []domain.IssueSummary
 	Total  int
 	Exact  bool
+	// AgeMarkers says that Issues is in the order of the last change, so the
+	// dividers of AgeMarkers stand between them. Done is in the order of the
+	// close.
+	AgeMarkers bool
 }
 
 // Board is the board as data: its columns from left to right, and what the
@@ -31,7 +39,7 @@ type Board struct {
 func NewBoard(in dashboard.Inputs) Board {
 	composed := dashboard.Compose(in)
 	column := func(title, status string, data dashboard.ColumnData) BoardColumn {
-		return BoardColumn{Title: title, Status: status, Issues: data.Issues, Total: data.Total, Exact: data.TotalIsExact}
+		return BoardColumn{Title: title, Status: status, Issues: data.Issues, Total: data.Total, Exact: data.TotalIsExact, AgeMarkers: status != domain.StatusClosed}
 	}
 	return Board{
 		Columns: []BoardColumn{

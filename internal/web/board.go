@@ -2,8 +2,10 @@ package web
 
 import (
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
@@ -11,11 +13,11 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/repository"
 )
 
-// closedDepth is how many closed issues the Done column holds.
-const closedDepth = 50
-
 type boardView struct {
-	Query   string
+	Query string
+	// Depth is how many closed issues the page asked for, and 0 for the first
+	// ones alone.
+	Depth   int
 	Columns []columnView
 }
 
@@ -26,11 +28,22 @@ type columnView struct {
 	// Count is the issues of the column, or "3 of 41" under a filter.
 	Count string
 	Cards []cardView
-	// Unloaded is how many issues of the column were not read.
+	// Unloaded is how many issues of the column were not read, and More the
+	// address of the board with the next ones. AtEnd says that the end of the
+	// column loads them when it comes into view.
 	Unloaded int
+	More     string
+	AtEnd    bool
+}
+
+type dividerView struct {
+	ID   string
+	Text string
 }
 
 type cardView struct {
+	// Dividers stand before the card.
+	Dividers   []dividerView
 	ID         string
 	URL        string
 	IDRuns     []core.MatchRun
@@ -51,15 +64,33 @@ func (s *Server) serveBoard(w http.ResponseWriter, r *http.Request) {
 	if s.writeNoStore(w, r) {
 		return
 	}
-	data, err := storeOf(r.Context()).services.Repo.Dashboard(r.Context(), repository.DashboardOptions{ClosedLimit: closedDepth})
+	depth := closedDepth(r.URL.Query().Get("closed"))
+	data, err := storeOf(r.Context()).services.Repo.Dashboard(r.Context(), repository.DashboardOptions{ClosedLimit: depth})
 	if s.writeReadError(w, r, err, "the board was not read", "The board could not be read") {
 		return
 	}
 
 	var query core.Query
 	query.Set(r.URL.Query().Get("q"))
-	view := newBoardView(core.NewBoard(core.DashboardInputs(data, closedDepth)), query)
+	view := newBoardView(core.NewBoard(core.DashboardInputs(data, depth)), query, depth, time.Now())
 	s.writePage(w, r, http.StatusOK, boardTemplate, "Board", "/board", view)
+}
+
+// closedDepth is how many closed issues the page asks for.
+func closedDepth(asked string) int {
+	depth, err := strconv.Atoi(asked)
+	if err != nil {
+		return core.ClosedPageSize
+	}
+	return max(core.ClosedPageSize, depth)
+}
+
+func boardURL(query core.Query, depth int) string {
+	values := url.Values{"closed": {strconv.Itoa(depth)}}
+	if !query.Empty() {
+		values.Set("q", query.Text())
+	}
+	return "/board?" + values.Encode()
 }
 
 // writeNoStore answers with the reason when no store is open, and reports
@@ -102,38 +133,58 @@ func (s *Server) writeReadError(w http.ResponseWriter, r *http.Request, err erro
 	return true
 }
 
-// writeProblem answers with the reason alone when htmx keeps the old rows of
-// the page and app.js shows the reason: for a region, and for a failed page of
-// Back or Forward.
+// writeProblem answers a region with no text and a notice, and htmx keeps the
+// old rows. For a failed page of Back or Forward it keeps them too, and app.js
+// shows the text.
 func (s *Server) writeProblem(w http.ResponseWriter, r *http.Request, status int, title, text string) {
-	if isRegionRequest(r) || (isHistoryRestore(r) && status >= http.StatusInternalServerError) {
+	if isRegionRequest(r) {
 		if status == http.StatusOK {
 			status = http.StatusInternalServerError
 		}
+		s.notify(title+". "+text, false)
+		w.WriteHeader(status)
+		return
+	}
+	if isHistoryRestore(r) && status >= http.StatusInternalServerError {
 		http.Error(w, title+". "+text, status)
 		return
 	}
 	s.writePage(w, r, status, problemTemplate, title, "/board", problemView{Title: title, Text: text})
 }
 
-func newBoardView(board core.Board, query core.Query) boardView {
+func newBoardView(board core.Board, query core.Query, depth int, now time.Time) boardView {
 	view := boardView{Query: query.Text()}
+	if depth > core.ClosedPageSize {
+		view.Depth = depth
+	}
 	for _, column := range board.Columns {
 		shown := query.Filter(column.Issues)
 		count := strconv.Itoa(column.Total)
 		if !query.Empty() {
 			count = strconv.Itoa(len(shown)) + " of " + count
 		}
+		anchor := "column-" + strings.ReplaceAll(strings.ToLower(column.Title), " ", "-")
 		cards := make([]cardView, 0, len(shown))
 		for _, issue := range shown {
 			cards = append(cards, newCardView(issue, column.Status, query))
 		}
+		if column.AgeMarkers {
+			for i, marker := range core.AgeMarkers(shown, now) {
+				card := &cards[marker.Before]
+				card.Dividers = append(card.Dividers, dividerView{
+					ID:   anchor + "-age-" + strconv.Itoa(i),
+					Text: marker.Threshold.Label + " · " + strconv.Itoa(marker.Count),
+				})
+			}
+		}
 		view.Columns = append(view.Columns, columnView{
-			Anchor:   "column-" + strings.ReplaceAll(strings.ToLower(column.Title), " ", "-"),
+			Anchor:   anchor,
 			Title:    column.Title,
 			Count:    count,
 			Cards:    cards,
 			Unloaded: column.Total - len(column.Issues),
+			More:     boardURL(query, depth+core.ClosedPageSize),
+			AtEnd:    query.Empty(),
 		})
 	}
 	return view

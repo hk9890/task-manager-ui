@@ -226,6 +226,50 @@ func TestWebPrintsTheAddressOfTheIssueOfALink(t *testing.T) {
 	}
 }
 
+// A write of another process reaches an open page, and an open page does not
+// hold the stop up.
+func TestAnOpenPageFollowsTheStoreAndTheStop(t *testing.T) {
+	box := newSandbox(t)
+	cmd, address, _ := box.startWeb(t, "--port=0")
+	client := browser(t, "127.0.0.1")
+	_, _, body := readPage(t, client, address)
+	_, rest, _ := strings.Cut(body, `data-since="`)
+	since, _, found := strings.Cut(rest, `"`)
+	if !found {
+		t.Fatalf("the page has no value of the stream:\n%s", body)
+	}
+	stream, err := client.Get(beforeToken(address) + "/events?since=" + since)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = stream.Body.Close() }()
+
+	store, err := tasks.Open(box.store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Create(tasks.CreateInput{Title: "Written by another process"}); err != nil {
+		t.Fatal(err)
+	}
+	lines := bufio.NewScanner(stream.Body)
+	for lines.Scan() && !strings.HasPrefix(lines.Text(), "data: issues") {
+	}
+	if lines.Err() != nil || lines.Text() == "" {
+		t.Fatalf("the stream ended with no change of the store: %v", lines.Err())
+	}
+
+	begin := time.Now()
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Errorf("the exit: %v, want 0", err)
+	}
+	if took := time.Since(begin); took > 2*time.Second {
+		t.Errorf("the stop took %s with a page open", took)
+	}
+}
+
 // A closing terminal sends SIGHUP more than once. The second one comes while
 // the stop waits for an open connection, and does not cut the stop short.
 func TestASecondHangupDoesNotCutTheStopShort(t *testing.T) {
