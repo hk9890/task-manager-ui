@@ -22,7 +22,7 @@ func mousePicker(t *testing.T) *Model {
 
 func mouseAt(t *testing.T, m *Model, kind mode.MouseKind, text string, ms int) mode.MouseMsg {
 	t.Helper()
-	x, y := testui.FindCell(t, m.View(0, ""), text)
+	x, y := testui.FindCell(t, m.View(mode.ShellState{}), text)
 	return mode.MouseMsg{Kind: kind, X: x, Y: y, At: mouseStart.Add(time.Duration(ms) * time.Millisecond)}
 }
 
@@ -31,10 +31,10 @@ func TestClickSelectsAStoreAndASecondClickOpensIt(t *testing.T) {
 
 	m := mousePicker(t)
 
-	if cmd := m.Update(mouseAt(t, m, mode.MouseClick, "/dev/charlie", 0)); cmd != nil || m.selectedRow != 2 {
+	if cmd := m.HandleMouse(mouseAt(t, m, mode.MouseClick, "/dev/charlie", 0)); cmd != nil || m.selectedRow != 2 {
 		t.Fatalf("first click: row %d, cmd %v; want row 2 selected and nothing opened", m.selectedRow, cmd != nil)
 	}
-	cmd := m.Update(mouseAt(t, m, mode.MouseClick, "/dev/charlie", 200))
+	cmd := m.HandleMouse(mouseAt(t, m, mode.MouseClick, "/dev/charlie", 200))
 	if cmd == nil {
 		t.Fatal("a second click on the same store returned no command")
 	}
@@ -43,11 +43,11 @@ func TestClickSelectsAStoreAndASecondClickOpensIt(t *testing.T) {
 	}
 
 	// Two clicks too far apart, and a click off the rows, open nothing.
-	_ = m.Update(mouseAt(t, m, mode.MouseClick, "/dev/alpha", 2000))
-	if cmd = m.Update(mouseAt(t, m, mode.MouseClick, "/dev/alpha", 2600)); cmd != nil {
+	_ = m.HandleMouse(mouseAt(t, m, mode.MouseClick, "/dev/alpha", 2000))
+	if cmd = m.HandleMouse(mouseAt(t, m, mode.MouseClick, "/dev/alpha", 2600)); cmd != nil {
 		t.Fatal("two slow clicks opened a store")
 	}
-	if cmd = m.Update(mouseAt(t, m, mode.MouseClick, "Task Stores", 5000)); cmd != nil || m.selectedRow != 0 {
+	if cmd = m.HandleMouse(mouseAt(t, m, mode.MouseClick, "Task Stores", 5000)); cmd != nil || m.selectedRow != 0 {
 		t.Fatal("a click on the title changed the selection")
 	}
 }
@@ -60,8 +60,8 @@ func TestDoubleClickOnAnActionRowAsksToCreateAStore(t *testing.T) {
 	m := mousePicker(t)
 	m.SetCreateTarget("/work/demo")
 
-	_ = m.Update(mouseAt(t, m, mode.MouseClick, "Create a central store", 0))
-	cmd := m.Update(mouseAt(t, m, mode.MouseClick, "Create a central store", 100))
+	_ = m.HandleMouse(mouseAt(t, m, mode.MouseClick, "Create a central store", 0))
+	cmd := m.HandleMouse(mouseAt(t, m, mode.MouseClick, "Create a central store", 100))
 	if cmd == nil {
 		t.Fatal("a double click on an action row returned no command")
 	}
@@ -75,25 +75,25 @@ func TestWheelAndHoverOnThePicker(t *testing.T) {
 
 	m := mousePicker(t)
 
-	_ = m.Update(mouseAt(t, m, mode.MouseWheelDown, "/dev/alpha", 0))
-	_ = m.Update(mouseAt(t, m, mode.MouseWheelDown, "/dev/alpha", 10))
-	_ = m.Update(mouseAt(t, m, mode.MouseWheelDown, "/dev/alpha", 20))
+	_ = m.HandleMouse(mouseAt(t, m, mode.MouseWheelDown, "/dev/alpha", 0))
+	_ = m.HandleMouse(mouseAt(t, m, mode.MouseWheelDown, "/dev/alpha", 10))
+	_ = m.HandleMouse(mouseAt(t, m, mode.MouseWheelDown, "/dev/alpha", 20))
 	if m.selectedRow != 2 {
 		t.Fatalf("three notches down left the selection on row %d, want the last row 2", m.selectedRow)
 	}
-	_ = m.Update(mouseAt(t, m, mode.MouseWheelUp, "/dev/alpha", 30))
+	_ = m.HandleMouse(mouseAt(t, m, mode.MouseWheelUp, "/dev/alpha", 30))
 	if m.selectedRow != 1 {
 		t.Fatalf("a notch up left the selection on row %d, want row 1", m.selectedRow)
 	}
 
-	_ = m.Update(mode.MouseMsg{Kind: mode.MouseLeave})
-	idle := m.View(0, "")
-	_ = m.Update(mouseAt(t, m, mode.MouseMove, "/dev/alpha", 40))
-	if m.selectedRow != 1 || m.View(0, "") == idle {
+	_ = m.HandleMouse(mode.MouseMsg{Kind: mode.MouseLeave})
+	idle := m.View(mode.ShellState{})
+	_ = m.HandleMouse(mouseAt(t, m, mode.MouseMove, "/dev/alpha", 40))
+	if m.selectedRow != 1 || m.View(mode.ShellState{}) == idle {
 		t.Fatal("moving the pointer must mark the row under it and leave the selection alone")
 	}
-	_ = m.Update(mode.MouseMsg{Kind: mode.MouseLeave})
-	if m.View(0, "") != idle {
+	_ = m.HandleMouse(mode.MouseMsg{Kind: mode.MouseLeave})
+	if m.View(mode.ShellState{}) != idle {
 		t.Fatal("the hover band stayed after the pointer left")
 	}
 }

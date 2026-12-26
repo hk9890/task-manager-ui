@@ -11,7 +11,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
-// sampleHelp is the legend the shell gives an issue (editorHints).
+// sampleHelp is the legend internal/mode/issueedit draws for an issue.
 var sampleHelp = styles.KeyLegend([]styles.KeyHint{
 	{Key: "tab/shift+tab", Desc: "field"},
 	{Key: "ctrl+s", Desc: "save"},

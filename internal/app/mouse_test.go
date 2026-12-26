@@ -362,8 +362,8 @@ func TestClickOnABarButtonDoesWhatItsKeyDoes(t *testing.T) {
 	}{
 		{label: "stores", action: config.ShellActionStorePicker, check: func(t *testing.T, m Model) {
 			t.Helper()
-			if m.active != mode.StorePicker || m.pickerReturn != mode.Board {
-				t.Errorf("on %q returning to %q, want the picker returning to the board", m.active, m.pickerReturn)
+			if m.active != mode.StorePicker || m.screenReturn != mode.Board {
+				t.Errorf("on %q returning to %q, want the picker returning to the board", m.active, m.screenReturn)
 			}
 		}},
 		{label: "search", action: config.ShellActionOpenSearch, check: func(t *testing.T, m Model) {
@@ -374,8 +374,8 @@ func TestClickOnABarButtonDoesWhatItsKeyDoes(t *testing.T) {
 		}},
 		{label: "config", action: config.ShellActionOpenConfig, check: func(t *testing.T, m Model) {
 			t.Helper()
-			if m.active != mode.Config || m.configReturn != mode.Board {
-				t.Errorf("on %q returning to %q, want the configuration screen returning to the board", m.active, m.configReturn)
+			if m.active != mode.Config || m.screenReturn != mode.Board {
+				t.Errorf("on %q returning to %q, want the configuration screen returning to the board", m.active, m.screenReturn)
 			}
 		}},
 		{label: "help", action: config.ShellActionHelp, check: func(t *testing.T, m Model) {
@@ -426,8 +426,8 @@ func TestBarButtonsWorkFromDetail(t *testing.T) {
 
 	x, _ := barButton(t, m, "stores", config.ShellActionStorePicker)
 	m = send(t, m, onScreen(m, testui.Click(x, 0, tea.MouseLeft)))
-	if m.active != mode.StorePicker || m.pickerReturn != mode.Detail {
-		t.Fatalf("click on stores from Detail: on %q returning to %q", m.active, m.pickerReturn)
+	if m.active != mode.StorePicker || m.screenReturn != mode.Detail {
+		t.Fatalf("click on stores from Detail: on %q returning to %q", m.active, m.screenReturn)
 	}
 	if m = send(t, m, testui.Press("esc")); m.active != mode.Detail {
 		t.Fatalf("escape from the picker landed on %q, want Detail", m.active)

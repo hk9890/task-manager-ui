@@ -331,8 +331,8 @@ taller:
   terminal size. `TestTheScreenNeverShrinksWhenTheTerminalGrows` (`internal/app/margin_test.go`)
   holds both sizes against a terminal a column narrower and a row shorter.
 - No surface acts on a `tea.WindowSizeMsg`: `shouldForwardTo` (`internal/app/routing.go`) keeps it
-  from the tabs, and the shell sizes the modal, the picker, the configuration screen and the issue
-  editor with `SetSize`. An open dialog is handed the message with every message the shell does
+  from the tabs, and the shell sizes the modal and each full screen (`Model.fullScreens`) with
+  `SetSize`. An open dialog is handed the message with every message the shell does
   not consume, and has no arm for it. The board, docs, search and store picker models still have
   an arm for the message; the shell never feeds it.
 - Size every surface, overlay and toast from `Model.width` and `Model.height`. `Model.screen` draws
@@ -706,11 +706,24 @@ it draws its own key legend in the footer's place (`Model.renderSurface`). None 
 and help are drawn in the chrome of `styles.Screen`
 ([Build from the shared chrome](#build-from-the-shared-chrome)); the picker keeps its list frame.
 
-The picker, the configuration screen and the issue editor are modes. Each takes keys before the
-shell key switch and reports whether it consumed each one — `Model.HandleKey` returns
-`(consumed, cmd)` — so Escape, quit and help keep working without it re-implementing them. Escape returns to the mode it was opened from, including Detail.
-The shell actions that act on the selected issue are inert there: the picker has no issue
-selection, and the answer `currentSelection()` would give is a row that is not on screen.
+The picker, the configuration screen and the issue editor are modes, and each satisfies
+`mode.FullScreen` (`internal/mode/contracts.go`). A new one is an ID there and an entry in
+`Model.fullScreens` (`internal/app/routing.go`): the entry is what wires its keys, paste, mouse,
+size, drawing, spinner and Escape at once, and a method it lacks is a build error. One is open at a
+time: `Model.active` names it, and `Model.screenReturn` is the surface it was opened from, Detail
+included, where Escape puts the operator back.
+
+A full screen takes keys before the shell key switch and reports whether it consumed each one —
+`HandleKey` returns `(consumed, cmd)` — so Escape, quit and help keep working without it
+re-implementing them. Of the shell key switch it reaches only these three (`Model.runsUnderScreen`)
+and, on the picker, the tab keys, which leave it for a tab (`TabKeysLeave`). Every other shell
+action is inert: one that acts on the selected issue would take the answer of
+`currentSelection()`, a row that is not on screen, and the others would put a surface over one that
+is itself above the shell.
+
+A selection that lands under a full screen starts no detail load. When the configuration screen or
+the issue editor closes, the shell starts it (`ensureDetailForCurrentSelectionCmd`), so the Detail
+below shows the issue its keys act on. When the picker closes, it does not (`Model.closeScreen`).
 
 Opening a store from the picker lands on the new store's Board, whatever mode the picker was
 opened from — the previous store's Detail and selection are gone.
@@ -720,8 +733,7 @@ below it, so the operator is held there: Escape quits, quit and help work, and e
 key is inert until a store is opened. Its legend names Escape as `quit` and leaves the quit key
 out.
 
-The configuration screen opens from a tab, the store search and Detail (`Model.openConfig`), and
-not from the picker: with no store open the picker has nothing below it.
+The configuration screen opens from a tab, the store search and Detail (`Model.openConfig`).
 
 - Its title is `Configuration`. It has the section Appearance, under a `styles.SectionHeading`
   that starts one cell in and stops one cell short of the edge, as a section of help does, with a
@@ -733,9 +745,6 @@ not from the picker: with no store open the picker has nothing below it.
 - `move_up` and `move_down` of the board context move the cursor, clamped. `left`, `right` and
   `enter` step the value through `theme.Names()` or `theme.GlyphSets()` and wrap at both ends.
   The three are matched as the keys themselves, without Alt, so an `alt+` chord stays a shell key.
-- Of the shell key switch it reaches only Escape, quit and help (`handleShellKey`). Every other
-  shell action is inert there, the tab cycle, the store picker, the search and reload included:
-  nothing below the screen is drawn. This is stricter than the picker.
 - The screen changes nothing itself. A step emits `configscreen.ChangeMsg` with the one new value,
   and the shell validates, writes the config file, applies and then calls the screen's `SetValues`,
   so a write that fails leaves the screen showing what is drawn
@@ -750,13 +759,11 @@ not from the picker: with no store open the picker has nothing below it.
 - A screen too short for the body loses the blank line and the heading of Web interface, then the
   body's first lines, as far as it takes to draw the selected row and the address (`Render`,
   `internal/ui/configscreen/configscreen.go`).
-- A selection that lands under the screen starts no detail load; Escape starts it
-  (`ensureDetailForCurrentSelectionCmd`), so the Detail below shows the issue its keys act on.
 - It takes no mouse event. The bar button opens it and the keys work it.
 
 The issue editor opens from a tab, the store search and Detail, through the openers of
 `internal/app/issue_editor.go` ([CODING.md](CODING.md)'s rule 7 lists them), and Escape returns to
-the surface it was opened from (`Model.closeEditor`).
+the surface it was opened from.
 
 - Its title names what it writes — `New issue`, `Edit issue <id>`, `Close issue <id>` when the
   close key opened it, `New comment on <id>`, `Edit comment on <id>` — over the issue's title as
@@ -808,7 +815,7 @@ the surface it was opened from (`Model.closeEditor`).
   (`pendingEditor`), because each can move the selection the editor was asked for. A comment
   opens at once, with no read.
 - The legend names `tab/shift+tab`, the save key, Escape, `←→` on an issue, and quit
-  (`editorHints`).
+  (`Model.hints`, `internal/mode/issueedit/model.go`).
 
 Help is not a mode: `Model.showHelp` puts it in the place of whatever surface is active, the
 picker, the configuration screen and the issue editor included, and `Model.active` stays as it was.
@@ -1014,14 +1021,15 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   the cursor on it; a second click does nothing more, and the click does not scroll the pane.
   A click on the row of an agent in the Details pane selects that agent on the Agents tab
   ([A clickable row in the Details pane](#a-clickable-row-in-the-details-pane)).
-- The configuration screen takes no mouse event: `handleMouse` returns before the header and the
-  surface are measured. Text selection still works there, because it runs before the routing.
-- The issue editor takes the event at the same place, before the header is measured
-  (`Model.HandleMouse`, `internal/mode/issueedit/model.go`): a click on a row or on the text
-  gives it the focus, as `tab` does; a click on Save or Cancel does what `enter` does there; the
-  wheel over the text moves its cursor three lines a notch. A read-only row takes no click, and
-  nothing does during a save. It lights nothing under the pointer: a lit button there would show
-  a focus that Enter does not act on.
+- A full screen takes the event before the header and the surface are measured
+  (`FullScreen.HandleMouse`).
+- The configuration screen drops every mouse event. Text selection still works there, because it
+  runs before the routing.
+- On the issue editor (`Model.HandleMouse`, `internal/mode/issueedit/model.go`) a click on a row
+  or on the text gives it the focus, as `tab` does; a click on Save or Cancel does what `enter`
+  does there; the wheel over the text moves its cursor three lines a notch. A read-only row takes
+  no click, and nothing does during a save. It lights nothing under the pointer: a lit button
+  there would show a focus that Enter does not act on.
 - `Model.View` asks for `tea.MouseModeAllMotion`, which stops the terminal's own drag-select, so
   the shell selects text itself (`internal/app/textselect.go`,
   [decision 0006](decisions/0006-the-app-captures-the-mouse-and-selects-text-itself.md)): a drag of the left button draws a

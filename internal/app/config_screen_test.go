@@ -58,8 +58,8 @@ func TestConfigScreenOpensOnItsKeyAndShowsWhatIsInUse(t *testing.T) {
 	m, _ := configShell(t)
 	m = openConfigScreen(t, m)
 
-	if m.configReturn != mode.Board {
-		t.Errorf("the screen returns to %q, want the board it was opened from", m.configReturn)
+	if m.screenReturn != mode.Board {
+		t.Errorf("the screen returns to %q, want the board it was opened from", m.screenReturn)
 	}
 	// The end of the path only: a temp directory can be longer than the line,
 	// and the screen then cuts the path from its front.
@@ -138,8 +138,8 @@ func TestConfigScreenEscapeReturnsToTheSurfaceItWasOpenedFrom(t *testing.T) {
 			}
 
 			m = openConfigScreen(t, m)
-			if m.configReturn != tc.from {
-				t.Fatalf("the screen returns to %q, want %q", m.configReturn, tc.from)
+			if m.screenReturn != tc.from {
+				t.Fatalf("the screen returns to %q, want %q", m.screenReturn, tc.from)
 			}
 			m = press(t, m, "down", "up", "esc")
 
@@ -198,8 +198,8 @@ func TestShellActionsAreInertOnTheConfigScreen(t *testing.T) {
 			if m.showActionModal || m.pendingEditor != 0 {
 				t.Errorf("%q armed a dialog or the editor (modal %v, pending %d)", key, m.showActionModal, m.pendingEditor)
 			}
-			if m.active != mode.Config || m.configReturn != mode.Board || m.searchFrom != "" {
-				t.Errorf("%q moved the operator: on %q returning to %q, search from %q", key, m.active, m.configReturn, m.searchFrom)
+			if m.active != mode.Config || m.screenReturn != mode.Board || m.searchFrom != "" {
+				t.Errorf("%q moved the operator: on %q returning to %q, search from %q", key, m.active, m.screenReturn, m.searchFrom)
 			}
 			if got := plainShell(m); got != before {
 				t.Errorf("%q changed the screen:\n%s", key, got)

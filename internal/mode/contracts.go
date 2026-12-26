@@ -100,6 +100,53 @@ type Browse interface {
 	TakesKey(msg tea.KeyPressMsg) bool
 }
 
+// FullScreen is the contract of every full screen: the store picker, the
+// configuration screen and the issue editor. A full screen stands above every
+// browse surface and renders instead of the shell. The shell opens one at a
+// time and closes it to the surface it was opened from.
+//
+// A new full screen is an ID above and an entry in the shell's fullScreens.
+type FullScreen interface {
+	// HandleKey handles one key press before the shell does. A key that is not
+	// consumed is the shell's, which lets only a few through: Escape, quit,
+	// help and, where TabKeysLeave says so, the tab keys.
+	HandleKey(msg tea.KeyPressMsg) (consumed bool, cmd tea.Cmd)
+
+	// TabKeysLeave reports whether the tab keys leave the screen for a browse
+	// tab.
+	TabKeysLeave() bool
+
+	// HandlePaste types pasted text. A screen with no text field drops it.
+	HandlePaste(msg tea.PasteMsg)
+
+	// HandleMouse handles one pointer event. While the screen is not up it
+	// receives a MouseLeave alone.
+	HandleMouse(msg MouseMsg) tea.Cmd
+
+	// SetSize gives the screen the whole terminal inside the margin.
+	SetSize(width, height int)
+
+	// View renders the screen, its key legend included.
+	View(shell ShellState) string
+
+	// IsLoading reports whether the screen draws a spinner, which the shell
+	// advances while the screen is up.
+	IsLoading() bool
+}
+
+// ShellState is what a full screen draws that is the shell's.
+type ShellState struct {
+	SpinnerFrame int
+	// Version is the build version.
+	Version string
+	// StoreOpen is false while the app has no store: nothing is below the
+	// screen then, and Escape quits.
+	StoreOpen bool
+	// WebURL is the current address of the web interface that runs beside the
+	// app, empty for none.
+	WebURL string
+}
+
 // RefreshMode distinguishes the two reasons a browse tab reloads. It lives here
 // rather than in one tab's package because every browse tab makes the same
 // distinction, and a bare boolean at the call site — startReload(true) — says

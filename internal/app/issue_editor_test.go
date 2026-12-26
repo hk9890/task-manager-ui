@@ -811,35 +811,13 @@ func TestSaveWritesTheIssueTheEditorWasOpenedOn(t *testing.T) {
 	}
 }
 
-func TestEditorHintsNameTheBuiltInKeysAndTheBoundOnes(t *testing.T) {
-	t.Parallel()
-
-	keys, err := config.ResolveKeyBindings(config.DefaultKeyBindings())
-	if err != nil {
-		t.Fatalf("ResolveKeyBindings: %v", err)
-	}
-	hint := func(kind issueeditmode.Kind) string {
-		var parts []string
-		for _, h := range editorHints(keys, kind) {
-			parts = append(parts, h.Key+" "+h.Desc)
-		}
-		return strings.Join(parts, ", ")
-	}
-	if got, want := hint(issueeditmode.KindEdit), "tab/shift+tab field, ctrl+s save, esc cancel, ←→ change, ctrl+c quit"; got != want {
-		t.Errorf("issue hints = %q, want %q", got, want)
-	}
-	if got, want := hint(issueeditmode.KindCommentAdd), "tab/shift+tab field, ctrl+s save, esc cancel, ctrl+c quit"; got != want {
-		t.Errorf("comment hints = %q, want %q", got, want)
-	}
-}
-
 func TestIssueEditorGolden(t *testing.T) {
 	withModelNow(t, time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC))
 	m, _ := editorShell(t)
 
 	m = openEditor(t, m, "alt+u")
-	if m.editorTarget.kind != issueeditmode.KindEdit || m.editorReturn != mode.Board {
-		t.Fatalf("the editor target is %+v, returning to %q", m.editorTarget, m.editorReturn)
+	if m.editorTarget.kind != issueeditmode.KindEdit || m.screenReturn != mode.Board {
+		t.Fatalf("the editor target is %+v, returning to %q", m.editorTarget, m.screenReturn)
 	}
 	testui.AssertMatchesGoldenNormalized(t, []byte(testui.View(m)), "model_issue_editor_w80.golden")
 }

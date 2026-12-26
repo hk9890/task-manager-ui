@@ -125,22 +125,15 @@ type Model struct {
 	agents *agentsmode.Model
 	search *searchmode.Model
 
-	// storePicker is the full-screen store list. pickerReturn is the mode the
-	// operator opened it from, so Escape puts them back exactly where they
-	// were rather than on the home tab.
+	// The full screens. One is open while active names it (openScreen), and
+	// screenReturn is the surface it was opened from: closing it puts the
+	// operator back exactly where they were rather than on the home tab.
 	storePicker  *storepickermode.Model
-	pickerReturn mode.ID
-
-	// configScreen is the full-screen configuration screen, and configReturn
-	// the surface the operator opened it from, where Escape puts them back.
 	configScreen *configscreenmode.Model
-	configReturn mode.ID
-
-	// editor is the full-screen issue editor, editorReturn the surface the
-	// operator opened it from, where it closes to, and editorTarget what a
-	// save writes to.
 	editor       *issueeditmode.Model
-	editorReturn mode.ID
+	screenReturn mode.ID
+
+	// editorTarget is what a save of the issue editor writes to.
 	editorTarget editorTarget
 
 	// pendingEditor is the request to open the editor that is still reading
@@ -342,7 +335,7 @@ func (m *Model) bindStore(services core.Services) {
 	m.lastBrowse = mode.Board
 	m.searchFrom = ""
 	m.searchFromDrill = nil
-	m.pickerReturn = mode.Board
+	m.screenReturn = mode.Board
 	m.selectedByMode = make(map[mode.ID]*mode.Selection)
 	m.drillSelection = nil
 	m.pendingEditor = 0
@@ -822,11 +815,11 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// The modal is sized here, open or not: an overlay does not consume a
 		// resize.
 		m.actionModal.SetSize(m.width, m.height)
-		// The picker renders instead of the shell, so it takes the whole
+		// A full screen renders instead of the shell, so it takes the whole
 		// screen rather than the workspace the browse tabs share.
-		m.storePicker.SetSize(m.width, m.height)
-		m.configScreen.SetSize(m.width, m.height)
-		m.editor.SetSize(m.width, m.height)
+		for _, screen := range m.fullScreens() {
+			screen.SetSize(m.width, m.height)
+		}
 		m.detail.ClampScroll(m.detailViewportWidth(), m.detailViewportHeight())
 		return m, modeCmd
 	case configscreenmode.ChangeMsg:
@@ -843,8 +836,12 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Already the active store: leave the picker and touch nothing, rather
 		// than rebuilding every surface to show what is already there.
 		if entry.StorePath == m.services.ActiveStorePath {
-			m.active = m.pickerReturn
-			return m, modeCmd
+			// The request travels as a Cmd, so the picker can be gone when it
+			// arrives.
+			if m.active != mode.StorePicker {
+				return m, modeCmd
+			}
+			return m, batchCmds(modeCmd, m.closeScreen())
 		}
 		return m, batchCmds(modeCmd, openStoreCmd(m.appCtx, m.services.StoreCatalog, entry.Name))
 	case storepickermode.CreateMsg:
@@ -913,20 +910,18 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.active != mode.IssueEdit {
 			return m, modeCmd
 		}
-		return m, batchCmds(modeCmd, m.closeEditor())
+		return m, batchCmds(modeCmd, m.closeScreen())
 	case mode.SelectionChangedMsg:
 		if m.browseController(msg.Mode) == nil {
 			return m, modeCmd
 		}
 		m.adoptSelection(msg.Mode, msg.Selection)
-		// The picker is not a browse tab and shows no detail, so a selection
-		// landing under it must not start a detail load: currentSelection() would
-		// answer from lastBrowse, retargeting the Detail surface the operator
-		// returns to and raising its failure toast over the store list. The
-		// configuration screen and the issue editor are the same case, and a
-		// Detail one was opened from may show a drilled-in issue that is not
-		// that row.
-		if m.active == mode.StorePicker || m.active == mode.Config || m.active == mode.IssueEdit {
+		// A full screen shows no detail, so a selection landing under it must
+		// not start a detail load: currentSelection() would answer from
+		// lastBrowse, retargeting the Detail surface the operator returns to,
+		// which may show a drilled-in issue that is not that row, and raising
+		// its failure toast over the screen.
+		if m.openScreen() != nil {
 			return m, modeCmd
 		}
 		return m, batchCmds(modeCmd, m.ensureDetailForCurrentSelectionCmd())
@@ -1001,11 +996,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.PasteMsg:
 		// A paste is typed text: it drops a pending editor open as a key does.
 		// The active tab has it from forwardModeMessages and an open dialog
-		// from handleOverlayMessage, so only the editor is left.
+		// from handleOverlayMessage, so only a full screen is left.
 		m.pendingEditor = 0
-		if m.active == mode.IssueEdit {
-			_, editorCmd := m.editor.HandlePaste(msg)
-			return m, batchCmds(modeCmd, editorCmd)
+		if screen := m.openScreen(); screen != nil {
+			screen.HandlePaste(msg)
 		}
 		return m, modeCmd
 	}
@@ -1033,16 +1027,6 @@ func (m *Model) showReport(message string, style toaster.Style) tea.Cmd {
 	return m.scheduleToastDismiss(3*time.Second, m.toast.Seq())
 }
 
-// issueScopedShellActions are the shell actions that act on the currently
-// selected issue. A surface that has no issue selection swallows them rather
-// than letting currentSelection() answer from a tab that is not on screen.
-var issueScopedShellActions = []string{
-	config.ShellActionCreateIssue,
-	config.ShellActionUpdateIssue,
-	config.ShellActionCloseIssue,
-	config.ShellActionCommentIssue,
-}
-
 // The shell actions the menu bar also offers as buttons. The key switch and
 // the bar both run them from here, so a button does what its key does.
 
@@ -1053,12 +1037,7 @@ func (m *Model) openHelp() tea.Cmd {
 }
 
 func (m *Model) openStorePicker() tea.Cmd {
-	if m.active == mode.StorePicker {
-		return nil
-	}
-	m.pickerReturn = m.active
-	m.active = mode.StorePicker
-	m.storePicker.SetSize(m.width, m.height)
+	m.showScreen(mode.StorePicker)
 	m.storePicker.SetActiveStorePath(m.services.ActiveStorePath)
 	// Re-listed on every open, not cached: a store registered from another
 	// terminal since the last look must appear without a restart.
@@ -1066,15 +1045,9 @@ func (m *Model) openStorePicker() tea.Cmd {
 }
 
 // openConfig puts the configuration screen on screen, from a browse tab, the
-// store search or Detail. It does not open over the store picker, as the
-// search does not: with no store open the picker has nothing below it.
+// store search or Detail.
 func (m *Model) openConfig() tea.Cmd {
-	if m.active == mode.Config || m.active == mode.StorePicker {
-		return nil
-	}
-	m.configReturn = m.active
-	m.active = mode.Config
-	m.configScreen.SetSize(m.width, m.height)
+	m.showScreen(mode.Config)
 	ui := m.services.Config.UI
 	m.configScreen.Open(shortHome(m.services.ConfigPath), ui.Theme, ui.Glyphs)
 	return nil
@@ -1084,7 +1057,7 @@ func (m *Model) openConfig() tea.Cmd {
 // a Detail that was opened from the search it is the way back to the results.
 func (m *Model) openSearch() tea.Cmd {
 	switch {
-	case m.active == mode.Search, m.active == mode.StorePicker:
+	case m.active == mode.Search:
 		return nil
 	case m.searchFrom == "":
 		m.searchFrom = m.active
@@ -1158,56 +1131,18 @@ func (m Model) handleShellKey(msg tea.KeyPressMsg, modeCmd tea.Cmd) (tea.Model, 
 	hadPendingEditor := m.pendingEditor != 0
 	m.pendingEditor = 0
 
-	// The picker gets first refusal on a key while it is up, then the shell
-	// switch below still sees Escape, quit, help and the tab keys.
-	if m.active == mode.StorePicker {
-		if consumed, pickerCmd := m.storePicker.HandleKey(msg); consumed {
-			return m, batchCmds(modeCmd, pickerCmd)
+	// An open full screen gets first refusal on a key, then the shell switch
+	// below still sees the few that runsUnderScreen lets through.
+	if screen := m.openScreen(); screen != nil {
+		if consumed, screenCmd := screen.HandleKey(msg); consumed {
+			return m, batchCmds(modeCmd, screenCmd)
 		}
-		// Every action below acts on "the selected issue", which the picker does
-		// not have: currentSelection() would answer with a browse row that is not
-		// on screen, and the picker's help line names none of them. Editing,
-		// closing or commenting on an issue the operator cannot see is the worst
-		// available outcome, so the picker swallows them.
-		for _, action := range issueScopedShellActions {
-			if m.keys.Match(config.ShellContext, action, msg) {
-				return m, modeCmd
-			}
+		// With no store open there is nothing below the screen to return to.
+		if !m.storeOpen && m.keys.Match(config.ShellContext, config.ShellActionEscape, msg) {
+			return m, batchCmds(modeCmd, m.quit())
 		}
-
-		// With no store open there is nothing below the picker: no board to
-		// return to and no tab to switch to. Escape leaves the app, quit and
-		// help keep working, and every other key is inert.
-		if !m.storeOpen {
-			if m.keys.Match(config.ShellContext, config.ShellActionEscape, msg) {
-				return m, batchCmds(modeCmd, tea.Quit)
-			}
-			if !m.keys.Match(config.ShellContext, config.ShellActionQuit, msg) &&
-				!m.keys.Match(config.ShellContext, config.ShellActionHelp, msg) {
-				return m, modeCmd
-			}
-		}
-	}
-
-	// The configuration screen takes its keys the same way. It has no issue
-	// selection and no tab strip, and nothing below it is on screen, so of the
-	// shell switch below it reaches only Escape, quit and help.
-	if m.active == mode.Config {
-		if consumed, configCmd := m.configScreen.HandleKey(msg); consumed {
-			return m, batchCmds(modeCmd, configCmd)
-		}
-		if !m.keys.Match(config.ShellContext, config.ShellActionEscape, msg) &&
-			!m.keys.Match(config.ShellContext, config.ShellActionQuit, msg) &&
-			!m.keys.Match(config.ShellContext, config.ShellActionHelp, msg) {
+		if !m.runsUnderScreen(screen, msg) {
 			return m, modeCmd
-		}
-	}
-
-	// The issue editor takes typed text, so it takes every key but quit, help
-	// and Escape: nothing below it is drawn, and a rune is text there.
-	if m.active == mode.IssueEdit {
-		if consumed, editorCmd := m.editor.HandleKey(msg); consumed {
-			return m, batchCmds(modeCmd, editorCmd)
 		}
 	}
 
@@ -1253,23 +1188,9 @@ func (m Model) handleShellKey(msg tea.KeyPressMsg, modeCmd tea.Cmd) (tea.Model, 
 			m.toast = m.toast.Hide()
 			return m, modeCmd
 		}
-		// The picker is a surface above the shell, so leaving it restores the
-		// mode it was opened from — including Detail — rather than popping to
-		// the home tab. Nothing below it was touched, so its selection and
-		// scroll position are still where the operator left them.
-		if m.active == mode.StorePicker {
-			m.active = m.pickerReturn
-			return m, modeCmd
-		}
-		if m.active == mode.Config {
-			// A selection that landed under the screen started no detail
-			// load, so the surface below catches up here.
-			m.active = m.configReturn
-			return m, batchCmds(modeCmd, m.ensureDetailForCurrentSelectionCmd())
-		}
-		if m.active == mode.IssueEdit {
-			// The typed text is discarded without a question.
-			return m, batchCmds(modeCmd, m.closeEditor())
+		// The issue editor discards the typed text without a question.
+		if m.openScreen() != nil {
+			return m, batchCmds(modeCmd, m.closeScreen())
 		}
 		if m.active == mode.Detail {
 			// Opened from the store search, Detail returns there: the query,
@@ -1331,9 +1252,6 @@ func (m Model) handleShellKey(msg tea.KeyPressMsg, modeCmd tea.Cmd) (tea.Model, 
 		}
 		return m, batchCmds(modeCmd, m.launchCmd(core.LaunchActionShellCommand))
 	case m.keys.Match(config.ShellContext, config.ShellActionLaunchAgent, msg):
-		if !m.storeOpen || m.active == mode.StorePicker || m.active == mode.Config || m.active == mode.IssueEdit {
-			return m, modeCmd
-		}
 		return m, batchCmds(modeCmd, m.openAgentWindow(""))
 	}
 

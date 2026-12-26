@@ -83,36 +83,34 @@ func openEdit(t *testing.T) *Model {
 	return open(t, Options{Kind: KindEdit, Form: formOf(issueValues())})
 }
 
-// press sends keys and pastes the screen must consume and returns the
+// press sends pastes, and keys the screen must consume, and returns the
 // message the last one asks the shell with, or nil.
 func press(t *testing.T, m *Model, keys ...tea.Msg) tea.Msg {
 	t.Helper()
 
 	var msg tea.Msg
 	for _, key := range keys {
-		var consumed bool
-		var cmd tea.Cmd
+		msg = nil
 		switch key := key.(type) {
 		case tea.KeyPressMsg:
-			consumed, cmd = m.HandleKey(key)
+			consumed, cmd := m.HandleKey(key)
+			if !consumed {
+				t.Fatalf("%v was not consumed", key)
+			}
+			if cmd != nil {
+				msg = cmd()
+			}
 		case tea.PasteMsg:
-			consumed, cmd = m.HandlePaste(key)
+			m.HandlePaste(key)
 		default:
 			t.Fatalf("press takes a key or a paste, not %T", key)
-		}
-		if !consumed {
-			t.Fatalf("%v was not consumed", key)
-		}
-		msg = nil
-		if cmd != nil {
-			msg = cmd()
 		}
 	}
 	return msg
 }
 
 func plainView(m *Model) string {
-	return testui.AnsiEscapePattern.ReplaceAllString(m.View("v1", "legend"), "")
+	return testui.AnsiEscapePattern.ReplaceAllString(m.View(mode.ShellState{Version: "v1"}), "")
 }
 
 func TestFocusWalksEveryFieldOfEachKindAndWraps(t *testing.T) {
@@ -236,7 +234,7 @@ func TestReasonOfAnIssueClosedBeforeIsReadOnly(t *testing.T) {
 	values.Status, values.Reason = domain.StatusClosed, "shipped"
 	m := open(t, Options{Kind: KindEdit, Form: formOf(values)})
 
-	view := m.View("v1", "legend")
+	view := m.View(mode.ShellState{Version: "v1"})
 	if !strings.Contains(testui.AnsiEscapePattern.ReplaceAllString(view, ""), "shipped") {
 		t.Fatal("the reason of the closed issue is not drawn")
 	}
@@ -619,7 +617,7 @@ func TestPageKeysAndTheWheelLeaveTheEmptyRow(t *testing.T) {
 
 	values.Text = strings.Repeat("a\n", wheelLines-1) + full + "\nbelow"
 	m = openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText)
-	x, y := testui.FindCell(t, m.View("v1", "legend"), "Description")
+	x, y := testui.FindCell(t, m.View(mode.ShellState{Version: "v1"}), "Description")
 	m.HandleMouse(mode.MouseMsg{Kind: mode.MouseWheelDown, X: x, Y: y + 1})
 	if m.text.Line() != wheelLines-1 || m.textCursorUnderFullLine() {
 		t.Errorf("a wheel notch onto the empty row: line %d, row %d, column %d; want line %d on its text",
@@ -679,7 +677,7 @@ func TestPageKeysAndTheWheelMoveTheTextCursor(t *testing.T) {
 	// The wheel moves the cursor also while another field has the focus, and
 	// leaves the focus where it is.
 	press(t, m, keyTab)
-	x, y := testui.FindCell(t, m.View("v1", "legend"), "Description")
+	x, y := testui.FindCell(t, m.View(mode.ShellState{Version: "v1"}), "Description")
 	m.HandleMouse(mode.MouseMsg{Kind: mode.MouseWheelDown, X: x, Y: y + 1})
 	if got := m.text.Line(); got != wheelLines {
 		t.Errorf("a wheel notch moved the cursor to line %d, want %d", got, wheelLines)
@@ -827,7 +825,7 @@ func TestSecondSaveBeforeTheResultSubmitsNothing(t *testing.T) {
 	if msg := press(t, m, keySave); msg != nil {
 		t.Errorf("a second save key produced %T, want nothing", msg)
 	}
-	x, y := testui.FindCell(t, m.View("v1", "legend"), "Saving…")
+	x, y := testui.FindCell(t, m.View(mode.ShellState{Version: "v1"}), "Saving…")
 	if cmd := m.HandleMouse(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y}); cmd != nil {
 		t.Errorf("a click during the save produced %T, want nothing", cmd())
 	}
@@ -854,7 +852,7 @@ func TestButtonsPressOnEnterAndOnAClick(t *testing.T) {
 		t.Errorf("left, up from Cancel land on %d, want the text", m.focus)
 	}
 
-	view := m.View("v1", "legend")
+	view := m.View(mode.ShellState{Version: "v1"})
 	click := func(text string) tea.Msg {
 		x, y := testui.FindCell(t, view, text)
 		cmd := m.HandleMouse(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y})
@@ -965,7 +963,7 @@ func TestSavingTakesEveryKeyButQuitAndHelp(t *testing.T) {
 		}
 	}
 
-	view := m.View("v1", "legend")
+	view := m.View(mode.ShellState{Version: "v1"})
 	x, y := testui.FindCell(t, view, "Assignee")
 	if cmd := m.HandleMouse(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y}); cmd != nil || m.focus != uiissueedit.FieldTitle {
 		t.Error("a click during a save moved the focus")
@@ -988,7 +986,7 @@ func TestErrorTakesRowsFromTheTextAndGivesThemBack(t *testing.T) {
 	if got := m.text.Height(); got != rows-1 {
 		t.Errorf("the text has %d rows under a one-line error, want %d", got, rows-1)
 	}
-	if lines := strings.Count(m.View("v1", "legend"), "\n") + 1; lines != 24 {
+	if lines := strings.Count(m.View(mode.ShellState{Version: "v1"}), "\n") + 1; lines != 24 {
 		t.Errorf("the screen is %d lines with an error, want 24", lines)
 	}
 
@@ -1013,5 +1011,23 @@ func TestTitlesNameTheKindAndTheIssue(t *testing.T) {
 				t.Errorf("kind %d: %q is not drawn:\n%s", kind, text, view)
 			}
 		}
+	}
+}
+
+func TestHintsNameTheBuiltInKeysAndTheBoundOnes(t *testing.T) {
+	t.Parallel()
+
+	hint := func(kind Kind) string {
+		var parts []string
+		for _, h := range open(t, Options{Kind: kind}).hints() {
+			parts = append(parts, h.Key+" "+h.Desc)
+		}
+		return strings.Join(parts, ", ")
+	}
+	if got, want := hint(KindEdit), "tab/shift+tab field, ctrl+s save, esc cancel, ←→ change, ctrl+c quit"; got != want {
+		t.Errorf("issue hints = %q, want %q", got, want)
+	}
+	if got, want := hint(KindCommentAdd), "tab/shift+tab field, ctrl+s save, esc cancel, ctrl+c quit"; got != want {
+		t.Errorf("comment hints = %q, want %q", got, want)
 	}
 }
