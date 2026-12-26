@@ -12,9 +12,9 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/repository"
 )
 
-// The writes of an issue and of its comments. They check nothing themselves:
-// an empty title, an empty comment, a bad label and a hook refusal come back
-// from the store.
+// The writes of an issue and of its comments. They leave the checks to the
+// store: an empty title, an empty comment, a bad label and a hook refusal come
+// back from it. The one check here is checkNotClosedSince.
 //
 // Call each with context.Background(). It writes what the operator typed, and
 // SaveIssue can write twice: a context that ends with a view or a request
@@ -77,8 +77,12 @@ type IssueSave struct {
 }
 
 // SaveIssue writes the difference between what a form opened with and what it
-// holds. With no difference it writes nothing.
+// holds. With no difference it writes nothing. It writes nothing either when it
+// refuses the status (checkNotClosedSince).
 func SaveIssue(ctx context.Context, repo repository.Repository, issueID string, before, after IssueValues) (IssueSave, error) {
+	if err := checkNotClosedSince(ctx, repo, issueID, before, after); err != nil {
+		return IssueSave{}, err
+	}
 	input, changed, closing := issueUpdate(before, after)
 	if changed {
 		if err := repo.UpdateIssue(ctx, issueID, input); err != nil {
@@ -95,11 +99,11 @@ func SaveIssue(ctx context.Context, repo repository.Repository, issueID string, 
 	return IssueSave{Wrote: changed || closing, Closed: closing}, nil
 }
 
-// CheckNotClosedSince refuses a change of the status when the issue was closed
+// checkNotClosedSince refuses a change of the status when the issue was closed
 // after the form opened with before. Another status would reopen it and delete
 // a reason that the operator has not seen, and the store ignores a second
 // close and its reason without an error.
-func CheckNotClosedSince(ctx context.Context, repo repository.Repository, issueID string, before, after IssueValues) error {
+func checkNotClosedSince(ctx context.Context, repo repository.Repository, issueID string, before, after IssueValues) error {
 	if before.Status == domain.StatusClosed || after.Status == before.Status {
 		return nil
 	}

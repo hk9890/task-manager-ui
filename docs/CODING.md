@@ -35,7 +35,7 @@ mise run quality     # the merge gate; see What the tools enforce
    - It edits `title`, `status`, `type`, `priority`, `assignee`, `labels`, the `description` as multi-line text, and the close reason while the status is `closed`. A comment is the same screen with the text field alone.
    - What the form opens with is `core.IssueForm` (`internal/core/issue_form.go`), here and on the form page of the web interface: the choices, the status on `closed` for a close, the read-only reason, and LF line ends.
    - The screen writes nothing. It emits `issueedit.SubmitMsg` with the values it opened with and the values it holds.
-   - The shell hands both to one function per write in `internal/core/issue_writes.go` (`saveEditor`, `internal/app/issue_editor.go`). `SaveIssue` writes the difference (`issueUpdate`), so a field nobody changed is not written.
+   - The shell hands both to one function per write in `internal/core/issue_writes.go` (`saveEditor`, `internal/app/issue_editor.go`). `SaveIssue` writes the difference (`issueUpdate`), so a field nobody changed is not written. It refuses a change of the status when the issue was closed after the form opened (`checkNotClosedSince`): the save would delete the reason of that close, or drop the typed one.
    - A refused write leaves the screen open with the typed values and shows the error on it (`Model.handleEditorSaved`).
    - No flow hands the terminal to an external editor ([decision 0003](decisions/0003-an-issue-is-edited-on-one-full-screen-inside-the-app.md)).
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/hk9890/task-manager-ui/internal/domain"
@@ -118,7 +119,7 @@ func TestACloseWritesTheOtherFieldsFirst(t *testing.T) {
 	if err != nil || saved != (IssueSave{Wrote: true, Closed: true}) {
 		t.Errorf("SaveIssue = %+v, %v", saved, err)
 	}
-	if got, want := methods(repo), []fakes.Method{fakes.MethodUpdateIssue, fakes.MethodCloseIssue}; !slices.Equal(got, want) {
+	if got, want := methods(repo), []fakes.Method{fakes.MethodIssue, fakes.MethodUpdateIssue, fakes.MethodCloseIssue}; !slices.Equal(got, want) {
 		t.Errorf("calls = %v, want %v", got, want)
 	}
 	if issue := stored(t, repo); issue.Summary.Title != "Renamed" || issue.Summary.Status != domain.StatusClosed || issue.CloseReason != "shipped" {
@@ -160,6 +161,49 @@ func TestARefusedUpdateStopsTheClose(t *testing.T) {
 	saved, err := SaveIssue(context.Background(), repo, "tm-1", before, after)
 	if !errors.Is(err, refusal) || saved != (IssueSave{}) || repo.HasCall(fakes.MethodCloseIssue) {
 		t.Errorf("SaveIssue = %+v, %v and called %v", saved, err, methods(repo))
+	}
+}
+
+func TestAnIssueClosedSinceTheFormOpenedKeepsItsStatus(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	for status, want := range map[string]string{"blocked": "was closed", domain.StatusClosed: "closed already"} {
+		repo := writeStore()
+		before := ValuesOf(stored(t, repo))
+		after := before
+		after.Title, after.Status, after.Reason = "Renamed", status, "mine"
+		if err := repo.Memory.CloseIssue(ctx, "tm-1", domain.CloseIssueInput{Reason: "theirs"}); err != nil {
+			t.Fatalf("fixture: %v", err)
+		}
+
+		saved, err := SaveIssue(ctx, repo, "tm-1", before, after)
+		if err == nil || !strings.Contains(err.Error(), want) || saved != (IssueSave{}) {
+			t.Errorf("%s: SaveIssue = %+v, %v", status, saved, err)
+		}
+		if issue := stored(t, repo); issue.Summary.Title != "Task" || issue.Summary.Status != domain.StatusClosed || issue.CloseReason != "theirs" {
+			t.Errorf("%s: the store holds %+v with reason %q", status, issue.Summary, issue.CloseReason)
+		}
+	}
+}
+
+// The form of a closed issue reopens it on purpose.
+func TestAFormThatOpenedOnAClosedIssueReopensIt(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	repo := writeStore()
+	if err := repo.Memory.CloseIssue(ctx, "tm-1", domain.CloseIssueInput{Reason: "done"}); err != nil {
+		t.Fatalf("fixture: %v", err)
+	}
+	before := ValuesOf(stored(t, repo))
+	after := before
+	after.Status = "open"
+	if saved, err := SaveIssue(ctx, repo, "tm-1", before, after); err != nil || saved != (IssueSave{Wrote: true}) {
+		t.Errorf("SaveIssue = %+v, %v", saved, err)
+	}
+	if status := stored(t, repo).Summary.Status; status != "open" {
+		t.Errorf("the store holds the status %q", status)
 	}
 }
 
