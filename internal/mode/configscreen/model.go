@@ -14,8 +14,8 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/mode"
+	"github.com/hk9890/task-manager-ui/internal/theme"
 	uiconfigscreen "github.com/hk9890/task-manager-ui/internal/ui/configscreen"
-	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
 // ChangeMsg asks the shell for a theme and a glyph set, one of them stepped
@@ -107,9 +107,9 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 func (m *Model) step(delta int) tea.Cmd {
 	change := ChangeMsg{Theme: m.theme, Glyphs: m.glyphs}
 	if m.selectedRow == rowTheme {
-		change.Theme = cycle(styles.Themes(), m.theme, delta)
+		change.Theme = cycle(theme.Names(), m.theme, delta)
 	} else {
-		change.Glyphs = cycle(styles.GlyphSets(), m.glyphs, delta)
+		change.Glyphs = cycle(theme.GlyphSets(), m.glyphs, delta)
 	}
 	return func() tea.Msg { return change }
 }
@@ -118,8 +118,9 @@ func cycle(values []string, current string, delta int) string {
 	return values[(slices.Index(values, current)+delta+len(values))%len(values)]
 }
 
-// View renders the screen full size.
-func (m *Model) View(version, help string) string {
+// View renders the screen full size. webURL is the address of the web
+// interface that runs beside this one, empty for none.
+func (m *Model) View(version, help, webURL string) string {
 	return uiconfigscreen.Render(uiconfigscreen.State{
 		Path: m.path,
 		Rows: []uiconfigscreen.Row{
@@ -127,6 +128,7 @@ func (m *Model) View(version, help string) string {
 			rowGlyphs: {Label: "glyphs", Value: m.glyphs},
 		},
 		SelectedRow: m.selectedRow,
+		WebURL:      webURL,
 		Version:     version,
 		Help:        help,
 		Width:       m.width,

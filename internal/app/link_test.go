@@ -168,7 +168,7 @@ func TestALinkErrorStartsOnTheErrorScreen(t *testing.T) {
 		t.Errorf("the error screen read the store %d times, want none", got)
 	}
 	view := testui.View(m)
-	testui.AssertContainsAll(t, view, linkErrorTitle, "invalid taskmgr link", "second line", "q quit")
+	testui.AssertContainsAll(t, view, "Cannot open the link", "invalid taskmgr link", "second line", "q quit")
 	if strings.Contains(m.View().Content, "\x1b[31m\"") {
 		t.Error("the escape sequence of the link reached the terminal")
 	}

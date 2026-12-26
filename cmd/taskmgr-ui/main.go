@@ -1,8 +1,10 @@
-// Command taskmgr-ui is the terminal UI for browsing task-manager issues.
+// Command taskmgr-ui is the terminal and web UI for browsing task-manager
+// issues.
 //
-// This package owns the pre-TUI surface only: flag parsing, config resolution,
-// logging setup, and repository backend selection. Everything after the Bubble
-// Tea program starts belongs to internal/app.
+// This package owns what comes before an interface: flag parsing, config
+// resolution, logging setup, repository backend selection, and which interface
+// runs. Everything after the Bubble Tea program starts belongs to internal/app,
+// and the web server to internal/web.
 package main
 
 import (
@@ -34,6 +36,7 @@ import (
 	storecatalogtaskmgr "github.com/hk9890/task-manager-ui/internal/storecatalog/taskmgr"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 	appversion "github.com/hk9890/task-manager-ui/internal/version"
+	"github.com/hk9890/task-manager-ui/internal/web"
 )
 
 var configLoad = func(opts config.LoadOptions) (config.Result, error) {
@@ -68,7 +71,17 @@ type startupOptions struct {
 	// colorProfile is the terminal's colour profile; the configuration screen
 	// applies a theme on it again.
 	colorProfile colorprofile.Profile
+	ui           string    // uiTUI, uiWeb or uiBoth
+	port         int       // port of the web interface
+	stdout       io.Writer // where the address of the web interface is printed
 }
+
+// The interfaces that --ui names.
+const (
+	uiTUI  = "tui"
+	uiWeb  = "web"
+	uiBoth = "both"
+)
 
 // buildRepository selects and opens the repository backend for startServices.
 // Neither backend needs shutdown work: the memory backend is a loaded value, and
@@ -225,7 +238,18 @@ var startInteractive = func(cfg config.Model, opts startupOptions) error {
 	if err != nil {
 		return err
 	}
-	return runTUI(services, start, opts)
+	switch opts.ui {
+	case uiWeb:
+		return runWeb(services, start, opts)
+	case uiBoth:
+		return runBoth(services, start, opts)
+	}
+	program, stop, err := newTUI(services, start, opts, nil)
+	if err != nil {
+		return err
+	}
+	defer stop()
+	return runTUI(program)
 }
 
 // startServices resolves the store the app starts on and builds the services
@@ -265,28 +289,30 @@ func startServices(cfg config.Model, opts startupOptions) (core.Services, core.S
 	return services, start, nil
 }
 
-// runTUI runs the terminal interface until the operator quits.
-func runTUI(services core.Services, start core.Startup, opts startupOptions) error {
-	// Cancelled when program.Run returns, so repository reads still in flight at
-	// shutdown are abandoned rather than waited on.
+// newTUI builds the terminal interface. webURL gives the address of the web
+// interface that runs beside it, nil for none. stop abandons the repository
+// reads still in flight; call it once the program ended.
+func newTUI(services core.Services, start core.Startup, opts startupOptions, webURL func() string) (program *tea.Program, stop context.CancelFunc, err error) {
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
 	model, err := app.NewModelWithOptions(services, app.RuntimeOptions{
 		Startup:            start,
 		DisableAutoRefresh: !opts.autoRefresh,
 		ColorProfile:       opts.colorProfile,
+		WebURL:             webURL,
 		Ctx:                ctx,
 	})
 	if err != nil {
-		return fmt.Errorf("failed to initialize app model: %w", err)
+		cancel()
+		return nil, nil, fmt.Errorf("failed to initialize app model: %w", err)
 	}
+	return tea.NewProgram(model), cancel, nil
+}
 
-	program := tea.NewProgram(model)
+// runTUI runs the terminal interface until the operator quits.
+func runTUI(program *tea.Program) error {
 	if _, err := program.Run(); err != nil {
 		return fmt.Errorf("taskmgr-ui failed: %w", err)
 	}
-
 	return nil
 }
 
@@ -303,6 +329,8 @@ type cliOptions struct {
 	repoFile    string // path to JSONL file; required for --repo memory, ignored by taskmgr
 	storeName   string // central store registry name; taskmgr backend only
 	link        string // the taskmgr link given as the one positional argument
+	ui          string // uiTUI (default), uiWeb or uiBoth
+	port        int    // port of the web interface; 0 takes a free one
 }
 
 func main() {
@@ -465,7 +493,8 @@ func runWithLogger(args []string, stdout, stderr io.Writer, load func(config.Loa
 	// reach the terminal normally.
 	// Note: --debug does NOT re-enable stderr during interactive mode; debug
 	// output belongs in the file only. Users can tail -f the persistent log.
-	if logManager != nil {
+	// --ui=web draws no screen, so its warnings stay on stderr.
+	if logManager != nil && opts.ui != uiWeb {
 		logManager.SetStderrSuppressed(true)
 	}
 	startErr := start(configResult.Config, startupOptions{
@@ -479,6 +508,9 @@ func runWithLogger(args []string, stdout, stderr io.Writer, load func(config.Loa
 		repoFile:     resolvedRepoFile,
 		configPath:   configResult.Path,
 		colorProfile: colorProfile,
+		ui:           opts.ui,
+		port:         opts.port,
+		stdout:       stdout,
 	})
 	if logManager != nil {
 		logManager.SetStderrSuppressed(false)
@@ -532,6 +564,9 @@ func parseCLI(args []string, stderr io.Writer) (cliOptions, int, bool) {
 	fs.StringVar(&opts.repoFile, "repo-file", "", "path to JSONL repository file (required for --repo=memory; ignored by --repo=taskmgr)")
 	fs.StringVar(&opts.storeName, "store-name", "", "open the central task-manager store registered under this name")
 
+	fs.StringVar(&opts.ui, "ui", uiTUI, "interface: tui (default), web or both")
+	fs.IntVar(&opts.port, "port", web.DefaultPort, "port of the web interface")
+
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return cliOptions{help: true}, 0, true
@@ -562,6 +597,27 @@ func parseCLI(args []string, stderr io.Writer) (cliOptions, int, bool) {
 		// valid
 	default:
 		_, _ = fmt.Fprintf(stderr, "--repo must be taskmgr or memory, got %q\n", opts.repo)
+		fs.Usage()
+		return cliOptions{}, 2, false
+	}
+
+	switch opts.ui {
+	case uiTUI, uiWeb, uiBoth:
+	default:
+		_, _ = fmt.Fprintf(stderr, "--ui must be tui, web or both, got %q\n", opts.ui)
+		fs.Usage()
+		return cliOptions{}, 2, false
+	}
+
+	portGiven := false
+	fs.Visit(func(f *flag.Flag) { portGiven = portGiven || f.Name == "port" })
+	if portGiven && opts.ui == uiTUI {
+		_, _ = fmt.Fprintln(stderr, "--port is the port of the web interface: it needs --ui=web or --ui=both")
+		fs.Usage()
+		return cliOptions{}, 2, false
+	}
+	if opts.port < 0 || opts.port > 65535 {
+		_, _ = fmt.Fprintf(stderr, "--port must be from 0 to 65535, got %d\n", opts.port)
 		fs.Usage()
 		return cliOptions{}, 2, false
 	}
@@ -641,6 +697,11 @@ func printUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "  -v, --version              Show version")
 	_, _ = fmt.Fprintln(w, "  -c, --config <path>        Use explicit config file")
 	_, _ = fmt.Fprintln(w, "      --cwd <path>           Target project directory")
+	_, _ = fmt.Fprintln(w, "      --ui <interface>       Interface: tui|web|both (default: tui). web prints the")
+	_, _ = fmt.Fprintln(w, "                             address of a page for a browser on this machine. The web")
+	_, _ = fmt.Fprintln(w, "                             interface is not complete: it shows the board, read-only.")
+	_, _ = fmt.Fprintf(w, "      --port <port>          Port of the web interface (default: %d; 0: a free one).\n", web.DefaultPort)
+	_, _ = fmt.Fprintln(w, "                             Needs --ui=web or --ui=both.")
 	_, _ = fmt.Fprintln(w, "  -d, --debug                Enable debug diagnostics")
 	_, _ = fmt.Fprintln(w, "      --no-auto-refresh      Disable automatic refresh triggers")
 	_, _ = fmt.Fprintln(w, "      --print-config         Print resolved config YAML")

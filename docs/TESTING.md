@@ -258,6 +258,11 @@ the real catalog reads and writes the registry of whoever runs the suite. The SD
 itself is tested against a real registry in `internal/storecatalog/taskmgr`, under a
 `TASKMGR_HOME` of the test's own.
 
+A test that starts the web server gives it a login directory of its own: `newHarness`
+(`internal/web/harness_test.go`) takes a `t.TempDir()`, and a test that runs the program sets
+`XDG_STATE_HOME` (`newSandbox`, `cmd/taskmgr-ui/web_integration_test.go`). The default is the login of
+whoever runs the suite.
+
 An agent host is one more: a test that polls, starts, prompts or focuses an agent takes
 `FakeAgentHost` (`internal/testing/fakes/agent_host.go`), because the real revier starts and
 focuses real agents. `Services.AgentSessions` is the directory of the kept agent conversations;

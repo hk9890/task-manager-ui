@@ -115,6 +115,10 @@ type surfaceRefreshState struct {
 	loadedAtChange int
 }
 
+// WebURLChangedMsg says that RuntimeOptions.WebURL gives another address. The
+// screen is drawn again after each message, and reads the address then.
+type WebURLChangedMsg struct{}
+
 // RuntimeOptions carries toggles that alter runtime behaviour without touching config.
 type RuntimeOptions struct {
 	DisableAutoRefresh bool
@@ -130,6 +134,10 @@ type RuntimeOptions struct {
 	// depend on it. A tea.ColorProfileMsg that reports another one replaces
 	// it. The zero value, Unknown, is drawn as true colour.
 	ColorProfile colorprofile.Profile
+
+	// WebURL gives the current address of the web interface that runs in this
+	// process, and the configuration screen shows it. Nil when there is none.
+	WebURL func() string
 
 	// Ctx is the application lifecycle context. Each store the app opens gets
 	// a context derived from it, and repository reads use that one, so both

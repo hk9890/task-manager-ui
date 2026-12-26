@@ -25,7 +25,7 @@ chords and on keys that print nothing.
 - `delete` — close the selected issue: opens the editor with the status on `closed` and the cursor on the close reason; nothing is written until you save
 - `alt+a` — comment on the selected issue, in the editor
 - `alt+s` — open the store picker: every central task store on this machine
-- `alt+c` — open the configuration screen: the theme and the glyph set
+- `alt+c` — open the configuration screen: the theme and the glyph set, and with `--ui=both` the address of the web interface
 - `alt+v` — launch `nvim` action in detail mode
 - `alt+p` — launch `opencode` action in detail mode
 - `alt+l` — launch `shell-command` action in detail mode

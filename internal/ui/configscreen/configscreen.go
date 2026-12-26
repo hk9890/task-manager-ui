@@ -20,7 +20,8 @@ const (
 	// gutter.
 	labelWidth = 14
 
-	sectionTitle = "Appearance"
+	sectionTitle    = "Appearance"
+	webSectionTitle = "Web interface"
 )
 
 // Row is one setting: its name and the value it has now.
@@ -37,7 +38,10 @@ type State struct {
 	// Rows are the settings of the Appearance section, in the order drawn.
 	Rows        []Row
 	SelectedRow int
-	Version     string
+	// WebURL is the current address of the web interface that runs beside this
+	// one, read-only. Empty draws no line for it.
+	WebURL  string
+	Version string
 	// Help is the key legend on the last line, in place of the shell footer.
 	// It arrives styled, from styles.KeyLegend at styles.ScreenTextWidth.
 	Help   string
@@ -66,6 +70,11 @@ func Render(state State) string {
 	selectedLine := len(body) - len(state.Rows) + state.SelectedRow
 	if rows := styles.ScreenBodyRows(state.Height); rows > 0 && selectedLine >= rows {
 		body = body[selectedLine-rows+1:]
+	}
+
+	if state.WebURL != "" {
+		body = append(body, "", " "+styles.SectionHeading(webSectionTitle, state.Width-2),
+			textutil.TruncateString("   "+state.WebURL, state.Width))
 	}
 
 	return styles.Screen(styles.ScreenConfig{

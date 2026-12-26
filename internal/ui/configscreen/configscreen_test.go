@@ -59,6 +59,28 @@ func TestRenderGoldens(t *testing.T) {
 	})
 }
 
+// In --ui=both the screen shows the address of the web interface, whole on a
+// terminal of 80 columns, and a screen too short for it still draws the
+// settings.
+func TestRenderShowsTheAddressOfTheWebInterface(t *testing.T) {
+	t.Parallel()
+
+	const url = "http://k3x9q2m7ab.localhost:8275/?token=ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	state := sampleState(80, 14)
+	state.WebURL = url
+	view := Render(state)
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "config_screen_web_w80.golden")
+	if !strings.Contains(view, url) {
+		t.Errorf("the address is not whole:\n%s", view)
+	}
+
+	state.Height = 9
+	state.SelectedRow = 1
+	if view := Render(state); !strings.Contains(view, "glyphs") {
+		t.Errorf("the selected row is not drawn on a short screen:\n%s", view)
+	}
+}
+
 // The cursor and the step markers come from the applied glyph set. Not
 // parallel: it applies another set.
 func TestRenderDrawsTheAppliedGlyphSet(t *testing.T) {

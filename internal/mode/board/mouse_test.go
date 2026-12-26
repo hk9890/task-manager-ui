@@ -29,11 +29,11 @@ func mouseBoard(t *testing.T) *Model {
 	t.Helper()
 	m := newBoardModel(memoryrepo.New(fakes.FrozenClock()), resolvedBoardKeys(t))
 	m.columns = []columnData{
-		{title: sectionTitleReady, issues: []domain.IssueSummary{
+		{title: sectionTitleReady, status: "open", issues: []domain.IssueSummary{
 			{ID: "tm-1", Title: "ready-one", Status: "open", Type: "task"},
 			{ID: "tm-2", Title: "ready-two", Status: "open", Type: "task"},
 		}, total: 2, exact: true},
-		{title: sectionTitleInProgress, issues: []domain.IssueSummary{
+		{title: sectionTitleInProgress, status: domain.StatusInProgress, issues: []domain.IssueSummary{
 			{ID: "tm-7", Title: "progress-one", Status: "in_progress", Type: "task"},
 			{ID: "tm-8", Title: "progress-two", Status: "in_progress", Type: "bug"},
 			{ID: "tm-9", Title: "progress-three", Status: "in_progress", Type: "bug"},
@@ -226,19 +226,19 @@ func clippedBoard(t *testing.T) *Model {
 	t.Helper()
 	m := newBoardModel(memoryrepo.New(fakes.FrozenClock()), resolvedBoardKeys(t))
 	m.columns = []columnData{
-		{title: sectionTitleNotReady, issues: []domain.IssueSummary{
+		{title: sectionTitleNotReady, status: "open", issues: []domain.IssueSummary{
 			{ID: "tm-1", Title: "blocked-one", Status: "blocked", Type: "task"},
 		}, total: 1, exact: true},
-		{title: sectionTitleReady, issues: []domain.IssueSummary{
+		{title: sectionTitleReady, status: "open", issues: []domain.IssueSummary{
 			{ID: "tm-2", Title: "ready-one", Status: "open", Type: "task"},
 			{ID: "tm-3", Title: "ready-two", Status: "open", Type: "task"},
 			{ID: "tm-4", Title: "ready-three", Status: "open", Type: "task"},
 		}, total: 3, exact: true},
-		{title: sectionTitleInProgress, issues: []domain.IssueSummary{
+		{title: sectionTitleInProgress, status: domain.StatusInProgress, issues: []domain.IssueSummary{
 			{ID: "tm-7", Title: "progress-one", Status: "in_progress", Type: "task"},
 			{ID: "tm-8", Title: "progress-two", Status: "in_progress", Type: "bug"},
 		}, total: 2, exact: true},
-		{title: sectionTitleDone, issues: []domain.IssueSummary{
+		{title: sectionTitleDone, status: domain.StatusClosed, issues: []domain.IssueSummary{
 			{ID: "tm-9", Title: "done-one", Status: "closed", Type: "task"},
 		}, total: 1, exact: true},
 	}
@@ -308,7 +308,7 @@ func TestADoubleClickOnAHalfDrawnRowOpensIt(t *testing.T) {
 	for i := range issues {
 		issues[i] = domain.IssueSummary{ID: fmt.Sprintf("tm-%02d", i), Title: fmt.Sprintf("row-%02d", i), Status: "open", Type: "task"}
 	}
-	m.columns = []columnData{{title: sectionTitleReady, issues: issues, total: len(issues), exact: true}}
+	m.columns = []columnData{{title: sectionTitleReady, status: "open", issues: issues, total: len(issues), exact: true}}
 	m.filterColumns()
 	m.SetSize(100, 25)
 

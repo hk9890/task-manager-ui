@@ -7,10 +7,6 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/mode"
 )
 
-// linkErrorTitle is the title of the startup-error screen for a link that
-// opened no store.
-const linkErrorTitle = "Cannot open the link"
-
 // openStartupLink opens the surface the link the app was started with names:
 // Detail on an issue, or the store search on a query. It runs once, after the
 // store passed its health check; later checks open nothing.

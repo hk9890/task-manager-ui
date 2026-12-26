@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 
+	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 )
 
@@ -33,6 +34,19 @@ type Startup struct {
 	// LinkError is why the link the app was started with opened no store.
 	// Non-empty starts the interface on the reason, and it reads no store.
 	LinkError string
+}
+
+// Problem is the title and the text of the reason that nothing can run: the
+// link opened no store, or health, the result of a repository health check or
+// read, says that there is none. Both are empty when neither is so.
+func (s Startup) Problem(health error) (title, text string) {
+	switch {
+	case s.LinkError != "":
+		return "Cannot open the link", displaytext.Lines(s.LinkError)
+	case StoreMissing(health):
+		return "No task-manager store here", "No task-manager store resolved for this directory: no local .tasks store, and no central store registered for it.\n\nRun 'taskmgr init' to create one, use --cwd to point at a directory that has one, or use --store-name to open a central store by name ('taskmgr store list' shows them)."
+	}
+	return "", ""
 }
 
 // StoreMissing reports whether err, the result of a repository health check,

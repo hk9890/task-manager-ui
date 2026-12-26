@@ -35,4 +35,5 @@ by the registry. Of particular relevance:
 
 - **Launcher commands** run external processes using user-provided
   configuration. Treat your config file as trusted input.
-- The app makes no network calls of its own at runtime.
+- The app makes no network calls of its own at runtime. With `--ui=web` or `--ui=both` it listens on
+  the loopback addresses only, and answers only a browser that logged in with the printed address.

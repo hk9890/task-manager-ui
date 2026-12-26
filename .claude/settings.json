@@ -16,7 +16,8 @@
   },
   "enabledPlugins": {
     "tui-dev@claude-dev-tools": true,
-    "go-dev@claude-dev-tools": true
+    "go-dev@claude-dev-tools": true,
+    "web-dev@claude-dev-tools": true
   },
   "extraKnownMarketplaces": {
     "claude-dev-tools": {

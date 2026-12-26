@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	"github.com/hk9890/task-manager-ui/internal/theme"
 )
 
 // bandOf is the background sequence RowHighlight opens a band with, as the
@@ -75,17 +76,17 @@ var terminalProfiles = map[string]colorprofile.Profile{
 // applyOnEveryTerminal applies every theme on every colour profile in turn and
 // calls check after each. The hover roles are chosen by the profile the theme
 // is applied on, and check renders on the same profile.
-func applyOnEveryTerminal(t *testing.T, check func(name, theme string, profile colorprofile.Profile)) {
+func applyOnEveryTerminal(t *testing.T, check func(name, themeName string, profile colorprofile.Profile)) {
 	t.Helper()
 	restoreInitialStyles(t)
 
 	for name, profile := range terminalProfiles {
 		testui.UseColorProfile(t, profile)
-		for _, theme := range Themes() {
-			if err := Apply(theme, initialGlyphs, profile); err != nil {
-				t.Fatalf("Apply(%q): %v", theme, err)
+		for _, themeName := range theme.Names() {
+			if err := Apply(themeName, initialGlyphs, profile); err != nil {
+				t.Fatalf("Apply(%q): %v", themeName, err)
 			}
-			check(name, theme, profile)
+			check(name, themeName, profile)
 		}
 	}
 }
@@ -97,45 +98,45 @@ func applyOnEveryTerminal(t *testing.T, check func(name, theme string, profile c
 // 256-colour terminal draws those two surfaces as one entry, so the hover is a
 // grey of the ramp there, and the 16 colours have no entry for it.
 func TestHoverIsOneSurfaceBelowTheSelectionWhereTheTerminalCanDrawIt(t *testing.T) {
-	applyOnEveryTerminal(t, func(name, theme string, profile colorprofile.Profile) {
-		flavor := flavors[theme]
+	applyOnEveryTerminal(t, func(name, themeName string, profile colorprofile.Profile) {
+		palette := theme.Colours(themeName)
 		if RowHoverBgColor != ShellHoverBgColor {
-			t.Errorf("%s, %s: the hover is %v on a row and %v on the header", name, theme, RowHoverBgColor, ShellHoverBgColor)
+			t.Errorf("%s, %s: the hover is %v on a row and %v on the header", name, themeName, RowHoverBgColor, ShellHoverBgColor)
 		}
 		switch profile {
 		case colorprofile.TrueColor:
-			if surface0 := lipgloss.Color(flavor.Surface0().Hex); RowHoverBgColor != surface0 {
-				t.Errorf("%s, %s: the hover is %v, want surface0 %v", name, theme, RowHoverBgColor, surface0)
+			if surface0 := lipgloss.Color(palette.Surface0); RowHoverBgColor != surface0 {
+				t.Errorf("%s, %s: the hover is %v, want surface0 %v", name, themeName, RowHoverBgColor, surface0)
 			}
 		case colorprofile.ANSI256:
 			entry, ok := RowHoverBgColor.(ansi.IndexedColor)
 			if !ok || entry < 232 {
-				t.Errorf("%s, %s: the hover is %v, want an entry of the grey ramp", name, theme, RowHoverBgColor)
+				t.Errorf("%s, %s: the hover is %v, want an entry of the grey ramp", name, themeName, RowHoverBgColor)
 				break
 			}
 			// The ramp entry n is the grey 8+10*(n-232); the nearest one is
 			// at most 5 from Surface0's lightness.
-			rgb := flavor.Surface0().RGB
-			light := (int(rgb[0]) + int(rgb[1]) + int(rgb[2])) / 3
+			r, g, b := channels(palette.Surface0)
+			light := (int(r) + int(g) + int(b)) / 3
 			if grey := 8 + 10*(int(entry)-232); grey < light-5 || grey > light+5 {
-				t.Errorf("%s, %s: the hover is the grey %d (entry %d), want the one nearest to surface0's %d", name, theme, grey, entry, light)
+				t.Errorf("%s, %s: the hover is the grey %d (entry %d), want the one nearest to surface0's %d", name, themeName, grey, entry, light)
 			}
 		case colorprofile.ANSI:
 			if RowHoverBgColor != (lipgloss.NoColor{}) {
-				t.Errorf("%s, %s: the hover is %v, want no band", name, theme, RowHoverBgColor)
+				t.Errorf("%s, %s: the hover is %v, want no band", name, themeName, RowHoverBgColor)
 			}
 		}
 		// The 16 colours draw the selection in the grey next to the
 		// terminal's background.
-		selection := lipgloss.Color(flavor.Surface1().Hex)
+		selection := lipgloss.Color(palette.Surface1)
 		if profile == colorprofile.ANSI {
 			selection = ansi.BrightBlack
-			if lightThemes[theme] {
+			if !palette.Dark {
 				selection = ansi.White
 			}
 		}
 		if RowSelectedBgColor != selection {
-			t.Errorf("%s, %s: the selection is %v, want %v", name, theme, RowSelectedBgColor, selection)
+			t.Errorf("%s, %s: the selection is %v, want %v", name, themeName, RowSelectedBgColor, selection)
 		}
 	})
 }
@@ -146,36 +147,36 @@ func TestHoverIsOneSurfaceBelowTheSelectionWhereTheTerminalCanDrawIt(t *testing.
 // background, and the hovered tab's light value was the inactive tab's, so on
 // those terminals the pointer marked nothing.
 func TestHoverRolesStayDistinctOnEveryTerminal(t *testing.T) {
-	applyOnEveryTerminal(t, func(name, theme string, profile colorprofile.Profile) {
+	applyOnEveryTerminal(t, func(name, themeName string, profile colorprofile.Profile) {
 		hover := bandOf(RowHoverBgColor)
 		if bandOf(RowSelectedBgColor) == hover {
-			t.Errorf("%s, %s: the hover band is the selection band %q", name, theme, hover)
+			t.Errorf("%s, %s: the hover band is the selection band %q", name, themeName, hover)
 		}
 		// The app paints no background, so a row at rest stands on the
 		// terminal's, which the user of a theme sets to its base. The 16
 		// colours draw no hover band to compare.
-		if profile != colorprofile.ANSI && (hover == "" || hover == bandOf(lipgloss.Color(flavors[theme].Base().Hex))) {
-			t.Errorf("%s, %s: the hover band %q is the background of a row at rest", name, theme, hover)
+		if profile != colorprofile.ANSI && (hover == "" || hover == bandOf(lipgloss.Color(theme.Colours(themeName).Base))) {
+			t.Errorf("%s, %s: the hover band %q is the background of a row at rest", name, themeName, hover)
 		}
 
 		hoveredTab := lipgloss.NewStyle().Foreground(ShellTabHoverColor).Background(ShellHoverBgColor)
 		if sameStyle(hoveredTab, lipgloss.NewStyle().Foreground(ShellTabInactiveColor)) {
-			t.Errorf("%s, %s: a hovered tab is drawn as an inactive one", name, theme)
+			t.Errorf("%s, %s: a hovered tab is drawn as an inactive one", name, themeName)
 		}
 		if sameStyle(hoveredTab, lipgloss.NewStyle().Foreground(ShellTabActiveTextColor).Background(ShellTabActiveBgColor)) {
-			t.Errorf("%s, %s: a hovered tab is drawn as the active one", name, theme)
+			t.Errorf("%s, %s: a hovered tab is drawn as the active one", name, themeName)
 		}
 		if sameStyle(lipgloss.NewStyle().Foreground(ShellTabHoverColor), lipgloss.NewStyle().Foreground(ShellTabInactiveColor)) {
-			t.Errorf("%s, %s: a hovered tab has the text colour of an inactive one", name, theme)
+			t.Errorf("%s, %s: a hovered tab has the text colour of an inactive one", name, themeName)
 		}
 
 		// A hovered label is also bold, which is all the 16 colours show.
 		button := lipgloss.NewStyle().Foreground(ShellActionColor)
 		if sameStyle(button.Background(ShellHoverBgColor).Bold(true), button) {
-			t.Errorf("%s, %s: a hovered button is drawn as one at rest", name, theme)
+			t.Errorf("%s, %s: a hovered button is drawn as one at rest", name, themeName)
 		}
 		if profile != colorprofile.ANSI && sameStyle(button.Background(ShellHoverBgColor), button) {
-			t.Errorf("%s, %s: a hovered button has the background of one at rest", name, theme)
+			t.Errorf("%s, %s: a hovered button has the background of one at rest", name, themeName)
 		}
 	})
 }
@@ -210,11 +211,11 @@ func TestTheKeyOfAHoveredButtonIsReadableOnEveryTerminal(t *testing.T) {
 		return strconv.Itoa(code)
 	}
 
-	applyOnEveryTerminal(t, func(name, theme string, _ colorprofile.Profile) {
+	applyOnEveryTerminal(t, func(name, themeName string, _ colorprofile.Profile) {
 		key := entry(lipgloss.NewStyle().Foreground(ShellFooterHelpColor))
 		under := entry(lipgloss.NewStyle().Background(ShellHoverBgColor))
 		if key == "" || key == under {
-			t.Errorf("%s, %s: the key of a hovered button is drawn in %q on %q", name, theme, key, under)
+			t.Errorf("%s, %s: the key of a hovered button is drawn in %q on %q", name, themeName, key, under)
 		}
 	})
 }
@@ -223,7 +224,7 @@ func TestTheKeyOfAHoveredButtonIsReadableOnEveryTerminal(t *testing.T) {
 // one at rest on 16 colours, but for an underline most fonts do not show, so
 // the keys acted on a button the screen did not mark.
 func TestAFocusedButtonStandsApartOnEveryTerminal(t *testing.T) {
-	applyOnEveryTerminal(t, func(name, theme string, _ colorprofile.Profile) {
+	applyOnEveryTerminal(t, func(name, themeName string, _ colorprofile.Profile) {
 		for _, pair := range []struct {
 			button      string
 			rest, focus lipgloss.Style
@@ -233,7 +234,7 @@ func TestAFocusedButtonStandsApartOnEveryTerminal(t *testing.T) {
 			{"danger", DangerButtonStyle, DangerButtonFocusedStyle},
 		} {
 			if sameStyle(pair.rest.Underline(false), pair.focus.Underline(false)) {
-				t.Errorf("%s, %s: the focused %s button is drawn as one at rest", name, theme, pair.button)
+				t.Errorf("%s, %s: the focused %s button is drawn as one at rest", name, themeName, pair.button)
 			}
 		}
 	})

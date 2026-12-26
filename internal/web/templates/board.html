@@ -1,0 +1,24 @@
+{{define "page"}}<h1 class="hidden">Board</h1>
+<form class="filter" role="search" action="/board" method="get" hx-get="/board" hx-trigger="input delay:150ms, submit" hx-target="#region" hx-swap="outerMorph" hx-replace-url="true" hx-sync="this:replace">
+<input type="search" name="q" value="{{.Query}}" placeholder="Filter issues" aria-label="Filter issues by title or ID" autocomplete="off" spellcheck="false">
+</form>
+<nav class="columns" aria-label="Columns">
+{{range .Columns}}<a href="#{{.Anchor}}">{{.Title}}</a>
+{{end}}</nav>
+{{template "region" .}}
+{{end}}
+
+{{define "region"}}<div id="region" class="board">
+{{range .Columns}}<section id="{{.Anchor}}" aria-labelledby="{{.Anchor}}-title">
+<h2 id="{{.Anchor}}-title">{{.Title}} <span class="count">{{.Count}}</span></h2>
+{{if .Cards}}<ul>
+{{range .Cards}}<li class="card" id="card-{{.ID}}" data-type="{{.Type}}">
+<p class="title">{{range .Title}}{{if .Matched}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}</p>
+<p class="meta"><span class="type">{{.Type}}</span> <span class="priority" data-priority="{{.Priority}}">P{{.Priority}}</span>{{if .ShowStatus}} <span class="status">{{.Status}}</span>{{end}} <span class="id">{{range .IDRuns}}{{if .Matched}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}</span></p>
+</li>
+{{end}}</ul>
+{{else}}<p class="empty">No issues</p>
+{{end}}{{if gt .Unloaded 0}}<p class="empty">{{.Unloaded}} older not shown</p>
+{{end}}</section>
+{{end}}</div>
+{{end}}

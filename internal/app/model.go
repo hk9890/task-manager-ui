@@ -293,10 +293,7 @@ func NewModelWithOptions(services core.Services, runtime RuntimeOptions) (Model,
 	}
 	m.bindStore(services)
 	m.storePicker.SetCreateTarget(runtime.StorelessDir)
-	if runtime.LinkError != "" {
-		m.fatalErrTitle = linkErrorTitle
-		m.fatalErrBody = displaytext.Lines(runtime.LinkError)
-	}
+	m.fatalErrTitle, m.fatalErrBody = runtime.Problem(nil)
 	if runtime.UnresolvedStore != "" {
 		m.storeOpen = false
 		m.active = mode.StorePicker
@@ -657,9 +654,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// happened to render.
 			m.logger().Error("task-manager health check failed", "error", check.err)
 
-			if core.StoreMissing(check.err) {
-				m.fatalErrTitle = "No task-manager store here"
-				m.fatalErrBody = "No task-manager store resolved for this directory: no local .tasks store, and no central store registered for it.\n\nRun 'taskmgr init' to create one, use --cwd to point at a directory that has one, or use --store-name to open a central store by name ('taskmgr store list' shows them)."
+			if title, body := m.runtime.Problem(check.err); title != "" {
+				m.fatalErrTitle, m.fatalErrBody = title, body
 				return m, nil
 			}
 		}
@@ -669,6 +665,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// from Init() (value receiver, mutations discarded). The first agent
 		// poll starts here for the same reason.
 		return m, batchCmds(m.scoped(m.board.Init()), m.pollAgentsCmd(), m.openStartupLink())
+	}
+
+	if _, ok := msg.(WebURLChangedMsg); ok {
+		return m, nil
 	}
 
 	// The program reports the terminal's colour profile when it starts, and

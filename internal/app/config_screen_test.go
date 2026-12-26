@@ -577,3 +577,24 @@ func TestAFailedWriteUnderAHostilePathKeepsTheToastInsideTheTerminal(t *testing.
 		}
 	}
 }
+
+// The screen reads the address of the web interface on every frame, so the
+// next address stands there once the last one was used.
+func TestConfigScreenShowsTheCurrentWebAddress(t *testing.T) {
+	m, _ := configShell(t)
+	m = openConfigScreen(t, m)
+	if view := testui.View(m); strings.Contains(view, "Web interface") {
+		t.Fatalf("the screen names a web interface that does not run:\n%s", view)
+	}
+
+	url := "http://name.localhost:8275/?token=FIRST"
+	m.runtime.WebURL = func() string { return url }
+	if view := testui.View(m); !strings.Contains(view, url) {
+		t.Fatalf("the screen does not show %q:\n%s", url, view)
+	}
+	url = "http://name.localhost:8275/?token=SECOND"
+	m = applyMessages(t, m, []tea.Msg{WebURLChangedMsg{}})
+	if view := testui.View(m); !strings.Contains(view, url) || strings.Contains(view, "FIRST") {
+		t.Errorf("the screen does not show the new address %q:\n%s", url, view)
+	}
+}

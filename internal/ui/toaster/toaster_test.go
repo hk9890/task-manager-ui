@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	"github.com/hk9890/task-manager-ui/internal/theme"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
@@ -140,7 +141,7 @@ func TestToastGlyphWidthsAgreeWithWcwidth(t *testing.T) {
 	// The frame is sized with lipgloss.Width and drawn by a terminal following
 	// wcwidth. A glyph the two measure differently makes overlay.Place splice
 	// the line short, so the toast renders as a broken box with no message.
-	for _, set := range styles.GlyphSets() {
+	for _, set := range theme.GlyphSets() {
 		if err := styles.Apply("catppuccin-mocha", set, colorprofile.TrueColor); err != nil {
 			t.Fatalf("Apply(%q): %v", set, err)
 		}

@@ -163,10 +163,10 @@ func TestDoneLoadMore_InFlightGuard(t *testing.T) {
 	// Pre-populate Done column as if compose() already ran.
 	priorIssues := makeClosedIssues(priorLoaded)
 	m.columns = []columnData{
-		{title: sectionTitleNotReady},
-		{title: sectionTitleReady},
-		{title: sectionTitleInProgress},
-		{title: sectionTitleDone, issues: priorIssues, total: totalClosed, exact: false},
+		{title: sectionTitleNotReady, status: "open"},
+		{title: sectionTitleReady, status: "open"},
+		{title: sectionTitleInProgress, status: domain.StatusInProgress},
+		{title: sectionTitleDone, status: domain.StatusClosed, issues: priorIssues, total: totalClosed, exact: false},
 	}
 	m.filterColumns()
 	m.doneLoadedCount = priorLoaded

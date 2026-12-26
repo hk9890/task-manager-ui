@@ -53,6 +53,11 @@ func (q *Query) Set(text string) (changed bool) {
 	return q.text != before
 }
 
+// Words is the words of the query, lower-cased.
+func (q Query) Words() []string {
+	return q.words
+}
+
 // Matches reports whether every word of the query is in the issue's title or
 // its ID, whatever the case. An empty query matches every issue.
 func (q Query) Matches(issue domain.IssueSummary) bool {
@@ -72,6 +77,51 @@ func (q Query) MatchesAny(texts ...string) bool {
 		}
 	}
 	return true
+}
+
+// MatchRun is a stretch of a text that is all matched or all not.
+type MatchRun struct {
+	Text    string
+	Matched bool
+}
+
+// MatchRuns splits text into runs, and marks every occurrence of a word in it,
+// whatever the case. The runs joined are text.
+func MatchRuns(text string, words []string) []MatchRun {
+	runes := []rune(text)
+	folded := foldRunes(runes)
+	matched := make([]bool, len(runes))
+	for _, word := range words {
+		needle := foldRunes([]rune(word))
+		for start := 0; len(needle) > 0 && start+len(needle) <= len(folded); start++ {
+			if slices.Equal(folded[start:start+len(needle)], needle) {
+				for i := range needle {
+					matched[start+i] = true
+				}
+			}
+		}
+	}
+
+	var runs []MatchRun
+	for start := 0; start < len(runes); {
+		end := start
+		for end < len(runes) && matched[end] == matched[start] {
+			end++
+		}
+		runs = append(runs, MatchRun{Text: string(runes[start:end]), Matched: matched[start]})
+		start = end
+	}
+	return runs
+}
+
+// foldRunes lower-cases rune by rune, so an index into the result is an index
+// into runes. strings.ToLower can change the length of the text.
+func foldRunes(runes []rune) []rune {
+	folded := make([]rune, len(runes))
+	for i, r := range runes {
+		folded[i] = unicode.ToLower(r)
+	}
+	return folded
 }
 
 // Filter returns the issues the query matches, in the order they came. It is

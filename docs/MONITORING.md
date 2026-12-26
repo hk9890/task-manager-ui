@@ -46,6 +46,10 @@ Implemented behavior:
 - the state directory also holds `sessions/`: the agent conversations of each store, one
   `<hash of the store directory>.json` file each, mode 0600 (`internal/agentsession`). The log
   prune does not touch it; a conversation older than 30 days is dropped when the file is read
+- the state directory also holds `web/login.json`, mode 0600: the host name and the login key of the
+  web interface (`internal/web/login.go`). `--ui=web` and `--ui=both` make it once and never change
+  it. Its key is a secret: never print the file into a log, an issue or a chat. A delete gives a new
+  address and logs every browser out, both at the next start
 - stderr mirroring for warnings/errors and debug-prefix compatibility
 - stderr-only fallback with a single warning if the persistent sink is
   unavailable
@@ -60,7 +64,7 @@ Structured records include at least:
 - `build_version`
 - `component`, on records emitted through a component logger: `startup`
   (`cmd/taskmgr-ui/main.go`), and `agents`, `board`, `docs`, `search`,
-  `storepicker` (`internal/app/model.go`).
+  `storepicker` (`internal/app/model.go`), and `web` (`internal/web`).
   Shell-level records — the health check below among them — go through the root logger
   and carry no `component` key.
 
@@ -126,13 +130,20 @@ These, all expected:
   the terminal has the focus, at the focus-in after a longer blur, and at once after a store
   switch.
 
+- `the web interface answers` (INFO, `component=web`, with `port`) — the server of `--ui=web` or
+  `--ui=both` started.
+- `a browser logged in with the address of the web interface` (INFO, `component=web`) — a token was
+  used, and the address has the next one. One that no operator made means that another local user or
+  program read the address: delete `web/login.json` and start again.
+
 Anything else after startup means something went wrong.
 
 ### Runtime failure records
 
 These are what a session that went wrong leaves behind, and the first thing to read
 when a run misbehaved. All reach the persistent log only, because stderr is
-suppressed for the interactive session.
+suppressed for the interactive session. `--ui=web` draws no screen, so there the warnings and errors
+reach stderr too.
 
 - `task-manager health check failed` — emitted for every failure code. Only
   `no_database_found` also draws the fatal-error screen; an unreadable or corrupt
@@ -199,6 +210,20 @@ suppressed for the interactive session.
 - `stale load-more page dropped; a reload superseded it` (DEBUG) — a Done-column page
   discarded because a reload landed first; expected, not a fault. Visible only under
   `--debug`.
+
+- `web requests refused` (WARN, `component=web`, with `reason`, `count` and `path`) — the gate of the web
+  interface refused requests (`Server.logRefused`, `internal/web/gate.go`). `reason` is the step:
+  `host`, `origin`, `cross-origin`, `login` or `store number`. The requests of one reason in one minute
+  make one record, written at the end of that minute or at the stop, so a refusal of just now is not
+  in the log yet. `path` is the first path, cut at 200 characters, without its query.
+- `the board was not read` (WARN, `component=web`, with `error`) — the page shows the same cause.
+- `the web server failed` (ERROR, `component=web`, with `address` and `error`) — a listener ended. In
+  `--ui=both` the TUI stays; start the app again to get the web interface back.
+- `panic in the web server` (ERROR, `component=web`, with `work`, `panic` and `stack`),
+  `a web page was not drawn` (ERROR, `component=web`, with `template` and `error`) — a bug. The process
+  goes on.
+- `the web server stopped with work in flight` (WARN, `component=web`) — a write or an agent start was
+  not over 10 s after the stop. Its result is not recorded.
 
 ### Guard traces
 

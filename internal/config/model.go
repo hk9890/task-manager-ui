@@ -40,7 +40,7 @@ type Intent struct {
 type UI struct {
 	ShowModeSwitcherHelp bool `yaml:"show_mode_switcher_help"`
 	// Theme and Glyphs name the palette and the glyph set every surface draws
-	// with. internal/ui/styles owns the valid names.
+	// with. internal/theme owns the valid names.
 	Theme  string `yaml:"theme"`
 	Glyphs string `yaml:"glyphs"`
 }
