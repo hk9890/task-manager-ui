@@ -291,6 +291,7 @@
   const sentComments = rules.makeSentComments();
   const commentTexts = () => [...document.querySelectorAll(".comment")].map(({ dataset }) => dataset.text);
   const dropSentDraft = () => {
+    sentComments.drawn(commentTexts());
     const field = newComment();
     if (!field) return;
     const { dropSent, dropDraft } = rules.settleComment({
@@ -463,15 +464,20 @@
     if (open) body.set("open", "1");
   });
   const sendsPrompt = ({ request }) => /^\/chats\/[^/]+\/(send|terminal)$/.test(request.action);
+  const sends = new Map();
   document.addEventListener("htmx:before:request", ({ detail: { ctx } }) => {
     if (!sendsPrompt(ctx)) return;
-    chat.sendBegins(ctx);
+    sends.set(ctx, chat.sendBegins());
     keepChat();
   });
   document.addEventListener("htmx:finally:request", ({ detail: { ctx } }) => {
-    if (!sendsPrompt(ctx)) return;
-    chat.sendEnds(ctx, ctx.response?.status >= 400);
+    if (!sends.has(ctx)) return;
+    const { prompt } = JSON.parse(ctx.hx?.trigger ?? "{}")["chat-taken"] ?? {};
+    chat.sendEnds(sends.get(ctx), { answered: ctx.response !== undefined, prompt }, prompts());
+    sends.delete(ctx);
     keepChat();
+    const field = chatForm()?.elements.prompt;
+    if (prompt && field) field.value = chat.state().text;
   });
   document.addEventListener("htmx:after:swap", (event) => {
     const { target, request, response } = event.detail.ctx;
@@ -488,12 +494,6 @@
       showLastTurn();
     }
     if (target === document.body) loadChat();
-  });
-  document.addEventListener("chat-taken", ({ detail }) => {
-    const field = chatForm()?.elements.prompt;
-    chat.taken(detail.prompt, prompts());
-    keepChat();
-    if (field) field.value = chat.state().text;
   });
   document.addEventListener("chat-hidden", hideChat);
   // The panel offers the issue of the page.
