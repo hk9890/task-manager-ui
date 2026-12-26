@@ -482,7 +482,10 @@ func TestTheWheelSkipsNoHelpLineOnAShortScreen(t *testing.T) {
 			for _, line := range helpBody(m) {
 				drawn[line] = true
 			}
-			m = send(t, m, testui.Wheel(10, 5, tea.MouseWheelDown))
+			offset := m.helpOffset
+			if m = send(t, m, testui.Wheel(10, 5, tea.MouseWheelDown)); m.helpOffset == offset {
+				break
+			}
 		}
 		for _, line := range all {
 			if !drawn[line] {

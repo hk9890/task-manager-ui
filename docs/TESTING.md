@@ -236,9 +236,10 @@ result, the empty result, the failed result. An outcome with no case has a guard
 
 The store search waits a pause after an edit. Tests run with a pause of zero: `newModel` in the
 search package sets the `pause` field, and `mustNewModel` and `mustNewModelWithOptions` in
-`internal/app` call `Model.SetEditPause`. A shell test
-that types into the search after a store switch sets it again, because `bindStore` builds a new
-search.
+`internal/app` call `Model.SetEditPause`. The Agents tab waits a pause before it reads the last
+message of an agent, and the same two call its `Model.SetReadPause`; `newPaneTab` in the agents
+package sets the `pause` field. A shell test that needs a pause of zero after a store switch sets it
+again, because `bindStore` builds a new search and a new Agents tab.
 
 The ordinary harness cannot see these races: `ApplyControllerKeySequence` drains
 every Cmd before the next key arrives, so `m.loading` is always `false` by the time
