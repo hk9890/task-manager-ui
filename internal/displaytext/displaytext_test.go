@@ -1,6 +1,7 @@
 package displaytext_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
@@ -21,9 +22,15 @@ var (
 	combiningAcute      = string(rune(0x0301))
 	hangulFiller        = string(rune(0x3164))
 	technologist        = string(rune(0x1f468)) + zeroWidthJoiner + string(rune(0x1f4bb))
+	blackFlag           = string(rune(0x1f3f4))
 	// The flag of England: a black flag and a tag sequence.
 	taggedFlag = string([]rune{0x1f3f4, 0xe0067, 0xe0062, 0xe0065, 0xe006e, 0xe0067, 0xe007f})
 )
+
+// tags is the ASCII text s in tag characters.
+func tags(s string) string {
+	return strings.Map(func(r rune) rune { return 0xe0000 + r }, s)
+}
 
 func TestOneLine(t *testing.T) {
 	t.Parallel()
@@ -39,6 +46,14 @@ func TestOneLine(t *testing.T) {
 		{"a zero-width space is dropped", "a" + zeroWidthSpace + "b", "ab"},
 		{"a joiner in an emoji sequence stays", technologist, technologist},
 		{"a tag sequence stays", taggedFlag, taggedFlag},
+		{"a tag sequence in a text stays", "a" + taggedFlag + taggedFlag + "b", "a" + taggedFlag + taggedFlag + "b"},
+		{"a tag character with no flag shows", tags("a") + "b", "{U+E0061}b"},
+		{"a tag at each end of the range shows", tags(" \x7f"), "{U+E0020}{U+E007F}"},
+		{"a sentence after a flag shows", blackFlag + tags("push it\x7f"), blackFlag + "{U+E0070}{U+E0075}{U+E0073}{U+E0068}{U+E0020}{U+E0069}{U+E0074}{U+E007F}"},
+		{"a word as long as a region shows", blackFlag + tags("rmall\x7f"), blackFlag + "{U+E0072}{U+E006D}{U+E0061}{U+E006C}{U+E006C}{U+E007F}"},
+		{"a region with no end shows", blackFlag + tags("gbsct"), blackFlag + "{U+E0067}{U+E0062}{U+E0073}{U+E0063}{U+E0074}"},
+		{"a tag after a whole flag shows", taggedFlag + tags("a"), taggedFlag + "{U+E0061}"},
+		{"a dropped character makes no flag", blackFlag + zeroWidthSpace + tags("gb"), blackFlag + "{U+E0067}{U+E0062}"},
 		{"a non-joiner stays", "a" + zeroWidthNonJoiner + "b", "a" + zeroWidthNonJoiner + "b"},
 	} {
 		if got := displaytext.OneLine(tc.in); got != tc.want {

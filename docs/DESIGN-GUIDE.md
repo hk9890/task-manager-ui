@@ -1233,7 +1233,8 @@ conversation with one coding agent, over the live screen
 - A string the app did not write — a directory name, a path, an error text that embeds one — is
   cleaned with `internal/displaytext` before it is drawn. A newline in it adds a line to the frame
   and puts every click below a row off; an escape sequence runs in the terminal; a bidirectional
-  override reorders the cells beside it. The value a file or store operation uses stays raw, so
+  override reorders the cells beside it; a Unicode tag character outside a flag emoji is text that an
+  agent reads and the operator does not see, so it shows as `{U+E0061}`. The value a file or store operation uses stays raw, so
   the cleaning is at the places such a text passes on its way to the screen:
   - where a display-only value enters: `StoreName`, the path and detail of a catalog entry, and
     the sync branch in `SyncStatus` (`internal/storecatalog/taskmgr`);

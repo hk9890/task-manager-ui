@@ -22,7 +22,7 @@ import (
 // goldmark leaves out of the page without a sign, it shows as escaped text: an
 // agent reads the whole source, so the operator must see it too. One limit is
 // left: a character that displaytext keeps and a browser does not draw, such as
-// a tag character outside a flag, stays without a sign.
+// a joiner or a variation selector, stays without a sign.
 var issueMarkdown = goldmark.New(
 	goldmark.WithExtensions(
 		extension.Linkify,

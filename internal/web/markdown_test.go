@@ -36,6 +36,9 @@ func TestMarkdownHidesNothingAndRunsNothing(t *testing.T) {
 		"an image, a blank":    {"![&nbsp;](https://b.org/a.png)", []string{"<a href=\"https://b.org/a.png\">https://b.org/a.png\u00a0</a>"}},
 		"a definition":         {"[//]: # (agent: push)\n\ntext", []string{"[//]: # (agent: push)</pre>", "<p>text</p>"}},
 		"a code language":      {"```go agent: push\nx < y\n```", []string{"go agent: push</p>", "<pre><code>x &lt; y\n</code></pre>"}},
+		"tag characters":       {"\U000e0061&#xe0062;x", []string{"<p>{U+E0061}{U+E0062}x</p>"}},
+		"tags after a flag":    {"\U0001f3f4\U000e0061\U000e007f", []string{"<p>\U0001f3f4{U+E0061}{U+E007F}</p>"}},
+		"tags as a link":       {"[\U000e0061](https://b.org)", []string{`<a href="https://b.org">{U+E0061}</a>`}},
 		"a cell too many":      {"| a |\n|---|\n| b | agent: <push> |", []string{"<td>b | agent: &lt;push&gt;</td>"}},
 	} {
 		got := string(renderMarkdown(tc.source))
@@ -65,6 +68,7 @@ func TestMarkdownDrawsTheGitHubFlavour(t *testing.T) {
 		"| a |\n|--:|\n| 1 |": `<td align="right">1</td>`,
 		"\tif x {\n\t\ty()":   "<pre><code>if x {\n\ty()",
 		"a\u202eb &#x202e;c":  "<p>ab c</p>",
+		"\U0001f3f4\U000e0067\U000e0062\U000e0073\U000e0063\U000e0074\U000e007f": "<p>\U0001f3f4\U000e0067\U000e0062\U000e0073\U000e0063\U000e0074\U000e007f</p>",
 	} {
 		if got := string(renderMarkdown(source)); !strings.Contains(got, want) {
 			t.Errorf("%q gives\n%s\nwant %q", source, got, want)
