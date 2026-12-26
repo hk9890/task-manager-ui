@@ -239,6 +239,9 @@ must report `changed: false`.
     agent` in the menu of a card or a row, and `Conversation` on Agents, open it on that issue and that agent.
   - A question and `Enter` start an agent: the answer shows as Markdown with no reload and no JSON line. A
     second question calls `revier agent prompt`, and not `agent new`.
+  - With the panel open at 1000 and 1280 px, a click on each control of the head, the board and the issue
+    page works, and a drop on Done asks for the reason. At 400 and 900 px the panel begins below the head
+    and `Hide` gives the page back. No page scrolls sideways.
   - `New`, `Sessions`, `Terminal` and `Close agent` make the `revier` calls that the agent window makes. A
     click on `/review` only fills the field.
   - The unsent text, a removed chip and the switch are still there after a change of page. The page of

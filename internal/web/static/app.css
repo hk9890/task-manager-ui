@@ -21,7 +21,8 @@ a { color: inherit; }
 
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-.bar { display: flex; align-items: center; gap: 1.5rem; padding: .6rem 1rem; background: var(--mantle); border-bottom: 1px solid var(--surface1); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; padding: .6rem 1rem; background: var(--mantle); border-bottom: 1px solid var(--surface1); }
+.bar :is(nav, .button) { white-space: nowrap; }
 .bar .store { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar nav a { padding: .25rem .6rem; border-radius: .4rem; text-decoration: none; }
 .bar nav a:hover { background: var(--surface0); }
@@ -180,8 +181,9 @@ dialog .actions { margin-top: .8rem; }
 .pane dd { margin: 0; overflow-wrap: anywhere; }
 .pane .id { font-family: ui-monospace, monospace; }
 
-/* The panel stands beside the page on a wide window, over its edge on a
-   narrower one, and takes the whole width of a small one. */
+/* The panel stands beside the page from 1000 px. On a narrower window it stands
+   over the edge of the page and below the head, whose end in the window is
+   --bar, and it takes the whole width of a small one. */
 #agent:not(:empty) { position: fixed; top: 0; right: 0; bottom: 0; z-index: 2; width: 27rem; max-width: 100vw; background: var(--mantle); border-left: 1px solid var(--surface2); }
 .chat { display: flex; flex-direction: column; height: 100%; padding: .7rem .9rem; }
 .chat h2 { font-size: 1rem; overflow-wrap: anywhere; }
@@ -269,13 +271,23 @@ main > h1 + .problem { margin-top: .7rem; }
 .notice[data-open] { border-color: var(--mauve); }
 .notice p { flex: 1; overflow-wrap: anywhere; }
 
-@media (min-width: 1400px) {
+@media (min-width: 1000px) {
   body:has(#agent:not(:empty)) { padding-right: 27rem; }
+}
+
+/* The room beside the panel is that of a narrow window. */
+@media (min-width: 1000px) and (max-width: 1399px) {
+  body:has(#agent:not(:empty)) {
+    .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .columns { display: flex; gap: 1rem; margin-top: 1rem; }
+    .issue { grid-template-columns: minmax(0, 1fr); }
+  }
 }
 
 @media (max-width: 999px) {
   html:has(.preview, .pane) { --head: 50vh; }
-  .bar { flex-wrap: wrap; gap: .5rem 1rem; }
+  .bar { gap: .5rem 1rem; }
+  #agent:not(:empty) { top: var(--bar, 0px); }
   .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .columns { display: flex; gap: 1rem; margin-top: 1rem; }
   .issue { grid-template-columns: minmax(0, 1fr); }

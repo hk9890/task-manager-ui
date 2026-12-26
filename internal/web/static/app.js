@@ -373,6 +373,20 @@
   followEdges();
   document.addEventListener("htmx:after:swap", followEdges);
 
+  // On a narrow window the agent panel begins where the head ends, or the bar
+  // of a lost server, and at the top when the page is scrolled past both.
+  const placePanel = () => {
+    const ends = [...document.querySelectorAll(".bar, .lost")].map((part) => part.getBoundingClientRect().bottom);
+    document.documentElement.style.setProperty("--bar", `${Math.max(0, ...ends)}px`);
+  };
+  const bars = new ResizeObserver(placePanel);
+  const followBars = () => {
+    for (const part of document.querySelectorAll(".bar, .lost")) bars.observe(part);
+  };
+  followBars();
+  document.addEventListener("htmx:after:swap", followBars);
+  addEventListener("scroll", placePanel);
+
   // A dialog comes from the server when it is asked for, and goes when it
   // closes.
   document.addEventListener("htmx:after:swap", (event) => {
