@@ -606,7 +606,7 @@ func TestAFailedActionSaysWhy(t *testing.T) {
 	inProject(t, func(t *testing.T, h *harness) {
 		h.followAgents()
 		synctest.Wait()
-		failure := errors.New("no such tab")
+		failure := errors.New("no such\ntab")
 		h.agents.FocusErr, h.agents.CloseErr, h.agents.ResumeErr = failure, failure, failure
 		h.act(t, "focus", "s-1")
 		h.act(t, "close", "s-2")

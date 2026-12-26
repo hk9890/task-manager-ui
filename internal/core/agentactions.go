@@ -7,6 +7,7 @@ import (
 	"log/slog"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
+	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/repository"
 )
@@ -69,15 +70,16 @@ func ResumeAgent(ctx context.Context, host agent.Host, root string, gone agent.A
 // the host opened is live, also when only the focus failed. open says that the
 // interface still shows the store the resume began in.
 func ApplyResume(agents *AgentState, r AgentResumed, open bool) []FollowUp {
+	title := displaytext.OneLine(r.Gone.Title())
 	agents.endResume(r.Gone.Session)
 	var work []FollowUp
 	if open && (r.Err == nil || r.Agent.Ref != "") {
 		work = agents.opened(r.Agent)
 	}
 	if r.Err != nil {
-		return append(work, reportOn(nil, OutcomeFailed, fmt.Sprintf("Could not resume %s: %v", r.Gone.Title(), r.Err)))
+		return append(work, reportOn(nil, OutcomeFailed, fmt.Sprintf("Could not resume %s: %v", title, r.Err)))
 	}
-	return append(work, reportOn(nil, OutcomeDone, "Resumed "+r.Gone.Title()))
+	return append(work, reportOn(nil, OutcomeDone, "Resumed "+title))
 }
 
 // AgentClosed is how a close ended: what ApplyClose records.
@@ -104,8 +106,9 @@ func CloseAgent(ctx context.Context, host agent.Host, repo repository.Repository
 // linked is reported as a failure: its issue shows it gone. open says that the
 // interface still shows the store the close began in.
 func ApplyClose(logger *slog.Logger, agents *AgentState, c AgentClosed, open bool) []FollowUp {
+	title := displaytext.OneLine(c.Agent.Title())
 	if c.Err != nil {
-		return []FollowUp{reportOn(nil, OutcomeFailed, fmt.Sprintf("Could not close %s: %v", c.Agent.Title(), c.Err))}
+		return []FollowUp{reportOn(nil, OutcomeFailed, fmt.Sprintf("Could not close %s: %v", title, c.Err))}
 	}
 	var work []FollowUp
 	if open {
@@ -116,9 +119,9 @@ func ApplyClose(logger *slog.Logger, agents *AgentState, c AgentClosed, open boo
 	}
 	if c.UnlinkErr != nil {
 		LogWriteFailure(logger, "", c.UnlinkErr)
-		return append(work, reportOn(nil, OutcomeFailed, fmt.Sprintf("Closed %s, but could not unlink it from %v", c.Agent.Title(), c.UnlinkErr)))
+		return append(work, reportOn(nil, OutcomeFailed, fmt.Sprintf("Closed %s, but could not unlink it from %v", title, c.UnlinkErr)))
 	}
-	return append(work, reportOn(nil, OutcomeDone, "Closed "+c.Agent.Title()))
+	return append(work, reportOn(nil, OutcomeDone, "Closed "+title))
 }
 
 // LinkAgent puts the link label of session on the issues ids. An issue that
@@ -157,15 +160,16 @@ func UnlinkAgent(ctx context.Context, repo repository.Repository, a agent.Agent)
 // ApplyUnlink reports the unlink of a gone agent, which changes no live one. open
 // says that the interface still shows the store the unlink began in.
 func ApplyUnlink(logger *slog.Logger, u AgentUnlinked, open bool) []FollowUp {
+	title := displaytext.OneLine(u.Agent.Title())
 	var work []FollowUp
 	if open {
 		work = showUnlink(u.Agent, u.Unlinked, u.Err)
 	}
 	if u.Err != nil {
 		LogWriteFailure(logger, "", u.Err)
-		return append(work, reportOn(nil, OutcomeFailed, fmt.Sprintf("Could not unlink %s: %v", u.Agent.Title(), u.Err)))
+		return append(work, reportOn(nil, OutcomeFailed, fmt.Sprintf("Could not unlink %s: %v", title, u.Err)))
 	}
-	return append(work, reportOn(nil, OutcomeDone, "Unlinked "+u.Agent.Title()))
+	return append(work, reportOn(nil, OutcomeDone, "Unlinked "+title))
 }
 
 // showUnlink brings on screen that the issues ids lost the link label of a. With

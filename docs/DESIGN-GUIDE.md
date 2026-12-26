@@ -1093,7 +1093,9 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 - A toast carries an identity: `toaster.Model.Show` bumps `seq`, and a scheduled `DismissMsg` carries
   the `seq` it was scheduled for. Compare it on receipt, so a stale timer cannot dismiss the toast
   that replaced it.
-- A toast is cut to one line per line feed and closes after three seconds.
+- A toast is cut to one line per line feed and closes after three seconds. Keep the line feeds of an
+  error in its text: joined to one line, the end of the error is cut at the screen width. A report that
+  wraps (`Model.showReport`) is one line instead.
 - A toast draws at most `maxMessageLines` lines (`internal/ui/toaster/toaster.go`): a line feed
   in a path or an error text is a line of the box. `capLines` gives the last of them to the cut
   mark, a line that holds only `…`.

@@ -9,6 +9,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/core"
+	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	agentwindowmode "github.com/hk9890/task-manager-ui/internal/mode/agentwindow"
@@ -263,7 +264,8 @@ var outcomeStyles = map[core.Outcome]toaster.Style{
 // report shows a core.FollowUpReport in a toast. One about a conversation shows
 // only while the window does not show that conversation: the transcript says it
 // already. The toast names the key that opens the conversation, first: a report
-// too long for the box is cut at its end, never the key to read it.
+// too long for the box is cut at its end, never the key to read it. It wraps, so
+// the lines of an error are joined there; the other toast draws each of them.
 func (m *Model) report(r core.FollowUp) tea.Cmd {
 	style := outcomeStyles[r.Outcome]
 	if r.Conv == nil {
@@ -274,7 +276,7 @@ func (m *Model) report(r core.FollowUp) tea.Cmd {
 	}
 	m.unreadAnswer = r.Conv
 	key := m.keys.DisplayPrimary(config.ShellContext, config.ShellActionLaunchAgent)
-	return m.showReport(key+" to read · "+r.Report, style)
+	return m.showReport(key+" to read · "+displaytext.OneLine(r.Report), style)
 }
 
 // handlePromptDelivered records how a prompt ended. A prompt of the store the

@@ -205,7 +205,7 @@ func (s Services) ApplyDelivery(logger *slog.Logger, agents *AgentState, convers
 	if d.LinkErr != nil {
 		conv.Note(fmt.Sprintf("Not linked to every issue: %v", d.LinkErr))
 	}
-	title := conv.Agent.Title()
+	title := displaytext.OneLine(conv.Agent.Title())
 	var failed FollowUp
 	switch {
 	case d.Err == nil:
@@ -215,7 +215,7 @@ func (s Services) ApplyDelivery(logger *slog.Logger, agents *AgentState, convers
 			chat.delivered(d)
 		}
 	case d.Started:
-		conv.failDelivery(fmt.Sprintf("Started %s, but the prompt failed: %v", displaytext.OneLine(title), d.Err))
+		conv.failDelivery(fmt.Sprintf("Started %s, but the prompt failed: %v", title, d.Err))
 		if !errors.Is(d.Err, agent.ErrStillIdle) {
 			conv.Refused = d.asked
 		}
@@ -281,7 +281,7 @@ func ApplyLeftDelivery(logger *slog.Logger, agents *AgentState, d PromptDelivery
 
 // reportLeft says how a prompt of a store the interface left ended.
 func (d PromptDelivery) reportLeft() FollowUp {
-	what := "prompt"
+	title, what := displaytext.OneLine(d.Agent.Title()), "prompt"
 	if d.Started {
 		what = "start"
 	}
@@ -289,9 +289,9 @@ func (d PromptDelivery) reportLeft() FollowUp {
 	case d.Err != nil:
 		return reportOn(nil, OutcomeFailed, fmt.Sprintf("The agent %s in the store you left failed: %v", what, d.Err))
 	case d.LinkErr != nil:
-		return reportOn(nil, OutcomeFailed, fmt.Sprintf("%s works in the store you left, but is not linked to every issue: %v", d.Agent.Title(), d.LinkErr))
+		return reportOn(nil, OutcomeFailed, fmt.Sprintf("%s works in the store you left, but is not linked to every issue: %v", title, d.LinkErr))
 	}
-	return reportOn(nil, OutcomeGoesOn, fmt.Sprintf("%s works in the store you left; its answer is not reported", d.Agent.Title()))
+	return reportOn(nil, OutcomeGoesOn, fmt.Sprintf("%s works in the store you left; its answer is not reported", title))
 }
 
 // reload reads the issues of the conversation again: the ones of its first
@@ -408,7 +408,7 @@ func (s Services) ApplyAnswer(logger *slog.Logger, agents *AgentState, conversat
 // report says how the turn ended. status is what the agent reported, zero when
 // it reported nothing.
 func (a Answer) report(status StatusReport) FollowUp {
-	title := a.Conv.Agent.Title()
+	title := displaytext.OneLine(a.Conv.Agent.Title())
 	if a.Err != nil {
 		return reportOn(a.Conv, OutcomeFailed, fmt.Sprintf("%s did not answer: %v", title, a.Err))
 	}
@@ -416,7 +416,7 @@ func (a Answer) report(status StatusReport) FollowUp {
 		return reportOn(a.Conv, OutcomeNeedsYou, fmt.Sprintf("%s waits for you", title))
 	}
 	text := title + " answered"
-	if summary := strings.TrimSpace(status.Summary); summary != "" {
+	if summary := displaytext.OneLine(strings.TrimSpace(status.Summary)); summary != "" {
 		text += ": " + summary
 	}
 	outcome := OutcomeDone

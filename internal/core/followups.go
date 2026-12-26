@@ -5,7 +5,6 @@ import (
 	"log/slog"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
-	"github.com/hk9890/task-manager-ui/internal/displaytext"
 )
 
 // FollowUpKind is what an interface does for one FollowUp.
@@ -50,7 +49,8 @@ type FollowUp struct {
 	Save      func()
 	Wait      func(context.Context) Answer
 	Conv      *Conversation
-	// Report is one drawable line, and Outcome what it says of the work.
+	// Report is one line, or more when an error in it has them, and not safe to
+	// draw as it is (displaytext). Outcome is what it says of the work.
 	Report  string
 	Outcome Outcome
 }
@@ -69,7 +69,7 @@ const (
 
 // reportOn is the report about conv, nil for none.
 func reportOn(conv *Conversation, outcome Outcome, text string) FollowUp {
-	return FollowUp{Kind: FollowUpReport, Conv: conv, Outcome: outcome, Report: displaytext.OneLine(text)}
+	return FollowUp{Kind: FollowUpReport, Conv: conv, Outcome: outcome, Report: text}
 }
 
 // ApplyPoll takes the agents that a poll listed, or its error, as the live ones.

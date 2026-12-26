@@ -292,15 +292,16 @@ func (s *Server) awaitJoined(store openStore, read func(context.Context) core.Jo
 // conversation: its transcript says it already. The caller holds s.mu, and calls
 // endShownSuccesses once it let the lock go.
 func (s *Server) report(r core.FollowUp) {
+	text := displaytext.OneLine(r.Report)
 	if r.Conv == nil {
-		s.addNotice(notice{Text: r.Report, Success: r.Outcome == core.OutcomeDone || r.Outcome == core.OutcomeGoesOn})
+		s.addNotice(notice{Text: text, Success: r.Outcome == core.OutcomeDone || r.Outcome == core.OutcomeGoesOn})
 		return
 	}
 	if slices.ContainsFunc(s.chats, func(open *chat) bool { return open.Conv == r.Conv && s.shownChats[open.number] > 0 }) {
 		return
 	}
 	s.unread = r.Conv
-	s.addNotice(notice{Text: r.Report, conv: r.Conv})
+	s.addNotice(notice{Text: text, conv: r.Conv})
 }
 
 // markSeen ends the unread mark and the notice of conv: a page shows it. The
