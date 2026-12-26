@@ -47,14 +47,13 @@ func newFlow(t *testing.T, live ...agent.Agent) *flow {
 
 var quiet = slog.New(slog.DiscardHandler)
 
-// prepare prepares the prompt text, and runs its save.
+// prepare prepares the prompt text.
 func (f *flow) prepare(t *testing.T, text string) PromptWork {
 	t.Helper()
 	work, ok := f.services.PreparePrompt(quiet, f.agents, f.conversations, f.conv, PromptRequest{Shown: text, Text: text, Chips: f.chat.Chips})
 	if !ok {
 		t.Fatalf("the prompt %q was refused: %+v", text, f.conv.Kept.Turns)
 	}
-	work.Save()
 	return work
 }
 
@@ -182,6 +181,34 @@ func TestAPreparedPromptIsInTheTranscriptBeforeItIsSent(t *testing.T) {
 	work.Run(context.Background())
 	if prompt := f.lastPrompt(); !strings.Contains(prompt, "Request: Review demo-1.") || !strings.Contains(prompt, "You may change") {
 		t.Errorf("prompt = %q, want the text of the request with its permission", prompt)
+	}
+}
+
+// startingHost calls starting when a start begins.
+type startingHost struct {
+	*fakes.FakeAgentHost
+	starting func()
+}
+
+func (h startingHost) Start(ctx context.Context, spec agent.Spec) (agent.Agent, error) {
+	h.starting()
+	return h.FakeAgentHost.Start(ctx, spec)
+}
+
+// A delivery after a store switch marks the prompt in the file, so the file holds
+// it before the agent starts.
+func TestTheFileHoldsAPromptBeforeItIsSent(t *testing.T) {
+	t.Parallel()
+	f := newFlow(t)
+	var kept []agentsession.Session
+	f.services.Agents = startingHost{f.host, func() {
+		kept, _ = agentsession.Load(f.services.AgentSessions, f.services.ActiveStorePath, time.Now())
+	}}
+
+	f.prepare(t, "hello").Run(context.Background())
+
+	if len(kept) != 1 || len(kept[0].Turns) != 1 || kept[0].Turns[0].Text != "hello" {
+		t.Errorf("the file held %+v at the start, want the prompt", kept)
 	}
 }
 
@@ -543,9 +570,6 @@ func TestADeliveryOfAStoreLeftThatKeepsNoFileWritesNothing(t *testing.T) {
 	f := newFlow(t)
 	f.services.AgentSessions = ""
 	work, _ := f.services.PreparePrompt(quiet, f.agents, f.conversations, f.conv, PromptRequest{Shown: "go", Text: "go"})
-	if work.Save != nil {
-		t.Error("a store with no session file returned a write, want none")
-	}
 	assertSteps(t, "store left", ApplyLeftDelivery(quiet, f.agents, work.Run(context.Background())), "report")
 }
 
@@ -728,7 +752,6 @@ func TestAStartLandsInTheConversationOfAStoreOpenedAgain(t *testing.T) {
 			f.services.AgentSessions = ""
 		}
 		work, _ := f.services.PreparePrompt(quiet, f.agents, f.conversations, f.conv, PromptRequest{Shown: "first", Text: "first", Chips: f.chat.Chips})
-		runs(work.Save)
 		other := Services{AgentSessions: f.services.AgentSessions, ActiveStorePath: "/stores/b"}
 		for _, s := range []Services{other, f.services, other, f.services} {
 			f.conversations.LeaveStore()
@@ -754,12 +777,6 @@ func TestAStartLandsInTheConversationOfAStoreOpenedAgain(t *testing.T) {
 		if !slices.Contains(steps(followUps), "wait") || chat.Conv.Kept.Session != idleAgent.Session || !chat.Conv.Kept.Turns[0].Sent {
 			t.Errorf("%s: %q on %+v, want the agent and the prompt sent", name, steps(followUps), chat.Conv.Kept)
 		}
-	}
-}
-
-func runs(save func()) {
-	if save != nil {
-		save()
 	}
 }
 

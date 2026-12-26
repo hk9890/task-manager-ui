@@ -41,12 +41,11 @@ type PromptRequest struct {
 	Focus bool
 }
 
-// PromptWork is the two blocking halves of a prepared prompt. They may run on
-// any goroutine, at the same time.
+// PromptWork is the blocking part of a prepared prompt.
 type PromptWork struct {
-	// Save writes the conversations, nil when none are kept.
-	Save func()
-	// Run sends the prompt and links the agent to its issues.
+	// Run writes the conversations to the session file, sends the prompt and
+	// links the agent to its issues. The file holds the prompt first, so that
+	// ApplyLeftDelivery finds it there.
 	Run func(context.Context) PromptDelivery
 	// Asked is the time of the prompt's turn.
 	Asked time.Time
@@ -122,19 +121,20 @@ func (s Services) PreparePrompt(logger *slog.Logger, agents *AgentState, convers
 	}
 	conv.Busy, conv.sendingIn = true, s.ActiveStorePath
 	agents.BeginPrompt()
-	work := PromptWork{Save: conversations.Save(logger, s.AgentSessions, s.ActiveStorePath), Asked: now}
+	save := conversations.Save(logger, s.AgentSessions, s.ActiveStorePath)
 
 	host, repo, root, links := s.Agents, s.Repo, s.ProjectRoot, LinkTargets(req.Chips, req.MayChange)
 	session := conv.Kept.Session
+	var send func(context.Context) PromptDelivery
 	switch {
 	case isLive:
-		work.Run = func(ctx context.Context) PromptDelivery {
+		send = func(ctx context.Context) PromptDelivery {
 			return promptAgent(ctx, host, repo, live, full, links, sent)
 		}
 	case session != "":
 		agents.BeginResume(session)
 		sent.Resumed = session
-		work.Run = func(ctx context.Context) PromptDelivery {
+		send = func(ctx context.Context) PromptDelivery {
 			resumed, err := host.Resume(ctx, root, session)
 			if err != nil {
 				sent.Err = fmt.Errorf("resume: %w", err)
@@ -144,7 +144,7 @@ func (s Services) PreparePrompt(logger *slog.Logger, agents *AgentState, convers
 		}
 	default:
 		sent.Started = true
-		work.Run = func(ctx context.Context) PromptDelivery {
+		send = func(ctx context.Context) PromptDelivery {
 			sent.Agent, sent.Err = host.Start(ctx, agent.Spec{Root: root, Prompt: full})
 			if sent.Agent.Session != "" {
 				sent.LinkErr = LinkAgent(ctx, repo, sent.Agent.Session, links)
@@ -152,7 +152,12 @@ func (s Services) PreparePrompt(logger *slog.Logger, agents *AgentState, convers
 			return sent
 		}
 	}
-	return work, true
+	return PromptWork{Asked: now, Run: func(ctx context.Context) PromptDelivery {
+		if save != nil {
+			save()
+		}
+		return send(ctx)
+	}}, true
 }
 
 // promptAgent sends a follow-up, and links the agent to the issues a prompt

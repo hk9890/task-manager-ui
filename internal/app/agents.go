@@ -110,7 +110,10 @@ func (m *Model) followUp(next core.FollowUp) tea.Cmd {
 	case core.FollowUpReload:
 		return m.reloadAfterLink(next.IssueIDs...)
 	case core.FollowUpSave:
-		return inBackground(next.Save)
+		return func() tea.Msg {
+			next.Save()
+			return nil
+		}
 	case core.FollowUpFocus:
 		return m.focusOneAgent(next.Agent)
 	case core.FollowUpWait:

@@ -212,11 +212,6 @@ func (s *Server) beginStep(w http.ResponseWriter, r *http.Request, conv *core.Co
 func (s *Server) runPrompt(store openStore, work core.PromptWork, progress string) {
 	ended := s.notifyProgress(progress)
 	s.run("agent prompt", func() {
-		// The file holds the prompt before a delivery after a store switch
-		// marks it there (core.ApplyLeftDelivery).
-		if work.Save != nil {
-			work.Save()
-		}
 		delivery := work.Run(context.Background())
 		ended()
 		s.promptDelivered(store, delivery)

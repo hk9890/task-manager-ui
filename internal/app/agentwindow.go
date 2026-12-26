@@ -137,17 +137,6 @@ func (m *Model) openAgentWindowFromBar() tea.Cmd {
 	return m.openAgentWindow("")
 }
 
-// inBackground is the command that runs write, nil for no write.
-func inBackground(write func()) tea.Cmd {
-	if write == nil {
-		return nil
-	}
-	return func() tea.Msg {
-		write()
-		return nil
-	}
-}
-
 // commands is the slash commands: the intents of the config.
 func (m *Model) commands() []agentwindow.Command {
 	var out []agentwindow.Command
@@ -405,9 +394,9 @@ func (m *Model) sendPrompt(request core.PromptRequest) tea.Cmd {
 		return nil
 	}
 	epoch := m.storeEpoch
-	return batchCmds(inBackground(work.Save), func() tea.Msg {
+	return func() tea.Msg {
 		return promptDeliveredMsg{delivery: work.Run(context.Background()), epoch: epoch}
-	})
+	}
 }
 
 // outcomeStyles is the toast of each outcome.
