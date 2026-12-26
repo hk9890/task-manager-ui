@@ -114,7 +114,7 @@ func saveAsProcess(t *testing.T, dir, name string) {
 // takes it.
 func TestAChangeGivesUpOnALockThatStaysHeld(t *testing.T) {
 	dir, now := t.TempDir(), time.Now()
-	held, err := lockStore(dir, "/stores/a")
+	unlock, err := lockStore(dir, "/stores/a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,17 +125,15 @@ func TestAChangeGivesUpOnALockThatStaysHeld(t *testing.T) {
 
 	for name, change := range map[string]func() error{"SaveNewest": save, "Amend": amend} {
 		began := time.Now()
-		if err := change(); !errors.Is(err, syscall.EWOULDBLOCK) || !strings.Contains(err.Error(), held.Name()) {
-			t.Errorf("%s under a held lock = %v, want an error that names %s", name, err, held.Name())
+		if err := change(); !errors.Is(err, syscall.EWOULDBLOCK) || !strings.Contains(err.Error(), path(dir, "/stores/a")+".lock") {
+			t.Errorf("%s under a held lock = %v, want an error that names the lock file", name, err)
 		}
 		if took := time.Since(began); took > 2*lockWait {
 			t.Errorf("%s gave up after %v, want about %v", name, took, lockWait)
 		}
 	}
 
-	if err := held.Close(); err != nil {
-		t.Fatal(err)
-	}
+	unlock()
 	if err := errors.Join(save(), amend()); err != nil {
 		t.Fatalf("after the release: %v", err)
 	}
@@ -148,11 +146,11 @@ func TestAChangeGivesUpOnALockThatStaysHeld(t *testing.T) {
 // behind it do not add up, and a save of another store does not wait at all.
 func TestAHeldLockDelaysNoSaveBehindIt(t *testing.T) {
 	dir, now := t.TempDir(), time.Now()
-	held, err := lockStore(dir, "/stores/a")
+	unlock, err := lockStore(dir, "/stores/a")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = held.Close() }()
+	defer unlock()
 	var saver Saver
 	save := func(storeDir string, gen int) error {
 		return saver.SaveNewest(dir, storeDir, gen, []Session{{Session: "s-1", Created: now, Updated: now}})
@@ -181,9 +179,53 @@ func TestAHeldLockDelaysNoSaveBehindIt(t *testing.T) {
 	}
 }
 
+// refuseLocks makes every lock fail with err until the test ends.
+func refuseLocks(t *testing.T, err error) {
+	t.Helper()
+	flock = func(int, int) error { return err }
+	t.Cleanup(func() { flock = syscall.Flock })
+}
+
+// A file system with no locks still keeps the conversations. Another failure of
+// the lock fails the change.
+func TestAChangeNeedsNoLockWhereTheFileSystemHasNone(t *testing.T) {
+	for _, tc := range []struct {
+		err   error
+		saves bool
+	}{
+		{syscall.ENOLCK, true},
+		{syscall.ENOTSUP, true},
+		{syscall.EOPNOTSUPP, true},
+		{syscall.ENOSYS, true},
+		{syscall.EIO, false},
+	} {
+		refuseLocks(t, tc.err)
+		dir, now := t.TempDir(), time.Now()
+		saved := Session{Session: "s-1", Created: now, Updated: now}
+		var saver Saver
+		if err := saver.SaveNewest(dir, "/stores/a", 1, []Session{saved}); (err == nil) != tc.saves {
+			t.Errorf("SaveNewest where a lock fails with %q = %v, want a save: %v", tc.err, err, tc.saves)
+		}
+		if err := Amend(dir, "/stores/a", saved, func(s *Session) { s.Session = "s-2" }); (err == nil) != tc.saves {
+			t.Errorf("Amend where a lock fails with %q = %v, want a save: %v", tc.err, err, tc.saves)
+		}
+		if kept, err := Load(dir, "/stores/a", now); err != nil || tc.saves != (len(kept) == 1 && kept[0].Session == "s-2") {
+			t.Errorf("where a lock fails with %q, Load = %+v, %v; want the conversation amended: %v", tc.err, kept, err, tc.saves)
+		}
+	}
+}
+
 // The changes of one process keep each other out through the file lock, as two
-// processes do.
+// processes do, and without it on a file system that has no locks.
 func TestTwoSaversAtTheSameTimeLoseNothing(t *testing.T) {
+	t.Run("file lock", twoSaversLoseNothing)
+	t.Run("no file lock", func(t *testing.T) {
+		refuseLocks(t, syscall.ENOLCK)
+		twoSaversLoseNothing(t)
+	})
+}
+
+func twoSaversLoseNothing(t *testing.T) {
 	dir := t.TempDir()
 	const saves = 20
 	var done sync.WaitGroup

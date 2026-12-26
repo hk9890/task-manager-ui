@@ -227,12 +227,21 @@ func Load(dir, storeDir string, now time.Time) ([]Session, error) {
 	return kept, nil
 }
 
+// flock is a variable so that a test can stand in for a file system without locks.
+var flock = syscall.Flock
+
+// withoutFlock is the lock of every store where the file system has none.
+var withoutFlock sync.Mutex
+
 // lockStore keeps every other change, of this process and of another one, from
-// the session file of the store at storeDir until the returned file is closed,
-// or the process ends. The lock belongs to the open file, so each change opens
-// its own. It is on a file beside the session file, which stays: Save replaces
-// the session file, and with it a lock on it.
-func lockStore(dir, storeDir string) (*os.File, error) {
+// the session file of the store at storeDir until unlock runs, or the process
+// ends. The lock belongs to the open file, so each change opens its own. It is
+// on a file beside the session file, which stays: Save replaces the session
+// file, and with it a lock on it.
+//
+// On a file system that has no locks it keeps out the changes of this process
+// alone.
+func lockStore(dir, storeDir string) (unlock func(), err error) {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return nil, err
 	}
@@ -241,9 +250,14 @@ func lockStore(dir, storeDir string) (*os.File, error) {
 		return nil, err
 	}
 	for deadline := time.Now().Add(lockWait); ; time.Sleep(lockPoll) {
-		err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		err = flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
 		if err == nil {
-			return lock, nil
+			return func() { _ = lock.Close() }, nil
+		}
+		if errors.Is(err, errors.ErrUnsupported) || errors.Is(err, syscall.ENOLCK) {
+			_ = lock.Close()
+			withoutFlock.Lock()
+			return withoutFlock.Unlock, nil
 		}
 		if !errors.Is(err, syscall.EWOULDBLOCK) || time.Now().After(deadline) {
 			return nil, errors.Join(fmt.Errorf("lock %s: %w", lock.Name(), err), lock.Close())
@@ -269,11 +283,11 @@ type Saver struct {
 // both hold the two copies are joined (Session.Merge). A file that does not
 // read is not written over.
 func (v *Saver) SaveNewest(dir, storeDir string, gen int, sessions []Session) error {
-	lock, err := lockStore(dir, storeDir)
+	unlock, err := lockStore(dir, storeDir)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = lock.Close() }()
+	defer unlock()
 	target := path(dir, storeDir)
 	if gen <= v.lastWritten(target) {
 		return nil
@@ -309,11 +323,11 @@ func (v *Saver) recordWritten(target string, gen int) {
 // time with SaveNewest. A conversation of a store the app left meanwhile is
 // amended so: the file can lack it, or its last prompt, after a save that failed.
 func Amend(dir, storeDir string, held Session, change func(*Session)) error {
-	lock, err := lockStore(dir, storeDir)
+	unlock, err := lockStore(dir, storeDir)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = lock.Close() }()
+	defer unlock()
 	onDisk, err := Load(dir, storeDir, time.Now())
 	if err != nil {
 		return err
