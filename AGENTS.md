@@ -3,9 +3,9 @@
 ## Repository purpose
 
 A terminal UI for browsing task-manager issues, creating and updating work, and launching external
-tools from issue context, and a web interface beside it (`--ui=web`, `--ui=both`). Go, Bubble Tea and htmx over the task-manager Go SDK
-(`github.com/hk9890/task-manager/sdk/tasks`) — the store is opened in-process, so there is no server
-to install, no daemon, no database and no tracker subprocess.
+tools from issue context, and a web interface beside it (`--ui=web`, `--ui=both`). Go, Bubble Tea and
+htmx over the task-manager Go SDK (`github.com/hk9890/task-manager/sdk/tasks`) — the store is opened
+in-process, so there is no server to install, no daemon, no database and no tracker subprocess.
 
 ## Use-case routing
 

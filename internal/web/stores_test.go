@@ -364,11 +364,15 @@ func TestWithNoStoreEveryPageLeadsToTheStores(t *testing.T) {
 			t.Errorf("%s: status %d", name, w.Code)
 		}
 		assertHas(t, w.Body.String(), tc.wants...)
-		searched := h.request(http.MethodGet, "/stores")
-		searched.Header.Set("HX-Request", "true")
-		searched.Header.Set("HX-Request-Type", "full")
-		if got := h.do(searched).Header().Get("HX-Replace-Url"); got != "/stores" {
-			t.Errorf("%s: a search in the head leaves the address %q, want the one of the stores", name, got)
+		for from, want := range map[string]struct{ push, replace string }{"/help": {push: "/stores"}, "/stores": {replace: "/stores"}} {
+			searched := h.request(http.MethodGet, "/stores")
+			searched.Header.Set("HX-Request", "true")
+			searched.Header.Set("HX-Request-Type", "full")
+			searched.Header.Set("HX-Current-URL", h.origin()+from)
+			header := h.do(searched).Header()
+			if push, replace := header.Get("HX-Push-Url"), header.Get("HX-Replace-Url"); push != want.push || replace != want.replace {
+				t.Errorf("%s: a search in the head of %s: push %q, replace %q, want %+v", name, from, push, replace, want)
+			}
 		}
 		if got := strings.Count(w.Body.String(), `hx-post="/stores"`); got != tc.forms {
 			t.Errorf("%s: %d forms to create a store, want %d", name, got, tc.forms)

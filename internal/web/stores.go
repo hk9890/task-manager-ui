@@ -46,9 +46,10 @@ type createStoreView struct {
 }
 
 func (s *Server) serveStores(w http.ResponseWriter, r *http.Request) {
-	// With no store open, the search field in the head is led here too.
+	// With no store open, the search field in the head is led here too, also
+	// from the help.
 	if isHtmxRequest(r) && !isRegionRequest(r) {
-		w.Header().Set("HX-Replace-Url", "/stores")
+		w.Header().Set(historyHeader(r, "/stores"), "/stores")
 	}
 	store := storeOf(r.Context())
 	entries, sync, err := s.listStores(store.services.StoreCatalog)

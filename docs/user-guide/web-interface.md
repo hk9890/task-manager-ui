@@ -15,7 +15,8 @@ taskmgr-ui --ui=web
 It prints an address and keeps running. No browser opens by itself.
 
 1. Open the address, such as `http://<name>.localhost:8275/?token=<token>`, in a browser on this
-   machine. The board shows.
+   machine. The board shows. In a directory with no store, the page **Stores** shows instead: open a
+   central store there, or create a store for the directory.
 2. Bookmark the board. Its address, `http://<name>.localhost:8275/board`, stays the same and holds no
    token.
 
@@ -55,9 +56,12 @@ After that, open a new address.
 The name in the address and the login are in one file, `$XDG_STATE_HOME/taskmgr-ui/web/login.json`
 (`~/.local/state/taskmgr-ui/web/login.json` when `XDG_STATE_HOME` is not set).
 
-**To log every browser out**, stop taskmgr-ui, delete that file, and start again. The address then has a
-new name, so make a new bookmark. The start also asks you to delete the file when it cannot be used, for
-example because other users can read it.
+All running copies of taskmgr-ui share this login. A copy reads the file only when it starts.
+
+**To log every browser out**, stop every running taskmgr-ui that has a web interface, delete that file, and
+start again. A copy that still runs keeps the old login. The address then has a new name, so make a new
+bookmark. The start also asks you to delete the file when it cannot be used, for example because other users
+can read it.
 
 ## Stop
 
@@ -93,8 +97,8 @@ to this machine, and the pages need JavaScript.
   can take its port. Your bookmark, or a page still open, then sends the login to that program. It can use
   the login later, and can leave a script at this address that acts on the pages of taskmgr-ui. To end
   both, log every browser out as above and open the new address.
-- The 30 days are a rule of the browser. A copied login works until you delete the login file and start
-  again.
+- The 30 days are a rule of the browser. A copied login works until you log every browser out as
+  above.
 - Another user of this machine who reads the printed address before you open it can use its token first.
   Your browser then says that it is not logged in. Log every browser out as above.
 - A bookmark names a page and not a store: it opens in the store that taskmgr-ui has open.

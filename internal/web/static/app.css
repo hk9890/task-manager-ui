@@ -89,7 +89,7 @@ mark { color: var(--text); font-weight: 700; background: var(--surface0); box-sh
 .comment { margin-top: .7rem; padding: .6rem .8rem; background: var(--mantle); border: 1px solid var(--surface1); border-radius: .4rem; }
 .comment .by { font-size: .85rem; color: var(--subtext1); overflow-wrap: anywhere; }
 
-.bar .filter { flex: 1; max-width: 26rem; }
+.bar .filter { flex: 1; min-width: 12rem; max-width: 26rem; }
 
 .docs { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1.5rem; align-items: start; margin-top: 1rem; }
 .docs h2, .docs h3, #results-title { font-size: 1rem; }
@@ -256,6 +256,7 @@ main > h1 + .problem { margin-top: .7rem; }
 }
 
 @media (max-width: 999px) {
+  .bar { flex-wrap: wrap; gap: .5rem 1rem; }
   .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .columns { display: flex; gap: 1rem; margin-top: 1rem; }
   .issue { grid-template-columns: minmax(0, 1fr); }
@@ -269,6 +270,5 @@ main > h1 + .problem { margin-top: .7rem; }
 
 @media (max-width: 699px) {
   .board { grid-template-columns: minmax(0, 1fr); }
-  .bar { flex-wrap: wrap; gap: .5rem 1rem; }
   #agent:not(:empty) { left: 0; width: auto; }
 }
