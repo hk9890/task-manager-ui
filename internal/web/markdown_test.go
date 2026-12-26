@@ -92,6 +92,20 @@ func TestMarkdownOfManyMarkersIsShownAsPlainTextAtOnce(t *testing.T) {
 		"60 KB of lists":        {strings.Repeat("- ", 30_000) + "a", "100 or more"},
 		"60 KB of number lists": {strings.Repeat("1. ", 20_000) + "a", "100 or more"},
 		"60 KB of both":         {strings.Repeat("> - ", 15_000) + "a", "100 or more"},
+		"a wide table": {
+			strings.Repeat("|a", 8_000) + "\n" + strings.Repeat("|-", 8_000) + "\n" + strings.Repeat("|\n", 15_000),
+			"more than 100,000 cells",
+		},
+		"a wide table in a quote": {
+			"> " + strings.Repeat("a|", 5_000) + "\n> " + strings.Repeat("-|", 5_000) + "\n" + strings.Repeat("> |\n", 10_000),
+			"more than 100,000 cells",
+		},
+		"a long address used often": {
+			"[a]: http://" + strings.Repeat("u", 32_000) + "\n\n" + strings.Repeat("[a] ", 8_000), "more than 1 MB",
+		},
+		"a long title used often": {
+			"[a]: http://b '" + strings.Repeat("t", 32_000) + "'\n\n" + strings.Repeat("![a] ", 6_000), "more than 1 MB",
+		},
 	} {
 		drawn := make(chan string, 1)
 		go func() { drawn <- string(renderMarkdown(tc.source)) }()
@@ -119,6 +133,14 @@ func TestMarkdownDrawsALongTextAndUsualNesting(t *testing.T) {
 		if count := strings.Count(got, want); count != sections {
 			t.Errorf("%d times %q, want %d", count, want, sections)
 		}
+	}
+	got = string(renderMarkdown("|a|b|c|d|e|f|\n|-|-|-|-|-|-|\n" + strings.Repeat("|1|2|3|4|5|6|\n", 4_000)))
+	if count := strings.Count(got, "<td>"); count != 24_000 {
+		t.Errorf("a table of 4,000 rows has %d cells, want 24,000:\n%.200s", count, got)
+	}
+	got = string(renderMarkdown("[a]: http://example.org/a\n\n" + strings.Repeat("[a] ", 10_000)))
+	if count := strings.Count(got, `<a href="http://example.org/a">a</a>`); count != 10_000 {
+		t.Errorf("a reference used 10,000 times gives %d links:\n%.200s", count, got)
 	}
 	if got := string(renderMarkdown(strings.Repeat(">", 99) + "a")); strings.Count(got, "<blockquote>") != 99 {
 		t.Errorf("99 quotes give\n%s", got)

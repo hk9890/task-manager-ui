@@ -37,13 +37,24 @@ var issueMarkdown = goldmark.New(
 )
 
 // maxMarkdownBytes is the longest text that is drawn as Markdown. The time of
-// goldmark grows with the square of a run of markers such as "*a_ ", and
-// nothing can stop it once it runs.
+// goldmark grows with the square of a run of markers such as "![a](", and
+// nothing can stop it once it runs. The worst known text of this size takes 1
+// to 2 seconds.
 const maxMarkdownBytes = 64 << 10
 
-// deepNesting is a line that opens 100 quotes and lists in each other. These
-// take the longest for their size, so a text below maxMarkdownBytes needs this
-// limit too.
+// maxTableCells is the most cells that the lines of a text can make. A short
+// row is filled up to the width of the header, so a text below
+// maxMarkdownBytes can make more than 100 million cells.
+const maxTableCells = 100_000
+
+// maxLinkBytes is the most bytes of addresses and titles that the links of a
+// text can draw. Each use of a reference such as "[a]" draws the whole address
+// again, so a text below maxMarkdownBytes can draw hundreds of megabytes.
+const maxLinkBytes = 1 << 20
+
+// deepNesting is a line that opens 100 quotes and lists in each other. The
+// parser visits all of them again for each blank line that follows, so 36 KB
+// can take 7 seconds.
 var deepNesting = regexp.MustCompile(`(?m)^(?:[ \t]*(?:>|(?:[-+*]|\d{1,9}[.)])[ \t])){100}`)
 
 // plainReason is why source is drawn as plain text, or "" for Markdown.
@@ -53,21 +64,59 @@ func plainReason(source string) string {
 		return "Shown as plain text, because it is longer than 64 KB."
 	case deepNesting.MatchString(source):
 		return "Shown as plain text, because a line has 100 or more quotes or lists in each other."
+	case mostTableCells(source) > maxTableCells:
+		return "Shown as plain text, because its lines can make a table of more than 100,000 cells."
 	}
 	return ""
+}
+
+// mostTableCells is the size of the table with a row for each line and the
+// columns of the line with the most "|".
+func mostTableCells(source string) int {
+	lines, columns := 0, 0
+	for line := range strings.Lines(source) {
+		lines++
+		columns = max(columns, strings.Count(line, "|")+1)
+	}
+	return lines * columns
+}
+
+// linkBytes is the length of all addresses and titles that document draws.
+func linkBytes(document ast.Node) int {
+	total := 0
+	_ = ast.Walk(document, func(node ast.Node, entering bool) (ast.WalkStatus, error) {
+		if entering {
+			switch node := node.(type) {
+			case *ast.Link:
+				total += len(node.Destination) + len(node.Title)
+			case *ast.Image:
+				total += len(node.Destination) + len(node.Title)
+			}
+		}
+		return ast.WalkContinue, nil
+	})
+	return total
 }
 
 // renderMarkdown is source as HTML. Nothing in it is HTML of its author.
 func renderMarkdown(source string) template.HTML {
 	source = strings.ReplaceAll(source, "\r\n", "\n")
+	reason := plainReason(source)
+	var document ast.Node
+	if reason == "" {
+		document = issueMarkdown.Parser().Parse(text.NewReader([]byte(source)))
+		if linkBytes(document) > maxLinkBytes {
+			reason = "Shown as plain text, because its links repeat more than 1 MB of addresses and titles."
+		}
+	}
 	var out bytes.Buffer
-	if reason := plainReason(source); reason != "" {
+	if reason != "" {
 		out.WriteString(`<p class="code-info">` + reason + "</p>\n" + `<pre class="source">`)
 		out.Write(util.EscapeHTML([]byte(source)))
 		out.WriteString("</pre>\n")
 	} else {
 		// Only the writer can fail, and a buffer does not.
-		_ = issueMarkdown.Convert([]byte(source), &out)
+		_ = issueMarkdown.Renderer().Render(&out, []byte(source), document)
 	}
 	// The output is cleaned and not the source, because a character reference
 	// such as &#x202e; becomes its character on the way. A tab stays: it
