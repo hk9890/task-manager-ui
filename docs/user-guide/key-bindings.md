@@ -550,7 +550,8 @@ instead.
 - Modal `y`/`n` behavior exists in addition to the configurable modal keymap.
 - The startup-error screen also quits on `q`.
 - An `esc` pressed while the issue editor is still opening cancels it and leaves
-  the filter as it is. So does any other key, a click or the wheel.
+  the filter as it is. So does any other key, a click, the wheel or a drag that
+  selects text.
 - A terminal sends `alt+u` as `esc` followed by `u`, so `esc` and a letter that
   reach the app together are read as the `alt+` key: `esc` then a quick `u`
   opens the editor where you meant to clear the filter and type. A local

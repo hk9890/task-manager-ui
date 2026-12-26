@@ -816,8 +816,10 @@ the surface it was opened from.
   write ([CODING.md](CODING.md)'s rule 5).
 - A request to edit or close an issue reads the issue and the catalogs first, and one to create
   an issue reads the catalogs. Any key, click or wheel notch before the answer drops the request
-  (`pendingEditor`), because each can move the selection the editor was asked for. A comment
-  opens at once, with no read.
+  (`pendingEditor`), because each can move the selection the editor was asked for. So does a drag
+  that selects text, also one from the press on the `edit` button, and so does a full screen that
+  opens (`Model.showScreen`): the later request wins, and the editor never opens under a selection
+  or in place of another screen. A comment opens at once, with no read.
 - The legend names `tab/shift+tab`, the save key, Escape, `←→` on an issue, and quit
   (`Model.hints`, `internal/mode/issueedit/model.go`).
 

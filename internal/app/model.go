@@ -140,8 +140,9 @@ type Model struct {
 	// pendingEditor is the request to open the editor that is still reading
 	// what the editor opens with, and 0 for none; editorSeq numbers the
 	// requests. Any key, click or wheel notch sets it to 0 at one choke point,
-	// so the result that arrives later is dropped: the operator has moved on,
-	// and Escape in particular cancels the open.
+	// and so do a drag that selects text and a full screen that opens. The
+	// result that arrives later is then dropped: the operator has moved on, and
+	// Escape in particular cancels the open.
 	editorSeq     int
 	pendingEditor int
 
@@ -943,9 +944,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.Mode != m.active {
 			return m, modeCmd
 		}
-		// Only the detail opens under an overlay: the editor would take the
-		// screen the overlay stands over.
-		if m.overlayOpen() && msg.Action != mode.ActionOpenDetail {
+		// Only the detail opens under an overlay or a selection: the editor
+		// would take the screen it stands over.
+		if (m.overlayOpen() || m.selecting()) && msg.Action != mode.ActionOpenDetail {
 			return m, modeCmd
 		}
 		switch msg.Action {

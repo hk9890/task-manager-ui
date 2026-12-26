@@ -723,6 +723,81 @@ func TestPendingOpenIsCancelledByAKeyAClickOrTheWheel(t *testing.T) {
 	})
 }
 
+// The press on the edit button asks for the editor, and it can begin a drag. The
+// drag is the later of the two and wins, whenever the load or the request itself
+// arrives: the comment that quotes the selection stays, and Escape leaves it for
+// Detail.
+func TestADragFromTheEditButtonDropsThePendingOpen(t *testing.T) {
+	const (
+		requestInDrag = "the request lands during the drag"
+		loadInDrag    = "the load lands during the drag"
+		loadUnderMenu = "the load lands under the menu"
+		loadLast      = "the load lands after the quote"
+	)
+	for _, when := range []string{requestInDrag, loadInDrag, loadUnderMenu, loadLast} {
+		t.Run(when, func(t *testing.T) {
+			m, _ := editorShell(t)
+			m.copyText = func(string) tea.Cmd { return nil }
+			m = pressKey(t, m, "enter")
+			x, y := testui.FindCell(t, testui.View(m), "edit alt+u")
+			next, click := m.Update(testui.Click(x, y, tea.MouseLeft))
+			m = next.(Model)
+			request := runBatch(click)
+			var loaded []tea.Msg
+			if when != requestInDrag {
+				for _, msg := range request {
+					next, load := m.Update(msg)
+					m, loaded = next.(Model), append(loaded, runBatch(load)...)
+				}
+				if m.pendingEditor == 0 || len(loaded) == 0 {
+					t.Fatal("setup: the click on the edit button asked for no editor")
+				}
+			}
+
+			m = send(t, m, testui.Drag(x-20, y+6))
+			switch when {
+			case requestInDrag:
+				m = applyMessages(t, m, request)
+			case loadInDrag:
+				m = applyMessages(t, m, loaded)
+			}
+			m = send(t, m, testui.Release(x-20, y+6))
+			if when == loadUnderMenu {
+				m = applyMessages(t, m, loaded)
+			}
+			quoteX, quoteY := testui.FindCell(t, testui.View(m), "Quote in a comment")
+			m = send(t, m, testui.Click(quoteX, quoteY, tea.MouseLeft))
+			if when == loadLast {
+				m = applyMessages(t, m, loaded)
+			}
+			m = typeInto(t, m, "typed text")
+
+			if m.active != mode.IssueEdit || m.editorTarget.kind != issueeditmode.KindCommentAdd {
+				t.Fatalf("on %q with an editor of kind %v, want the new comment", m.active, m.editorTarget.kind)
+			}
+			testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "> ", "typed text")
+			if m = pressKey(t, m, "esc"); m.active != mode.Detail {
+				t.Errorf("Escape left the shell on %q, want Detail", m.active)
+			}
+		})
+	}
+}
+
+// A comment opens at once, so it can open while the editor of a request before it
+// still loads. That load does not take its place.
+func TestACommentThatOpensDropsThePendingOpen(t *testing.T) {
+	m, _ := editorShell(t)
+	m = pressKey(t, m, "enter")
+	next, load := m.Update(mode.ActionRequestMsg{Mode: mode.Detail, Action: mode.ActionEditIssue})
+	m = send(t, next.(Model), mode.ActionRequestMsg{Mode: mode.Detail, Action: mode.ActionAddComment})
+	m = applyMessages(t, m, runBatch(load))
+
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "New comment on tm-1")
+	if m = pressKey(t, m, "esc"); m.active != mode.Detail {
+		t.Errorf("Escape left the shell on %q, want Detail", m.active)
+	}
+}
+
 // An Escape that cancelled a pending open is spent on that: it does not also
 // leave Detail.
 func TestEscapeThatCancelsAPendingOpenDoesNotLeaveTheMode(t *testing.T) {
