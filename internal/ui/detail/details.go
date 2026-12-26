@@ -638,7 +638,6 @@ type placedButton struct {
 
 func renderContentPaneLines(pane ContentPaneState, width, availableHeight int) contentLines {
 	detail := pane.Detail
-	keys := pane.ButtonKeys.withDefaults()
 	upper := make([]string, 0, 48)
 
 	gutter, _ := styles.SelectionPrefix(false, false)
@@ -649,7 +648,7 @@ func renderContentPaneLines(pane ContentPaneState, width, availableHeight int) c
 	idLine := gutter + contentHeaderMetaRow(detail.Summary, text)
 	var idButtons []placedButton
 	if !pane.Skeleton {
-		idLine, idButtons = placeIDLineButtons(idLine, width, pane, keys)
+		idLine, idButtons = placeIDLineButtons(idLine, width, pane)
 	}
 	upper = append(upper, idLine)
 	upper = append(upper, gutter+contentTitle(detail.Summary, text))
@@ -679,15 +678,15 @@ func renderContentPaneLines(pane ContentPaneState, width, availableHeight int) c
 	if len(detail.Comments) > 0 {
 		heading = fmt.Sprintf("Comments (%d · newest first)", len(detail.Comments))
 	}
-	heading, addCells := placeButtons(gutter+styles.GroupHeading(heading), width, styles.PaneButton("add", keys.AddComment, pane.Hover == ButtonAddComment))
+	heading, addCells := placeButtons(gutter+styles.GroupHeading(heading), width, styles.PaneButton("add", pane.ButtonKeys.AddComment, pane.Hover == ButtonAddComment))
 
 	selected := -1
 	if pane.CommentsFocused {
 		selected = pane.CommentIndex
 	}
 	comments, owner, commentButtons := renderComments(detail.Comments, width, selected,
-		styles.PaneButton("edit", keys.EditComment, pane.Hover == ButtonEditComment),
-		styles.PaneButton("delete", keys.DeleteComment, pane.Hover == ButtonDeleteComment),
+		styles.PaneButton("edit", pane.ButtonKeys.EditComment, pane.Hover == ButtonEditComment),
+		styles.PaneButton("delete", pane.ButtonKeys.DeleteComment, pane.Hover == ButtonDeleteComment),
 	)
 
 	// The comments stand at the bottom of the pane: a body shorter than the
@@ -710,18 +709,18 @@ func renderContentPaneLines(pane ContentPaneState, width, availableHeight int) c
 // The ID is not cut to make room for them: the width alone picks the set,
 // agent and edit; else edit; else none. Each key still does what its button
 // does.
-func placeIDLineButtons(idLine string, width int, pane ContentPaneState, keys ButtonKeys) (string, []placedButton) {
+func placeIDLineButtons(idLine string, width int, pane ContentPaneState) (string, []placedButton) {
 	textRoom := max(lipgloss.Width(idLine)+1, buttonTextFloor)
 	for _, set := range [][]Button{
 		{ButtonLaunchAgent, ButtonEdit},
 		{ButtonEdit},
 	} {
-		if width-buttonsWidth(set, keys) < textRoom {
+		if width-buttonsWidth(set, pane.ButtonKeys) < textRoom {
 			continue
 		}
 		drawn := make([]string, len(set))
 		for idx, button := range set {
-			drawn[idx] = idLineButton(button, keys, pane.Hover == button)
+			drawn[idx] = idLineButton(button, pane.ButtonKeys, pane.Hover == button)
 		}
 		line, placed := placeButtons(idLine, width, drawn...)
 		out := make([]placedButton, len(set))
@@ -799,25 +798,6 @@ func CommentLines(state State) []int {
 	pane := layoutPanes(state.Width, state.Height).content
 	content := renderContentPaneLines(state.contentPane(pane.width, pane.height), pane.width-2, max(1, pane.height-2))
 	return content.comment[content.header:]
-}
-
-func (k ButtonKeys) withDefaults() ButtonKeys {
-	if strings.TrimSpace(k.EditIssue) == "" {
-		k.EditIssue = "e"
-	}
-	if strings.TrimSpace(k.AddComment) == "" {
-		k.AddComment = "a"
-	}
-	if strings.TrimSpace(k.EditComment) == "" {
-		k.EditComment = "enter"
-	}
-	if strings.TrimSpace(k.DeleteComment) == "" {
-		k.DeleteComment = "d"
-	}
-	if strings.TrimSpace(k.LaunchAgent) == "" {
-		k.LaunchAgent = "i"
-	}
-	return k
 }
 
 func renderCompact(detail domain.IssueDetail, width int) string {

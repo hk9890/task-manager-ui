@@ -1,5 +1,5 @@
 ╭─ Dependencies ──────────── 3 ─╮  ╭─ Content ───────────────────────────────────────────── 0 comments ─╮  ╭─ Details ────────────────────╮
-│  Blocked by · 1 ───────────── │  │  T P2 OPN tm-fallback                           agent i  ·  edit e │  │  Core ────────────────────── │
+│  Blocked by · 1 ───────────── │  │  T P2 OPN tm-fallback                   agent alt+i  ·  edit alt+u │  │  Core ────────────────────── │
 │  ? P0 - tm-11 Dependency A    │  │  Fallback inline related work                                      │  │  Type      task              │
 │  Blocks · 1 ───────────────── │  │────────────────────────────────────────────────────────────────────│  │  Status    open              │
 │  ? P0 - tm-12 Dependency B    │  │  Description                                                       │  │  Priority  P2                │
@@ -20,5 +20,5 @@
 │                               │  │                                                                    │  │                              │
 │                               │  │                                                                    │  │                              │
 │                               │  │                                                                    │  │                              │
-│                               │  │  Comments (0)                                                add a │  │                              │
+│                               │  │  Comments (0)                                            add alt+a │  │                              │
 ╰───────────────────────────────╯  ╰────────────────────────────────────────────────────────────────────╯  ╰──────────────────────────────╯

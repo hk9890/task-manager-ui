@@ -53,8 +53,9 @@ func TestATabInABodyKeepsTheFrameWhole(t *testing.T) {
 					{ID: "c-2", Author: "bob", Body: "## Note\n\nwith a\ttab", CreatedAt: mustTime(t, "2026-04-05T11:00:00Z")},
 				},
 			},
-			Width:  width,
-			Height: 60,
+			ButtonKeys: defaultButtonKeys(t),
+			Width:      width,
+			Height:     60,
 		})
 		assertWholeFrame(t, view, width, 60)
 	}
@@ -90,7 +91,7 @@ func TestAControlCharacterInAnIssueFieldKeepsTheFrameWhole(t *testing.T) {
 		}
 
 		for _, width := range []int{80, 100, 160} {
-			view := Render(State{SelectionID: detail.Summary.ID, Detail: detail, Width: width, Height: 60})
+			view := Render(State{SelectionID: detail.Summary.ID, Detail: detail, ButtonKeys: defaultButtonKeys(t), Width: width, Height: 60})
 			if dirt != "\n" && strings.Contains(view, dirt) {
 				t.Errorf("%q from an issue field reaches the terminal at width %d", dirt, width)
 			}

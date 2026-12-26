@@ -37,6 +37,7 @@ func TestTheContentPaneDrawsItsTextAfterTheGutter(t *testing.T) {
 			Description: "## Context\n\nThe service layer.",
 			Notes:       "plain notes",
 		},
+		ButtonKeys: defaultButtonKeys(t),
 	}
 	content := renderContentPaneLines(pane, 78, 28)
 	lines := content.lines
