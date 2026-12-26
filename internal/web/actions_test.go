@@ -94,15 +94,15 @@ func TestEveryActionHasARoute(t *testing.T) {
 // unmarkedButtons is why a button needs no marker, by an attribute that only
 // such buttons have.
 var unmarkedButtons = map[string]string{
-	`class="menu-button"`:     "opens a menu, which is no action",
-	`data-intent="{{.Name}}"`: "types the command of an intent into the prompt; the send is the action conversation.intent",
-	`id="selection-quote"`:    "app.js sends its request, and the route names selection.quote",
-	`type="button" disabled`:  "is always off",
+	`aria-label="Menu of {{.ID}}"`: "opens a menu, which is no action",
+	`data-intent="{{.Name}}"`:      "types the command of an intent into the prompt; the send is the action conversation.intent",
+	`id="selection-quote"`:         "app.js sends its request, and the route names selection.quote",
+	`type="button" disabled`:       "is always off",
 }
 
 var (
 	buttonTag     = regexp.MustCompile(`<button(?:\{\{.*?\}\}|[^>])*>`)
-	namedInMarkup = regexp.MustCompile(`\s(?:hx-(?:get|post|put|patch|delete)=|type="submit"|data-does=)`)
+	namedInMarkup = regexp.MustCompile(`\s(?:hx-(?:get|post|put|patch|delete)=|type="submit"|data-does=")`)
 )
 
 // buttonGaps names each button that can do an action of app.js that no marker

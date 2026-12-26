@@ -13,6 +13,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/agentsession"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
@@ -232,4 +233,68 @@ func TestTheKeyOfAnAnswerWaitsBehindAPrompt(t *testing.T) {
 	if m.agentWin.Chat().Conv != answered {
 		t.Errorf("the window is on %q, want the conversation that answered", m.agentWin.Chat().Conv.Title())
 	}
+}
+
+// An entry of the selection menu does not overtake a prompt that waits for the
+// read: the prompt goes to its conversation, and no entry hides the window first.
+func TestTheSelectionMenuWaitsForTheRead(t *testing.T) {
+	for _, entry := range []string{"Ask the agent", "Search the store", "Quote in a comment"} {
+		t.Run(entry, func(t *testing.T) {
+			m, client := withIdleKept(t)
+			m.copyText = func(string) tea.Cmd { return nil }
+			m, read := pressBeforeTheRead(t, m, "alt+i")
+			m = command(t, m, "sent before the menu")
+
+			const selected = "issue tm-1"
+			x, y := testui.FindCell(t, testui.View(m), selected)
+			end := x + len(selected) - 1
+			m = send(t, m, testui.Click(x, y, tea.MouseLeft))
+			m = send(t, m, testui.Drag(end, y))
+			m = send(t, m, testui.Release(end, y))
+			x, y = testui.FindCell(t, testui.View(m), entry)
+			m = send(t, m, testui.Click(x, y, tea.MouseLeft))
+			m = send(t, m, read)
+
+			if got := callsOf(client, "Prompt"); !slices.Equal(got, []string{"demo:home:3"}) {
+				t.Errorf("Prompt calls = %v, want one to demo:home:3", got)
+			}
+			if !m.agentWin.Visible() {
+				t.Error("the entry hid the window during the read")
+			}
+		})
+	}
+}
+
+// An answer of another conversation that lands during the read does not take the
+// prompt typed behind an earlier launch_agent key.
+func TestAnAnswerDuringTheReadDoesNotTakeThePrompt(t *testing.T) {
+	m, client := withIdleKept(t)
+	m, read := pressBeforeTheRead(t, m, "alt+i")
+	m = pressKey(t, m, "alt+i")
+	m = command(t, m, "for tm-1")
+	m.unreadAnswer = m.agentConvs.OfAgent(startedOnTab9())
+	m = send(t, m, read)
+
+	if got := callsOf(client, "Prompt"); !slices.Equal(got, []string{"demo:home:3"}) {
+		t.Errorf("Prompt calls = %v, want one to demo:home:3", got)
+	}
+}
+
+// A line typed during the read is still there when the window opens again on the
+// same issue, and not on another one.
+func TestEscapeDuringTheReadKeepsTheLineOfItsIssue(t *testing.T) {
+	m, _ := withIdleKept(t)
+	m, _ = pressBeforeTheRead(t, m, "alt+i")
+	m = typeInto(t, m, "a draft")
+	m = pressKey(t, m, "esc")
+	m, read := pressBeforeTheRead(t, m, "alt+i")
+	m = send(t, m, read)
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "a draft", "answered before")
+
+	m, _ = withIdleKept(t)
+	m, _ = pressBeforeTheRead(t, m, "alt+i")
+	m = typeInto(t, m, "a draft")
+	m = pressKey(t, m, "esc")
+	m.agentWin.Open(core.AgentContext{})
+	testui.AssertNotContainsAny(t, testui.Plain(testui.View(m)), "a draft")
 }

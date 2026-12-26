@@ -65,8 +65,9 @@ fails when the message of an `Info`, `Warn` or `Error` log call does not stand b
 
 - A message that stays out of the doc on purpose goes into `undocumentedMessages`, in that file, with
   the reason.
-- The gate reads string literals only. It does not see a message that reaches the call through a
-  variable, as in `Server.writeReadError`, and it reads no DEBUG call.
+- The gate reads a message that is one string literal in an `Info`, `Warn` or `Error` call. It does
+  not see one that reaches the call through a variable, as in `Server.writeReadError`, one that is
+  put together from parts, or one of a `WarnContext` or `Log` call, and it reads no DEBUG call.
 - It cannot prove that an entry is still true, nor that its message is still in the code.
 
 ## Doc trees outside the canonical set

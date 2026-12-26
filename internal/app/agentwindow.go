@@ -191,15 +191,22 @@ func (m *Model) agentWindowShell() agentwindowmode.ShellState {
 // agentWindowKey takes every key while the window is up. Quit still quits, help
 // opens over the window and Escape there returns to it, and launch_agent opens
 // the answer a toast announced: the toast names that key. While the window reads,
-// that key waits as each other one does. The window takes every other key.
+// that key waits as each other one does, but only for an answer that is there when
+// it is pressed: a later one must not take the prompt typed behind the key. The
+// window takes every other key.
 func (m *Model) agentWindowKey(msg tea.KeyPressMsg) tea.Cmd {
 	switch {
 	case m.keys.Match(config.ShellContext, config.ShellActionQuit, msg):
 		return m.quit()
 	case m.keys.Match(config.ShellContext, config.ShellActionHelp, msg):
 		return m.openHelp()
-	case m.keys.Match(config.ShellContext, config.ShellActionLaunchAgent, msg) && m.unreadAnswer != nil && !m.agentWin.Reading():
-		return m.openAgentWindow("")
+	case m.keys.Match(config.ShellContext, config.ShellActionLaunchAgent, msg):
+		if m.unreadAnswer != nil && !m.agentWin.Reading() {
+			return m.openAgentWindow("")
+		}
+		if m.unreadAnswer == nil && m.agentWin.Reading() {
+			return nil
+		}
 	}
 	return m.runWindowRequest(m.agentWin.HandleKey(msg, m.agentWindowShell()))
 }

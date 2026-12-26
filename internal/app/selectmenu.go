@@ -62,8 +62,11 @@ func (m *Model) openSelectionMenu(selected textSelection, text string, release s
 // The quote goes to the issue its label names: a refresh under the menu can
 // move the selection before the entry is chosen. The ask reads the screen's
 // context when it runs.
+//
+// While the agent window reads, each entry that acts is off: it would act before
+// the prompt that waits for the read, and hide or open the window under it.
 func (m *Model) selectionActions(text string) []selectionAction {
-	canAct := quotableLine(text) != "" && !m.showHelp && !m.showActionModal && m.storeOpen && m.openScreen() == nil
+	canAct := quotableLine(text) != "" && !m.agentWin.Reading() && !m.showHelp && !m.showActionModal && m.storeOpen && m.openScreen() == nil
 	quote := "Quote in a comment"
 	var issue domain.IssueSummary
 	selection := m.currentSelection()

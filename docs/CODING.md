@@ -428,7 +428,7 @@ need the exact one.
 | `scripts:check` | shell syntax under `scripts/` and `.claude/hooks/` | `.mise.toml` |
 | `test` | the unit tier | [TESTING.md](TESTING.md) |
 | `test:coverage` | the unit + integration tiers against a coverage floor — 75 locally, 69 in CI | `.mise.toml`, `.github/workflows/ci.yml` |
-| `test:integration` | the real-OS-seam tier, plus five repo hygiene scans: no leaked tracker IDs, no stale doc citations, no dead link anchors, every `internal/` package in the OVERVIEW.md map, and every INFO, WARN and ERROR log message in MONITORING.md ([DOCUMENTING.md](DOCUMENTING.md)) | `internal/testing/hygiene/tracker_id_hygiene_integration_test.go`, `internal/testing/hygiene/doc_citation_hygiene_integration_test.go` (the fence rule of the anchor gate in `internal/testing/hygiene/doc_fences_test.go`), `internal/testing/hygiene/overview_package_map_integration_test.go`, `internal/testing/hygiene/log_message_hygiene_integration_test.go` |
+| `test:integration` | the real-OS-seam tier, plus five repo hygiene scans: no leaked tracker IDs, no stale doc citations, no dead link anchors, every `internal/` package in the OVERVIEW.md map, and every INFO, WARN and ERROR message literal in MONITORING.md ([DOCUMENTING.md](DOCUMENTING.md)) | `internal/testing/hygiene/tracker_id_hygiene_integration_test.go`, `internal/testing/hygiene/doc_citation_hygiene_integration_test.go` (the fence rule of the anchor gate in `internal/testing/hygiene/doc_fences_test.go`), `internal/testing/hygiene/overview_package_map_integration_test.go`, `internal/testing/hygiene/log_message_hygiene_integration_test.go` |
 
 The five hygiene scans are ordinary Go tests, tagged `//go:build integration` because they shell
 out to `git` — absent `git` would otherwise fail the unit tier.

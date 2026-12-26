@@ -101,7 +101,12 @@ func (c *Chat) Open(conversations *Conversations, x AgentContext) {
 
 // Shows reports whether the chat is open on the context x.
 func (c *Chat) Shows(x AgentContext) bool {
-	return c.Conv != nil && slices.EqualFunc(c.Chips, x.Chips(), func(a, b ContextChip) bool {
+	return c.Conv != nil && c.Carries(x)
+}
+
+// Carries reports whether the chips of the chat are those of the context x.
+func (c *Chat) Carries(x AgentContext) bool {
+	return slices.EqualFunc(c.Chips, x.Chips(), func(a, b ContextChip) bool {
 		return a.Label == b.Label && a.Agent == b.Agent && slices.Equal(a.IssueIDs, b.IssueIDs)
 	})
 }

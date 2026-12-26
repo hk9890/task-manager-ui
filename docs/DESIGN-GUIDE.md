@@ -1244,9 +1244,11 @@ in `internal/app/agentwindow.go`) is a conversation with one coding agent, over 
   `reading…` as its transcript; the list draws one row, `reading…`. The prompt line takes text at once.
   A key or a click that acts on the conversation or on the list, `enter` included, waits for the read,
   and so does all that is typed behind it, in order (`waits`,
-  `internal/mode/agentwindow/model.go`). Escape waits only behind such a key. When one of them hides the
-  window, the ones behind it are dropped (`Model.replayInput`): they were typed at the window, and must
-  not answer the question of a close that came up since.
+  `internal/mode/agentwindow/model.go`). Escape waits only behind such a key, and the line typed is still
+  there when the window opens again on the same context. When one of them hides the window, the ones
+  behind it are dropped (`Model.replayInput`): they were typed at the window, and must not answer the
+  question of a close that came up since. The entries of the selection menu are off during the read.
+  Quit does not wait: a prompt that still waits for the read is not sent and not kept.
 
 ## Width and height
 

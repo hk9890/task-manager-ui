@@ -134,10 +134,14 @@ func (m *Model) Hide() {
 }
 
 // Open puts the window up on the context x. EndRead gives it the conversation: the
-// session file can hold it.
+// session file can hold it. A window hidden before its read ended has no
+// conversation yet: opened again on the same context, it keeps the line typed.
 func (m *Model) Open(x core.AgentContext) {
 	m.Show()
-	m.scroll, m.input, m.cmdCursor = 0, "", 0
+	if m.chat.Conv != nil || !m.chat.Carries(x) {
+		m.input = ""
+	}
+	m.scroll, m.cmdCursor = 0, 0
 	m.chat = core.Chat{Chips: x.Chips()}
 	m.opening = &x
 }
