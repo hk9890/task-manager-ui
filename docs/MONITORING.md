@@ -105,7 +105,8 @@ app shows the same error on its startup-error screen, or on its page. It writes 
 `interactive startup failed`. With `--ui=tui` and `--ui=both` it writes nothing to stderr: a link
 handler's window closes with the process. With `--ui=web` the ERROR reaches stderr too.
 
-A `WARN` follows the record when `project_path` is not accessible. Resolution
+The WARN `resolved store's project path is not accessible; launchers without an explicit work_dir
+will fail`, with `project_path` and `error`, follows the record when that path is gone. Resolution
 checks the store directory, never the project path recorded for it, so a
 registry entry outliving a moved or deleted project opens normally and the board
 reads fine. The app refuses the launchers that would run there, with a toast, and
@@ -113,7 +114,7 @@ the Detail footer reads `launchers off: project path missing`; the refusal write
 no record. Re-point the entry by running
 `taskmgr store move --relink --to <store>` from the project's new location.
 
-### Configuration records of a failed start
+### Configuration records of a start
 
 A start that stops at its configuration writes one of these ERROR records (`component=startup`, with
 `error`) to the log and to stderr, and exits `1` before an interface runs:
@@ -126,6 +127,10 @@ A start that stops at its configuration writes one of these ERROR records (`comp
 - `failed to encode resolved config` — `--print-config` could not write the config as YAML.
 
 `--check-config` and `--print-config` write the first three for the same configurations as a start does.
+
+`config warning` (WARN, `component=startup`, with `warning`) stops no start. It reaches the log and
+stderr once for each part of the config that has no effect, such as an unknown key or a launcher action
+that no keybinding starts (`core.UnlaunchableActions`). `warning` names the part.
 
 ### What a healthy run logs after startup
 
@@ -302,10 +307,10 @@ machine-visible startup diagnostics to `stderr` with the compatibility prefix
 
 - startup resolution lines from `cmd/taskmgr-ui/main.go` for both interactive and
   non-interactive startup paths that load config
-  - resolved config path
-  - resolved cwd
-  - auto-refresh enabled/disabled
-  - repo backend (`repo`, `repo_file`, and the `--store-name` override
+  - `resolved config path` (`path`)
+  - `resolved cwd` (`cwd`)
+  - `auto-refresh` (`enabled`)
+  - `repo backend` (`repo`, `repo_file`, and the `--store-name` override
     `store_name`)
 - the run `session_id`, printed once so operators can correlate stderr output with
   structured log records — for interactive startup and for startup-only commands such

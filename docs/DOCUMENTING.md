@@ -4,7 +4,7 @@ The generic standard — which file owns what, and how a project doc is written 
 `instruction-writing:writing-project-docs` skill. This file records only the delta, and wins where
 the two disagree.
 
-All four gates below scan the **git-tracked** set (`git ls-files`), not the working tree, and run
+All five gates below scan the **git-tracked** set (`git ls-files`), not the working tree, and run
 under `mise run ci` rather than the unit suite because they shell out to `git`. So `git add` a new
 doc before `mise run ci`, or the gates never see it.
 
@@ -56,6 +56,18 @@ fails when a tracked package under `internal/` is not named, as a word, in the l
 - A package the map leaves out on purpose goes into `unmappedPackages`, in that file, with the
   reason.
 
+## The log-message gate
+
+`TestMonitoringNamesEveryLogMessage` (`internal/testing/hygiene/log_message_hygiene_integration_test.go`)
+fails when the message of an `Info`, `Warn` or `Error` log call does not stand between backticks in
+[MONITORING.md](MONITORING.md). A line break inside the message is fine there.
+
+- A message that stays out of the doc on purpose goes into `undocumentedMessages`, in that file, with
+  the reason.
+- The gate reads string literals only. It does not see a message that reaches the call through a
+  variable, as in `Server.writeReadError`, and it reads no DEBUG call.
+- It cannot prove that an entry is still true, nor that its message is still in the code.
+
 ## Doc trees outside the canonical set
 
 Adding a doc under `docs/` takes two registrations, in this order, or nothing will ever load it:
@@ -91,7 +103,8 @@ gap somewhere else. A decision about the product itself is a record in [decision
   review ([REVIEWING.md](REVIEWING.md)); a third copy in prose would drift from both.
 - **The log-record list stays in [MONITORING.md](MONITORING.md).** The standard leaves a catalogue of
   log messages to code comments. An agent that reads a log starts from the message, not from the file
-  that wrote it, and [REVIEWING.md](REVIEWING.md) holds the list to the code.
+  that wrote it. [The log-message gate](#the-log-message-gate) and [REVIEWING.md](REVIEWING.md) hold the
+  list to the code.
 - **No manual gate list.** [CODING.md](CODING.md) says which gate enforces a rule and where that rule
   is written; `mise tasks` and `.mise.toml` say what each task runs. Restating a task body in prose
   is a copy that goes stale on the next edit.
