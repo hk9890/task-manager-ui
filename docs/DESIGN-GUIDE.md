@@ -543,7 +543,8 @@ store's project. It draws the list head of the board — the rule and the query 
   while it is in flight starts nothing (`Model.resumeAgent`). `close_agent` closes it, and asks
   first when it is running or needs you (`ActionCloseAgent`, `Model.requestAgentClose`). An agent
   with a prompt that waits for its answer counts as running, also while the last poll still says
-  idle (`core.AgentState.CloseStep`). On a gone
+  idle (`core.AgentState.CloseStep`). While an agent starts, each idle agent with no conversation in
+  the app counts so too: it can be the new one. On a gone
   one it unlinks the agent without a host call (`Model.unlinkGoneAgent`), and a success toast says
   `Unlinked <title>`; while a resume of it is in flight it unlinks nothing, and a warning toast says
   `Not closed: the agent is being resumed. Try again once it is up.` A close that succeeds unlinks

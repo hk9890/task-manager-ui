@@ -926,6 +926,30 @@ func TestACloseAsksWhileAPromptWaitsForItsAnswer(t *testing.T) {
 	}
 }
 
+// A poll can list a new agent, idle, before its start returns. A close of it then
+// asks too: nothing says yet that it is the agent of the start. An agent with a
+// conversation of its own is not that one.
+func TestACloseAsksWhileAnAgentStarts(t *testing.T) {
+	t.Parallel()
+	other := agent.Agent{Ref: "demo:home:8", Session: "s-8", Status: agent.Idle}
+	f := newFlow(t, idleAgent, other)
+	f.conversations.Add(&Conversation{Agent: other, Kept: agentsession.Session{Session: other.Session}})
+	leads := func(when string, a agent.Agent, want AgentCloseStep) {
+		t.Helper()
+		if got := f.agents.CloseStep(f.conversations, a); got != want {
+			t.Errorf("%s: a close of %s: step %v, want %v", when, a.Ref, got, want)
+		}
+	}
+	leads("before the start", idleAgent, CloseAgentNow)
+	work := f.prepare(t, "why")
+	leads("during the start", idleAgent, CloseAgentAsks)
+	leads("during the start", other, CloseAgentNow)
+	f.record(work.Run(context.Background()))
+	leads("during the turn", idleAgent, CloseAgentAsks)
+	f.answer()
+	leads("after the answer", idleAgent, CloseAgentNow)
+}
+
 // Back in the store before the start ended, the conversation is the one that
 // the start is for: it takes no second prompt, and then has the agent.
 func TestAStartLandsInTheConversationOfAStoreOpenedAgain(t *testing.T) {

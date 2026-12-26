@@ -179,10 +179,19 @@ func (c *Conversations) Add(conv *Conversation) {
 	}
 }
 
-// busyOn reports whether a prompt to a waits for its answer. One on its way since
-// the interface left the store does.
+// busyOn reports whether a prompt to a waits for its answer, or can wait for it:
+// until a start returns, nothing says which agent is the new one, so it can be each
+// agent that holds no conversation. A prompt on its way since the interface left
+// the store counts too.
 func (c *Conversations) busyOn(a agent.Agent) bool {
-	return slices.ContainsFunc(slices.Concat(c.list, c.sending), func(conv *Conversation) bool { return conv.Busy && conv.heldBy(a) })
+	starting := false
+	for _, conv := range slices.Concat(c.list, c.sending) {
+		if conv.heldBy(a) {
+			return conv.Busy
+		}
+		starting = starting || conv.Busy && !conv.Started()
+	}
+	return starting
 }
 
 // For is the conversation to open in the context x. A selected agent has its
