@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -140,5 +141,65 @@ func TestAChangeGivesUpOnALockThatStaysHeld(t *testing.T) {
 	}
 	if kept, err := Load(dir, "/stores/a", now); err != nil || len(kept) != 1 || kept[0].Session != "s-2" {
 		t.Errorf("Load = %+v, %v; want the conversation amended", kept, err)
+	}
+}
+
+// A lock that stays held costs each save its own wait and no more: the saves
+// behind it do not add up, and a save of another store does not wait at all.
+func TestAHeldLockDelaysNoSaveBehindIt(t *testing.T) {
+	dir, now := t.TempDir(), time.Now()
+	held, err := lockStore(dir, "/stores/a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Close() }()
+	var saver Saver
+	save := func(storeDir string, gen int) error {
+		return saver.SaveNewest(dir, storeDir, gen, []Session{{Session: "s-1", Created: now, Updated: now}})
+	}
+
+	began := time.Now()
+	blocked := make(chan error)
+	const saves = 4
+	for i := range saves {
+		go func() { blocked <- save("/stores/a", i+1) }()
+	}
+	time.Sleep(10 * lockPoll)
+	if err := save("/stores/b", 1); err != nil {
+		t.Errorf("a save of the store with a free lock: %v", err)
+	}
+	if took := time.Since(began); took >= lockWait {
+		t.Errorf("a save of the store with a free lock ended after %v, want it before the others give up", took)
+	}
+	for range saves {
+		if err := <-blocked; !errors.Is(err, syscall.EWOULDBLOCK) {
+			t.Errorf("a save under a held lock = %v, want the lock refused", err)
+		}
+	}
+	if took := time.Since(began); took >= 2*lockWait {
+		t.Errorf("%d saves gave up after %v, want about %v together", saves, took, lockWait)
+	}
+}
+
+// The changes of one process keep each other out through the file lock, as two
+// processes do.
+func TestTwoSaversAtTheSameTimeLoseNothing(t *testing.T) {
+	dir := t.TempDir()
+	const saves = 20
+	var done sync.WaitGroup
+	for _, name := range []string{"tui", "web"} {
+		done.Go(func() {
+			var saver Saver
+			for i := range saves {
+				title, now := fmt.Sprintf("%s %d", name, i), time.Now()
+				if err := saver.SaveNewest(dir, "/stores/a", i+1, []Session{{Session: title, Title: title, Created: now, Updated: now}}); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+	}
+	done.Wait()
+	if kept, err := Load(dir, "/stores/a", time.Now()); err != nil || len(kept) != 2*saves {
+		t.Errorf("Load = %d conversations, %v; want %d", len(kept), err, 2*saves)
 	}
 }
