@@ -19,6 +19,7 @@ var templateFiles embed.FS
 // live part, "region" of its own file.
 var (
 	boardTemplate   = pageTemplate("board.html")
+	issueTemplate   = pageTemplate("issue.html")
 	problemTemplate = pageTemplate("problem.html")
 	refusedTemplate = template.Must(template.ParseFS(templateFiles, "templates/refused.html"))
 )

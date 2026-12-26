@@ -40,8 +40,9 @@ internal/
                           (actions.go)
   web/                    the web interface: the server and its stop (web.go), the login file (login.go),
                           the gate every request passes (gate.go), the route table (routes.go), the
-                          open store (state.go), the templates and the colours (render.go) and the
-                          pages (board.go). templates/ is the HTML; static/ the style, the script and
+                          open store (state.go), the templates and the colours (render.go), the
+                          Markdown of an issue as HTML (markdown.go) and the pages (board.go,
+                          issue.go). templates/ is the HTML; static/ the style, the script and
                           the vendored htmx
   theme/                  the theme names, the colours of each as hex values, and the glyph set names
   ui/                     rendering: a state struct in, a string out (DESIGN-GUIDE.md)

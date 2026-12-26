@@ -32,6 +32,7 @@ type columnView struct {
 
 type cardView struct {
 	ID         string
+	URL        string
 	IDRuns     []core.MatchRun
 	Title      []core.MatchRun
 	Type       string
@@ -47,34 +48,11 @@ type problemView struct {
 }
 
 func (s *Server) serveBoard(w http.ResponseWriter, r *http.Request) {
-	services := storeOf(r.Context()).services
-	if title, text := s.opts.Startup.Problem(nil); title != "" {
-		s.writeProblem(w, r, http.StatusOK, title, text)
+	if s.writeNoStore(w, r) {
 		return
 	}
-	if reason := s.opts.Startup.UnresolvedStore; reason != "" {
-		s.writeProblem(w, r, http.StatusOK, "No store is open", displaytext.Lines(reason)+".\n\nStart taskmgr-ui in a directory that has a store, or use --cwd or --store-name to name one.")
-		return
-	}
-
-	data, err := services.Repo.Dashboard(r.Context(), repository.DashboardOptions{ClosedLimit: closedDepth})
-	if r.Context().Err() != nil {
-		// A stop ends s.ctx before the requests under it, so this order misses
-		// no stop.
-		if s.ctx.Err() != nil {
-			// The browser still waits. An empty 200 would replace its board.
-			http.Error(w, "taskmgr-ui is stopping.", http.StatusServiceUnavailable)
-		}
-		// Else the browser left: nobody reads the answer.
-		return
-	}
-	if err != nil {
-		s.log.Warn("the board was not read", "error", err.Error())
-		title, text := s.opts.Startup.Problem(err)
-		if title == "" {
-			title, text = "The board could not be read", displaytext.Lines(err.Error())
-		}
-		s.writeProblem(w, r, http.StatusInternalServerError, title, text)
+	data, err := storeOf(r.Context()).services.Repo.Dashboard(r.Context(), repository.DashboardOptions{ClosedLimit: closedDepth})
+	if s.writeReadError(w, r, err, "the board was not read", "The board could not be read") {
 		return
 	}
 
@@ -84,12 +62,55 @@ func (s *Server) serveBoard(w http.ResponseWriter, r *http.Request) {
 	s.writePage(w, r, http.StatusOK, boardTemplate, "Board", "/board", view)
 }
 
+// writeNoStore answers with the reason when no store is open, and reports
+// whether it did.
+func (s *Server) writeNoStore(w http.ResponseWriter, r *http.Request) bool {
+	if title, text := s.opts.Startup.Problem(nil); title != "" {
+		s.writeProblem(w, r, http.StatusOK, title, text)
+		return true
+	}
+	if reason := s.opts.Startup.UnresolvedStore; reason != "" {
+		s.writeProblem(w, r, http.StatusOK, "No store is open", displaytext.Lines(reason)+".\n\nStart taskmgr-ui in a directory that has a store, or use --cwd or --store-name to name one.")
+		return true
+	}
+	return false
+}
+
+// writeReadError answers for a read of the store that failed with err or was
+// cut short, and reports whether it was so. record is the message in the log,
+// and failure the title of the page.
+func (s *Server) writeReadError(w http.ResponseWriter, r *http.Request, err error, record, failure string) bool {
+	if r.Context().Err() != nil {
+		// A stop ends s.ctx before the requests under it, so this order misses
+		// no stop.
+		if s.ctx.Err() != nil {
+			// The browser still waits. An empty 200 would replace its board.
+			http.Error(w, "taskmgr-ui is stopping.", http.StatusServiceUnavailable)
+		}
+		// Else the browser left: nobody reads the answer.
+		return true
+	}
+	if err == nil {
+		return false
+	}
+	s.log.Warn(record, "error", err.Error())
+	title, text := s.opts.Startup.Problem(err)
+	if title == "" {
+		title, text = failure, displaytext.Lines(err.Error())
+	}
+	s.writeProblem(w, r, http.StatusInternalServerError, title, text)
+	return true
+}
+
 // writeProblem answers with the reason alone when htmx keeps the old rows of
 // the page and app.js shows the reason: for a region, and for a failed page of
 // Back or Forward.
 func (s *Server) writeProblem(w http.ResponseWriter, r *http.Request, status int, title, text string) {
 	if isRegionRequest(r) || (isHistoryRestore(r) && status >= http.StatusInternalServerError) {
-		http.Error(w, title+". "+text, http.StatusInternalServerError)
+		if status == http.StatusOK {
+			status = http.StatusInternalServerError
+		}
+		http.Error(w, title+". "+text, status)
 		return
 	}
 	s.writePage(w, r, status, problemTemplate, title, "/board", problemView{Title: title, Text: text})
@@ -121,18 +142,26 @@ func newBoardView(board core.Board, query core.Query) boardView {
 // newCardView is the card of issue in a column that says impliedStatus by
 // itself.
 func newCardView(issue domain.IssueSummary, impliedStatus string, query core.Query) cardView {
-	title := strings.TrimSpace(displaytext.OneLine(issue.Title))
-	if title == "" {
-		title = "(untitled)"
-	}
 	id := displaytext.OneLine(issue.ID)
 	return cardView{
 		ID:         id,
+		URL:        issueURL(issue.ID),
 		IDRuns:     core.MatchRuns(id, query.Words()),
-		Title:      core.MatchRuns(title, query.Words()),
+		Title:      core.MatchRuns(issueTitle(issue.Title), query.Words()),
 		Type:       displaytext.OneLine(issue.Type),
 		Priority:   issue.Priority,
 		ShowStatus: issue.Status != impliedStatus,
-		Status:     strings.ReplaceAll(displaytext.OneLine(issue.Status), "_", " "),
+		Status:     statusWords(issue.Status),
 	}
+}
+
+func issueTitle(title string) string {
+	if title = strings.TrimSpace(displaytext.OneLine(title)); title == "" {
+		return "(untitled)"
+	}
+	return title
+}
+
+func statusWords(status string) string {
+	return strings.ReplaceAll(displaytext.OneLine(status), "_", " ")
 }

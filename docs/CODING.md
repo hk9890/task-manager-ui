@@ -167,6 +167,9 @@ And for the code around them:
   Log neither, nor a query.
 - Use no inline script, no `style` attribute, no `hx-on` and no `js:` value: the content security
   policy blocks them.
+- Draw Markdown through `renderMarkdown` (`internal/web/markdown.go`) only, and never set
+  `html.WithUnsafe`. Issue text is untrusted, and an agent reads its source: a construct whose source
+  goldmark leaves out of the page, such as a comment, must show as escaped text.
 - Take a colour as `var(--name)` from the names `makeThemeCSS` writes. Never call `styles.Apply` or
   read `internal/ui/styles` for a page: the terminal interface writes those variables while it runs.
 - A new operator action is an ID in `core.Actions`. Name it in its route, and take it off

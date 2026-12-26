@@ -112,7 +112,7 @@ func startAndReadAddress(t *testing.T, cmd *exec.Cmd) (*exec.Cmd, string, *bufio
 		t.Fatalf("no address was printed: %v", err)
 	}
 	address := strings.TrimSpace(line)
-	if !strings.HasPrefix(address, "http://") || !strings.Contains(address, ".localhost:") || !strings.Contains(address, "/?token=") {
+	if !strings.HasPrefix(address, "http://") || !strings.Contains(address, ".localhost:") || !strings.Contains(address, "?token=") {
 		t.Fatalf("printed %q, want the address with a token", address)
 	}
 	return cmd, address, lines
@@ -201,6 +201,28 @@ func TestWebServesTheBoardAndEndsOnEachSignal(t *testing.T) {
 				t.Errorf("the exit on %s: %v, want 0", end, err)
 			}
 		})
+	}
+}
+
+// A start from an issue link prints the address of that issue, from a
+// directory that is in no store.
+func TestWebPrintsTheAddressOfTheIssueOfALink(t *testing.T) {
+	box := newSandbox(t)
+	store, err := tasks.InitCentral(t.TempDir(), "acme", "acme")
+	if err != nil {
+		t.Fatalf("tasks.InitCentral: %v", err)
+	}
+	created, err := store.Create(tasks.CreateInput{Title: "Open from a link"})
+	if err != nil {
+		t.Fatalf("create an issue: %v", err)
+	}
+
+	cmd := box.command(t, "--ui=web", "--port=0", "taskmgr://acme/issue/"+created.Issue.ID)
+	cmd.Dir = t.TempDir()
+	_, address, _ := startAndReadAddress(t, cmd)
+	status, final, body := readPage(t, browser(t, "127.0.0.1"), address)
+	if status != http.StatusOK || !strings.HasSuffix(final, "/issues/"+created.Issue.ID) || !strings.Contains(body, "<h1>Open from a link</h1>") {
+		t.Errorf("%d at %s, want the issue:\n%s", status, final, body)
 	}
 }
 

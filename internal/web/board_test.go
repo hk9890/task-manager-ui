@@ -287,19 +287,22 @@ func TestNoControlOfAPageIsDead(t *testing.T) {
 
 	h := newHarness(t, t.TempDir())
 	h.seed("demo-1", "Fix the parser", "open")
-	body := h.get("/board").Body.String()
-	controls := controlPattern.FindAllStringSubmatch(body, -1)
-	if len(controls) < 5 {
-		t.Fatalf("found only the controls %v", controls)
-	}
-	for _, control := range controls {
-		target := control[1]
-		if anchor, inPage := strings.CutPrefix(target, "#"); inPage {
-			assertHas(t, body, `id="`+anchor+`"`)
-			continue
+	h.repo.Memory.Seed(memoryrepo.Issue{ID: "demo-2", Title: "Write the guide", DependsOn: []string{"demo-1"}})
+	for _, page := range []string{"/board", "/issues/demo-2"} {
+		body := h.get(page).Body.String()
+		controls := controlPattern.FindAllStringSubmatch(body, -1)
+		if len(controls) < 5 {
+			t.Fatalf("%s: found only the controls %v", page, controls)
 		}
-		if w := h.get(target); w.Code != http.StatusOK {
-			t.Errorf("%s leads to a %d", target, w.Code)
+		for _, control := range controls {
+			target := control[1]
+			if anchor, inPage := strings.CutPrefix(target, "#"); inPage {
+				assertHas(t, body, `id="`+anchor+`"`)
+				continue
+			}
+			if w := h.get(target); w.Code != http.StatusOK {
+				t.Errorf("%s: %s leads to a %d", page, target, w.Code)
+			}
 		}
 	}
 }
