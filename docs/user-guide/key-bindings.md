@@ -44,7 +44,9 @@ agent, as on the Agents tab. What it does is on the Agents tab.
 
 A close from the agent window or the Agents tab removes the agent's label from
 its open issues, so the issue is no longer linked. A close of an agent that is
-running or waits for you asks first, then closes it with force. An agent that
+running, waits for you or has a prompt without an answer asks first, then closes
+it with force. While an agent starts, a close of an idle agent that taskmgr-ui
+has no conversation with asks too: it can be the new one. An agent that
 ends by itself keeps its label: it shows as `gone`, and you can resume it or
 unlink it. Unlink removes the label from its open issues and starts nothing.
 
@@ -145,7 +147,8 @@ while the window is up; `alt+x` follows the Agents tab's `close_agent`,
 taskmgr-ui keeps the conversations of each store on this machine, under
 `$XDG_STATE_HOME/taskmgr-ui/sessions/`, and drops one 30 days after its last
 prompt or answer. The window reads them each time it opens. While it says
-`reading…` you can type: a prompt goes once they are read.
+`reading…` you can type: a prompt goes once they are read, and a quit before that
+drops it.
 
 ## Filter
 
@@ -226,7 +229,8 @@ when the agent moves on to other work. A `gone` agent has nothing to read.
   and the legend reads `enter resume`. A resume takes seconds: a toast says it
   started, the spinner turns until it ends, and a second `enter` meanwhile opens
   no second tab
-- `alt+x` — close the selected agent; one that runs or needs you asks first.
+- `alt+x` — close the selected agent; one that runs, needs you, has a prompt
+  without an answer or can be the one that starts now asks first.
   On a `gone` agent it unlinks the agent from its open issues, and the legend
   reads `alt+x unlink`; while its resume runs it unlinks nothing, and a toast
   says so. A closed or unlinked agent leaves the tab and the Details pane at
@@ -521,7 +525,8 @@ instead.
   to close; each entry has an icon of the glyph set. `up`/`down` and
   `enter` or a click choose; `esc` or a click outside closes it, and the click
   outside does nothing else. Quote, ask and search are off on screens where
-  they would drop work in progress, such as the issue editor. Ask is off
+  they would drop work in progress, such as the issue editor, and while the agent
+  window says `reading…`. Ask is off
   where no agent can start, for example without revier.
 - Ask the agent about it opens the agent window with the text as a chip. Text
   selected inside the window goes to the conversation on screen. Quote and

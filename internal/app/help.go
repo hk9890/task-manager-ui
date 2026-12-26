@@ -119,7 +119,7 @@ func helpSections(keys config.ResolvedKeyBindings, besideWeb bool) []helpscreen.
 			{Key: "alt+n", Desc: "New: start a new conversation on the context"},
 			{Key: "alt+s", Desc: "Sessions: list the sessions of this project"},
 			{Key: "alt+t", Desc: "Terminal: continue in the agent's tab; resume a gone one, or start one on the context, first"},
-			{Key: board(config.BoardActionCloseAgent), Desc: "Close agent: close the agent, asking first while it is running or needs you; unlink a gone one"},
+			{Key: board(config.BoardActionCloseAgent), Desc: "Close agent: close the agent, asking first while it runs, needs you, owes an answer or can be the one that starts; unlink a gone one"},
 			{Key: pair("up", "down"), Desc: "the command above / below in the list; without the list, the previous / next prompt"},
 			{Key: pair("pgup", "pgdown"), Desc: "scroll the transcript"},
 			{Key: "alt+e", Desc: "switch between answers only and may change the issues"},

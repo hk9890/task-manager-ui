@@ -1069,7 +1069,8 @@ The selection menu is the one exception: no key selects text, so no key reaches 
     its glyphs; the clipboard keeps the box as drawn. The search runs once, at once
     (`search.Model.SetQuery`). Quote, ask and search are off on the picker, the configuration
     screen, the issue editor, help and under a dialog, where each would leave the surface with work
-    on it, and for a box of chrome alone. Ask is off where the agent window would not open on the
+    on it, while the agent window reads, where each would act before the input that waits, and for a
+    box of chrome alone. Ask is off where the agent window would not open on the
     store's project and while the last agent poll failed (`Model.selectionActions`).
   - Ask opens [the agent window](#the-agent-window) with the text as a `selection` chip, on one
     line (`Model.openAgentWindow`). With the window up on a conversation, the chip joins that
@@ -1248,8 +1249,7 @@ in `internal/app/agentwindow.go`) is a conversation with one coding agent, over 
   `internal/mode/agentwindow/model.go`). Escape waits only behind such a key, and the line typed is still
   there when the window opens again on the same context. When one of them hides the window, the ones
   behind it are dropped (`Model.replayInput`): they were typed at the window, and must not answer the
-  question of a close that came up since. The entries of the selection menu are off during the read.
-  Quit does not wait: a prompt that still waits for the read is not sent and not kept.
+  question of a close that came up since. Quit does not wait: a prompt that still waits for the read is not sent and not kept.
 
 ## Width and height
 
