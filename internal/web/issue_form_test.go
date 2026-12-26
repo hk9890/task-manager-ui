@@ -337,7 +337,7 @@ func TestAPostThatNoFormSentWritesNothing(t *testing.T) {
 	}
 }
 
-// slowRepository holds an update until goOn, as a busy store does.
+// slowRepository holds an update and a new comment until goOn, as a busy store does.
 type slowRepository struct {
 	repository.Repository
 	goOn chan struct{}
@@ -349,6 +349,11 @@ func (r slowRepository) UpdateIssue(ctx context.Context, id string, input domain
 		return err
 	}
 	return r.Repository.UpdateIssue(ctx, id, input)
+}
+
+func (r slowRepository) AddComment(ctx context.Context, id string, input domain.AddCommentInput) error {
+	<-r.goOn
+	return r.Repository.AddComment(ctx, id, input)
 }
 
 // Neither a closed tab nor a stop cuts a write, and the stop waits for it.
@@ -380,6 +385,56 @@ func TestAWriteOutlivesTheTabAndTheStop(t *testing.T) {
 		goOn = make(chan struct{})
 		o.Services.Repo = slowRepository{o.Services.Repo, goOn}
 	})
+}
+
+// A write that ends after a store switch is in its own store, and its answer says
+// so. The page then leads to no issue of the new store.
+func TestAWriteAcrossASwitchStaysInItsStore(t *testing.T) {
+	t.Parallel()
+
+	for target, want := range map[string]struct {
+		outcome, leadsTo string
+		status           int
+	}{
+		"/issues/demo-1":          {"Updated issue demo-1", "/board", http.StatusOK},
+		"/issues/demo-1/comments": {"Added comment to demo-1", "", http.StatusNoContent},
+	} {
+		var goOn chan struct{}
+		inBubble(t, func(t *testing.T, h *harness) {
+			h.seedForm()
+			other := h.offer("other")
+			fields := h.openForm(t, "/issues/demo-1/edit")
+			fields.Set("title", "Renamed")
+			answers := make(chan *httptest.ResponseRecorder, 1)
+			go func() { answers <- h.post(target, fields) }()
+			synctest.Wait()
+			assertLeadsToTheBoard(t, h.post("/stores/open", named("other")))
+			page := h.open(h.load(t), nil)
+			close(goOn)
+
+			if w := <-answers; w.Code != want.status || w.Header().Get("HX-Redirect") != want.leadsTo {
+				t.Errorf("%s: got %d to %q, want %d to %q", target, w.Code, w.Header().Get("HX-Redirect"), want.status, want.leadsTo)
+			}
+			if !slices.Contains(h.noticeTexts(), want.outcome) {
+				t.Errorf("%s: the notices are %q, want %q", target, h.noticeTexts(), want.outcome)
+			}
+			if writes := h.writes(); len(writes) != 1 {
+				t.Errorf("%s: the store of before got %v, want one write", target, writes)
+			}
+			if calls := other.CallsFor(fakes.MethodUpdateIssue); len(calls) != 0 {
+				t.Errorf("%s: the new store got %v", target, calls)
+			}
+			synctest.Wait()
+			if slices.Contains(page.topics(), "issues") {
+				t.Errorf("%s: a page of the new store reads its issues again", target)
+			}
+			page.leave()
+		}, func(o *Options) {
+			goOn = make(chan struct{})
+			o.NoAutoRefresh = true
+			o.Services.Repo = slowRepository{o.Services.Repo, goOn}
+		})
+	}
 }
 
 // The watch of a store reports the writes of this server too. Without one, the

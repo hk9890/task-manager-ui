@@ -121,9 +121,9 @@ func (s *Server) writeCommentRefusal(w http.ResponseWriter, name string, view co
 // endInPlace answers for a write that is in the store. The page stays, and
 // reads its region again.
 func (s *Server) endInPlace(w http.ResponseWriter, r *http.Request, outcome string) {
-	if s.reportWrite(w, r, displaytext.OneLine(outcome)) {
-		w.WriteHeader(http.StatusNoContent)
-	}
+	s.publishWrite(r)
+	s.notify(displaytext.OneLine(outcome), true)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // launcherView is the button of one launcher. Off is why it cannot start.

@@ -209,7 +209,8 @@ must report `changed: false`.
   `--port` and `XDG_STATE_HOME` takes it away. `chmod 000` on the `.tasks` directory and then Reload
   shows a notice over the old rows.
   On Docs a click on a row shows the preview and puts `doc=` in the address. A word typed in the field in
-  the head finds an issue by its description, from every page; Back leads to that page.
+  the head finds an issue by its description, from every page; Back leads to that page. With a changed form on the page, the search waits for `enter`,
+  and the browser asks before it leaves the form.
   The store name in the head leads to `/stores`: Open on another store shows its board in a second tab
   too, and with `--ui=both` the TUI keeps its store. A start in a directory with no store leads every
   page to `/stores`, and its form creates one. On `/settings` a theme changes the colours of a second

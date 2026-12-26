@@ -126,7 +126,7 @@
     const { target, response } = event.detail.ctx;
     // After a Back that failed, the page is not the one of the address.
     if (target === document.body && !(response?.status < 400)) {
-      document.getElementById("region").dataset.whole = "";
+      document.getElementById("region")?.setAttribute("data-whole", "");
     }
     const id = drawnBy(target);
     const state = stateOf(id);
@@ -148,20 +148,37 @@
   // The browser asks before it leaves a changed form. The tab keeps the text of
   // a new comment instead, for each issue of each store.
   let saved = false;
+  const isChanged = () => changedForms().some((form) => !("draft" in form.dataset));
   addEventListener("beforeunload", (event) => {
-    if (!saved && changedForms().some((form) => !("draft" in form.dataset))) event.preventDefault();
+    if (!saved && isChanged()) event.preventDefault();
   });
-  const draft = `draft ${document.querySelector(".store").textContent} ${location.pathname}`;
+  // A search in the head draws over the form and leaves no page. With a changed
+  // form it waits for Enter, and then opens its page, so the browser asks.
+  document.addEventListener("htmx:before:request", (event) => {
+    const { target, sourceEvent } = event.detail.ctx;
+    if (!target.matches("main") || !isChanged()) return;
+    event.preventDefault();
+    if (sourceEvent.type === "submit") location.assign(`/search?${new URLSearchParams(new FormData(sourceEvent.target))}`);
+  });
+
   const newComment = () => document.querySelector("[data-draft] textarea");
-  if (newComment()) newComment().value = sessionStorage.getItem(draft) ?? newComment().value;
+  const draftKey = () => `draft ${page.storeName} ${newComment().form.getAttribute("hx-post")}`;
+  const showDraft = () => {
+    if (newComment()) newComment().value = sessionStorage.getItem(draftKey()) ?? newComment().value;
+  };
+  showDraft();
+  // Back from a search in the head draws the field again.
+  document.addEventListener("htmx:after:swap", (event) => {
+    if (event.detail.ctx.target.matches("main, body")) showDraft();
+  });
   document.addEventListener("input", (event) => {
-    if (event.target.closest("[data-draft]")) sessionStorage.setItem(draft, event.target.value);
+    if (event.target.closest("[data-draft]")) sessionStorage.setItem(draftKey(), event.target.value);
   });
 
   // A refusal leaves its reason and the typed text in the form.
   const emptyDraft = () => {
     const field = newComment();
-    sessionStorage.removeItem(draft);
+    sessionStorage.removeItem(draftKey());
     field.closest("form").querySelector(".refusal")?.remove();
     field.defaultValue = "";
     field.value = "";
@@ -170,19 +187,20 @@
   // The tab also keeps the text that it sent until the answer comes. A page left
   // before that does not get the answer, so the next one looks for the text in
   // the comments. A send that still runs on this page has its answer to come.
-  const sent = `sent ${draft}`;
+  const sentKey = () => `sent ${draftKey()}`;
   const dropSentDraft = () => {
     const field = newComment();
-    const text = sessionStorage.getItem(sent);
-    if (!field || field.matches(":disabled") || text === null) return;
+    if (!field || field.matches(":disabled")) return;
+    const text = sessionStorage.getItem(sentKey());
+    if (text === null) return;
     if (![...document.querySelectorAll(".comment")].some(({ dataset }) => dataset.text === text.trim())) return;
-    sessionStorage.removeItem(sent);
+    sessionStorage.removeItem(sentKey());
     if (field.value === text) emptyDraft();
   };
   dropSentDraft();
   document.addEventListener("htmx:after:swap", dropSentDraft);
   document.addEventListener("htmx:before:request", (event) => {
-    if (event.detail.ctx.sourceElement.matches("[data-draft]")) sessionStorage.setItem(sent, newComment().value);
+    if (event.detail.ctx.sourceElement.matches("[data-draft]")) sessionStorage.setItem(sentKey(), newComment().value);
   });
 
   document.addEventListener("keydown", (event) => {
@@ -197,7 +215,7 @@
   document.addEventListener("htmx:after:request", (event) => {
     const { sourceElement, response, hx } = event.detail.ctx;
     if (hx.redirect) saved = true;
-    if (sourceElement.matches("[data-draft]")) sessionStorage.removeItem(sent);
+    if (sourceElement.matches("[data-draft]")) sessionStorage.removeItem(sentKey());
     if (response.status !== 204 || !sourceElement.matches("form")) return;
     if ("draft" in sourceElement.dataset) emptyDraft();
     sourceElement.closest("dialog")?.close();
@@ -212,6 +230,7 @@
     const foot = document.querySelector("[data-foot]");
     feet.disconnect();
     if (foot) feet.observe(foot);
+    else document.documentElement.style.removeProperty("--foot");
   };
   followFoot();
   document.addEventListener("htmx:after:swap", followFoot);

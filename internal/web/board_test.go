@@ -356,10 +356,6 @@ func TestNoControlOfAPageIsDead(t *testing.T) {
 			w := h.get(target)
 			if control[1] == "hx-post" {
 				w = h.do(h.request(http.MethodPost, target))
-				// The post has no fields, and the route says so.
-				if w.Code == http.StatusUnprocessableEntity {
-					continue
-				}
 			}
 			// The forms of the test are empty, so a 400 and a 422 are an answer of
 			// the route too.

@@ -124,9 +124,9 @@ func (s *Server) serveCreateIssue(w http.ResponseWriter, r *http.Request) {
 		s.writeFormRefusal(w, r, "", core.IssueValues{Priority: core.DefaultPriority}, values, err.Error())
 		return
 	}
-	if s.reportWrite(w, r, "Created issue "+displaytext.OneLine(id)) {
-		leadTo(w, issueURL(id))
-	}
+	s.publishWrite(r)
+	s.notify("Created issue "+displaytext.OneLine(id), true)
+	s.leadToIssue(w, r, id)
 }
 
 func (s *Server) serveSaveIssue(w http.ResponseWriter, r *http.Request) {
@@ -142,8 +142,7 @@ func (s *Server) serveSaveIssue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	store := storeOf(r.Context())
-	repo := store.services.Repo
+	repo := storeOf(r.Context()).services.Repo
 	var saved core.IssueSave
 	err := s.runWrite("issue save", func(ctx context.Context) error {
 		err := core.CheckNotClosedSince(ctx, repo, id, before, after)
@@ -153,7 +152,7 @@ func (s *Server) serveSaveIssue(w http.ResponseWriter, r *http.Request) {
 		return err
 	})
 	if saved.Wrote {
-		s.withStore(store.number, s.publishWrite)
+		s.publishWrite(r)
 	}
 	if err != nil {
 		core.LogWriteFailure(s.log, id, err)
@@ -177,9 +176,7 @@ func (s *Server) serveSaveIssue(w http.ResponseWriter, r *http.Request) {
 		outcome = "Closed issue "
 	}
 	s.notify(outcome+displaytext.OneLine(id), true)
-	if s.finish(w, r, func() {}) {
-		leadTo(w, issueURL(id))
-	}
+	s.leadToIssue(w, r, id)
 }
 
 // writeFormRefusal answers with the form as it was sent and the reason. The
@@ -236,8 +233,12 @@ func parsePost(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// leadTo makes htmx open the page at address.
-func leadTo(w http.ResponseWriter, address string) {
+// leadToIssue makes htmx open the page of the issue that was written. When
+// another store was opened during the write, that store has no such issue, and
+// the page leads to its board.
+func (s *Server) leadToIssue(w http.ResponseWriter, r *http.Request, id string) {
+	address := "/board"
+	s.withStore(storeOf(r.Context()).number, func() { address = issueURL(id) })
 	w.Header().Set("HX-Redirect", address)
 }
 
@@ -254,19 +255,12 @@ func (s *Server) runWrite(name string, write func(context.Context) error) error 
 	return <-result
 }
 
-// reportWrite leaves outcome as a notice for a write that is in the store, and
-// tells the pages of that store. When another store is open now, it answers
-// with a 409, and the notice alone says that the write is saved. It reports
-// whether the handler goes on.
-func (s *Server) reportWrite(w http.ResponseWriter, r *http.Request, outcome string) bool {
-	s.notify(outcome, true)
-	return s.finish(w, r, s.publishWrite)
-}
-
-// publishWrite tells the pages about a write of this server. The watch of a
-// store does it by itself. The caller holds s.mu.
-func (s *Server) publishWrite() {
-	if !s.watched {
-		s.feed.publish(topicIssues, "")
-	}
+// publishWrite tells the pages about a write that r made. The watch of a store
+// does it by itself, and the pages of another store do not show it.
+func (s *Server) publishWrite(r *http.Request) {
+	s.withStore(storeOf(r.Context()).number, func() {
+		if !s.watched {
+			s.feed.publish(topicIssues, "")
+		}
+	})
 }

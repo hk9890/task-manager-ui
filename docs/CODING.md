@@ -171,7 +171,7 @@ And for the code around them:
   `hx-sync="#region:replace"` does. Else an older answer can replace a newer one.
 - Publish a change with `Server.publish` after it is in the store or in the state, never before. The
   store watch publishes `issues`, for the writes of this process too. A store with no watch, or
-  `--no-auto-refresh`, has none: call `Server.reportWrite` after each write, which publishes then.
+  `--no-auto-refresh`, has none: call `Server.publishWrite` after each write, which publishes then.
 - Take the lock with `Server.finish` after work without the lock, such as a read, and with
   `Server.withStore` in a goroutine. Both run the step only while the store that the work began with is
   still open; `finish` answers the request with a 409 when it is not. Without it, the result of the old
@@ -182,9 +182,9 @@ And for the code around them:
   a store to `Server.setStore`, or a switch keeps it. The terminal interface in the same process has its
   own copy of the services and keeps its store.
 - Write to the store through `Server.runWrite`: neither a closed tab nor a stop cuts the write. Answer
-  a write of the page in place with 204 and a notice, a saved form with `leadTo`, and a refusal with
-  422 and the same form, which holds the typed text and the reason. A write that ends after a store
-  switch is reported by its notice and answered with a 409.
+  a write of the page in place with 204 and a notice, a saved form with `leadToIssue`, and a refusal
+  with 422 and the same form, which holds the typed text and the reason. A write that ends after a store
+  switch is saved in its own store, so it gets the same answer and never a 409.
 - Post what a form opened with beside what it holds, and compare text with LF line ends
   (`core.LineFeeds`): a browser sends CRLF.
 - Mark the part of a page that stays at the end of the window with `data-foot`, so the notices stand
