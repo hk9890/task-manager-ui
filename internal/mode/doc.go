@@ -17,5 +17,10 @@
 // with a return value or a flag that the shell polls. Shared messages are in
 // contracts.go; a message that only one mode emits stays in the package of
 // that mode (storepicker.OpenMsg, storepicker.CreateMsg,
-// detail.OpenRelatedIssueMsg, agentwindow.StepMsg).
+// detail.OpenRelatedIssueMsg).
+//
+// The agent window is the one exception: HandleKey and HandleMouse return its
+// message, and the shell acts on it in the same Update. The window hides when it
+// closes an agent, so a key that comes before a delivered message would go to the
+// surface under it, and not to the question of the close.
 package mode

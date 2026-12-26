@@ -60,7 +60,9 @@ func rowOf(ref, session string) core.AgentRow {
 func press(m *Model, shell ShellState, names ...string) []tea.Msg {
 	var requests []tea.Msg
 	for _, name := range names {
-		requests = append(requests, testui.DrainCmd(m.HandleKey(testui.Press(name), shell))...)
+		if request := m.HandleKey(testui.Press(name), shell); request != nil {
+			requests = append(requests, request)
+		}
 	}
 	return requests
 }
@@ -157,8 +159,8 @@ func TestHistoryWalksPastASlashCommand(t *testing.T) {
 	}
 }
 
-// A request names the conversation it was made on: New can put another one in
-// the window before the shell has the request.
+// A request names the conversation it was made on, also when New puts another
+// one in the window after it.
 func TestARequestNamesTheConversationItWasMadeOn(t *testing.T) {
 	m, shell := openWindow(t)
 	asked := m.Chat().Conv

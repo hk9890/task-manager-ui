@@ -59,9 +59,10 @@ mise run quality     # the merge gate; see What the tools enforce
      Terminal, Close agent and Sessions lead to. The chips belong to the chat and never to the
      `core.Conversation`, which two chats can share.
      In the terminal interface the chat, the prompt line with its history, the lists and the keys of the
-     window are in `internal/mode/agentwindow`. That package makes no call to the host: `StepMsg` asks the
-     shell for it, and the shell keeps the host commands and the store epochs (`Model.runChatStep`,
-     `internal/app/agentwindow.go`).
+     window are in `internal/mode/agentwindow`. That package makes no call to the host: it returns a
+     `StepMsg` that asks the shell for it. The shell acts on it in the same `Update`, before the next key
+     (`Model.runWindowRequest`, `internal/app/agentwindow.go`), and keeps the host commands and the store
+     epochs.
      Each prompt runs on no store's context and is tagged with the store it began on (`Model.sendPrompt`,
      `Server.runPrompt`): the first prompt is `Host.Start` without the focus, then `Host.Focus` when the
      `Terminal` button started it; a later one is `Host.Prompt`, after `Host.Resume` when the session is

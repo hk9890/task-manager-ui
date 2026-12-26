@@ -134,7 +134,7 @@ func (m *Model) agentWindowKey(msg tea.KeyPressMsg) tea.Cmd {
 	case m.keys.Match(config.ShellContext, config.ShellActionLaunchAgent, msg) && m.unreadAnswer != nil:
 		return m.openAgentWindow("")
 	}
-	return m.scoped(m.agentWin.HandleKey(msg, m.agentWindowShell()))
+	return m.runWindowRequest(m.agentWin.HandleKey(msg, m.agentWindowShell()))
 }
 
 // agentWindowMouse hands the window a pointer event, in the screen's
@@ -145,7 +145,20 @@ func (m *Model) agentWindowMouse(at pointer) tea.Cmd {
 		return nil
 	}
 	event := mode.MouseMsg{Kind: kind, X: at.X, Y: at.Y, At: modelNow()}
-	return m.scoped(m.agentWin.HandleMouse(event, m.agentWindowShell()))
+	return m.runWindowRequest(m.agentWin.HandleMouse(event, m.agentWindowShell()))
+}
+
+// runWindowRequest does what the window asks for with a key or a click.
+func (m *Model) runWindowRequest(request tea.Msg) tea.Cmd {
+	switch request := request.(type) {
+	case agentwindowmode.StepMsg:
+		return m.runChatStep(request)
+	case agentwindowmode.SessionsOpenedMsg:
+		return m.readSessionRows()
+	case agentwindowmode.SessionShownMsg:
+		return m.fillShownSession(request)
+	}
+	return nil
 }
 
 // runChatStep does what a prompt or a button of the window leads to.

@@ -25,7 +25,6 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/repository"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
-	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
 
 // switchToOtherStore binds m to a second store with the same agent host and
@@ -87,20 +86,20 @@ func TestAnAgentStartIsReportedAndNotWaitedOnAfterAStoreSwitch(t *testing.T) {
 	}
 }
 
-// A prompt the window asked for just before a store switch is dropped: the shell
-// would start its agent in the project of the new store.
-func TestAPromptAskedForBeforeAStoreSwitchStartsNoAgent(t *testing.T) {
+// A prompt sent just before a store switch starts its agent in the project it
+// was asked in, never in the one of the new store.
+func TestAPromptBeforeAStoreSwitchStartsInItsOwnProject(t *testing.T) {
 	m, client, _, _ := agentShell(t)
+	asked := m.services.ProjectRoot
 	m = pressKey(t, m, "alt+i")
 	m = typeInto(t, m, "make the title shorter")
-	next, request := m.Update(testui.Press("enter"))
-	m = next.(Model)
+	m, start := submitPrompt(t, m)
 
 	switchToOtherStore(t, &m)
-	applyMessages(t, m, runBatch(request))
+	applyMessages(t, m, runBatch(start))
 
-	if got := startCalls(client); len(got) != 0 {
-		t.Errorf("Start calls = %+v, want none after the switch", got)
+	if got := startCalls(client); len(got) != 1 || got[0].Root != asked || asked == m.services.ProjectRoot {
+		t.Errorf("Start calls = %+v, want one in %s, not in %s", got, asked, m.services.ProjectRoot)
 	}
 }
 

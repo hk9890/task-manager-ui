@@ -63,18 +63,12 @@ func command(t *testing.T, m Model, line string) Model {
 	return pressKey(t, m, "enter")
 }
 
-// submitPrompt presses Enter in the agent window and hands the shell the request
-// the window sends for it. The work of the prompt, which it returns, has not run.
+// submitPrompt presses Enter in the agent window. The work of the prompt, which
+// it returns, has not run.
 func submitPrompt(t *testing.T, m Model) (Model, tea.Cmd) {
 	t.Helper()
-	next, request := m.Update(testui.Press("enter"))
-	var work []tea.Cmd
-	for _, msg := range runBatch(request) {
-		var cmd tea.Cmd
-		next, cmd = next.Update(msg)
-		work = append(work, cmd)
-	}
-	return next.(Model), tea.Batch(work...)
+	next, work := m.Update(testui.Press("enter"))
+	return next.(Model), work
 }
 
 // sessionEntries is the Sessions list of the agent window.
@@ -237,6 +231,42 @@ func TestSessionsAsksBeforeItClosesARunningAgent(t *testing.T) {
 	want := []fakes.AgentHostCall{{Method: "Close", Arg: "demo:home:3", Force: true}}
 	if got := hostCalls(client, "Close"); !reflect.DeepEqual(got, want) {
 		t.Fatalf("Close calls = %+v, want %+v", got, want)
+	}
+}
+
+// A key typed right behind the close of a running agent, before any command of the
+// close ran, goes to the question and not to the Board under the window.
+func TestAKeyBehindCloseAgentAnswersTheQuestion(t *testing.T) {
+	for _, key := range []string{"y", "alt+u"} {
+		t.Run(key, func(t *testing.T) {
+			m, client, _, _ := agentShell(t, runningOnTab3())
+			m = withKept(t, m, keptOn("s-1", "tm-1"))
+			m = pressKey(t, m, "esc")
+			m = pressKey(t, m, "alt+i")
+			if m.active != mode.Board || !m.agentWin.Visible() {
+				t.Fatalf("fixture: window %v on %q, want it over the Board", m.agentWin.Visible(), m.active)
+			}
+			m = pressKey(t, m, "alt+s")
+
+			m = updateOnly(m, testui.Press("alt+x"))
+			next, answer := m.Update(testui.Press(key))
+			m = next.(Model)
+
+			if m.board.HasQuery() || m.pendingEditor != 0 {
+				t.Errorf("the Board took the key: query %q, editor pending %v", m.board.QueryText(), m.pendingEditor != 0)
+			}
+			if key != "y" {
+				if !m.showActionModal {
+					t.Error("the question is not up")
+				}
+				return
+			}
+			applyMessages(t, m, runBatch(answer))
+			want := []fakes.AgentHostCall{{Method: "Close", Arg: "demo:home:3", Force: true}}
+			if got := hostCalls(client, "Close"); !reflect.DeepEqual(got, want) {
+				t.Errorf("Close calls = %+v, want %+v", got, want)
+			}
+		})
 	}
 }
 

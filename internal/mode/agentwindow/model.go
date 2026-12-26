@@ -23,8 +23,7 @@ import (
 )
 
 // StepMsg asks the shell for what a prompt or a button leads to: each needs the
-// agent host. Conv is the conversation that the operator acted on, because the
-// window can show another one when the message arrives.
+// agent host. Conv is the conversation that the operator acted on.
 type StepMsg struct {
 	Conv *core.Conversation
 	Step core.ChatStep
@@ -139,9 +138,11 @@ func (m *Model) OpenKept(conv *core.Conversation) {
 	m.chat.ShowKept(conv)
 }
 
-// HandleKey handles one key press while the window is up. A key it has no use
-// for does nothing.
-func (m *Model) HandleKey(msg tea.KeyPressMsg, shell ShellState) tea.Cmd {
+// HandleKey handles one key press while the window is up, and returns the message
+// that asks the shell for the rest, or nil. The shell acts on it before the next
+// key: that key belongs to the question a close asks, not to the surface under
+// the window. A key the window has no use for does nothing.
+func (m *Model) HandleKey(msg tea.KeyPressMsg, shell ShellState) tea.Msg {
 	switch msg.Keystroke() {
 	case keyNew:
 		return m.press(buttonNew, shell)
@@ -237,8 +238,9 @@ func (m *Model) HandlePaste(msg tea.PasteMsg) {
 
 // HandleMouse handles one pointer event, in the coordinates of the screen the
 // window stands over. The wheel scrolls the transcript, as pgup and pgdown do;
-// the button under the pointer is lit, and a click runs it.
-func (m *Model) HandleMouse(msg mode.MouseMsg, shell ShellState) tea.Cmd {
+// the button under the pointer is lit, and a click runs it. It returns what
+// HandleKey returns.
+func (m *Model) HandleMouse(msg mode.MouseMsg, shell ShellState) tea.Msg {
 	switch msg.Kind {
 	case mode.MouseWheelUp:
 		m.scrollTranscript(wheelLines, shell)
@@ -284,7 +286,7 @@ func (m *Model) matchingCommands(shell ShellState) []uiagentwindow.Command {
 
 // submit runs the prompt line: a slash command, or a prompt to the agent of the
 // conversation.
-func (m *Model) submit(shell ShellState) tea.Cmd {
+func (m *Model) submit(shell ShellState) tea.Msg {
 	text := strings.TrimSpace(m.input)
 	if text == "" {
 		return nil
@@ -301,16 +303,15 @@ func (m *Model) submit(shell ShellState) tea.Cmd {
 
 // request asks the shell for step on the conversation on screen, or returns nil
 // for a step that leaves the shell nothing to do.
-func (m *Model) request(step core.ChatStep) tea.Cmd {
+func (m *Model) request(step core.ChatStep) tea.Msg {
 	if step.Kind == core.ChatStays || step.Kind == core.ChatDrops {
 		return nil
 	}
-	msg := StepMsg{Conv: m.chat.Conv, Step: step}
-	return func() tea.Msg { return msg }
+	return StepMsg{Conv: m.chat.Conv, Step: step}
 }
 
 // press runs a button of the window, as its key does.
-func (m *Model) press(b button, shell ShellState) tea.Cmd {
+func (m *Model) press(b button, shell ShellState) tea.Msg {
 	switch b {
 	case buttonNew:
 		m.chat.New()
@@ -334,7 +335,7 @@ func (m *Model) press(b button, shell ShellState) tea.Cmd {
 // toTerminal continues the conversation in the agent's tab. Before the first
 // prompt there is no agent: it starts one on the context and the line typed,
 // and brings its tab to the front.
-func (m *Model) toTerminal(shell ShellState) tea.Cmd {
+func (m *Model) toTerminal(shell ShellState) tea.Msg {
 	step := m.chat.Terminal(shell.Services, shell.Agents, m.input)
 	if step.Kind == core.ChatPrompts {
 		m.input = ""
@@ -345,7 +346,7 @@ func (m *Model) toTerminal(shell ShellState) tea.Cmd {
 // closeAgent closes the agent of the conversation, as close_agent does on the
 // Agents tab, and unlinks a gone one. Before the first prompt there is no
 // agent: the new conversation is dropped.
-func (m *Model) closeAgent(shell ShellState) tea.Cmd {
+func (m *Model) closeAgent(shell ShellState) tea.Msg {
 	step := m.chat.Close(shell.Agents)
 	if step.Kind != core.ChatStays {
 		// A refusal stays on screen as a note.
@@ -396,7 +397,7 @@ func (m *Model) moveSession(delta int, shell ShellState) {
 
 // toggleSessions opens the Sessions list on the conversations kept now, or
 // closes it while it is open.
-func (m *Model) toggleSessions(shell ShellState) tea.Cmd {
+func (m *Model) toggleSessions(shell ShellState) tea.Msg {
 	m.sessionKey = ""
 	if m.sessions {
 		m.sessions = false
@@ -404,12 +405,12 @@ func (m *Model) toggleSessions(shell ShellState) tea.Cmd {
 	}
 	shell.Conversations.Take(shell.Logger, shell.Services.ReadConversations())
 	m.sessions = true
-	return func() tea.Msg { return SessionsOpenedMsg{} }
+	return SessionsOpenedMsg{}
 }
 
 // sessionsKey moves in the Sessions list, and Enter puts the window on the
 // entry under the cursor.
-func (m *Model) sessionsKey(msg tea.KeyPressMsg, shell ShellState) tea.Cmd {
+func (m *Model) sessionsKey(msg tea.KeyPressMsg, shell ShellState) tea.Msg {
 	switch msg.Keystroke() {
 	case "esc":
 		m.sessions, m.sessionKey = false, ""
@@ -424,8 +425,7 @@ func (m *Model) sessionsKey(msg tea.KeyPressMsg, shell ShellState) tea.Cmd {
 			return nil
 		}
 		m.chat.ShowSession(shell.Conversations, entry)
-		shown := SessionShownMsg{Conv: m.chat.Conv, Kept: entry.Conv != nil}
-		return func() tea.Msg { return shown }
+		return SessionShownMsg{Conv: m.chat.Conv, Kept: entry.Conv != nil}
 	default:
 		if m.keys.Match(config.BoardContext, config.BoardActionCloseAgent, msg) {
 			return m.press(buttonCloseAgent, shell)
@@ -435,7 +435,7 @@ func (m *Model) sessionsKey(msg tea.KeyPressMsg, shell ShellState) tea.Cmd {
 }
 
 // sessionToTerminal continues the entry under the cursor in its tab.
-func (m *Model) sessionToTerminal(shell ShellState) tea.Cmd {
+func (m *Model) sessionToTerminal(shell ShellState) tea.Msg {
 	entry, ok := m.selectedSession(shell)
 	if !ok {
 		return nil
@@ -445,7 +445,7 @@ func (m *Model) sessionToTerminal(shell ShellState) tea.Cmd {
 
 // closeSession closes the live agent of the entry under the cursor, or
 // unlinks a gone one from the issues that carry its label.
-func (m *Model) closeSession(shell ShellState) tea.Cmd {
+func (m *Model) closeSession(shell ShellState) tea.Msg {
 	entry, ok := m.selectedSession(shell)
 	if !ok {
 		return nil

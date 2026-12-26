@@ -778,12 +778,6 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, batchCmds(modeCmd, m.scheduleAgentPoll(), m.pollAgentsCmd())
 	case agentsListedMsg:
 		return m, batchCmds(modeCmd, m.applyAgentList(msg))
-	case agentwindowmode.StepMsg:
-		return m, batchCmds(modeCmd, m.runChatStep(msg))
-	case agentwindowmode.SessionsOpenedMsg:
-		return m, batchCmds(modeCmd, m.readSessionRows())
-	case agentwindowmode.SessionShownMsg:
-		return m, batchCmds(modeCmd, m.fillShownSession(msg))
 	case promptDeliveredMsg:
 		return m, batchCmds(modeCmd, m.handlePromptDelivered(msg))
 	case savedIssuesMsg:
