@@ -354,6 +354,9 @@ func TestADeliveryAfterAStoreSwitchGoesToTheFileOfItsStore(t *testing.T) {
 		if err != nil || len(kept) != 1 || kept[0].Session != tc.want || kept[0].ContextSent != tc.sent || kept[0].Turns[0].Sent != tc.sent {
 			t.Errorf("%s: kept = %+v, %v; want session %q and sent %v in the store left", name, kept, err, tc.want, tc.sent)
 		}
+		if named := slices.Equal(kept[0].NamedIssues, []string{"demo-1"}); named != tc.sent {
+			t.Errorf("%s: the prompts named %q, want demo-1: %v", name, kept[0].NamedIssues, tc.sent)
+		}
 		if !reflect.DeepEqual(f.conv.Kept, before) || f.agents.Live() != nil || f.agents.Working() {
 			t.Errorf("%s: conversation %+v, live %+v, working %v; want none of it changed and nothing in flight",
 				name, f.conv.Kept, f.agents.Live(), f.agents.Working())

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -229,7 +230,7 @@ func ApplyDelivery(agents *AgentState, d PromptDelivery, chats ...*Chat) Deliver
 		conv.failDelivery(fmt.Sprintf("Not sent: %v", d.Err))
 		result.Outcome = PromptNotSent
 	default:
-		markSent(&conv.Kept)
+		markSent(&conv.Kept, d.issueIDs)
 		conv.Kept.Revise()
 		for _, chat := range chats {
 			chat.delivered(d)
@@ -287,7 +288,7 @@ func ApplyLeftDelivery(logger *slog.Logger, agents *AgentState, d PromptDelivery
 				s.Session = d.Agent.Session
 			}
 			if took {
-				markSent(s)
+				markSent(s, d.issueIDs)
 			}
 		})
 		if err != nil {
@@ -312,10 +313,15 @@ func (c *Conversation) failDelivery(note string) {
 	c.Kept.Revise()
 }
 
-// markSent marks a kept conversation's context delivered and its last prompt
-// sent.
-func markSent(s *agentsession.Session) {
+// markSent marks a kept conversation's context delivered, with the issues its
+// last prompt named, and that prompt sent.
+func markSent(s *agentsession.Session, issueIDs []string) {
 	s.ContextSent = true
+	for _, id := range issueIDs {
+		if !slices.Contains(s.NamedIssues, id) {
+			s.NamedIssues = append(s.NamedIssues, id)
+		}
+	}
 	for i := len(s.Turns) - 1; i >= 0; i-- {
 		if s.Turns[i].Role == agentsession.RoleYou {
 			s.Turns[i].Sent = true

@@ -204,10 +204,11 @@ And for the code around them:
   while a page is visible. After an action that starts or closes an agent, make its change to
   `Server.agentState` through `Server.pollAgentsAgain`.
   A draw never calls the agent host: ask for a last message through `Server.lastMessage`.
-- Work on an agent answers its POST at once and reports with a notice. A start, a resume and a close
-  run on `context.Background()`, for the reason in [Switching stores](#switching-stores); every other
+- Work on an agent answers its POST at once and reports with a notice. A start, a prompt, a resume and a
+  close run on `context.Background()`, for the reason in [Switching stores](#switching-stores); every other
   call to the host runs on the context of the open store. Apply its result through `Server.whileOpen`:
-  one that comes after a store switch or the stop is dropped.
+  one that comes after a store switch or the stop is dropped. The delivery of a prompt is the exception:
+  `Server.promptDelivered` records it after both.
 - An action that must ask first answers 200 with a `<dialog>` into `#dialog`, which stands in the layout,
   outside the region. `app.js` opens it, and closes it when the server took the form in it with a 204. A
   closed dialog leaves the page.
@@ -218,7 +219,6 @@ And for the code around them:
   the page.
 - Apply an answer in `Server.awaitAnswer` only: it drops one that ends with the context of the store. A
   note in its place would keep `core.CatchUp` from the real answer after the next start.
-  `Server.promptDelivered` applies a delivery during the stop too.
 - Report the end of a turn with `Server.reportUnseen`: it leaves a notice only when no visible page shows
   the conversation. The event stream names the chat of each visible page.
 - htmx leaves the value of a button out when the button stands in a form that it does not send. For the

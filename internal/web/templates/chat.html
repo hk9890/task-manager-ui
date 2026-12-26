@@ -32,7 +32,7 @@
 <ul>
 {{range .Sessions}}<li id="session-{{.Key}}">
 <p class="meta"><span class="agent" data-status="{{.Mark.Status}}">{{.Mark.Words}}</span> <span>{{.Label}}</span></p>
-<p class="actions"><button type="button" name="session" value="{{.Key}}" hx-post="/chats" hx-target="#agent" hx-swap="innerHTML">Open</button>{{if .HasAgent}} <button type="button" name="session" value="{{.Key}}" hx-post="{{$.URL}}/terminal" hx-swap="none">Terminal</button> <button type="button" name="session" value="{{.Key}}" hx-post="{{$.URL}}/close" hx-target="#dialog" hx-swap="innerHTML">{{if .Gone}}Unlink{{else}}Close agent{{end}}</button>{{end}}</p>
+<p class="actions"><button type="button" name="session" value="{{.Key}}" hx-post="/chats" hx-target="#agent" hx-swap="innerHTML">Open</button>{{if .HasAgent}} <button type="button" name="session" value="{{.Key}}" hx-post="{{$.URL}}/terminal" hx-swap="none">Terminal</button> <button type="button" name="session" value="{{.Key}}" hx-post="{{$.URL}}/close{{if .Gone}}?unlink=1{{end}}" hx-target="#dialog" hx-swap="innerHTML">{{if .Gone}}Unlink{{else}}Close agent{{end}}</button>{{end}}</p>
 </li>
 {{else}}<li class="empty">No session in this project yet</li>
 {{end}}</ul>

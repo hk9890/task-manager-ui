@@ -34,13 +34,13 @@ type Chat struct {
 }
 
 // add puts chips in the context, each under a key of its own. An issue that a
-// prompt of the conversation named already is marked sent: its agent knows it.
+// prompt the agent took named already is marked sent: the agent knows it.
 func (c *Chat) add(chips []ContextChip) {
 	for _, chip := range chips {
 		c.keys++
 		chip.Key = strconv.Itoa(c.keys)
-		if c.Conv.Kept.ContextSent && len(chip.IssueIDs) > 0 {
-			chip.Sent = containsAll(c.Conv.Kept.IssueIDs, chip.IssueIDs)
+		if len(chip.IssueIDs) > 0 {
+			chip.Sent = containsAll(c.Conv.Kept.NamedIssues, chip.IssueIDs)
 		}
 		c.Chips = append(c.Chips, chip)
 	}

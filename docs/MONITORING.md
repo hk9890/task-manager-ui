@@ -222,9 +222,12 @@ and errors reach stderr too.
   make one record, written at the end of that minute or at the stop, so a refusal of just now is not
   in the log yet. `path` is the first path, cut at 200 characters, without its query.
 - `the board was not read`, `an issue was not read`, `the choices of a form were not read`, `the docs were
-  not read`, `a doc was not read`, `the store was not searched`, `the agents were not read` (WARN, `component=web`, with `error`) —
-  the page shows the same cause, an open page as a notice over its old rows. An unknown ID makes no record:
-  the issue page answers 404, or the same notice, and Docs shows its list and says that the store has no
+  not read`, `a doc was not read`, `the store was not searched`, `the agents were not read`, `the context of
+  an agent was not read` (WARN, `component=web`, with `error`) —
+  the page shows the same cause, an open page as a notice over its old rows. `the agents were not read` comes
+  from the Agents page and from Sessions in the agent panel. `the context of an agent was not read` comes from
+  an open of that panel (`Server.openContext`, `internal/web/chat.go`): the panel stays as it was. An
+  unknown ID makes no record: the issue page answers 404, or the same notice, and Docs shows its list and says that the store has no
   such doc.
 - `store change watch not started; the refresh timer is the only trigger` (WARN, `component=web`, with
   `error`), `store change watch ended; the refresh timer is the only trigger` (WARN, `component=web`) —

@@ -192,6 +192,28 @@ func TestTwoChatsOnOneConversationSendTheirOwnContext(t *testing.T) {
 	})
 }
 
+// A conversation that began on the whole board opens on the issue that its agent
+// is linked to since. The panel shows the issue, so the prompt names it.
+func TestAPromptNamesTheIssueThatTheAgentIsLinkedToSince(t *testing.T) {
+	t.Parallel()
+
+	inChat(t, func(t *testing.T, h *harness) {
+		board := h.openChat(t, "page", "/board")
+		h.send(t, board, "which first?")
+		h.repo.Memory.Seed(memoryrepo.Issue{ID: "demo-7", Title: "The one", Status: "open", Labels: []string{"agent-session:s-9"}})
+		p := h.openChat(t, "page", "/issues/demo-7")
+		if h.chatOf(p.number).Conv != h.chatOf(board.number).Conv {
+			t.Fatal("fixture: the issue opens another conversation")
+		}
+		assertHas(t, p.body, "issue demo-7")
+		h.send(t, p, "why does it fail?")
+		h.send(t, p, "and then?")
+		if asked := h.asked(); !strings.Contains(asked[1], "taskmgr issue demo-7") || strings.Contains(asked[2], "demo-7") {
+			t.Errorf("the agent was asked %q, want demo-7 named once, on the first prompt that shows it", asked)
+		}
+	})
+}
+
 // The page sends the chips it shows. A selected text goes until the agent took
 // it, and again to the agent of a new conversation.
 func TestAPromptCarriesWhatThePageShows(t *testing.T) {
@@ -647,6 +669,53 @@ func TestTheControlsOfThePanelCallTheHost(t *testing.T) {
 			t.Error("the new conversation is not dropped")
 		}
 	})
+}
+
+// A resume ends while a control of the Sessions list reads the store.
+func TestAControlOfASessionSeesAResumeThatEndedWhileItReadTheStore(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		control string
+		code    int
+		notice  string
+		focused int
+	}{
+		{"terminal", http.StatusNoContent, "Brought Tab 3 to the front", 2},
+		{"close?unlink=1", http.StatusUnprocessableEntity, "Not unlinked: Tab 3 is not gone.", 1},
+	} {
+		t.Run(tc.control, func(t *testing.T) {
+			t.Parallel()
+			inChat(t, func(t *testing.T, h *harness) {
+				p := h.openChat(t, "page", "/board")
+				assertHas(t, h.get("/chats/"+p.number+"?sessions=1").Body.String(), `/close?unlink=1"`, `/close"`)
+				repo := h.store.services.Repo
+				slow := &steppedSearch{Repository: repo, step: make(chan struct{})}
+				h.store.services.Repo = slow
+				answers := make(chan *httptest.ResponseRecorder, 1)
+				go func() { answers <- h.press(tc.control, p, "", "session", "s-gone") }()
+				synctest.Wait()
+				h.store.services.Repo = repo
+				h.agents.Change(func() { h.agents.Agents = append(h.agents.Agents, h.agents.Resumed) })
+				h.act(t, "resume", "s-gone")
+
+				close(slow.step)
+				if w := <-answers; w.Code != tc.code {
+					t.Errorf("status %d, want %d", w.Code, tc.code)
+				}
+				synctest.Wait()
+				if resumed, focused, closed := len(h.callsOf("Resume")), len(h.callsOf("Focus")), len(h.callsOf("Close")); resumed != 1 || focused != tc.focused || closed != 0 {
+					t.Errorf("%d resumes, %d focuses and %d closes, want 1, %d and 0", resumed, focused, closed, tc.focused)
+				}
+				if got := h.noticeTexts(); len(got) == 0 || got[len(got)-1] != tc.notice {
+					t.Errorf("the notices are %q, want %q at the end", got, tc.notice)
+				}
+				if labels := h.labels(t); !slices.Contains(labels, "agent-session:s-gone") {
+					t.Errorf("the link of the live agent is gone: %q", labels)
+				}
+			})
+		})
+	}
 }
 
 func TestThePanelOpensOnWhatThePageShows(t *testing.T) {

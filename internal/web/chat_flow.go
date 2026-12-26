@@ -74,7 +74,8 @@ func (s *Server) serveChatControl(control chatControl) http.HandlerFunc {
 }
 
 // pressOnSession runs control on the posted entry of the Sessions list. The list
-// hides the transcript, so a refusal is a notice.
+// hides the transcript, so a refusal is a notice. Unlink never closes an agent
+// that is live by now.
 func (s *Server) pressOnSession(w http.ResponseWriter, r *http.Request, control chatControl) {
 	entry, ok := s.postedSession(w, r)
 	if !ok {
@@ -82,8 +83,13 @@ func (s *Server) pressOnSession(w http.ResponseWriter, r *http.Request, control 
 	}
 	var act func()
 	if !s.finish(w, r, func() {
+		entry.Agent = s.agentNow(entry.Agent)
 		c := core.Chat{Conv: &core.Conversation{}}
 		step := control.session(&c, entry)
+		if step.Kind == core.ChatCloses && r.URL.Query().Has("unlink") {
+			c.Conv.Note("Not unlinked: " + titleOf(step.Agent) + " is not gone.")
+			step = core.ChatStep{}
+		}
 		for _, note := range c.Conv.Kept.Turns {
 			s.addNotice(notice{Text: note.Text})
 		}

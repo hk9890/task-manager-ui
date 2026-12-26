@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -154,6 +155,42 @@ func TestTwoChatsOnOneConversationKeepTheirContexts(t *testing.T) {
 	}
 	if prompt := send(second, "three"); strings.Contains(prompt, "demo-") {
 		t.Errorf("the prompt %q names an issue the agent knows", prompt)
+	}
+}
+
+// A conversation that began on no issue opens on the issue its agent is linked
+// to since. Only a prompt that the agent took makes the issue known to it.
+func TestAPromptNamesAnIssueThatNoTakenPromptNamed(t *testing.T) {
+	t.Parallel()
+	f := newFlow(t, idleAgent)
+	board := &Chat{}
+	board.Open(f.conversations, AgentContext{WholeBoard: true})
+	f.conv, f.chat = board.Conv, board
+	f.deliver(t, "which first?")
+	f.answer()
+
+	open := func() *Chat {
+		chat := &Chat{}
+		chat.Open(f.conversations, AgentContext{Issue: selectedIssue("demo-1", "open"), LinkedAgents: []agent.Agent{idleAgent}})
+		if chat.Conv != board.Conv {
+			t.Fatal("fixture: the issue opens another conversation")
+		}
+		return chat
+	}
+	f.chat = open()
+	f.host.PromptErr = errors.New("down")
+	f.deliver(t, "lost")
+	f.host.PromptErr = nil
+	for _, tc := range []struct {
+		text  string
+		named bool
+	}{{"why?", true}, {"and then?", false}} {
+		f.chat = open()
+		f.deliver(t, tc.text)
+		f.answer()
+		if prompt := f.lastPrompt(); strings.Contains(prompt, "taskmgr issue demo-1") != tc.named {
+			t.Errorf("the prompt is %q, want demo-1 named: %v", prompt, tc.named)
+		}
 	}
 }
 
