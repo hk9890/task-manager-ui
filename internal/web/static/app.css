@@ -192,13 +192,16 @@ dialog .actions { margin-top: .8rem; }
 .chat-bar { display: flex; align-items: start; gap: .7rem; }
 #chat-head { display: flex; flex: 1; align-items: start; justify-content: space-between; gap: .7rem; }
 #chat-head .agent { white-space: nowrap; }
-#chat-form { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+/* In a low window the form scrolls, so Send can be reached and Hide stays in
+   view. The form goes to the edges of the panel, with room for the focus. */
+#chat-form { display: flex; flex: 1; flex-direction: column; min-height: 0; margin: 0 -.9rem -.7rem; padding: 0 .9rem .7rem; overflow-y: auto; }
 .chips { margin-top: .5rem; font-size: .85rem; color: var(--subtext1); }
 .chip { display: inline-block; margin: .15rem .2rem .15rem 0; padding: 0 .2rem 0 .5rem; overflow-wrap: anywhere; color: var(--text); background: var(--surface0); border-radius: .3rem; }
 .chip button { padding: 0 .3rem; background: none; border: 0; }
 .chips:has(.chip) .none { display: none; }
-#transcript { display: flex; flex: 1; flex-direction: column; min-height: 0; margin-top: .6rem; padding: .3rem 0; border-block: 1px solid var(--surface2); }
-.turns, .sessions { flex: 1; min-height: 0; overflow-y: auto; }
+#transcript { display: flex; flex: 1; flex-direction: column; margin-top: .6rem; padding: .3rem 0; border-block: 1px solid var(--surface2); }
+/* Two lines of it stay in the lowest window. */
+.turns, .sessions { flex: 1 1 0px; min-height: 2.8rem; overflow-y: auto; }
 .turn { margin-top: .7rem; overflow-wrap: anywhere; }
 .turn p { white-space: pre-line; }
 .turn .by { font-size: .85rem; font-weight: 700; }

@@ -241,7 +241,8 @@ must report `changed: false`.
     second question calls `revier agent prompt`, and not `agent new`.
   - With the panel open at 1000 and 1280 px, a click on each control of the head, the board and the issue
     page works, and a drop on Done asks for the reason. At 400 and 900 px the panel begins below the head
-    and `Hide` gives the page back. No page scrolls sideways.
+    and `Hide` gives the page back. No page scrolls sideways. At 683x310 px on `/stores`, the form of the panel
+    scrolls to `Send`, two lines of the conversation stay, and `Hide` stays in view.
   - `New`, `Sessions`, `Terminal` and `Close agent` make the `revier` calls that the agent window makes. A
     click on `/review` only fills the field.
   - The unsent text, a removed chip and the switch are still there after a change of page. The page of
