@@ -2,7 +2,6 @@ package board
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"slices"
 	"time"
@@ -189,19 +188,9 @@ type Model struct {
 // pass the application lifecycle context so repository operations can be
 // cancelled when the app exits.
 // logger may be nil; a nil logger falls back to slog.Default().
-func NewModel(ctx context.Context, repo repository.Repository, logger *slog.Logger, resolved ...config.ResolvedKeyBindings) *Model {
+func NewModel(ctx context.Context, repo repository.Repository, logger *slog.Logger, keys config.ResolvedKeyBindings) *Model {
 	if logger == nil {
 		logger = slog.Default()
-	}
-	var keys config.ResolvedKeyBindings
-	if len(resolved) > 0 {
-		keys = resolved[0]
-	} else {
-		var err error
-		keys, err = config.ResolveKeyBindings(config.DefaultKeyBindings())
-		if err != nil {
-			panic(fmt.Sprintf("invalid default board keybindings: %v", err))
-		}
 	}
 
 	m := &Model{

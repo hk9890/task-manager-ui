@@ -8,7 +8,6 @@ package storepicker
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"strconv"
 	"time"
@@ -98,21 +97,10 @@ type Model struct {
 	clicks  mode.ClickTracker
 }
 
-// NewModel builds the store-picker controller. Keybindings default to the
-// resolved defaults when no resolved set is supplied.
-func NewModel(ctx context.Context, catalog storecatalog.Catalog, logger *slog.Logger, resolved ...config.ResolvedKeyBindings) *Model {
+// NewModel builds the store-picker controller.
+func NewModel(ctx context.Context, catalog storecatalog.Catalog, logger *slog.Logger, keys config.ResolvedKeyBindings) *Model {
 	if logger == nil {
 		logger = slog.Default()
-	}
-	var keys config.ResolvedKeyBindings
-	if len(resolved) > 0 {
-		keys = resolved[0]
-	} else {
-		var err error
-		keys, err = config.ResolveKeyBindings(config.DefaultKeyBindings())
-		if err != nil {
-			panic(fmt.Sprintf("invalid default store-picker keybindings: %v", err))
-		}
 	}
 
 	return &Model{

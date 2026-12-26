@@ -101,8 +101,7 @@ func TestTheDocsColumnDrawsTheStatusOfAClosedDocOnly(t *testing.T) {
 
 func TestDocsModeQueriesTheRepositoryWithTheDocTypeFilter(t *testing.T) {
 	repo := fakes.NewTracked()
-	m := NewModel(context.Background(), repo, nil)
-	m.SetSize(120, 30)
+	m := newModel(t, repo)
 
 	resolve(t, m, m.Init())
 
