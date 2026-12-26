@@ -8,11 +8,13 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
+	"github.com/hk9890/task-manager-ui/internal/repository"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
 	"github.com/hk9890/task-manager-ui/internal/repository/nostore"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
@@ -199,6 +201,45 @@ func TestAReadThatTheStopCutsShortIsNoSuccess(t *testing.T) {
 		if w := <-answers; w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "taskmgr-ui is stopping") {
 			t.Errorf("%s: %d with %q, want 503 with the reason", name, w.Code, w.Body.String())
 		}
+	}
+}
+
+// stopOnErr is the context of a request that a stop ends just before the
+// handler looks at it, once the read is over.
+type stopOnErr struct {
+	context.Context
+	stop     func()
+	readOver atomic.Bool
+}
+
+func (c *stopOnErr) Err() error {
+	if c.readOver.Load() {
+		c.stop()
+	}
+	return c.Context.Err()
+}
+
+type notingRepository struct {
+	repository.Repository
+	readOver func()
+}
+
+func (n notingRepository) Dashboard(ctx context.Context, opts repository.DashboardOptions) (repository.DashboardData, error) {
+	defer n.readOver()
+	return n.Repository.Dashboard(ctx, opts)
+}
+
+func TestAStopRightAfterTheReadIsNoSuccess(t *testing.T) {
+	t.Parallel()
+
+	ctx := &stopOnErr{}
+	h := newHarness(t, t.TempDir(), func(o *Options) {
+		o.Services.Repo = notingRepository{o.Services.Repo, func() { ctx.readOver.Store(true) }}
+	})
+	ctx.Context, ctx.stop = h.http.BaseContext(nil), h.stop
+	w := h.do(h.request(http.MethodGet, "/board").WithContext(ctx))
+	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "taskmgr-ui is stopping") {
+		t.Errorf("%d with %q, want 503 with the reason", w.Code, w.Body.String())
 	}
 }
 

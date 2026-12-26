@@ -223,6 +223,10 @@ and errors reach stderr too.
 - `panic in the web server` (ERROR, `component=web`, with `work`, `panic` and `stack`),
   `a web page was not drawn` (ERROR, `component=web`, with `template` and `error`) — a bug. The process
   goes on.
+- a message that starts with `http:` (WARN, `component=web`) — from `net/http` itself, through
+  `http.Server.ErrorLog` (`newServer`, `internal/web/web.go`). `http: panic serving <address>`, with
+  the cause and the stack in the same message, is a panic in a page handler: a bug. The answer to
+  that request is missing or cut short, and the process goes on.
 - `the web server stopped with work in flight` (WARN, `component=web`) — a write or an agent start was
   not over 10 s after the stop. Its result is not recorded.
 
