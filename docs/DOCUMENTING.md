@@ -35,7 +35,8 @@ target file still exists.
 - Fragments are matched against GitHub's slug rules: lowercased, punctuation dropped, spaces
   hyphenated. `## Launcher interpolation/context surface` is `#launcher-interpolationcontext-surface`
    — the slash vanishes rather than becoming a separator.
-- Links inside fenced code blocks are skipped, so an example link is never a build failure.
+- Links inside fenced code blocks are skipped, so an example link is never a build failure. A fence
+  that nothing closes fails the gate: it hides every link after it.
 
 ## The tracker-ID gate
 

@@ -181,8 +181,9 @@ var (
 )
 
 // assertDocLinkAnchorsResolve fails if a tracked Markdown file links to a
-// `#fragment` that names no heading in the target document. It fails when it
-// reads no file, so a green run means docs were checked.
+// `#fragment` that names no heading in the target document, or leaves a code
+// fence open, which hides the links after it. It fails when it reads no file, so
+// a green run means docs were checked.
 func assertDocLinkAnchorsResolve(t *testing.T) {
 	t.Helper()
 
@@ -225,14 +226,18 @@ func assertDocLinkAnchorsResolve(t *testing.T) {
 		return
 	}
 	slices.Sort(violations)
-	t.Fatalf("dead documentation link anchors (the file resolves, the heading does not):\n%s",
+	t.Fatalf("dead documentation link anchors, or a code fence that hides links from this check:\n%s",
 		strings.Join(violations, "\n"))
 }
 
 func linkAnchorViolations(root, rel, content string, headings map[string]map[string]bool) []string {
 	violations := make([]string, 0)
 	lines := strings.Split(content, "\n")
-	fenced := fencedLines(lines)
+	fenced, unclosed := fencedLines(lines)
+	if unclosed >= 0 {
+		violations = append(violations, fmt.Sprintf(
+			"%s:%d: opens a code fence that nothing closes, so no link after it is checked", rel, unclosed+1))
+	}
 
 	for lineNo, line := range lines {
 		if fenced[lineNo] {
@@ -277,6 +282,40 @@ func linkAnchorViolations(root, rel, content string, headings map[string]map[str
 	return violations
 }
 
+// TestLinkAnchorViolationsReportAFenceLeftOpen: a fence left open hid every
+// link after it, so the gate passed over a dead one without a word. With the
+// fence closed, the dead link itself is what fails.
+func TestLinkAnchorViolationsReportAFenceLeftOpen(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "target.md"), []byte("# Live\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name, closer, link string
+		want               []string
+	}{
+		{"left open", "```", "target.md#dead", []string{
+			"doc.md:2: opens a code fence that nothing closes, so no link after it is checked",
+		}},
+		{"closed before a dead link", "````", "target.md#dead", []string{
+			`doc.md:5: links to "target.md#dead", but target.md has no heading matching #dead`,
+		}},
+		{"closed before a live link", "````", "target.md#live", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			content := "# Doc\n````text\nsample\n" + tc.closer + "\n[x](" + tc.link + ")\n"
+			got := linkAnchorViolations(root, "doc.md", content, make(map[string]map[string]bool))
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("violations = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 // headingSlugs returns the GitHub-style anchor slugs a document offers, reading
 // and caching each target once. A cached nil marks a target that does not exist.
 func headingSlugs(root, rel string, cache map[string]map[string]bool) (map[string]bool, error) {
@@ -294,7 +333,7 @@ func headingSlugs(root, rel string, cache map[string]map[string]bool) (map[strin
 	}
 
 	lines := strings.Split(string(content), "\n")
-	fenced := fencedLines(lines)
+	fenced, _ := fencedLines(lines) // linkAnchorViolations reports a fence left open
 	slugs := make(map[string]bool)
 	seen := make(map[string]int)
 	for lineNo, line := range lines {

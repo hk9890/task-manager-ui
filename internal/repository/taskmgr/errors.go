@@ -68,7 +68,10 @@ func mapReadErr(op string, err error) error {
 // taskmgr-only: a policy said no, which is not a fault in the app and must not
 // reach the operator as "unknown". A write that gave up on the write lock
 // another writer held (tasks.ErrStoreBusy) becomes domain.ErrorCodeTimeout:
-// nothing was written, and the operator can try again.
+// nothing was written, and the operator can try again. A write that waited for
+// the lock while the store was moved (tasks.ErrStoreMoved) becomes
+// domain.ErrorCodeNoDatabaseFound: nothing was written, and trying again fails
+// until the store is opened again.
 func mapWriteErr(op string, err error) error {
 	if err == nil {
 		return nil
@@ -86,6 +89,8 @@ func mapWriteErr(op string, err error) error {
 		return repoError(domain.ErrorCodeConflict, op, "issue is closed; reopen it before editing", err)
 	case errors.Is(err, tasks.ErrStoreBusy):
 		return repoError(domain.ErrorCodeTimeout, op, "store busy: another write holds the lock; try again", err)
+	case errors.Is(err, tasks.ErrStoreMoved):
+		return repoError(domain.ErrorCodeNoDatabaseFound, op, "store was moved; open it again", err)
 	case errors.Is(err, tasks.ErrNoStore):
 		return repoError(domain.ErrorCodeNoDatabaseFound, op, "", err)
 	default:
