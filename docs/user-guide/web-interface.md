@@ -104,6 +104,9 @@ to this machine, and the pages need JavaScript.
 - A bookmark names a page and not a store: it opens in the store that taskmgr-ui has open.
 - After a restart, a form with changed text cannot be saved. Copy the text and load the page again.
 - A hidden tab gets no notice until you look at it. There are no desktop notifications.
+- A text shows as plain text and not as Markdown, with the reason above it, when it is longer than 64 KB, has
+  a line with 100 or more quotes or lists in each other, can make a table of more than 100,000 cells, or has
+  links that repeat more than 1 MB of addresses and titles.
 - Six visible windows use all connections that a browser gives to one address. Hidden tabs use none.
 - With `--ui=both`, a closed terminal window ends taskmgr-ui at once, with no wait for a write.
 - An agent start that takes longer than the 10 seconds at the stop goes on without taskmgr-ui, which

@@ -3,6 +3,7 @@ package web
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // An agent reads the whole source of a text, so nothing of it may be missing
@@ -73,5 +74,73 @@ func TestMarkdownDrawsTheGitHubFlavour(t *testing.T) {
 		if got := string(renderMarkdown(source)); !strings.Contains(got, want) {
 			t.Errorf("%q gives\n%s\nwant %q", source, got, want)
 		}
+	}
+}
+
+// Without a limit the parser takes from seconds to minutes for each of these,
+// and nothing can stop it. The test is not parallel, because it measures time.
+func TestMarkdownOfManyMarkersIsShownAsPlainTextAtOnce(t *testing.T) {
+	for name, tc := range map[string]struct {
+		source, reason string
+	}{
+		"1 MB of quotes":        {strings.Repeat(">", 1_000_000) + "a", "longer than 64 KB"},
+		"100 KB of lists":       {strings.Repeat("- ", 50_000) + "a", "longer than 64 KB"},
+		"400 KB of emphasis":    {strings.Repeat("*a_ ", 100_000), "longer than 64 KB"},
+		"100 quotes":            {"text\n\n" + strings.Repeat(">", 100) + "a", "100 or more"},
+		"60 KB of lists":        {strings.Repeat("- ", 30_000) + "a", "100 or more"},
+		"60 KB of number lists": {strings.Repeat("1. ", 20_000) + "a", "100 or more"},
+		"60 KB of both":         {strings.Repeat("> - ", 15_000) + "a", "100 or more"},
+		"a wide table": {
+			strings.Repeat("|a", 8_000) + "\n" + strings.Repeat("|-", 8_000) + "\n" + strings.Repeat("|\n", 15_000),
+			"more than 100,000 cells",
+		},
+		"a wide table in a quote": {
+			"> " + strings.Repeat("a|", 5_000) + "\n> " + strings.Repeat("-|", 5_000) + "\n" + strings.Repeat("> |\n", 10_000),
+			"more than 100,000 cells",
+		},
+		"a long address used often": {
+			"[a]: http://" + strings.Repeat("u", 32_000) + "\n\n" + strings.Repeat("[a] ", 8_000), "more than 1 MB",
+		},
+		"a long title used often": {
+			"[a]: http://b '" + strings.Repeat("t", 32_000) + "'\n\n" + strings.Repeat("![a] ", 6_000), "more than 1 MB",
+		},
+	} {
+		drawn := make(chan string, 1)
+		go func() { drawn <- string(renderMarkdown(tc.source)) }()
+		select {
+		case got := <-drawn:
+			if !strings.HasPrefix(got, `<p class="code-info">Shown as plain text`) || !strings.Contains(got, tc.reason) {
+				t.Errorf("%s: the page does not say %q:\n%.200s", name, tc.reason, got)
+			}
+			if want := `<pre class="source">` + strings.ReplaceAll(tc.source, ">", "&gt;") + "</pre>"; !strings.Contains(got, want) {
+				t.Errorf("%s: the page does not hold the whole text:\n%.200s", name, got)
+			}
+		case <-time.After(time.Second):
+			t.Errorf("%s: not drawn after 1 s", name)
+		}
+	}
+}
+
+func TestMarkdownDrawsALongTextAndUsualNesting(t *testing.T) {
+	t.Parallel()
+
+	section := "## Step\n\nSome *text* with `code`.\n\n- one\n  - two\n\n> > > quoted\n\n"
+	sections := 60_000/len(section) + 1
+	got := string(renderMarkdown(strings.Repeat(section, sections)))
+	for _, want := range []string{"<h2>Step</h2>", "<em>text</em>", "<li>two</li>", "<p>quoted</p>"} {
+		if count := strings.Count(got, want); count != sections {
+			t.Errorf("%d times %q, want %d", count, want, sections)
+		}
+	}
+	got = string(renderMarkdown("|a|b|c|d|e|f|\n|-|-|-|-|-|-|\n" + strings.Repeat("|1|2|3|4|5|6|\n", 4_000)))
+	if count := strings.Count(got, "<td>"); count != 24_000 {
+		t.Errorf("a table of 4,000 rows has %d cells, want 24,000:\n%.200s", count, got)
+	}
+	got = string(renderMarkdown("[a]: http://example.org/a\n\n" + strings.Repeat("[a] ", 10_000)))
+	if count := strings.Count(got, `<a href="http://example.org/a">a</a>`); count != 10_000 {
+		t.Errorf("a reference used 10,000 times gives %d links:\n%.200s", count, got)
+	}
+	if got := string(renderMarkdown(strings.Repeat(">", 99) + "a")); strings.Count(got, "<blockquote>") != 99 {
+		t.Errorf("99 quotes give\n%s", got)
 	}
 }
