@@ -1510,7 +1510,7 @@ func TestBrowserItemsFromDependenciesIncludesChildren(t *testing.T) {
 }
 
 // TestDrillFromDepsFocusRetainedOnRealLoadWithDeps verifies the model-level
-// drill-focus contract: when SetDrillFromDepsFocus is called before the
+// drill-focus contract: when setDrillFromDepsFocus is called before the
 // placeholder ApplyLoadedDetail (with Loading=true), clearBrowserPanel does not
 // flip focus, and the real data load with a non-empty rail keeps focus on
 // Dependencies.
@@ -1534,7 +1534,7 @@ func TestDrillFromDepsFocusRetainedOnRealLoadWithDeps(t *testing.T) {
 	m.loading = true
 	m.selectionID = "tm-child"
 	m.targetID = "tm-child"
-	m.SetDrillFromDepsFocus()
+	m.setDrillFromDepsFocus()
 	m.ApplyLoadedDetail("tm-child", PlaceholderDetail("tm-child", domain.IssueReference{ID: "tm-child"}, true))
 
 	// Placeholder phase: focus must not have been flipped to Content.
@@ -1580,7 +1580,7 @@ func TestDrillFromDepsFocusMovesToContentOnLeafLoad(t *testing.T) {
 	m.loading = true
 	m.selectionID = "tm-leaf"
 	m.targetID = "tm-leaf"
-	m.SetDrillFromDepsFocus()
+	m.setDrillFromDepsFocus()
 	m.ApplyLoadedDetail("tm-leaf", PlaceholderDetail("tm-leaf", domain.IssueReference{ID: "tm-leaf"}, true))
 
 	// Placeholder phase: focus stays on Dependencies (deferred, not flipped early).
@@ -1603,7 +1603,7 @@ func TestDrillFromDepsFocusMovesToContentOnLeafLoad(t *testing.T) {
 	}
 }
 
-// TestDrillFromDepsFocusClearDrillFocusCancels verifies that ClearDrillFocus
+// TestDrillFromDepsFocusClearDrillFocusCancels verifies that clearDrillFocus
 // cancels the pending drill sequence: after clearing, clearBrowserPanel flips
 // focus normally.
 func TestDrillFromDepsFocusClearDrillFocusCancels(t *testing.T) {
@@ -1614,10 +1614,10 @@ func TestDrillFromDepsFocusClearDrillFocusCancels(t *testing.T) {
 	}
 
 	m.loading = true
-	m.SetDrillFromDepsFocus()
+	m.setDrillFromDepsFocus()
 
 	// Cancel before real load (e.g. load error or selection superseded).
-	m.ClearDrillFocus()
+	m.clearDrillFocus()
 
 	// ApplyLoadedDetail on a leaf should now flip focus to Content normally.
 	m.loading = false
@@ -1626,7 +1626,7 @@ func TestDrillFromDepsFocusClearDrillFocusCancels(t *testing.T) {
 	})
 
 	if m.FocusPane != detail.FocusPaneContent {
-		t.Errorf("after ClearDrillFocus: expected FocusPane=Content, got %v", m.FocusPane)
+		t.Errorf("after clearDrillFocus: expected FocusPane=Content, got %v", m.FocusPane)
 	}
 }
 

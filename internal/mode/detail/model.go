@@ -50,10 +50,10 @@ type Model struct {
 
 	// drillDepsFocusCalls counts remaining ApplyLoadedDetail calls that belong to a
 	// drill-from-Dependencies sequence. Set to 2 (placeholder + real data) by
-	// SetDrillFromDepsFocus when the user presses Enter on the Dependencies pane.
+	// setDrillFromDepsFocus when the user presses Enter on the Dependencies pane.
 	// clearBrowserPanel does not flip focus while this counter is > 0.
 	// The focus decision (Dependencies if rail non-empty, Content if empty) is applied
-	// when the counter reaches 0 (the real data load). Reset to 0 by ClearDrillFocus.
+	// when the counter reaches 0 (the real data load). Reset to 0 by clearDrillFocus.
 	drillDepsFocusCalls int
 
 	pointer *mode.Pointer
@@ -120,7 +120,7 @@ func (m *Model) BeginLoad(issueID string, opts BeginLoadOptions) {
 		m.targetID = issueID
 		m.loading = true
 		m.errText = ""
-		m.SetDrillFromDepsFocus()
+		m.setDrillFromDepsFocus()
 		if opts.Ref != nil {
 			m.ApplyLoadedDetail(issueID, PlaceholderDetail(issueID, *opts.Ref, true))
 		}
@@ -134,7 +134,7 @@ func (m *Model) BeginLoad(issueID string, opts BeginLoadOptions) {
 	// offsets while the spinner runs.
 	if opts.Ref != nil && strings.TrimSpace(m.Detail.Summary.ID) != issueID {
 		// A browse selection change supersedes any pending drill-focus sequence.
-		m.ClearDrillFocus()
+		m.clearDrillFocus()
 		m.ApplyLoadedDetail(issueID, PlaceholderDetail(issueID, *opts.Ref, true))
 	}
 
@@ -152,7 +152,7 @@ func (m *Model) FinishLoad(err error) {
 		m.errText = err.Error()
 		// Clear any pending drill-focus counter so a later load is not treated
 		// as the real-data leg of a drill sequence.
-		m.ClearDrillFocus()
+		m.clearDrillFocus()
 		return
 	}
 	m.errText = ""
@@ -207,21 +207,21 @@ func (m *Model) LinkedAgents() []agent.Agent {
 	return core.LinkedAgents(m.liveAgents, m.liveAgentsPolledAt, m.Detail)
 }
 
-// SetDrillFromDepsFocus prepares the model for a drill-from-Dependencies navigation
+// setDrillFromDepsFocus prepares the model for a drill-from-Dependencies navigation
 // so that:
 //   - the placeholder call does not flip focus away from the Dependencies rail, and
 //   - the real data load sets focus to Dependencies if the rail is non-empty, or to
 //     Content if the drilled issue has no dependencies.
 //
 // BeginLoad calls this for a drill; callers go through BeginLoad rather than here.
-func (m *Model) SetDrillFromDepsFocus() {
+func (m *Model) setDrillFromDepsFocus() {
 	m.drillDepsFocusCalls = 2
 }
 
-// ClearDrillFocus cancels any pending drill-from-dependencies focus management.
+// clearDrillFocus cancels any pending drill-from-dependencies focus management.
 // Call this when a load error prevents the real ApplyLoadedDetail from firing,
 // or when a new selection supersedes the pending drill.
-func (m *Model) ClearDrillFocus() {
+func (m *Model) clearDrillFocus() {
 	m.drillDepsFocusCalls = 0
 }
 
