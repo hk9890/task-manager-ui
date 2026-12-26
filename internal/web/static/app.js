@@ -287,12 +287,14 @@
   };
 
   const sentKey = () => `sent ${draftKey()}`;
+  const readSent = () => JSON.parse(sessionStorage.getItem(sentKey()));
+  const sentComments = rules.makeSentComments();
   const commentTexts = () => [...document.querySelectorAll(".comment")].map(({ dataset }) => dataset.text);
   const dropSentDraft = () => {
     const field = newComment();
     if (!field) return;
     const { dropSent, dropDraft } = rules.settleComment({
-      sent: JSON.parse(sessionStorage.getItem(sentKey())),
+      sent: readSent(),
       typed: field.value,
       sending: field.matches(":disabled"),
       comments: commentTexts(),
@@ -304,7 +306,7 @@
   document.addEventListener("htmx:after:swap", dropSentDraft);
   document.addEventListener("htmx:before:request", (event) => {
     if (!event.detail.ctx.sourceElement.matches("[data-draft]")) return;
-    sessionStorage.setItem(sentKey(), JSON.stringify(rules.sendComment({ typed: newComment().value, comments: commentTexts() })));
+    sessionStorage.setItem(sentKey(), JSON.stringify(sentComments.send({ typed: newComment().value, comments: commentTexts() })));
   });
 
   // A dialog with changed text asks before it closes, as the browser does for a
@@ -328,7 +330,10 @@
   document.addEventListener("htmx:after:request", (event) => {
     const { sourceElement, response, hx } = event.detail.ctx;
     if (hx.redirect) saved = true;
-    if (sourceElement.matches("[data-draft]")) sessionStorage.removeItem(sentKey());
+    if (sourceElement.matches("[data-draft]")) {
+      if (response.status === 204) sentComments.taken(readSent());
+      sessionStorage.removeItem(sentKey());
+    }
     if (response.status !== 204 || !sourceElement.matches("form")) return;
     if ("draft" in sourceElement.dataset) emptyDraft();
     sourceElement.closest("dialog")?.close();
@@ -460,12 +465,12 @@
   const sendsPrompt = ({ request }) => /^\/chats\/[^/]+\/(send|terminal)$/.test(request.action);
   document.addEventListener("htmx:before:request", ({ detail: { ctx } }) => {
     if (!sendsPrompt(ctx)) return;
-    chat.send(prompts());
+    chat.sendBegins(ctx);
     keepChat();
   });
-  document.addEventListener("htmx:after:request", ({ detail: { ctx } }) => {
-    if (!sendsPrompt(ctx) || ctx.response.status < 400) return;
-    chat.refused();
+  document.addEventListener("htmx:finally:request", ({ detail: { ctx } }) => {
+    if (!sendsPrompt(ctx)) return;
+    chat.sendEnds(ctx, ctx.response?.status >= 400);
     keepChat();
   });
   document.addEventListener("htmx:after:swap", (event) => {

@@ -179,7 +179,7 @@ func TestThePromptOfThePanel(t *testing.T) {
 	`, map[string][]ruleStep{
 		"the server takes the text": {
 			{`c.write("Why?")`, ""},
-			{`c.send([])`, ""},
+			{`c.sendBegins("send")`, ""},
 			{`texts()`, `["Why?","Why?",null]`},
 			{`c.taken("1", [])`, ""},
 			{`texts()`, `["","",{"prompt":"1","text":"Why?"}]`},
@@ -188,7 +188,7 @@ func TestThePromptOfThePanel(t *testing.T) {
 		},
 		"the operator types on during the send": {
 			{`c.write("Why?")`, ""},
-			{`c.send([])`, ""},
+			{`c.sendBegins("send")`, ""},
 			{`c.write("Why? And")`, ""},
 			{`c.taken("1", [])`, ""},
 			{`texts()`, `["Why? And","",{"prompt":"1","text":"Why?"}]`},
@@ -200,7 +200,7 @@ func TestThePromptOfThePanel(t *testing.T) {
 		},
 		"a refused prompt comes back into an empty field, once": {
 			{`c.write("Why?")`, ""},
-			{`c.send([])`, ""},
+			{`c.sendBegins("send")`, ""},
 			{`c.taken("1", [])`, ""},
 			{`c.returnRefused([you("Why?", "1", true)])`, "true"},
 			{`texts()`, `["Why?","",null]`},
@@ -210,7 +210,7 @@ func TestThePromptOfThePanel(t *testing.T) {
 		},
 		"a refused prompt leaves the text in the field": {
 			{`c.write("Why?")`, ""},
-			{`c.send([])`, ""},
+			{`c.sendBegins("send")`, ""},
 			{`c.taken("1", [])`, ""},
 			{`c.write("Next")`, ""},
 			{`c.returnRefused([you("Why?", "1", true)])`, "true"},
@@ -218,17 +218,18 @@ func TestThePromptOfThePanel(t *testing.T) {
 		},
 		"the transcript says refused before the answer to the send": {
 			{`c.write("Why?")`, ""},
-			{`c.send([])`, ""},
+			{`c.sendBegins("send")`, ""},
 			{`c.returnRefused([you("Why?", "1", true)])`, "false"},
 			{`c.taken("1", [you("Why?", "1", true)])`, ""},
 			{`texts()`, `["Why?","",null]`},
 		},
 		"a prompt sent twice": {
 			{`c.write("Go on")`, ""},
-			{`c.send([])`, ""},
+			{`c.sendBegins("send")`, ""},
 			{`c.taken("1", [])`, ""},
+			{`c.sendEnds("send", false)`, ""},
 			{`c.write("Go on")`, ""},
-			{`c.send([])`, ""},
+			{`c.sendBegins("again")`, ""},
 			{`c.taken("2", [you("Go on", "1", true)])`, ""},
 			{`texts()`, `["","",{"prompt":"2","text":"Go on"}]`},
 			{`c.returnRefused([you("Go on", "1", true), you("Go on", "2")])`, "false"},
@@ -238,7 +239,7 @@ func TestThePromptOfThePanel(t *testing.T) {
 		"a page left before the answer, and the server has the text": {
 			{`c.drawn({ number: "p-1", mayChange: false, prompts: [you("Hi", "1")] })`, ""},
 			{`c.write("Why does \n  it fail?\n")`, ""},
-			{`c.send([you("Hi", "1")])`, ""},
+			{`c.sendBegins("send")`, ""},
 			{`nextPage()`, ""},
 			{`c.drawn({ number: "p-1", mayChange: false, prompts: [you("Hi", "1"), you("Why does it fail?", "2")] })`, ""},
 			{`texts()`, `["","",{"prompt":"2","text":"Why does \n  it fail?\n"}]`},
@@ -249,7 +250,7 @@ func TestThePromptOfThePanel(t *testing.T) {
 		"a page left before the answer, and the agent refused the text": {
 			{`c.drawn({ number: "p-1", mayChange: false, prompts: [] })`, ""},
 			{`c.write("Why?")`, ""},
-			{`c.send([])`, ""},
+			{`c.sendBegins("send")`, ""},
 			{`nextPage()`, ""},
 			{`c.drawn({ number: "p-1", mayChange: false, prompts: [you("Why?", "1", true)] })`, ""},
 			{`texts()`, `["Why?","",null]`},
@@ -257,7 +258,7 @@ func TestThePromptOfThePanel(t *testing.T) {
 		"a page left before the answer, and the server has no such text": {
 			{`c.drawn({ number: "p-1", mayChange: false, prompts: [] })`, ""},
 			{`c.write("Why?")`, ""},
-			{`c.send([])`, ""},
+			{`c.sendBegins("send")`, ""},
 			{`nextPage()`, ""},
 			{`c.drawn({ number: "p-1", mayChange: false, prompts: [you("Why?", "1"), you("Hi", "2")] })`, ""},
 			{`texts()`, `["Why?","",null]`},
@@ -265,7 +266,7 @@ func TestThePromptOfThePanel(t *testing.T) {
 		"a page left before the answer, and the last prompt is an older one with this text": {
 			{`c.drawn({ number: "p-1", mayChange: false, prompts: [you("Go on", "1")] })`, ""},
 			{`c.write("Go on")`, ""},
-			{`c.send([you("Go on", "1")])`, ""},
+			{`c.sendBegins("send")`, ""},
 			{`nextPage()`, ""},
 			{`c.drawn({ number: "p-1", mayChange: false, prompts: [you("Go on", "1")] })`, ""},
 			{`texts()`, `["Go on","",null]`},
@@ -273,7 +274,7 @@ func TestThePromptOfThePanel(t *testing.T) {
 		"a page left before the answer, and the server has the text a second time": {
 			{`c.drawn({ number: "p-1", mayChange: false, prompts: [you("Go on", "1")] })`, ""},
 			{`c.write("Go on")`, ""},
-			{`c.send([you("Go on", "1")])`, ""},
+			{`c.sendBegins("send")`, ""},
 			{`nextPage()`, ""},
 			{`c.drawn({ number: "p-1", mayChange: false, prompts: [you("Go on", "1"), you("Go on", "2")] })`, ""},
 			{`texts()`, `["","",{"prompt":"2","text":"Go on"}]`},
@@ -281,18 +282,59 @@ func TestThePromptOfThePanel(t *testing.T) {
 		"another chat has a prompt with the sent text": {
 			{`c.drawn({ number: "p-1", mayChange: false, prompts: [] })`, ""},
 			{`c.write("Go on")`, ""},
-			{`c.send([])`, ""},
+			{`c.sendBegins("send")`, ""},
 			{`c.drawn({ number: "p-2", mayChange: false, prompts: [you("Go on", "1")] })`, ""},
 			{`texts()`, `["Go on","",null]`},
 		},
 		"the server refused the text, and another tab sent it since": {
 			{`c.drawn({ number: "p-1", mayChange: false, prompts: [] })`, ""},
 			{`c.write("Go on")`, ""},
-			{`c.send([])`, ""},
-			{`c.refused()`, ""},
+			{`c.sendBegins("send")`, ""},
+			{`c.sendEnds("send", true)`, ""},
 			{`texts()`, `["Go on","",null]`},
 			{`c.drawn({ number: "p-1", mayChange: false, prompts: [you("Go on", "1")] })`, ""},
 			{`texts()`, `["Go on","",null]`},
+		},
+		"a send that failed beside the Sessions list": {
+			{`c.drawn({ number: "p-1", mayChange: false, prompts: [you("Go on", "1")] })`, ""},
+			{`c.drawn({ number: "p-1", mayChange: false, prompts: [] })`, ""},
+			{`c.write("Go on")`, ""},
+			{`c.sendBegins("send")`, ""},
+			{`nextPage()`, ""},
+			{`c.drawn({ number: "p-1", mayChange: false, prompts: [you("Go on", "1")] })`, ""},
+			{`texts()`, `["Go on","",null]`},
+		},
+		"a second send that failed before the first prompt was drawn": {
+			{`c.drawn({ number: "p-1", mayChange: false, prompts: [] })`, ""},
+			{`c.write("Go on")`, ""},
+			{`c.sendBegins("send")`, ""},
+			{`c.taken("1", [])`, ""},
+			{`c.sendEnds("send", false)`, ""},
+			{`c.write("Go on")`, ""},
+			{`c.sendBegins("again")`, ""},
+			{`nextPage()`, ""},
+			{`c.drawn({ number: "p-1", mayChange: false, prompts: [you("Go on", "1")] })`, ""},
+			{`c.state().text`, `"Go on"`},
+		},
+		"a second send that failed after an update showed the first prompt": {
+			{`c.drawn({ number: "p-1", mayChange: false, prompts: [] })`, ""},
+			{`c.returnRefused([you("Go on", "1")])`, "false"},
+			{`c.write("Go on")`, ""},
+			{`c.sendBegins("send")`, ""},
+			{`nextPage()`, ""},
+			{`c.drawn({ number: "p-1", mayChange: false, prompts: [you("Go on", "1")] })`, ""},
+			{`texts()`, `["Go on","",null]`},
+		},
+		"Terminal refused while Send runs": {
+			{`c.write("Why?")`, ""},
+			{`c.sendBegins("send")`, ""},
+			{`c.returnRefused([you("Why?", "1")])`, "false"},
+			{`c.sendBegins("terminal")`, ""},
+			{`c.sendEnds("terminal", true)`, ""},
+			{`c.state().before`, `""`},
+			{`c.taken("1", [])`, ""},
+			{`texts()`, `["","",{"prompt":"1","text":"Why?"}]`},
+			{`c.sendEnds("send", false)`, ""},
 		},
 	})
 }
@@ -379,12 +421,14 @@ func TestTheSentTextOfANewComment(t *testing.T) {
 
 	ruleCases(t, `
 		const settle = (facts) => rules.settleComment({ sent: { text: "Done.\n", before: 0 }, typed: "Done.\n", sending: false, comments: ["Older", "Done."], ...facts });
-		const send = (comments) => rules.sendComment({ typed: "Done.\n", comments });
+		const sent = rules.makeSentComments();
+		const send = (comments) => sent.send({ typed: "Done.\n", comments });
 	`, map[string][]ruleStep{
 		"the comment is there":              {{`settle({})`, `{"dropSent":true,"dropDraft":true}`}},
 		"another text was typed since":      {{`settle({ typed: "Next" })`, `{"dropSent":true,"dropDraft":false}`}},
 		"the comment is not there":          {{`settle({ comments: ["Older"] })`, `{"dropSent":false,"dropDraft":false}`}},
 		"the answer to the send is to come": {{`settle({ sending: true })`, `{"dropSent":false,"dropDraft":false}`}},
+		"an answer with nothing sent":       {{`sent.taken(null)`, ""}},
 		"nothing was sent":                  {{`settle({ sent: null })`, `{"dropSent":false,"dropDraft":false}`}},
 		"the send of a first text":          {{`send(["Older"])`, `{"text":"Done.\n","before":0}`}},
 		"an older comment has the text, and the server did not take the new one": {
@@ -392,6 +436,12 @@ func TestTheSentTextOfANewComment(t *testing.T) {
 		},
 		"an older comment has the text, and the new one is there too": {
 			{`settle({ sent: send(["Done.", "Older"]), comments: ["Done.", "Older", "Done."] })`, `{"dropSent":true,"dropDraft":true}`},
+		},
+		"a second comment with the text, before the first one is drawn": {
+			{`sent.taken(send([]))`, ""},
+			{`send([])`, `{"text":"Done.\n","before":1}`},
+			{`settle({ sent: send([]), comments: ["Done."] })`, `{"dropSent":false,"dropDraft":false}`},
+			{`settle({ sent: send([]), comments: ["Done.", "Done."] })`, `{"dropSent":true,"dropDraft":true}`},
 		},
 	})
 }
