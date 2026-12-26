@@ -7,7 +7,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
@@ -17,7 +16,6 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/repository"
 	uidetail "github.com/hk9890/task-manager-ui/internal/ui/detail"
 	"github.com/hk9890/task-manager-ui/internal/ui/modal"
-	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
 )
 
@@ -207,19 +205,9 @@ func (m *Model) handleCommentDeleted(msg commentDeletedMsg) tea.Cmd {
 func (m *Model) showEditor(target editorTarget, opts issueeditmode.Options) {
 	opts.Kind = target.kind
 	opts.IssueID = target.issueID
-	m.editorReturn = m.active
 	m.editorTarget = target
-	m.active = mode.IssueEdit
-	m.editor.SetSize(m.width, m.height)
+	m.showScreen(mode.IssueEdit)
 	m.editor.Open(opts)
-}
-
-// closeEditor returns to the surface the editor was opened from. A selection
-// that landed under the editor started no detail load, so the surface below
-// catches up here.
-func (m *Model) closeEditor() tea.Cmd {
-	m.active = m.editorReturn
-	return m.ensureDetailForCurrentSelectionCmd()
 }
 
 func (m *Model) handleEditorLoaded(msg editorLoadedMsg) tea.Cmd {
@@ -295,7 +283,7 @@ func (m *Model) handleEditorSaved(msg editorSavedMsg) tea.Cmd {
 		m.detail.SelectComment(0)
 	}
 
-	cmds = append(cmds, m.closeEditor())
+	cmds = append(cmds, m.closeScreen())
 	if reload {
 		cmds = append(cmds, m.maybeAutoRefreshActiveSurfaceCmd())
 	}
@@ -350,20 +338,4 @@ func (m *Model) reloadDetailAfterMutationCmd(issueID string) tea.Cmd {
 	}
 	m.detail.BeginLoad(issueID, detail.BeginLoadOptions{})
 	return m.loadDetail(issueID)
-}
-
-// editorHints is the issue editor's own legend: the shell footer is not drawn
-// while it is up. The keys that move between the fields are built in, so the
-// legend names the keys themselves.
-func editorHints(keys config.ResolvedKeyBindings, kind issueeditmode.Kind) []styles.KeyHint {
-	primary := keys.DisplayPrimary
-	hints := []styles.KeyHint{
-		{Key: "tab/shift+tab", Desc: "field"},
-		{Key: primary(config.ShellContext, config.ShellActionSaveEdit), Desc: "save"},
-		{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "cancel"},
-	}
-	if kind == issueeditmode.KindCreate || kind == issueeditmode.KindEdit {
-		hints = append(hints, styles.KeyHint{Key: styles.LegendPair("left", "right"), Desc: "change"})
-	}
-	return append(hints, styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionQuit), Desc: "quit"})
 }

@@ -13,6 +13,7 @@ package board
 // countColumnTopBorders helper would catch it immediately.
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -44,32 +45,13 @@ func assertColumnTopCount(t *testing.T, label, view string, want int) {
 	for i, line := range strings.Split(view, "\n") {
 		if strings.Contains(line, "╭") {
 			report.WriteString("\n  line ")
-			report.WriteString(itoa(i))
+			report.WriteString(strconv.Itoa(i))
 			report.WriteString(": ")
 			report.WriteString(line)
 		}
 	}
 	t.Errorf("%s: expected %d column-top corners (╭), got %d — frame stacking detected%s",
 		label, want, got, report.String())
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	buf := make([]byte, 0, 10)
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	for n > 0 {
-		buf = append([]byte{byte('0' + n%10)}, buf...)
-		n /= 10
-	}
-	if neg {
-		buf = append([]byte{'-'}, buf...)
-	}
-	return string(buf)
 }
 
 // newRegressionBoard builds a board model with all 4 columns populated.

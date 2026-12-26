@@ -331,8 +331,8 @@ taller:
   terminal size. `TestTheScreenNeverShrinksWhenTheTerminalGrows` (`internal/app/margin_test.go`)
   holds both sizes against a terminal a column narrower and a row shorter.
 - No surface acts on a `tea.WindowSizeMsg`: `shouldForwardTo` (`internal/app/routing.go`) keeps it
-  from the tabs, and the shell sizes the modal, the picker, the configuration screen and the issue
-  editor with `SetSize`. An open dialog is handed the message with every message the shell does
+  from the tabs, and the shell sizes the modal and each full screen (`Model.fullScreens`) with
+  `SetSize`. An open dialog is handed the message with every message the shell does
   not consume, and has no arm for it. The board, docs, search and store picker models still have
   an arm for the message; the shell never feeds it.
 - Size every surface, overlay and toast from `Model.width` and `Model.height`. `Model.screen` draws
@@ -544,8 +544,8 @@ store's project. It draws the list head of the board — the rule and the query 
   `Not closed: the agent is being resumed. Try again once it is up.` A close that succeeds unlinks
   the agent: its link label leaves every open issue that carries it (`Model.closeAgent`), so it is no `gone` row afterwards. A closed issue
   keeps the label, because the store refuses the change, and a removal that fails raises an error
-  toast that names the issue. A close or an unlink that succeeds takes the agent off the Details
-  pane and the Agents tab at once (`Model.dropAgent`), before the reload drops its label: until
+  toast that names the issue, where the closed agent then shows as `gone`. A close or an unlink that succeeds takes the agent off the Details
+  pane and the Agents tab at once (`core.FollowUpDropLinks`), before the reload drops its label: until
   then the label would draw it `gone`, and Enter would resume the agent just closed. An agent that
   ends by itself keeps its label, is `gone`, and can be resumed or unlinked. `open_issue` opens the
   linked issue in Detail, and Escape there returns to the tab; on an agent linked to none it raises
@@ -571,10 +571,10 @@ store's project. It draws the list head of the board — the rule and the query 
   `core.AgentLinkedIssues`, on its first entry, its reload and its auto refresh. Its
   reload, the key and the `reload` button, also polls the host at once (`ActionPollAgents`,
   `Model.pollAgentsNow`), with no auto refresh too.
-- An agent the app starts is live at once (`Model.addStartedAgent`), and one it closes leaves at
-  once (`Model.dropAgent`). A poll in flight at either began before it, so its result is dropped
-  and another poll runs (`Model.pollAgentsAgain`): it would draw the started agent `gone` or put
-  the closed one back.
+- An agent the app starts is live at once, one whose turn ended shows the status it stopped on at
+  once, and one the app closes leaves at once. A poll in flight at any of them began before it, so its
+  result is dropped and another poll runs (`core.Services.ApplyPoll`): it would draw the started agent
+  `gone` or put the closed one back.
 - `Model.selectAgent` switches to the tab with an agent selected. A row that is not there yet, a
   gone agent before the read, is selected when it comes (`agents.Model.Select`). When the live
   agents and the linked issues are both known and the agent has no row, such as a gone agent of a
@@ -706,11 +706,24 @@ it draws its own key legend in the footer's place (`Model.renderSurface`). None 
 and help are drawn in the chrome of `styles.Screen`
 ([Build from the shared chrome](#build-from-the-shared-chrome)); the picker keeps its list frame.
 
-The picker, the configuration screen and the issue editor are modes. Each takes keys before the
-shell key switch and reports whether it consumed each one — `Model.HandleKey` returns
-`(consumed, cmd)` — so Escape, quit and help keep working without it re-implementing them. Escape returns to the mode it was opened from, including Detail.
-The shell actions that act on the selected issue are inert there: the picker has no issue
-selection, and the answer `currentSelection()` would give is a row that is not on screen.
+The picker, the configuration screen and the issue editor are modes, and each satisfies
+`mode.FullScreen` (`internal/mode/contracts.go`). A new one is an ID there and an entry in
+`Model.fullScreens` (`internal/app/routing.go`): the entry is what wires its keys, paste, mouse,
+size, drawing, spinner and Escape at once, and a method it lacks is a build error. One is open at a
+time: `Model.active` names it, and `Model.screenReturn` is the surface it was opened from, Detail
+included, where Escape puts the operator back.
+
+A full screen takes keys before the shell key switch and reports whether it consumed each one —
+`HandleKey` returns `(consumed, cmd)` — so Escape, quit and help keep working without it
+re-implementing them. Of the shell key switch it reaches only these three (`Model.runsUnderScreen`)
+and, on the picker, the tab keys, which leave it for a tab (`TabKeysLeave`). Every other shell
+action is inert: one that acts on the selected issue would take the answer of
+`currentSelection()`, a row that is not on screen, and the others would put a surface over one that
+is itself above the shell.
+
+A selection that lands under a full screen starts no detail load. When the configuration screen or
+the issue editor closes, the shell starts it (`ensureDetailForCurrentSelectionCmd`), so the Detail
+below shows the issue its keys act on. When the picker closes, it does not (`Model.closeScreen`).
 
 Opening a store from the picker lands on the new store's Board, whatever mode the picker was
 opened from — the previous store's Detail and selection are gone.
@@ -720,8 +733,7 @@ below it, so the operator is held there: Escape quits, quit and help work, and e
 key is inert until a store is opened. Its legend names Escape as `quit` and leaves the quit key
 out.
 
-The configuration screen opens from a tab, the store search and Detail (`Model.openConfig`), and
-not from the picker: with no store open the picker has nothing below it.
+The configuration screen opens from a tab, the store search and Detail (`Model.openConfig`).
 
 - Its title is `Configuration`. It has the section Appearance, under a `styles.SectionHeading`
   that starts one cell in and stops one cell short of the edge, as a section of help does, with a
@@ -733,9 +745,6 @@ not from the picker: with no store open the picker has nothing below it.
 - `move_up` and `move_down` of the board context move the cursor, clamped. `left`, `right` and
   `enter` step the value through `theme.Names()` or `theme.GlyphSets()` and wrap at both ends.
   The three are matched as the keys themselves, without Alt, so an `alt+` chord stays a shell key.
-- Of the shell key switch it reaches only Escape, quit and help (`handleShellKey`). Every other
-  shell action is inert there, the tab cycle, the store picker, the search and reload included:
-  nothing below the screen is drawn. This is stricter than the picker.
 - The screen changes nothing itself. A step emits `configscreen.ChangeMsg` with the one new value,
   and the shell validates, writes the config file, applies and then calls the screen's `SetValues`,
   so a write that fails leaves the screen showing what is drawn
@@ -750,13 +759,11 @@ not from the picker: with no store open the picker has nothing below it.
 - A screen too short for the body loses the blank line and the heading of Web interface, then the
   body's first lines, as far as it takes to draw the selected row and the address (`Render`,
   `internal/ui/configscreen/configscreen.go`).
-- A selection that lands under the screen starts no detail load; Escape starts it
-  (`ensureDetailForCurrentSelectionCmd`), so the Detail below shows the issue its keys act on.
 - It takes no mouse event. The bar button opens it and the keys work it.
 
 The issue editor opens from a tab, the store search and Detail, through the openers of
 `internal/app/issue_editor.go` ([CODING.md](CODING.md)'s rule 7 lists them), and Escape returns to
-the surface it was opened from (`Model.closeEditor`).
+the surface it was opened from.
 
 - Its title names what it writes — `New issue`, `Edit issue <id>`, `Close issue <id>` when the
   close key opened it, `New comment on <id>`, `Edit comment on <id>` — over the issue's title as
@@ -808,7 +815,7 @@ the surface it was opened from (`Model.closeEditor`).
   (`pendingEditor`), because each can move the selection the editor was asked for. A comment
   opens at once, with no read.
 - The legend names `tab/shift+tab`, the save key, Escape, `←→` on an issue, and quit
-  (`editorHints`).
+  (`Model.hints`, `internal/mode/issueedit/model.go`).
 
 Help is not a mode: `Model.showHelp` puts it in the place of whatever surface is active, the
 picker, the configuration screen and the issue editor included, and `Model.active` stays as it was.
@@ -875,8 +882,9 @@ line is not a row. It sits after the selection gutter in `TextMutedColor`, costs
 in `RowCapacity`, and `HitTest` does not reach it. It reads `Sync running`, `Last sync N min ago`
 (or `h`, `d`, `just now`) or `Not synced yet`, then `·` and the branch; a line too long for the box
 cuts the branch, not the time. The time counts from when the listing landed, so it changes only on
-a load or a reload. With no sync set up, or a read that failed, there is no line; the failure is
-logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
+a load or a reload. There is no line with no sync set up, when its read failed, or when the
+listing failed, which then does not read the sync state; the failure is logged
+([MONITORING.md](MONITORING.md#runtime-failure-records)).
 
 ## Selection and scrolling
 
@@ -976,10 +984,10 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   order — help or a dialog, surface above the shell, header, active surface — and hands the
   surface a `mode.MouseMsg` in that surface's own coordinates. A mode never sees the raw event.
 - The agent window takes every event while it is up and no action modal stands over it, before
-  `Model.handleMouse` (`Model.update`): the wheel scrolls its transcript three rows a notch
-  (`Model.agentWindowMouse`), as `pgup` and `pgdown` scroll it, and a drag selects text as it does
+  `Model.handleMouse` (`Model.update`, `Model.agentWindowMouse`): the wheel scrolls its transcript
+  three rows a notch, as `pgup` and `pgdown` scroll it, and a drag selects text as it does
   anywhere (`mouseHeld`). A click runs the button under it as its key does, and the button under
-  the pointer is lit as a button in a pane is (`Model.agentWindowPointer`).
+  the pointer is lit as a button in a pane is (`HandleMouse`, `internal/mode/agentwindow`).
 - Help or an open dialog takes the event and the surface below gets a `mode.MouseLeave`. Help
   scrolls three lines a wheel notch (`helpWheelLines`) and no more than `helpscreen.PageRows`, so a
   body of a few rows skips no line, as it scrolls on the detail scroll keys (`Model.scrollHelp`);
@@ -1013,14 +1021,15 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   the cursor on it; a second click does nothing more, and the click does not scroll the pane.
   A click on the row of an agent in the Details pane selects that agent on the Agents tab
   ([A clickable row in the Details pane](#a-clickable-row-in-the-details-pane)).
-- The configuration screen takes no mouse event: `handleMouse` returns before the header and the
-  surface are measured. Text selection still works there, because it runs before the routing.
-- The issue editor takes the event at the same place, before the header is measured
-  (`Model.HandleMouse`, `internal/mode/issueedit/model.go`): a click on a row or on the text
-  gives it the focus, as `tab` does; a click on Save or Cancel does what `enter` does there; the
-  wheel over the text moves its cursor three lines a notch. A read-only row takes no click, and
-  nothing does during a save. It lights nothing under the pointer: a lit button there would show
-  a focus that Enter does not act on.
+- A full screen takes the event before the header and the surface are measured
+  (`FullScreen.HandleMouse`).
+- The configuration screen drops every mouse event. Text selection still works there, because it
+  runs before the routing.
+- On the issue editor (`Model.HandleMouse`, `internal/mode/issueedit/model.go`) a click on a row
+  or on the text gives it the focus, as `tab` does; a click on Save or Cancel does what `enter`
+  does there; the wheel over the text moves its cursor three lines a notch. A read-only row takes
+  no click, and nothing does during a save. It lights nothing under the pointer: a lit button
+  there would show a focus that Enter does not act on.
 - `Model.View` asks for `tea.MouseModeAllMotion`, which stops the terminal's own drag-select, so
   the shell selects text itself (`internal/app/textselect.go`,
   [decision 0006](decisions/0006-the-app-captures-the-mouse-and-selects-text-itself.md)): a drag of the left button draws a
@@ -1091,8 +1100,8 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 
 ## The agent window
 
-The agent window (`internal/app/agentwindow.go`, drawn by `internal/ui/agentwindow`) is a
-conversation with one coding agent, over the live screen
+The agent window (`internal/mode/agentwindow`, drawn by `internal/ui/agentwindow`; the shell opens it
+in `internal/app/agentwindow.go`) is a conversation with one coding agent, over the live screen
 ([decision 0009](decisions/0009-the-agent-window-holds-a-conversation-through-the-agent-host.md)).
 
 - `launch_agent` opens it on Board, Docs, the Agents tab, the store search and Detail; it does
@@ -1105,7 +1114,7 @@ conversation with one coding agent, over the live screen
   (`agentwindow.Size`), under the action modal and the toast (`Model.withAgentWindow`). It is not
   counted in `Model.overlayOpen`, so the auto refresh and the store watch go on under it. While it
   is up it takes every key and paste; quit still quits, and `toggle_help` opens help while the
-  window stays.
+  window stays (`Model.agentWindowKey`).
 - Its top border is `Agent · new conversation`, or `Agent · ` and the agent's title, or, with no
   agent title, the conversation's first prompt. Its first row
   is the context: `context`, muted, then one chip per part, in `TextSecondaryColor` on
@@ -1150,7 +1159,7 @@ conversation with one coding agent, over the live screen
   issue, one that may change them links every open issue of the context (`core.LinkTargets`). A
   closed issue gets no link, because the store refuses the label.
 - A line that starts with `/` and holds no space shows the command list over the bottom of the
-  transcript (`Model.matchingCommands`): a `styles.ListDivider` head, then a row per command
+  transcript (`matchingCommands`, `internal/mode/agentwindow/model.go`): a `styles.ListDivider` head, then a row per command
   that starts with the line, the name and its help in `TextMutedColor`, the cursor's row on the
   selection band. `up` and `down` move the cursor, `tab` completes the name, and `enter` runs
   the command under the cursor once a letter of it is typed; a lone `/` runs nothing, and with no
@@ -1178,7 +1187,7 @@ conversation with one coding agent, over the live screen
   session once. It starts the Agents tab's first read when the tab has not had one, and the list
   fills in when the read lands. A row is the status word (`no agent` for a kept conversation
   with no session), then the title and the issues; an empty list says `none`. `enter` puts the window on that session, `alt+t` continues it in its tab as `Terminal`
-  does, the `close_agent` key closes its live agent or unlinks a gone one (`Model.closeSession`), and
+  does, the `close_agent` key closes its live agent or unlinks a gone one (`closeSession`, `internal/mode/agentwindow/model.go`), and
   Escape goes back.
 - On a session the window did not drive, such as an agent started in its tab, one `Host.Read`
   fills in the agent's last answer, and a muted note says that the earlier history is in its
@@ -1196,24 +1205,25 @@ conversation with one coding agent, over the live screen
   agent is running or needs you (`Terminal` brings it to the front), while the agents of the project
   are not known yet, and while its resume is in flight (`core.Services.PreparePrompt`). The wait
   for the answer and its read are scoped to the store (`Model.awaitAnswer`): a store switch drops
-  them, and a start or a prompt of the store left raises a toast instead (`Model.reportLeftStore`),
+  them, and a start or a prompt of the store left raises a toast instead (`Model.report`),
   and writes the agent's session into that store's file (`core.ApplyLeftDelivery`). When that store
   is open again by then, the prompt goes on as if the app had never left it. Only what the
   agent took counts: a prompt is marked sent, and the context delivered, when the start or the prompt succeeds; a prompt that
   did not arrive leaves the context to go with the next one.
   When the window opens on a conversation whose last sent prompt has no answer, because a store
   switch dropped the wait or another interface sent the prompt, a scoped wait and read fill in the
-  answer (`core.CatchUp`). The wait also runs when the last poll shows the agent idle: that poll can
+  answer (`core.CatchUp`). When the agents of the project are not known at that time, the first poll
+  that answers while the window is open does it (`Model.applyAgentList`). The wait also runs when the last poll shows the agent idle: that poll can
   be older than the prompt. A note after the prompt, such as the one of a
   refused second prompt, does not stop this; the note of a turn with no answer does.
 - Escape hides the window; the agent keeps working. An answer, a failed start or a prompt that did
   not arrive, while the window is hidden or shows another conversation, raises a report
-  (`Model.reportUnseen`), the key hint first:
+  (`Model.report`), the key hint first:
   `<key> to read · <title> answered: <summary>` (`did not answer` or `waits for you` where it says
   so). It is a success toast when the agent is done, an error toast when it failed or did not
   answer, and a warning toast when it asks a question or waits for you. `Model.showReport` draws
   it: it wraps over up to three lines, and one cut to fit them stays until Escape or the next
-  toast. The next `launch_agent` opens that conversation (`agentWindow.unread`).
+  toast. The next `launch_agent` opens that conversation (`Model.unreadAnswer`).
 - The conversations of a store are kept on this machine (`internal/agentsession`,
   [decision 0010](decisions/0010-taskmgr-ui-keeps-the-agent-conversations-of-a-store-on-this-machine.md)).
   A store switch empties the window (`Model.bindStore`). Each open of the window or of `Sessions`

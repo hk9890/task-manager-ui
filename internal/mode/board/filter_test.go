@@ -65,10 +65,6 @@ func shownIDs(m *Model) string {
 	return strings.Join(columns, " | ")
 }
 
-func plainView(m *Model) string {
-	return testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
-}
-
 // TestFilterNarrowsAllFourColumnsAndCountsMatchesOfLoaded: one query filters
 // every column, each header counts its matches of its loaded rows, and the
 // rows keep their order.
@@ -84,7 +80,7 @@ func TestFilterNarrowsAllFourColumnsAndCountsMatchesOfLoaded(t *testing.T) {
 	if got, want := shownIDs(m), "tm-11 | tm-20,tm-22 |  | tm-40"; got != want {
 		t.Fatalf("after the query the board shows %q, want %q", got, want)
 	}
-	view := plainView(m)
+	view := testui.Plain(m.View(0))
 	for _, want := range []string{"❯ LOGIN", " 1 of 2 ─", " 2 of 3 ─", " 0 of 1 ─", "No matches"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the filtered board does not draw %q:\n%s", want, view)
@@ -109,7 +105,7 @@ func TestFilterNarrowsAllFourColumnsAndCountsMatchesOfLoaded(t *testing.T) {
 	if got, want := shownIDs(m), "tm-10,tm-11 | tm-20,tm-21,tm-22 | tm-30 | tm-40,tm-41"; got != want {
 		t.Fatalf("an empty query shows %q, want everything", got)
 	}
-	if view := plainView(m); strings.Contains(view, " of ") || !strings.Contains(view, "❯ filter issues") {
+	if view := testui.Plain(m.View(0)); strings.Contains(view, " of ") || !strings.Contains(view, "❯ filter issues") {
 		t.Errorf("an empty query must draw plain counts and the placeholder:\n%s", view)
 	}
 }
@@ -130,7 +126,7 @@ func TestPasteFiltersAsTypedTextDoes(t *testing.T) {
 	if got, want := pasted.query.Text(), typed.query.Text(); got != want {
 		t.Fatalf("the pasted query is %q, the typed one %q", got, want)
 	}
-	if got, want := plainView(pasted), plainView(typed); got != want {
+	if got, want := testui.Plain(pasted.View(0)), testui.Plain(typed.View(0)); got != want {
 		t.Fatalf("the pasted query draws\n%s\nthe typed one\n%s", got, want)
 	}
 }
@@ -372,7 +368,7 @@ func TestDoneLoadMoreCountsInTheFilteredList(t *testing.T) {
 	if m.selectedIssueID() != selected {
 		t.Fatalf("the page moved the selection from %q to %q", selected, m.selectedIssueID())
 	}
-	if view := plainView(m); !strings.Contains(view, fmt.Sprintf(" %d of %d ─", matches+len(page), loaded+len(page))) {
+	if view := testui.Plain(m.View(0)); !strings.Contains(view, fmt.Sprintf(" %d of %d ─", matches+len(page), loaded+len(page))) {
 		t.Errorf("the Done header does not count the matches of the loaded rows:\n%s", view)
 	}
 }
@@ -397,7 +393,7 @@ func TestClickLandsOnTheFilteredRowDrawnUnderIt(t *testing.T) {
 		{"Blocked login migration", 0, 0, "tm-11"},
 	}
 	for i, tc := range cases {
-		cmd := m.Update(mouseAt(t, m, mode.MouseClick, tc.text, i*1000))
+		cmd := m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, tc.text, i*1000))
 		if m.focusedColumn != tc.column || m.selectedRow[tc.column] != tc.row || m.selectedIssueID() != tc.id {
 			t.Fatalf("click on %q: column %d row %d selection %q; want column %d row %d %s",
 				tc.text, m.focusedColumn, m.selectedRow[m.focusedColumn], m.selectedIssueID(), tc.column, tc.row, tc.id)
@@ -408,7 +404,7 @@ func TestClickLandsOnTheFilteredRowDrawnUnderIt(t *testing.T) {
 	}
 
 	// The pointer on a match marks that row, and no row where a hidden one was.
-	_ = m.Update(mouseAt(t, m, mode.MouseMove, "Fix login prompt", 5000))
+	_ = m.Update(testui.MouseAt(t, m.View(0), mode.MouseMove, "Fix login prompt", 5000))
 	if hit := m.hover(m.viewState(0)); hit == nil || hit.Column != 1 || hit.Row != 0 {
 		t.Fatalf("hover = %+v, want column 1 row 0", hit)
 	}

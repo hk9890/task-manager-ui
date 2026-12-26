@@ -64,7 +64,7 @@ func TestNoStoreStartOpensOnThePickerAndSaysWhy(t *testing.T) {
 	if s.m.active != mode.StorePicker {
 		t.Fatalf("active mode: got %q, want the store picker", s.m.active)
 	}
-	view := pickerView(s.m)
+	view := testui.Plain(testui.View(s.m))
 	if !strings.Contains(view, "Task Stores") || !strings.Contains(view, "bravo") {
 		t.Errorf("expected the picker listing the registry:\n%s", view)
 	}
@@ -203,8 +203,8 @@ func TestNoStoreStartOpeningAStoreLeavesTheNoStoreState(t *testing.T) {
 	if m.active != mode.Board {
 		t.Fatalf("active mode after opening a store: got %q, want the board", m.active)
 	}
-	if !strings.Contains(pickerView(m), "Bravo store issue") {
-		t.Errorf("the opened store's board is not shown:\n%s", pickerView(m))
+	if !strings.Contains(testui.Plain(testui.View(m)), "Bravo store issue") {
+		t.Errorf("the opened store's board is not shown:\n%s", testui.Plain(testui.View(m)))
 	}
 
 	m = press(t, m, "alt+s")

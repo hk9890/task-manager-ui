@@ -47,7 +47,7 @@ func TestDragSelectsABoxOfTheScreenAndCopiesIt(t *testing.T) {
 	if !strings.Contains(dragging, "\x1b[0;7m") {
 		t.Fatalf("the selected box is not drawn in reverse video:\n%s", dragging)
 	}
-	if got := testui.AnsiEscapePattern.ReplaceAllString(dragging, ""); got != testui.AnsiEscapePattern.ReplaceAllString(frozen, "") {
+	if got := testui.Plain(dragging); got != testui.Plain(frozen) {
 		t.Fatalf("drawing the box moved text on the screen:\n%s", got)
 	}
 
@@ -125,7 +125,7 @@ func TestNothingChangesTheScreenUnderASelection(t *testing.T) {
 	if m.active != mode.Board {
 		t.Fatalf("Escape during a selection also left the surface, now on %q", m.active)
 	}
-	if view := plainShell(m); !strings.Contains(view, "❯ filter issues") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "❯ filter issues") {
 		t.Fatalf("a paste during the selection reached the board query:\n%s", view)
 	}
 
@@ -174,12 +174,12 @@ func TestABoxEdgeInsideAWideGlyphTakesTheWholeGlyph(t *testing.T) {
 
 	// The wide glyphs sit on cells 2-3 and 7-8.
 	const line = "ab\x1b[31m✅cd\x1b[0m 日 tail"
-	plain := testui.AnsiEscapePattern.ReplaceAllString(line, "")
+	plain := testui.Plain(line)
 
 	for left := 0; left <= 8; left++ {
 		for right := left; right <= 12; right++ {
 			sel := textSelection{from: screenCell{x: left}, to: screenCell{x: right}, screen: line}
-			if got := testui.AnsiEscapePattern.ReplaceAllString(sel.view(), ""); got != plain {
+			if got := testui.Plain(sel.view()); got != plain {
 				t.Errorf("box %d-%d moved the row: %q, want %q", left, right, got, plain)
 			}
 		}

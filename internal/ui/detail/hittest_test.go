@@ -25,7 +25,9 @@ func hitTestRefs(prefix string, count int) []domain.IssueReference {
 	return refs
 }
 
-func hitTestState(width, height int) State {
+func hitTestState(t *testing.T, width, height int) State {
+	t.Helper()
+
 	detail := domain.IssueDetail{
 		Summary:     domain.IssueSummary{ID: "tm-root", Title: "root-title", Type: "epic", Status: "open", Priority: 1},
 		Description: "body-text",
@@ -38,6 +40,7 @@ func hitTestState(width, height int) State {
 		SelectionID: "tm-root",
 		TargetID:    "tm-root",
 		Detail:      detail,
+		ButtonKeys:  defaultButtonKeys(t),
 		Width:       width,
 		Height:      height,
 	}
@@ -59,7 +62,7 @@ func TestHitTestFindsEveryReferenceWhereRenderDrewIt(t *testing.T) {
 
 	for _, width := range []int{160, 100} {
 		// Tall enough that the Dependencies pane clips nothing in either layout.
-		state := hitTestState(width, 70)
+		state := hitTestState(t, width, 70)
 		view := Render(state)
 
 		refs := drawnRefs(state)
@@ -83,7 +86,7 @@ func TestHitTestFollowsTheScrolledDependenciesWindow(t *testing.T) {
 	t.Parallel()
 
 	// The window of twelve rows from line 6 on is the twelve children.
-	state := hitTestState(160, 14)
+	state := hitTestState(t, 160, 14)
 	state.DependenciesScrollOffset = 6
 	view := Render(state)
 
@@ -120,7 +123,7 @@ func TestHitTestNamesThePaneUnderThePointer(t *testing.T) {
 	t.Parallel()
 
 	for _, width := range []int{160, 100} {
-		state := hitTestState(width, 70)
+		state := hitTestState(t, width, 70)
 		view := Render(state)
 
 		for text, want := range map[string]FocusPane{
@@ -145,7 +148,7 @@ func TestHitTestNamesThePaneUnderThePointer(t *testing.T) {
 	}
 
 	// The gap between two panes.
-	state := hitTestState(160, 30)
+	state := hitTestState(t, 160, 30)
 	x, y := testui.FindCell(t, Render(state), "Content ─")
 	if hit, ok := HitTest(state, x-4, y); ok {
 		t.Errorf("HitTest in the column gap = %+v, want no hit", hit)
@@ -166,14 +169,14 @@ func TestHitTestIsOffWhereRenderDrawsNoPanes(t *testing.T) {
 		"compact":        func(s *State) { s.Compact = true },
 	}
 	for name, mutate := range cases {
-		state := hitTestState(160, 30)
+		state := hitTestState(t, 160, 30)
 		mutate(&state)
 		if hit, ok := HitTest(state, 3, 3); ok {
 			t.Errorf("%s: HitTest = %+v, want no hit", name, hit)
 		}
 	}
 
-	state := hitTestState(160, 30)
+	state := hitTestState(t, 160, 30)
 	state.Skeleton = true
 	if hit, ok := HitTest(state, 3, 3); !ok || hit.RefID != "" {
 		t.Errorf("skeleton: HitTest = %+v, %v; want the pane with no reference", hit, ok)
@@ -183,7 +186,7 @@ func TestHitTestIsOffWhereRenderDrawsNoPanes(t *testing.T) {
 func TestRenderBandsTheCursorAndTheHoveredReference(t *testing.T) {
 	testui.ForceTrueColor(t)
 
-	state := hitTestState(160, 70)
+	state := hitTestState(t, 160, 70)
 	state.BrowserSelectedIssueID = "tm-ch01"
 	state.FocusPane = FocusPaneDependencies
 	state.Hover = &Hit{Pane: FocusPaneDependencies, RefID: "tm-ch04"}
@@ -199,8 +202,9 @@ func TestRenderBandsTheCursorAndTheHoveredReference(t *testing.T) {
 }
 
 // agentsState is hitTestState with a live and a gone agent linked.
-func agentsState(width, height int) State {
-	state := hitTestState(width, height)
+func agentsState(t *testing.T, width, height int) State {
+	t.Helper()
+	state := hitTestState(t, width, height)
 	state.Agents = []agent.Agent{
 		{Label: "Tab 3", Status: agent.Running, Session: "s-3"},
 		{Label: "Tab 5", Status: agent.Gone, Session: "s-5"},
@@ -214,7 +218,7 @@ func TestHitTestFindsEveryAgentRowWhereRenderDrewIt(t *testing.T) {
 	t.Parallel()
 
 	for _, width := range []int{160, 100} {
-		state := agentsState(width, 70)
+		state := agentsState(t, width, 70)
 		view := Render(state)
 		for text, session := range map[string]string{"running  Tab 3": "s-3", "gone     Tab 5": "s-5"} {
 			x, y := testui.FindCell(t, view, text)
@@ -247,7 +251,7 @@ func TestHitTestFindsTheAgentOnTheLastRowOfAClippedPane(t *testing.T) {
 
 	// Core takes four lines and the Agents divider one more, so a pane of
 	// six inner lines draws Tab 3 on its last row and not Tab 5.
-	state := agentsState(160, 8)
+	state := agentsState(t, 160, 8)
 	view := Render(state)
 	if strings.Contains(view, "Tab 5") {
 		t.Fatalf("fixture does not clip the pane after Tab 3:\n%s", view)
@@ -266,7 +270,7 @@ func TestHitTestFindsTheAgentOnTheLastRowOfAClippedPane(t *testing.T) {
 func TestRenderBandsTheHoveredAgentRow(t *testing.T) {
 	testui.ForceTrueColor(t)
 
-	state := agentsState(160, 70)
+	state := agentsState(t, 160, 70)
 	state.Hover = &Hit{Pane: FocusPaneDetails, Agent: "s-3"}
 	view := Render(state)
 
@@ -283,7 +287,7 @@ func TestRenderBandsTheHoveredAgentRow(t *testing.T) {
 func TestDetailsPaneWithAHoveredAgentGolden(t *testing.T) {
 	testui.ForceTrueColor(t)
 
-	state := agentsState(160, 20)
+	state := agentsState(t, 160, 20)
 	state.Hover = &Hit{Pane: FocusPaneDetails, Agent: "s-3"}
 	_, _, width := splitThreePaneWidths(state.Width)
 	pane := RenderDetailsPane(state.detailsPane(width, state.Height))
@@ -293,7 +297,7 @@ func TestDetailsPaneWithAHoveredAgentGolden(t *testing.T) {
 // A name longer than the pane is cut; the status of every agent row stays
 // whole.
 func TestDetailsPaneCutsALongAgentNameAndKeepsTheStatusGolden(t *testing.T) {
-	state := agentsState(160, 20)
+	state := agentsState(t, 160, 20)
 	state.Agents = []agent.Agent{
 		{Label: "Tab 9", Name: "review-agent-session-ui-and-more", Status: agent.NeedsYou, Session: "s-9"},
 		{Label: "Tab 3", Status: agent.Running, Session: "s-3"},

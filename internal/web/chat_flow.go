@@ -33,8 +33,6 @@ func textTaken(asked time.Time) string {
 type chatControl struct {
 	chat    func(c *core.Chat, text string) core.ChatStep
 	session func(c *core.Chat, entry core.SessionEntry) core.ChatStep
-	// focus brings an agent that the control started to the front.
-	focus bool
 }
 
 func (s *Server) sendControl() chatControl {
@@ -55,7 +53,6 @@ func (s *Server) terminalControl() chatControl {
 		session: func(c *core.Chat, entry core.SessionEntry) core.ChatStep {
 			return c.SessionTerminal(&s.agentState, entry)
 		},
-		focus: true,
 	}
 }
 
@@ -101,7 +98,7 @@ func (s *Server) pressOnSession(w http.ResponseWriter, r *http.Request, control 
 		for _, note := range c.Conv.Kept.Turns {
 			s.addNotice(notice{Text: note.Text})
 		}
-		act = s.beginStep(w, r, c.Conv, step, control.focus)
+		act = s.beginStep(w, r, c.Conv, step)
 	}) {
 		return
 	}
@@ -144,7 +141,7 @@ func (s *Server) pressOnChat(w http.ResponseWriter, r *http.Request, control cha
 			if step.Kind == core.ChatDrops {
 				s.chats = slices.DeleteFunc(s.chats, func(open *chat) bool { return open.number == r.PathValue("n") })
 			}
-			act = s.beginStep(w, r, conv, step, control.focus)
+			act = s.beginStep(w, r, conv, step)
 			s.feed.publish(topicChat, "")
 		}) {
 			return
@@ -159,7 +156,7 @@ func (s *Server) pressOnChat(w http.ResponseWriter, r *http.Request, control cha
 
 // beginStep records the start of step on conv, and returns the work and the
 // answer to the request, for after the unlock. The caller holds s.mu.
-func (s *Server) beginStep(w http.ResponseWriter, r *http.Request, conv *core.Conversation, step core.ChatStep, focus bool) func() {
+func (s *Server) beginStep(w http.ResponseWriter, r *http.Request, conv *core.Conversation, step core.ChatStep) func() {
 	store := storeOf(r.Context())
 	event, hidden := "", eventPanelHidden
 	if r.PostForm.Has("session") {
@@ -177,7 +174,7 @@ func (s *Server) beginStep(w http.ResponseWriter, r *http.Request, conv *core.Co
 		if !ok {
 			return func() { w.WriteHeader(http.StatusUnprocessableEntity) }
 		}
-		event, run = textTaken(work.Asked), func() { s.runPrompt(store, work, progress, focus) }
+		event, run = textTaken(work.Asked), func() { s.runPrompt(store, work, progress) }
 	case core.ChatFocuses:
 		run = func() { s.focusAgent(store, step.Agent) }
 	case core.ChatResumes:
@@ -212,122 +209,66 @@ func (s *Server) beginStep(w http.ResponseWriter, r *http.Request, conv *core.Co
 
 // runPrompt sends a prepared prompt of store. It runs on no context of the
 // request or the store: a start cut short leaves an agent that nobody knows.
-func (s *Server) runPrompt(store openStore, work core.PromptWork, progress string, focus bool) {
+func (s *Server) runPrompt(store openStore, work core.PromptWork, progress string) {
 	ended := s.notifyProgress(progress)
 	s.run("agent prompt", func() {
-		// The file holds the prompt before a delivery after a store switch
-		// marks it there (core.ApplyLeftDelivery).
-		runSave(work.Save)
 		delivery := work.Run(context.Background())
 		ended()
-		s.promptDelivered(store, delivery, focus)
+		s.promptDelivered(store, delivery)
 	})
 }
 
-func runSave(save func()) {
-	if save != nil {
-		save()
-	}
-}
-
-// saveConversations is the write of the conversations of the open store. The
-// caller holds s.mu and runs it after the unlock.
-func (s *Server) saveConversations() func() {
-	return s.conversations.Save(s.log, s.store.services.AgentSessions, s.store.services.ActiveStorePath)
-}
-
-// promptDelivered records how a prompt of store ended, and waits for the answer
-// to one the agent took. One of a store that is not open now goes to the file of
-// that store alone, and one of a store that is open again to its conversation
-// there. The stop does not drop a delivery: else the next start knows no agent of
-// the conversation.
-func (s *Server) promptDelivered(store openStore, d core.PromptDelivery, focus bool) {
-	if d.LinkErr != nil {
-		core.LogWriteFailure(s.log, "", d.LinkErr)
-	}
-	var save func()
-	var result core.DeliveryResult
-	pollInFlight := false
+// promptDelivered records how a prompt of store ended. One of a store that is not
+// open now goes to the file of that store alone, and one of a store that is open
+// again to its conversation there. The stop does not drop a delivery: else the
+// next start knows no agent of the conversation.
+func (s *Server) promptDelivered(store openStore, d core.PromptDelivery) {
+	var followUps func()
 	record := func() {
-		chats := make([]*core.Chat, len(s.chats))
-		for i, open := range s.chats {
-			chats[i] = &open.Chat
-		}
-		result = core.ApplyDelivery(&s.agentState, d, chats...)
-		if result.Opened {
-			s.agentState.Add(d.Agent)
-			pollInFlight = s.agentState.OutdatePoll()
-			s.feed.publish(topicAgents, "")
-		}
-		if result.Outcome != core.PromptTaken {
-			s.reportUnseen(d.Conv, result.Report(d.Conv))
-		}
+		work := store.services.ApplyDelivery(s.log, &s.agentState, &s.conversations, d, s.openChats()...)
 		s.feed.publish(topicChat, "")
-		save = s.saveConversations()
+		followUps = s.beginFollowUps(store, work)
 	}
 	if !s.withStore(store.number, record) {
 		kept := store.services.ReadConversations()
 		s.mu.Lock()
-		back := s.store.services.ActiveStorePath == store.services.ActiveStorePath && s.conversations.Rejoin(s.log, kept, d)
-		if back {
+		if s.store.services.ActiveStorePath == store.services.ActiveStorePath && s.conversations.Rejoin(s.log, kept, d) {
 			store = s.store
 			record()
 		} else {
-			save = core.ApplyLeftDelivery(s.log, &s.agentState, d)
+			followUps = s.beginFollowUps(store, core.ApplyLeftDelivery(s.log, &s.agentState, d))
 		}
 		s.mu.Unlock()
-		if !back {
-			report, failed := d.ReportLeft()
-			s.notify(displaytext.OneLine(report), !failed)
-			runSave(save)
-			return
-		}
 	}
-	runSave(save)
-	// A start links its agent also when the prompt failed.
-	if result.Outcome == core.PromptTaken || result.Outcome == core.FirstPromptFailed {
-		s.publishWrite(store)
+	followUps()
+}
+
+// openChats is the chats for the core. The caller holds s.mu.
+func (s *Server) openChats() []*core.Chat {
+	chats := make([]*core.Chat, len(s.chats))
+	for i, open := range s.chats {
+		chats[i] = &open.Chat
 	}
-	if store.ctx.Err() != nil {
-		return
-	}
-	if result.Opened && !pollInFlight {
-		s.pollAgents()
-	}
-	if result.Outcome != core.PromptTaken {
-		return
-	}
-	if focus {
-		s.focusAgent(store, d.Agent)
-	}
-	s.awaitAnswer(store, func(ctx context.Context) core.Answer {
-		return core.WaitForAnswer(ctx, store.services.Agents, d.Conv, d.Agent)
-	})
+	return chats
 }
 
 // awaitAnswer runs work, which gets an answer, nil for none, on the context of
 // store. An answer that ends with that context, at a store switch or the stop, is
-// dropped: a note in its place would keep core.CatchUp from the real one.
+// dropped (core.FollowUpWait).
 func (s *Server) awaitAnswer(store openStore, work func(context.Context) core.Answer) {
 	if work == nil {
 		return
 	}
 	s.run("agent wait", func() {
 		answer := work(store.ctx)
-		var save func()
-		if !s.whileOpen(store, func() {
-			status := core.ApplyAnswer(&s.agentState, answer)
-			s.reportUnseen(answer.Conv, answer.Report(status))
+		s.apply(store, func(open bool) []core.FollowUp {
+			if !open {
+				return nil
+			}
+			followUps := store.services.ApplyAnswer(s.log, &s.agentState, &s.conversations, answer)
 			s.feed.publish(topicChat, "")
-			s.feed.publish(topicAgents, "")
-			save = s.saveConversations()
-		}) {
-			return
-		}
-		runSave(save)
-		s.pollAgentsAgain(store, func() {})
-		// The agent may have changed the issues.
-		s.publishWrite(store)
+			return followUps
+		})
 	})
 }
 
@@ -346,31 +287,20 @@ func (s *Server) awaitJoined(store openStore, read func(context.Context) core.Jo
 	})
 }
 
-// catchUpChats gets the answers that the open chats missed. The agents can be
-// unknown when a chat opens, so it runs after each poll.
-func (s *Server) catchUpChats(store openStore) {
-	var missed []func(context.Context) core.Answer
-	s.whileOpen(store, func() {
-		for _, open := range s.chats {
-			if work := core.CatchUp(&s.agentState, store.services.Agents, open.Conv); work != nil {
-				missed = append(missed, work)
-			}
-		}
-	})
-	for _, work := range missed {
-		s.awaitAnswer(store, work)
-	}
-}
-
-// reportUnseen makes conv the unread conversation and leaves a notice with a way
-// to it, unless a visible page shows it: its transcript says it already. The
-// caller holds s.mu.
-func (s *Server) reportUnseen(conv *core.Conversation, report string) {
-	if slices.ContainsFunc(s.chats, func(open *chat) bool { return open.Conv == conv && s.shownChats[open.number] > 0 }) {
+// report shows a core.FollowUpReport as a notice. One about a conversation makes it
+// the unread one, with a way to it, and shows only while no visible page shows that
+// conversation: its transcript says it already. The caller holds s.mu, and calls
+// endShownSuccesses once it let the lock go.
+func (s *Server) report(r core.FollowUp) {
+	if r.Conv == nil {
+		s.addNotice(notice{Text: r.Report, Success: r.Outcome == core.OutcomeDone || r.Outcome == core.OutcomeGoesOn})
 		return
 	}
-	s.unread = conv
-	s.addNotice(notice{Text: displaytext.OneLine(report), conv: conv})
+	if slices.ContainsFunc(s.chats, func(open *chat) bool { return open.Conv == r.Conv && s.shownChats[open.number] > 0 }) {
+		return
+	}
+	s.unread = r.Conv
+	s.addNotice(notice{Text: r.Report, conv: r.Conv})
 }
 
 // markSeen ends the unread mark and the notice of conv: a page shows it. The

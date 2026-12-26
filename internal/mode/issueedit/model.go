@@ -433,7 +433,8 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 	// spell the name of a key: a key is matched by its name, and "esc" typed
 	// over a slow link would leave the screen.
 	if utf8.RuneCountInString(msg.Text) > 1 {
-		return m.HandlePaste(tea.PasteMsg{Content: msg.Text})
+		m.HandlePaste(tea.PasteMsg{Content: msg.Text})
+		return true, nil
 	}
 
 	shell := func(action string) bool { return m.keys.Match(config.ShellContext, action, msg) }
@@ -515,10 +516,9 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 
 // HandlePaste types pasted text into the focused text or input, as the
 // widget types it, with each CRLF as one LF, as newText holds the opening
-// value: the widgets break a line at a CR and at an LF each. The screen
-// consumes every paste: one into another field, or during a save, does
-// nothing.
-func (m *Model) HandlePaste(msg tea.PasteMsg) (bool, tea.Cmd) {
+// value: the widgets break a line at a CR and at an LF each. A paste into
+// another field, or during a save, does nothing.
+func (m *Model) HandlePaste(msg tea.PasteMsg) {
 	msg.Content = strings.ReplaceAll(msg.Content, "\r\n", "\n")
 	switch {
 	case m.saving:
@@ -528,8 +528,13 @@ func (m *Model) HandlePaste(msg tea.PasteMsg) (bool, tea.Cmd) {
 		input := m.input(m.focus)
 		*input, _ = input.Update(msg)
 	}
-	return true, nil
 }
+
+// TabKeysLeave is false: the tab keys move between the fields.
+func (m *Model) TabKeysLeave() bool { return false }
+
+// IsLoading is false: a save in flight is drawn as text, with no spinner.
+func (m *Model) IsLoading() bool { return false }
 
 func (m *Model) buttonKey(msg tea.KeyPressMsg) tea.Cmd {
 	switch msg.String() {
@@ -584,10 +589,10 @@ func (m *Model) submit() tea.Cmd {
 
 // HandleMouse does what a key does: a click on a field gives it the focus, a
 // click on a button presses it, and the wheel over the text moves its cursor.
-// During a save it does nothing, as a key does nothing then, and a move of the
-// pointer does nothing at any time: the screen lights nothing under it.
+// During a save it does nothing, as a key does nothing then. A move and a leave
+// of the pointer do nothing at any time: the screen lights nothing under it.
 func (m *Model) HandleMouse(msg mode.MouseMsg) tea.Cmd {
-	if m.saving || msg.Kind == mode.MouseMove {
+	if m.saving || msg.Kind == mode.MouseMove || msg.Kind == mode.MouseLeave {
 		return nil
 	}
 	hit, ok := uiissueedit.HitTest(m.viewState("", ""), msg.X, msg.Y)
@@ -650,7 +655,22 @@ func (m *Model) viewState(version, help string) uiissueedit.State {
 	}
 }
 
+// hints is the key legend. The keys that move between the fields are built in,
+// so the legend names the keys themselves.
+func (m *Model) hints() []styles.KeyHint {
+	primary := m.keys.DisplayPrimary
+	hints := []styles.KeyHint{
+		{Key: "tab/shift+tab", Desc: "field"},
+		{Key: primary(config.ShellContext, config.ShellActionSaveEdit), Desc: "save"},
+		{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "cancel"},
+	}
+	if !m.comment() {
+		hints = append(hints, styles.KeyHint{Key: styles.LegendPair("left", "right"), Desc: "change"})
+	}
+	return append(hints, styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionQuit), Desc: "quit"})
+}
+
 // View renders the screen full size.
-func (m *Model) View(version, help string) string {
-	return uiissueedit.Render(m.viewState(version, help))
+func (m *Model) View(shell mode.ShellState) string {
+	return uiissueedit.Render(m.viewState(shell.Version, styles.KeyLegend(m.hints(), styles.ScreenTextWidth(m.width))))
 }

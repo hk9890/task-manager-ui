@@ -44,8 +44,10 @@ Implemented behavior:
   deleted regardless of age; errors from individual prune operations are
   silently ignored so that cleanup never aborts startup
 - the state directory also holds `sessions/`: the agent conversations of each store, one
-  `<hash of the store directory>.json` file each, mode 0600 (`internal/agentsession`). The log
-  prune does not touch it; a conversation older than 30 days is dropped when the file is read
+  `<hash of the store directory>.json` file each, mode 0600 (`internal/agentsession`), and beside it
+  an empty `.json.lock` file, which a save locks against every other save. The lock file stays after
+  the save; do not delete it while the app runs. The log prune does not touch the directory; a
+  conversation older than 30 days is dropped when the file is read
 - the state directory also holds `web/login.json`, mode 0600: the host name and the login key of the
   web interface (`internal/web/login.go`). `--ui=web` and `--ui=both` make it once and never change
   it. Its key is a secret: never print the file into a log, an issue or a chat. A delete gives a new
@@ -111,6 +113,20 @@ the Detail footer reads `launchers off: project path missing`; the refusal write
 no record. Re-point the entry by running
 `taskmgr store move --relink --to <store>` from the project's new location.
 
+### Configuration records of a failed start
+
+A start that stops at its configuration writes one of these ERROR records (`component=startup`, with
+`error`) to the log and to stderr, and exits `1` before an interface runs:
+
+- `failed to load config` (with `path` too, empty without `--config`) — the config file could not be read
+  or parsed, or it holds a value that is refused. `error` names the file.
+- `invalid launcher configuration` — a launcher definition is unsafe or malformed
+  (`core.ValidateLauncherDefinitions`).
+- `invalid ui configuration` — the theme or the glyph set is not a known one (`styles.Apply`).
+- `failed to encode resolved config` — `--print-config` could not write the config as YAML.
+
+`--check-config` and `--print-config` write the first three for the same configurations as a start does.
+
 ### What a healthy run logs after startup
 
 These, all expected:
@@ -125,7 +141,7 @@ These, all expected:
 - the Done-column load-more trace (DEBUG, `internal/mode/board/model.go`) — only when the
   column actually pages, and only under `--debug`.
 - `project is not a revier project; agent status not shown` (DEBUG, with `project_root` and
-  `error`) — the agent poll (`AgentState.EndPoll`, `internal/core/agentstate.go`) found no revier project at the project
+  `error`) — the agent poll (`core.Services.ApplyPoll`, `internal/core/followups.go`) found no revier project at the project
   root: `revier status` ran and named another project or none. Detail, the board and the Agents tab show no agent; the tab
   names the cause (`Services.AgentsAbsent`, `internal/core/agentactions.go`). Logged once until a
   poll succeeds, and only under `--debug`. The poll then asks again about once a minute while
@@ -151,17 +167,19 @@ and errors reach stderr too.
   `no_database_found` also draws the fatal-error screen; an unreadable or corrupt
   store shows nothing on screen and the board simply renders whatever the first
   `Dashboard` call returned.
-- `dashboard refresh failed; keeping the last loaded columns` (WARN) — the rows on the
+- `dashboard refresh failed; keeping the last loaded columns` (WARN, with `error`) — the rows on the
   board are the previous load's.
 - `cardinality threshold exceeded` (WARN) — an active group (Ready, Blocked or In Progress)
   holds more than 500 issues (`dashboard.cardinalityThreshold`). Nothing is truncated and
   nothing is wrong; it is a signal that the column is unusually large.
-- `load-more for Done column failed` (WARN) — a Done page did not arrive. The error is set
+- `load-more for Done column failed` (WARN, with `error`) — a Done page did not arrive. The error is set
   on the Done column, so the operator sees it on screen too
   (`applyLoadMoreClosed`, `internal/mode/board/model.go`).
-- `failed to list central task-manager stores` (`storepicker`) — the store picker could
-  not read the central registry. The picker shows the cause inline and keeps whatever it
-  listed before; on a first open it has nothing to keep and shows the error alone.
+- `failed to list central task-manager stores` (WARN, with `error`, `storepicker`) — the store
+  picker could not read the central registry (`core.ListStores`, `internal/core/stores.go`). The
+  picker shows the cause inline and keeps whatever it listed before; on a first open it has nothing
+  to keep and shows the error alone. It does not read the sync state then, so no
+  `failed to read this machine's sync state` comes with it.
 - `failed to read this machine's sync state` (WARN, with `error`, `storepicker`) — the picker's
   read of `tasks.PublishStatus` failed (`Model.applySync`, `internal/mode/storepicker/model.go`):
   a damaged publish state, or no machine ID. No toast and no sync line; the store list does not
@@ -172,7 +190,10 @@ and errors reach stderr too.
   file again, and the record comes once until a read succeeds.
 - `agent sessions not saved` (WARN, with `error`) — a conversation could not be written to the
   session file (`internal/core/conversations.go`, and `internal/core/agentflow.go` for the store
-  the operator left). The window still shows it; it is gone after a restart.
+  the operator left). The window still shows it; it is gone after a restart. An `error` that starts
+  with `lock` and names a `.json.lock` file means that another process held the lock for more than
+  two seconds, such as a suspended one. The next save of the open store repeats the write; the
+  write for a store the operator left is not repeated.
 - `issue write failed` (WARN, with `error`, `cause`, and `issue` where one is known) — the
   store refused a write or could not take it (`core.LogWriteFailure`, `internal/core/issue_writes.go`):
   an issue editor save, a comment delete, or the agent link label written or removed. With
@@ -198,7 +219,7 @@ and errors reach stderr too.
 - `revier agent listing failed; agent status not shown` (WARN, with `project_root` and
   `error`) — `revier list` failed for a resolved project, or `revier status` did not run: no
   `revier` on the `PATH` (`revier is not installed`), a timeout, or a failed exit
-  (`AgentState.EndPoll`, `internal/core/agentstate.go`). The agents leave Detail, the board and the Agents tab; the tab names
+  (`core.Services.ApplyPoll`, `internal/core/followups.go`). The agents leave Detail, the board and the Agents tab; the tab names
   the cause (`Services.AgentsAbsent`, `internal/core/agentactions.go`). No toast. Logged once per
   failure: the next record comes after a poll succeeds and another one fails. In `--ui=both` each
   interface polls for itself, so each writes its own; the one with `component=web` is of the pages.

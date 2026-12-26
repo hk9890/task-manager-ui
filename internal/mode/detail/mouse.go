@@ -5,7 +5,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/mode"
-	"github.com/hk9890/task-manager-ui/internal/ui/detail"
+	uidetail "github.com/hk9890/task-manager-ui/internal/ui/detail"
 )
 
 // wheelLines is how far one wheel notch scrolls a pane of text. A list moves
@@ -33,7 +33,7 @@ func (m *Model) HandleMouse(msg mode.MouseMsg, maxWidth, viewportHeight int) tea
 		return nil
 	}
 
-	hit, ok := detail.HitTest(m.viewState(maxWidth, viewportHeight, 0), msg.X, msg.Y)
+	hit, ok := uidetail.HitTest(m.viewState(maxWidth, viewportHeight, 0), msg.X, msg.Y)
 	if !ok {
 		return nil
 	}
@@ -49,35 +49,35 @@ func (m *Model) HandleMouse(msg mode.MouseMsg, maxWidth, viewportHeight int) tea
 	return nil
 }
 
-func (m *Model) wheel(pane detail.FocusPane, direction, maxWidth, viewportHeight int) {
-	if pane == detail.FocusPaneDetails {
+func (m *Model) wheel(pane uidetail.FocusPane, direction, maxWidth, viewportHeight int) {
+	if pane == uidetail.FocusPaneDetails {
 		return
 	}
-	if pane == detail.FocusPaneDependencies {
+	if pane == uidetail.FocusPaneDependencies {
 		m.moveRelatedSelection(direction, maxWidth, viewportHeight)
 		return
 	}
 
 	bounds := m.paneGeometry(maxWidth, viewportHeight)
 	m.ContentScrollOffset = applyScrollAction(m.ContentScrollOffset, bounds.Content, "", direction*wheelLines)
-	if m.focusPane() == detail.FocusPaneComments {
+	if m.focusPane() == uidetail.FocusPaneComments {
 		m.followCommentWindow(direction > 0, maxWidth, viewportHeight)
 	}
 }
 
 // buttonActions is the request each pane button sends: the one its key sends.
-var buttonActions = map[detail.Button]mode.Action{
-	detail.ButtonEdit:          mode.ActionEditIssue,
-	detail.ButtonAddComment:    mode.ActionAddComment,
-	detail.ButtonEditComment:   mode.ActionEditComment,
-	detail.ButtonDeleteComment: mode.ActionDeleteComment,
-	detail.ButtonLaunchAgent:   mode.ActionLaunchAgent,
+var buttonActions = map[uidetail.Button]mode.Action{
+	uidetail.ButtonEdit:          mode.ActionEditIssue,
+	uidetail.ButtonAddComment:    mode.ActionAddComment,
+	uidetail.ButtonEditComment:   mode.ActionEditComment,
+	uidetail.ButtonDeleteComment: mode.ActionDeleteComment,
+	uidetail.ButtonLaunchAgent:   mode.ActionLaunchAgent,
 }
 
 // commentClick is what the click tracker holds after a click on a comment.
 const commentClick = "comment"
 
-func (m *Model) click(hit detail.Hit, msg mode.MouseMsg) tea.Cmd {
+func (m *Model) click(hit uidetail.Hit, msg mode.MouseMsg) tea.Cmd {
 	if hit.Agent != "" {
 		return mode.RequestAgentCmd(mode.Detail, mode.ActionSelectAgent, agent.Agent{Session: hit.Agent})
 	}
@@ -90,7 +90,7 @@ func (m *Model) click(hit detail.Hit, msg mode.MouseMsg) tea.Cmd {
 		}
 		return mode.RequestActionCmd(mode.Detail, action)
 	}
-	if hit.Pane == detail.FocusPaneComments {
+	if hit.Pane == uidetail.FocusPaneComments {
 		m.clicks.Double(commentClick, "", msg)
 		m.FocusPane = hit.Pane
 		m.commentIndex = hit.Comment
@@ -112,12 +112,12 @@ func (m *Model) click(hit detail.Hit, msg mode.MouseMsg) tea.Cmd {
 
 // hover is the reference row, the agent row or the button under the
 // pointer, or nil.
-func (m *Model) hover(state detail.State) *detail.Hit {
+func (m *Model) hover(state uidetail.State) *uidetail.Hit {
 	if m.pointer == nil {
 		return nil
 	}
-	hit, ok := detail.HitTest(state, m.pointer.X, m.pointer.Y)
-	if !ok || (hit.RefID == "" && hit.Agent == "" && hit.Button == detail.ButtonNone) {
+	hit, ok := uidetail.HitTest(state, m.pointer.X, m.pointer.Y)
+	if !ok || (hit.RefID == "" && hit.Agent == "" && hit.Button == uidetail.ButtonNone) {
 		return nil
 	}
 	return &hit

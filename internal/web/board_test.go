@@ -22,6 +22,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/repository/nostore"
 	"github.com/hk9890/task-manager-ui/internal/storecatalog"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
+	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
 
 func assertHas(t *testing.T, body string, wants ...string) {
@@ -309,11 +310,7 @@ func TestABrowserThatLeftGetsNoAnswer(t *testing.T) {
 
 func awaitRead(t *testing.T, repo *fakes.DelayingRepository) {
 	t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); repo.InFlight() == 0; time.Sleep(time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("the board was never read")
-		}
-	}
+	testui.WaitForConditionWithTimeout(t, 5*time.Second, func() bool { return repo.InFlight() > 0 })
 }
 
 func TestTheRootLeadsToTheBoard(t *testing.T) {

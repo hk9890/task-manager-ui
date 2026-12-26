@@ -12,9 +12,8 @@
 coverage.out
 coverage-*.out
 dist/
+# Written by removed tooling; an old checkout can still hold one.
 /load-test-report.json
-__pycache__/
-*.pyc
 
 # Temp/agent extraction dirs (must never be committed)
 .tmp-*/

@@ -13,7 +13,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
-	"github.com/hk9890/task-manager-ui/internal/ui/detail"
+	uidetail "github.com/hk9890/task-manager-ui/internal/ui/detail"
 	"github.com/hk9890/task-manager-ui/internal/ui/scroll"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 )
@@ -33,7 +33,7 @@ type Model struct {
 	Detail        domain.IssueDetail
 	previewDetail domain.IssueDetail
 	Keys          config.ResolvedKeyBindings
-	FocusPane     detail.FocusPane
+	FocusPane     uidetail.FocusPane
 	// commentIndex is the selected comment, counted in core.OrderedComments.
 	// revealComment asks the next ClampScroll to scroll to it: the shell sets
 	// the cursor before the reload that moves the comment arrives, and a
@@ -50,10 +50,10 @@ type Model struct {
 
 	// drillDepsFocusCalls counts remaining ApplyLoadedDetail calls that belong to a
 	// drill-from-Dependencies sequence. Set to 2 (placeholder + real data) by
-	// SetDrillFromDepsFocus when the user presses Enter on the Dependencies pane.
+	// setDrillFromDepsFocus when the user presses Enter on the Dependencies pane.
 	// clearBrowserPanel does not flip focus while this counter is > 0.
 	// The focus decision (Dependencies if rail non-empty, Content if empty) is applied
-	// when the counter reaches 0 (the real data load). Reset to 0 by ClearDrillFocus.
+	// when the counter reaches 0 (the real data load). Reset to 0 by clearDrillFocus.
 	drillDepsFocusCalls int
 
 	pointer *mode.Pointer
@@ -120,7 +120,7 @@ func (m *Model) BeginLoad(issueID string, opts BeginLoadOptions) {
 		m.targetID = issueID
 		m.loading = true
 		m.errText = ""
-		m.SetDrillFromDepsFocus()
+		m.setDrillFromDepsFocus()
 		if opts.Ref != nil {
 			m.ApplyLoadedDetail(issueID, PlaceholderDetail(issueID, *opts.Ref, true))
 		}
@@ -134,7 +134,7 @@ func (m *Model) BeginLoad(issueID string, opts BeginLoadOptions) {
 	// offsets while the spinner runs.
 	if opts.Ref != nil && strings.TrimSpace(m.Detail.Summary.ID) != issueID {
 		// A browse selection change supersedes any pending drill-focus sequence.
-		m.ClearDrillFocus()
+		m.clearDrillFocus()
 		m.ApplyLoadedDetail(issueID, PlaceholderDetail(issueID, *opts.Ref, true))
 	}
 
@@ -152,7 +152,7 @@ func (m *Model) FinishLoad(err error) {
 		m.errText = err.Error()
 		// Clear any pending drill-focus counter so a later load is not treated
 		// as the real-data leg of a drill sequence.
-		m.ClearDrillFocus()
+		m.clearDrillFocus()
 		return
 	}
 	m.errText = ""
@@ -207,21 +207,21 @@ func (m *Model) LinkedAgents() []agent.Agent {
 	return core.LinkedAgents(m.liveAgents, m.liveAgentsPolledAt, m.Detail)
 }
 
-// SetDrillFromDepsFocus prepares the model for a drill-from-Dependencies navigation
+// setDrillFromDepsFocus prepares the model for a drill-from-Dependencies navigation
 // so that:
 //   - the placeholder call does not flip focus away from the Dependencies rail, and
 //   - the real data load sets focus to Dependencies if the rail is non-empty, or to
 //     Content if the drilled issue has no dependencies.
 //
 // BeginLoad calls this for a drill; callers go through BeginLoad rather than here.
-func (m *Model) SetDrillFromDepsFocus() {
+func (m *Model) setDrillFromDepsFocus() {
 	m.drillDepsFocusCalls = 2
 }
 
-// ClearDrillFocus cancels any pending drill-from-dependencies focus management.
+// clearDrillFocus cancels any pending drill-from-dependencies focus management.
 // Call this when a load error prevents the real ApplyLoadedDetail from firing,
 // or when a new selection supersedes the pending drill.
-func (m *Model) ClearDrillFocus() {
+func (m *Model) clearDrillFocus() {
 	m.drillDepsFocusCalls = 0
 }
 
@@ -254,8 +254,8 @@ func (m *Model) ApplyLoadedDetail(issueID string, d domain.IssueDetail) {
 		}
 	}
 	m.commentIndex = textutil.Clamp(m.commentIndex, 0, max(0, len(d.Comments)-1))
-	if len(d.Comments) == 0 && m.FocusPane == detail.FocusPaneComments {
-		m.FocusPane = detail.FocusPaneContent
+	if len(d.Comments) == 0 && m.FocusPane == uidetail.FocusPaneComments {
+		m.FocusPane = uidetail.FocusPaneContent
 	}
 	m.previewDetail = domain.IssueDetail{}
 	m.syncBrowserPanel(issueID)
@@ -264,9 +264,9 @@ func (m *Model) ApplyLoadedDetail(issueID string, d domain.IssueDetail) {
 		if m.drillDepsFocusCalls == 0 {
 			// Real data arrived: set focus from actual rail content.
 			if len(m.BrowserItems) > 0 {
-				m.FocusPane = detail.FocusPaneDependencies
+				m.FocusPane = uidetail.FocusPaneDependencies
 			} else {
-				m.FocusPane = detail.FocusPaneContent
+				m.FocusPane = uidetail.FocusPaneContent
 			}
 		}
 	}
@@ -321,7 +321,7 @@ func (m *Model) View(maxWidth, viewportHeight int, compact bool, skeletonPhase i
 	state := m.viewState(maxWidth, viewportHeight, skeletonPhase)
 
 	if compact || viewportHeight <= 0 {
-		return detail.Render(detail.State{
+		return uidetail.Render(uidetail.State{
 			SelectionID:   state.SelectionID,
 			TargetID:      state.TargetID,
 			Detail:        state.Detail,
@@ -336,7 +336,7 @@ func (m *Model) View(maxWidth, viewportHeight int, compact bool, skeletonPhase i
 	}
 
 	state.Hover = m.hover(state)
-	return detail.Render(state)
+	return uidetail.Render(state)
 }
 
 // skeletonContent reports whether the panes draw skeleton rows. True in two
@@ -360,14 +360,14 @@ func (m *Model) skeletonContent() bool {
 // viewState is the three-pane detail as the renderer sees it. View and the hit
 // test build the same value, so a click lands on the row that is drawn under
 // it.
-func (m *Model) viewState(maxWidth, viewportHeight, skeletonPhase int) detail.State {
+func (m *Model) viewState(maxWidth, viewportHeight, skeletonPhase int) uidetail.State {
 	d := m.RenderDetail()
 	blockingLoad := m.loading && !m.isPreviewingTarget() && strings.TrimSpace(m.Detail.Summary.ID) == ""
-	return detail.State{
+	return uidetail.State{
 		SelectionID: m.selectionID,
 		TargetID:    m.targetID,
 		Detail:      d,
-		ButtonKeys: detail.ButtonKeys{
+		ButtonKeys: uidetail.ButtonKeys{
 			EditIssue:     m.Keys.DisplayLabel(config.ShellContext, config.ShellActionUpdateIssue),
 			AddComment:    m.Keys.DisplayLabel(config.ShellContext, config.ShellActionCommentIssue),
 			EditComment:   "enter",
@@ -396,7 +396,7 @@ func (m *Model) ClampScroll(maxWidth, viewportHeight int) {
 		return
 	}
 	bounds := m.paneGeometry(maxWidth, viewportHeight)
-	if m.revealComment && m.focusPane() == detail.FocusPaneComments {
+	if m.revealComment && m.focusPane() == uidetail.FocusPaneComments {
 		m.scrollToComment(maxWidth, viewportHeight)
 	}
 	m.revealComment = false
@@ -430,17 +430,17 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 	}
 
 	// Enter on a comment is built in, as it is in the Dependencies pane below.
-	if mode.PlainKey(msg, tea.KeyEnter) && m.focusPane() == detail.FocusPaneComments {
+	if mode.PlainKey(msg, tea.KeyEnter) && m.focusPane() == uidetail.FocusPaneComments {
 		return true, mode.RequestActionCmd(mode.Detail, mode.ActionEditComment)
 	}
 	if m.Keys.Match(config.DetailContext, config.DetailActionDeleteComment, msg) {
-		if m.focusPane() != detail.FocusPaneComments {
+		if m.focusPane() != uidetail.FocusPaneComments {
 			return false, nil
 		}
 		return true, mode.RequestActionCmd(mode.Detail, mode.ActionDeleteComment)
 	}
 
-	if mode.PlainKey(msg, tea.KeyEnter) && m.focusPane() == detail.FocusPaneDependencies {
+	if mode.PlainKey(msg, tea.KeyEnter) && m.focusPane() == uidetail.FocusPaneDependencies {
 		// Wire Enter to open the highlighted related/child issue. This is
 		// hardcoded (NOT keymap-driven).
 		if ref, ok := m.selectedRelatedIssue(); ok {
@@ -454,7 +454,7 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 	// of the last one. The Content pane's body is the rows under its pinned
 	// header.
 	pageRows := bounds.ContentInnerHeight
-	if m.focusPane() == detail.FocusPaneDependencies {
+	if m.focusPane() == uidetail.FocusPaneDependencies {
 		pageRows = bounds.DependenciesInnerHeight
 	}
 	page := max(1, pageRows-1)
@@ -483,7 +483,7 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 	}
 
 	switch m.focusPane() {
-	case detail.FocusPaneComments:
+	case uidetail.FocusPaneComments:
 		// The cursor moves a comment at a time, as the row cursor of the
 		// Dependencies pane does. The page keys scroll the pane, and the
 		// cursor follows the window.
@@ -502,7 +502,7 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 		}
 		m.scrollToComment(maxWidth, viewportHeight)
 		return true, nil
-	case detail.FocusPaneDependencies:
+	case uidetail.FocusPaneDependencies:
 		switch action {
 		case config.DetailActionScrollUp, config.DetailActionScrollDown:
 			// Only move the cursor highlight; do NOT emit OpenRelatedIssueMsg.
@@ -535,7 +535,7 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, maxWidth, viewportHeight int) (bo
 // comment in the direction of the move, and the pane scrolls on to its first
 // line drawn.
 func (m *Model) followCommentWindow(down bool, maxWidth, viewportHeight int) {
-	owner := detail.CommentLines(m.viewState(maxWidth, viewportHeight, 0))
+	owner := uidetail.CommentLines(m.viewState(maxWidth, viewportHeight, 0))
 	geometry := m.paneGeometry(maxWidth, viewportHeight)
 	rows := geometry.ContentInnerHeight
 	if row := rowInWindow(owner, m.ContentScrollOffset, rows, m.commentIndex, down); row >= 0 {
@@ -544,7 +544,7 @@ func (m *Model) followCommentWindow(down bool, maxWidth, viewportHeight int) {
 	}
 	first := slices.IndexFunc(owner, func(row int) bool { return row >= 0 })
 	if first < 0 || m.ContentScrollOffset+rows <= first {
-		m.FocusPane = detail.FocusPaneContent
+		m.FocusPane = uidetail.FocusPaneContent
 		return
 	}
 	line := nearestCommentLine(owner, m.ContentScrollOffset, down)
@@ -593,7 +593,7 @@ func (m *Model) followDependenciesWindow(action string, down bool, rows int) boo
 		m.BrowserSelectedIndex = len(refs) - 1
 		return true
 	}
-	owner := detail.DependencyLineRelations(m.BrowserItems, m.Detail)
+	owner := uidetail.DependencyLineRelations(m.BrowserItems, m.Detail)
 	row := rowInWindow(owner, m.DependenciesScrollOffset, rows, m.BrowserSelectedIndex, down)
 	if row < 0 {
 		return false
@@ -624,32 +624,32 @@ func rowInWindow(owner []int, offset, rows, selected int, down bool) int {
 }
 
 // FocusedPane is the pane the keys act on, which the legend follows.
-func (m *Model) FocusedPane() detail.FocusPane { return m.focusPane() }
+func (m *Model) FocusedPane() uidetail.FocusPane { return m.focusPane() }
 
 // HasRelations reports whether the Dependencies pane holds a relation, which
 // its move keys and Enter act on.
 func (m *Model) HasRelations() bool { return len(m.BrowserItems) > 0 }
 
-func (m *Model) focusPane() detail.FocusPane {
+func (m *Model) focusPane() uidetail.FocusPane {
 	switch m.FocusPane {
-	case detail.FocusPaneDependencies, detail.FocusPaneContent:
+	case uidetail.FocusPaneDependencies, uidetail.FocusPaneContent:
 		return m.FocusPane
-	case detail.FocusPaneComments:
+	case uidetail.FocusPaneComments:
 		if len(m.Detail.Comments) > 0 {
 			return m.FocusPane
 		}
 	}
-	return detail.FocusPaneContent
+	return uidetail.FocusPaneContent
 }
 
 // focusStops is the panes left and right walk, in that order. The comments are
 // a stop of their own while the issue has one. The Details pane is no stop:
 // its agent rows take a click. Their keyboard path is the Agents tab, where
 // launch_agent opens the agent's conversation in the agent window.
-func (m *Model) focusStops() []detail.FocusPane {
-	stops := []detail.FocusPane{detail.FocusPaneDependencies, detail.FocusPaneContent}
+func (m *Model) focusStops() []uidetail.FocusPane {
+	stops := []uidetail.FocusPane{uidetail.FocusPaneDependencies, uidetail.FocusPaneContent}
 	if len(m.Detail.Comments) > 0 {
-		stops = append(stops, detail.FocusPaneComments)
+		stops = append(stops, uidetail.FocusPaneComments)
 	}
 	return stops
 }
@@ -660,7 +660,7 @@ func (m *Model) moveFocus(direction, maxWidth, viewportHeight int) {
 	stops := m.focusStops()
 	next := textutil.Clamp(slices.Index(stops, m.focusPane())+direction, 0, len(stops)-1)
 	m.FocusPane = stops[next]
-	if m.FocusPane == detail.FocusPaneComments {
+	if m.FocusPane == uidetail.FocusPaneComments {
 		m.scrollToComment(maxWidth, viewportHeight)
 	}
 }
@@ -668,7 +668,7 @@ func (m *Model) moveFocus(direction, maxWidth, viewportHeight int) {
 // scrollToComment scrolls the Content pane to the selected comment. A comment
 // that fits is drawn whole, and a taller one starts at its header line.
 func (m *Model) scrollToComment(maxWidth, viewportHeight int) {
-	first, last := detail.CommentLineRange(m.viewState(maxWidth, viewportHeight, 0), m.commentIndex)
+	first, last := uidetail.CommentLineRange(m.viewState(maxWidth, viewportHeight, 0), m.commentIndex)
 	if first < 0 {
 		return
 	}
@@ -697,7 +697,7 @@ func (m *Model) moveRelatedSelection(delta, maxWidth, viewportHeight int) bool {
 
 	// Keep the selected ref's rendered line inside the visible window.
 	if viewportHeight > 0 {
-		lineIdx := detail.DependencyRefLineIndex(m.BrowserSelectedIndex, m.BrowserItems, m.Detail)
+		lineIdx := uidetail.DependencyRefLineIndex(m.BrowserSelectedIndex, m.BrowserItems, m.Detail)
 		if lineIdx >= 0 {
 			geometry := m.paneGeometry(maxWidth, viewportHeight)
 			offset := scroll.EnsureVisible(m.DependenciesScrollOffset, lineIdx, geometry.DependenciesInnerHeight)
@@ -828,8 +828,8 @@ func (m *Model) clearBrowserPanel() {
 	m.BrowserSelectedIndex = -1
 	// Do not flip focus during an in-flight drill sequence: the placeholder has no
 	// dependencies yet, but the real data load will decide focus from actual rail content.
-	if m.FocusPane == detail.FocusPaneDependencies && m.drillDepsFocusCalls <= 0 {
-		m.FocusPane = detail.FocusPaneContent
+	if m.FocusPane == uidetail.FocusPaneDependencies && m.drillDepsFocusCalls <= 0 {
+		m.FocusPane = uidetail.FocusPaneContent
 	}
 }
 
@@ -867,8 +867,8 @@ func browserItemsFromDependencies(d domain.IssueDetail) []domain.IssueReference 
 // the current detail at the given viewport. Every scroll calculation goes
 // through here so the responsive split is computed once, by the package that
 // draws the panes.
-func (m *Model) paneGeometry(maxWidth, viewportHeight int) detail.ScrollOffsets {
-	return detail.MaxScrollOffsets(detail.State{
+func (m *Model) paneGeometry(maxWidth, viewportHeight int) uidetail.ScrollOffsets {
+	return uidetail.MaxScrollOffsets(uidetail.State{
 		Detail: m.Detail,
 		Width:  maxWidth,
 		Height: viewportHeight,

@@ -12,10 +12,6 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
-func plain(s string) string {
-	return testui.AnsiEscapePattern.ReplaceAllString(s, "")
-}
-
 func TestRenderQueryLine(t *testing.T) {
 	t.Parallel()
 
@@ -36,7 +32,7 @@ func TestRenderQueryLine(t *testing.T) {
 	}
 	for _, tc := range cases {
 		line := RenderQueryLine(tc.query, "filter issues", tc.width)
-		if got := plain(line); got != tc.want {
+		if got := testui.Plain(line); got != tc.want {
 			t.Errorf("%s: line %q, want %q", tc.name, got, tc.want)
 		}
 		if got := lipgloss.Width(line); got > tc.width {
@@ -97,7 +93,7 @@ func queryState(query string) State {
 func TestHeaderCountsMatchesOfLoadedWhileAQueryIsActive(t *testing.T) {
 	t.Parallel()
 
-	view := plain(Render(queryState("login")))
+	view := testui.Plain(Render(queryState("login")))
 	for _, header := range []string{"Not Ready ", " 0 of 4 ─", " 2 of 9 ─", " 0 of 0 ─", " 1 of 30 ─"} {
 		if !strings.Contains(view, header) {
 			t.Errorf("header %q is not drawn:\n%s", header, view)
@@ -113,7 +109,7 @@ func TestHeaderCountsMatchesOfLoadedWhileAQueryIsActive(t *testing.T) {
 	}
 
 	// Without a query the same columns count as they did.
-	view = plain(Render(queryState("")))
+	view = testui.Plain(Render(queryState("")))
 	for _, header := range []string{" 4 ─", " 9 ─", " 0 ─", " 200 ─"} {
 		if !strings.Contains(view, header) {
 			t.Errorf("without a query, header %q is not drawn:\n%s", header, view)
@@ -146,7 +142,7 @@ func TestQueryLineNamesTheHiddenColumnsAtItsRightEnd(t *testing.T) {
 	state := queryState("login")
 	state.Width = 80
 	view := Render(state)
-	head := strings.Split(plain(view), "\n")[1]
+	head := strings.Split(testui.Plain(view), "\n")[1]
 	query := "   " + styles.Glyphs.Prompt + " login "
 	marker := "In Progress · Done " + styles.Glyphs.StepNext
 	want := query + strings.Repeat(" ", state.Width-lipgloss.Width(query)-lipgloss.Width(marker)) + marker
@@ -197,8 +193,8 @@ func TestHeadIsARuleOverTheIndentedQueryLine(t *testing.T) {
 
 	state := queryState("login")
 	view := Render(state)
-	lines := strings.Split(plain(view), "\n")
-	if want := plain(styles.Rule(state.Width)); lines[0] != want {
+	lines := strings.Split(testui.Plain(view), "\n")
+	if want := testui.Plain(styles.Rule(state.Width)); lines[0] != want {
 		t.Errorf("first line %q, want the rule %q", lines[0], want)
 	}
 	if want := "   " + styles.Glyphs.Prompt + " login "; lines[1] != want {
@@ -246,7 +242,7 @@ func TestEmptyColumnSaysWhetherTheQueryEmptiedIt(t *testing.T) {
 	}
 	for _, tc := range cases {
 		rows := renderColumnRows(tc.col, 40, 0, 0, time.Time{}, -1, tc.query, tc.search).rows
-		if len(rows) != 1 || plain(rows[0]) != tc.want {
+		if len(rows) != 1 || testui.Plain(rows[0]) != tc.want {
 			t.Errorf("%s: rows %q, want [%q]", tc.name, rows, tc.want)
 		}
 	}

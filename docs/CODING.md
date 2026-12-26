@@ -58,13 +58,23 @@ mise run quality     # the merge gate; see What the tools enforce
      `core.Chat` is one conversation on screen: which one opens, its context chips, and what New,
      Terminal, Close agent and Sessions lead to. The chips belong to the chat and never to the
      `core.Conversation`, which two chats can share.
+     In the terminal interface the chat, the prompt line with its history, the lists and the keys of the
+     window are in `internal/mode/agentwindow`. That package makes no call to the host: it returns a
+     `StepMsg` that asks the shell for it. The shell acts on it in the same `Update`, before the next key
+     (`Model.runWindowRequest`, `internal/app/agentwindow.go`), and keeps the host commands and the store
+     epochs.
      Each prompt runs on no store's context and is tagged with the store it began on (`Model.sendPrompt`,
      `Server.runPrompt`): the first prompt is `Host.Start` without the focus, then `Host.Focus` when the
      `Terminal` button started it; a later one is `Host.Prompt`, after `Host.Resume` when the session is
      gone. `Host.Wait` and `Host.Read` then run on the store's context (`Model.awaitAnswer`,
-     `Server.awaitAnswer`), so a store switch ends the wait and drops the answer. The
-     parts of this flow, their order and what each one records are in `internal/core/agentflow.go`.
-     The app closes an agent only on an operator's close: `Close agent` in the window or the panel, a
+     `Server.awaitAnswer`), so a store switch ends the wait and drops the answer. The parts of this
+     flow are in `internal/core/agentflow.go`.
+   - What follows a poll, a delivery, an answer, a close, an unlink and a resume is a list of
+     `core.FollowUp` (`internal/core/followups.go`): the function that records the result returns it, and
+     each interface only runs it, as commands (`Model.follow`) or as goroutines (`Server.beginFollowUps`).
+     Add a step to that list, never to a handler of one interface. The interface decides whether the store
+     that the work began on is still open.
+   - The app closes an agent only on an operator's close: `Close agent` in the window or the panel, a
      close in the Sessions list, or on the Agents tab.
    - No prompt goes while the agent runs or needs you, while its last prompt has no
      answer yet, or, for a session the last poll did not show, before the first poll answers
@@ -100,7 +110,7 @@ mise run quality     # the merge gate; see What the tools enforce
      agent, as `RemoveLabels`, in one unscoped command (`Model.closeAgent`,
      `internal/app/agents.go`). An unlink of a gone agent is the same removal without the host
      call (`Model.unlinkGoneAgent`). Either, on success, takes the agent off Detail and the Agents
-     tab before the reload lands (`Model.dropAgent`).
+     tab before the reload lands (`core.FollowUpDropLinks`).
    - A link label stays in the store and off the screen: draw labels through
      `agent.VisibleLabels`. The `{{issue.labels}}` placeholder leaves them out too
      (`contextFor`, `internal/launcher/service.go`).
@@ -145,7 +155,7 @@ it bans and why.
 | `internal/app` | the shell: mode lifecycle, routing, and selection and detail coordination (rule 8) |
 | `internal/mode` | the feature models of the surfaces, and the shell contracts they emit |
 | `internal/ui` | the renderers: a state struct in, a string out |
-| `internal/core` | what the app does, apart from any interface: the services, what the lists show, the rules behind the actions, and the state of the live agents (`AgentState`), of their last messages (`LastMessages`), of the agent conversations (`Conversations`) and of one on screen (`Chat`). One interface owns a state value and serialises every call to it. A function that blocks takes a context and returns a result; the shell calls it in a `tea.Cmd`. It starts no goroutine and locks nothing. It returns the reason for a refusal as plain text, never a toast, a style or a key name |
+| `internal/core` | what the app does, apart from any interface: the services, what the lists show, the rules behind the actions, and the state of the live agents (`AgentState`), of their last messages (`LastMessages`), of the agent conversations (`Conversations`) and of one on screen (`Chat`). One interface owns a state value and serialises every call to it. A function that blocks takes a context and returns a result; the shell calls it in a `tea.Cmd`. It starts no goroutine and locks nothing. It returns the reason for a refusal as plain text, never a toast, a style or a key name, and what follows a change of the agents as a list that the interface runs (`FollowUp`) |
 | `internal/web` | the web interface: the server, its gate and its pages ([The web interface](#the-web-interface)). It calls `internal/core` and draws with `html/template` |
 | `internal/repository` | the `Repository` interface and its backends: every issue read and write (rule 1) |
 | `internal/displaytext`, `internal/theme`, `internal/agent`, `internal/agentsession` | shared leaves: text cleaning, the names and colours of the themes, the agent host seam, the kept conversations |
@@ -204,13 +214,14 @@ And for the code around them:
   over it, and one of variable height that stays at the top with `data-head`. The focus then never goes
   behind them, nor behind the notices (`scroll-padding-block`, `internal/web/static/app.css`).
 - Every timer of the agent poll is in `Server.followAgents` (`internal/web/agentactions.go`): it polls
-  while a page is visible. After an action that starts or closes an agent, make its change to
-  `Server.agentState` through `Server.pollAgentsAgain`.
+  while a page is visible. Record the result of work on an agent with `Server.apply`, which runs its
+  follow-ups too.
   A draw never calls the agent host: ask for a last message through `Server.lastMessage`.
-- Work on an agent answers its POST at once and reports with a notice. A start, a prompt, a resume and a
-  close run on `context.Background()`, for the reason in [Switching stores](#switching-stores); every other
-  call to the host runs on the context of the open store. Apply its result through `Server.whileOpen`:
-  one that comes after a store switch or the stop is dropped. The delivery of a prompt is the exception:
+- Work on an agent answers its POST at once and reports with a notice. A start, a prompt, a resume, a
+  close and an unlink run on `context.Background()`, for the reason in [Switching stores](#switching-stores).
+  They write the link labels there, not through `Server.runWrite`, for which the POST would wait. Every other
+  call to the host runs on the context of the open store. Drop its result when it comes after a store
+  switch or the stop. The delivery of a prompt is the exception:
   `Server.promptDelivered` records it after both.
 - An action that must ask first answers 200 with a `<dialog>` into `#dialog`, which stands in the layout,
   outside the region. `app.js` opens it, and closes it when the server took the form in it with a 204. A
@@ -229,8 +240,8 @@ And for the code around them:
   start on it: a second send would give it twice.
 - Apply an answer in `Server.awaitAnswer` only: it drops one that ends with the context of the store. A
   note in its place would keep `core.CatchUp` from the real answer after the next start.
-- Report the end of a turn with `Server.reportUnseen`: it leaves a notice only when no visible page shows
-  the conversation. The event stream names the chat of each visible page.
+- `Server.report` leaves a notice about a conversation only when no visible page shows it. The event
+  stream names the chat of each visible page.
 - htmx leaves the value of a button out when the button stands in a form that it does not send. For the
   addresses under `/chats`, `app.js` adds it, with the page and the chat of the tab.
 - Report an outcome with `Server.notify`, or `Server.addNotice` under the lock. A request for a region that fails answers with no text and
@@ -338,12 +349,14 @@ replaces it.
   its last message must not reach the new store's chain. The wait also re-arms only from its own
   handler; an open overlay does not stop it, because `Model.overlayConsumes` takes only keys and
   the modal's own messages from the shell.
-- An agent start, resume and close are the exception to `Model.scoped`: each command is unscoped
-  and runs on no store's context, so a store switch neither stops the host call half done (a resume
-  cancelled there makes the host close the tab it opened) nor drops the toast of its result.
-  The prompts of the agent window are unscoped for the same reason. A start, a prompt and a close
-  write their link label change to the repository they began on, and each tags its result with
-  that store's epoch (`Model.sendPrompt`, `Model.resumeAgent`, `Model.closeAgent`). The handler
+- An agent start, resume, close and unlink are the exception to `Model.scoped`: each command is unscoped
+  and runs on no store's context, so a store switch neither stops it half done (a resume
+  cancelled there makes the host close the tab it opened, and an unlink leaves the label on some of
+  its issues) nor drops the toast of its result.
+  The prompts of the agent window are unscoped for the same reason. A start, a prompt, a close
+  and an unlink write their link label change to the repository they began on, and each tags its result with
+  that store's epoch (`Model.sendPrompt`, `Model.resumeAgent`, `Model.closeAgent`,
+  `Model.unlinkGoneAgent`). The handler
   reloads, polls, drops the agent or starts the wait for the answer only when that epoch is the
   active one. A prompt of a store left is recorded in that store's session file alone
   (`core.ApplyLeftDelivery`), unless that store is open again: its conversation then goes on as if

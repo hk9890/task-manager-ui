@@ -58,12 +58,12 @@ func TestConfigScreenOpensOnItsKeyAndShowsWhatIsInUse(t *testing.T) {
 	m, _ := configShell(t)
 	m = openConfigScreen(t, m)
 
-	if m.configReturn != mode.Board {
-		t.Errorf("the screen returns to %q, want the board it was opened from", m.configReturn)
+	if m.screenReturn != mode.Board {
+		t.Errorf("the screen returns to %q, want the board it was opened from", m.screenReturn)
 	}
 	// The end of the path only: a temp directory can be longer than the line,
 	// and the screen then cuts the path from its front.
-	testui.AssertContainsAll(t, plainShell(m),
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)),
 		"Configuration", "taskmgr-ui/config.yaml as it changes",
 		"Appearance", "▌ theme         ‹ catppuccin-mocha ›", "  glyphs        ‹ unicode ›",
 		"↑↓ move · ←→ change · esc back · ctrl+c quit",
@@ -77,9 +77,9 @@ func TestConfigScreenOpensOnItsKeyAndShowsWhatIsInUse(t *testing.T) {
 func TestConfigScreenReplacesTheShellChrome(t *testing.T) {
 	m, _ := configShell(t)
 
-	chrome := strings.Split(testui.AnsiEscapePattern.ReplaceAllString(m.renderHeader(), ""), "\n")
-	footer := testui.AnsiEscapePattern.ReplaceAllString(m.renderFooter(), "")
-	before := plainShell(m)
+	chrome := strings.Split(testui.Plain(m.renderHeader()), "\n")
+	footer := testui.Plain(m.renderFooter())
+	before := testui.Plain(testui.View(m))
 	for _, line := range append(chrome, footer) {
 		if strings.TrimSpace(line) == "" || !strings.Contains(before, line) {
 			t.Fatalf("fixture: the shell does not draw the chrome line %q:\n%s", line, before)
@@ -87,13 +87,13 @@ func TestConfigScreenReplacesTheShellChrome(t *testing.T) {
 	}
 
 	m = openConfigScreen(t, m)
-	view := plainShell(m)
+	view := testui.Plain(testui.View(m))
 	for _, gone := range []string{chrome[headerMenuRow], chrome[headerTabsRow], footer, " Board ", " Docs ", "config alt+c", "Fix login prompt"} {
 		if strings.Contains(view, gone) {
 			t.Errorf("%q is still rendered under the configuration screen:\n%s", gone, view)
 		}
 	}
-	screen := strings.Split(testui.AnsiEscapePattern.ReplaceAllString(m.screen(), ""), "\n")
+	screen := strings.Split(testui.Plain(m.screen()), "\n")
 	if !strings.HasPrefix(screen[0], " Configuration") || !strings.HasSuffix(screen[0], "dev") {
 		t.Errorf("the first line is not the title and the version: %q", screen[0])
 	}
@@ -132,14 +132,14 @@ func TestConfigScreenEscapeReturnsToTheSurfaceItWasOpenedFrom(t *testing.T) {
 			if m.active != tc.from {
 				t.Fatalf("fixture: on %q, want %q", m.active, tc.from)
 			}
-			before, selected, searchFrom := plainShell(m), m.currentSelection(), m.searchFrom
+			before, selected, searchFrom := testui.Plain(testui.View(m)), m.currentSelection(), m.searchFrom
 			if selected == nil {
 				t.Fatal("fixture: the surface has no selection")
 			}
 
 			m = openConfigScreen(t, m)
-			if m.configReturn != tc.from {
-				t.Fatalf("the screen returns to %q, want %q", m.configReturn, tc.from)
+			if m.screenReturn != tc.from {
+				t.Fatalf("the screen returns to %q, want %q", m.screenReturn, tc.from)
 			}
 			m = press(t, m, "down", "up", "esc")
 
@@ -149,7 +149,7 @@ func TestConfigScreenEscapeReturnsToTheSurfaceItWasOpenedFrom(t *testing.T) {
 			if got := m.currentSelection(); got == nil || got.Issue.ID != selected.Issue.ID {
 				t.Errorf("the selection is %v, want %q as before the screen", got, selected.Issue.ID)
 			}
-			if got := plainShell(m); got != before {
+			if got := testui.Plain(testui.View(m)); got != before {
 				t.Errorf("the surface is drawn differently after the round trip:\n%s\n--- before ---\n%s", got, before)
 			}
 		})
@@ -187,7 +187,7 @@ func TestShellActionsAreInertOnTheConfigScreen(t *testing.T) {
 		t.Run(key, func(t *testing.T) {
 			m, _ := configShell(t)
 			m = openConfigScreen(t, m)
-			before := plainShell(m)
+			before := testui.Plain(testui.View(m))
 
 			next, cmd := m.Update(testui.Press(key))
 			if cmd != nil {
@@ -198,10 +198,10 @@ func TestShellActionsAreInertOnTheConfigScreen(t *testing.T) {
 			if m.showActionModal || m.pendingEditor != 0 {
 				t.Errorf("%q armed a dialog or the editor (modal %v, pending %d)", key, m.showActionModal, m.pendingEditor)
 			}
-			if m.active != mode.Config || m.configReturn != mode.Board || m.searchFrom != "" {
-				t.Errorf("%q moved the operator: on %q returning to %q, search from %q", key, m.active, m.configReturn, m.searchFrom)
+			if m.active != mode.Config || m.screenReturn != mode.Board || m.searchFrom != "" {
+				t.Errorf("%q moved the operator: on %q returning to %q, search from %q", key, m.active, m.screenReturn, m.searchFrom)
 			}
-			if got := plainShell(m); got != before {
+			if got := testui.Plain(testui.View(m)); got != before {
 				t.Errorf("%q changed the screen:\n%s", key, got)
 			}
 		})
@@ -218,11 +218,11 @@ func TestQuitAndHelpWorkOnTheConfigScreen(t *testing.T) {
 	}
 
 	m = press(t, m, "alt+h")
-	if !m.showHelp || !strings.Contains(plainShell(m), "Keyboard Help") {
-		t.Fatalf("the help screen is not drawn in the place of the configuration screen (showHelp %v):\n%s", m.showHelp, plainShell(m))
+	if !m.showHelp || !strings.Contains(testui.Plain(testui.View(m)), "Keyboard Help") {
+		t.Fatalf("the help screen is not drawn in the place of the configuration screen (showHelp %v):\n%s", m.showHelp, testui.Plain(testui.View(m)))
 	}
 	if lines := screenLines(m); !strings.HasPrefix(lines[0], " Keyboard Help") || strings.Contains(strings.Join(lines, "\n"), "written to") {
-		t.Errorf("the help screen does not stand in the place of the configuration screen:\n%s", plainShell(m))
+		t.Errorf("the help screen does not stand in the place of the configuration screen:\n%s", testui.Plain(testui.View(m)))
 	}
 	// Help holds the keyboard: a step key under it changes nothing.
 	if m = press(t, m, "right", "alt+h"); m.showHelp || m.active != mode.Config || m.services.Config.UI.Theme != "catppuccin-mocha" {
@@ -361,7 +361,7 @@ func TestAChangeIsWrittenAppliedAndKept(t *testing.T) {
 	if styles.TextPrimaryColor == textBefore {
 		t.Error("the theme was not applied: the text colour is the one of catppuccin-mocha")
 	}
-	testui.AssertContainsAll(t, plainShell(m), "▌ theme         ‹ catppuccin-frappe ›")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "▌ theme         ‹ catppuccin-frappe ›")
 
 	// Left of unicode is nerd, and Enter steps as Right does: ascii, after a
 	// wrap.
@@ -376,9 +376,9 @@ func TestAChangeIsWrittenAppliedAndKept(t *testing.T) {
 	if styles.Glyphs.Cursor != ">" {
 		t.Errorf("the glyph set was not applied: the cursor is %q", styles.Glyphs.Cursor)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "  theme         < catppuccin-frappe >", "> glyphs        < ascii >")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "  theme         < catppuccin-frappe >", "> glyphs        < ascii >")
 	if m.toast.Visible() {
-		t.Errorf("a change that was written raised a toast:\n%s", plainShell(m))
+		t.Errorf("a change that was written raised a toast:\n%s", testui.Plain(testui.View(m)))
 	}
 
 	// What the file holds is what the next start loads.
@@ -395,7 +395,7 @@ func TestAChangeIsWrittenAppliedAndKept(t *testing.T) {
 	if m.active != mode.Board || m.board.View(0) == boardBefore {
 		t.Errorf("on %q; the board is drawn as before the change: %v", m.active, m.board.View(0) == boardBefore)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "> filter issues", "> T Fix login prompt")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "> filter issues", "> T Fix login prompt")
 }
 
 // A second key can be handled before the change of the first one is applied.
@@ -414,7 +414,7 @@ func TestAChangeKeepsAnotherOneThatIsNotAppliedYet(t *testing.T) {
 	if got := m.services.Config.UI; got.Theme != "catppuccin-frappe" || got.Glyphs != "ascii" {
 		t.Errorf("the app holds %+v, want catppuccin-frappe and ascii", got)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "< catppuccin-frappe >", "< ascii >")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "< catppuccin-frappe >", "< ascii >")
 	loaded, err := config.LoadWithOptions(config.LoadOptions{Path: path, RequireExplicit: true})
 	if err != nil {
 		t.Fatalf("load the written config: %v", err)
@@ -436,7 +436,7 @@ func TestTheConfigScreenNamesTheHomeDirectoryAsTilde(t *testing.T) {
 	if strings.HasPrefix(m.services.ConfigPath, home) {
 		t.Fatalf("fixture: the outside path %q is under HOME", m.services.ConfigPath)
 	}
-	outside := plainShell(openConfigScreen(t, m))
+	outside := testui.Plain(testui.View(openConfigScreen(t, m)))
 	if !strings.Contains(outside, "taskmgr-ui/config.yaml as it changes") || strings.Contains(outside, "~") {
 		t.Errorf("a path outside HOME is not drawn as it is:\n%s", outside)
 	}
@@ -444,7 +444,7 @@ func TestTheConfigScreenNamesTheHomeDirectoryAsTilde(t *testing.T) {
 	path := filepath.Join(home, ".config", "taskmgr-ui", "config.yaml")
 	m.services.ConfigPath = path
 	m = openConfigScreen(t, m)
-	testui.AssertContainsAll(t, plainShell(m), "written to ~/.config/taskmgr-ui/config.yaml as it changes")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "written to ~/.config/taskmgr-ui/config.yaml as it changes")
 
 	m = press(t, m, "right")
 	loaded, err := config.LoadWithOptions(config.LoadOptions{Path: path, RequireExplicit: true})
@@ -514,7 +514,7 @@ func TestConfigScreenReopensOnTheValuesInUse(t *testing.T) {
 	}
 
 	m = openConfigScreen(t, m)
-	testui.AssertContainsAll(t, plainShell(m), "> theme         < catppuccin-mocha >", "  glyphs        < ascii >")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "> theme         < catppuccin-mocha >", "  glyphs        < ascii >")
 }
 
 // A write that fails changes nothing: not the styles, not the config the app
@@ -557,7 +557,7 @@ func TestAFailedWriteChangesNothingAndShowsAToast(t *testing.T) {
 				if styles.TextPrimaryColor != textBefore || styles.Glyphs.Cursor != cursorBefore {
 					t.Errorf("after %v the styles changed: text %v, cursor %q", keys, styles.TextPrimaryColor, styles.Glyphs.Cursor)
 				}
-				view := plainShell(m)
+				view := testui.Plain(testui.View(m))
 				// The toast wraps the reason, so it is read with the frame
 				// and the line breaks taken out.
 				told := strings.Join(strings.Fields(strings.ReplaceAll(view, "│", " ")), " ")

@@ -45,7 +45,7 @@ func newHeaderShell(t *testing.T, cfg config.Model) Model {
 // colour.
 func headerLines(m Model, width int) []string {
 	m.width = width
-	return strings.Split(testui.AnsiEscapePattern.ReplaceAllString(m.renderHeader(), ""), "\n")
+	return strings.Split(testui.Plain(m.renderHeader()), "\n")
 }
 
 // drawnButtons is the labels of the buttons the menu bar draws, left to right,
@@ -401,7 +401,7 @@ func TestHoveredButtonTakesTheHoverBackgroundOverItsWholeCell(t *testing.T) {
 			if got := strings.Replace(hovered, want, label.Render(text)+key.Render(hint), 1); got != rest {
 				t.Errorf("%s, pointer at column %d: the hover changed more than button %d:\nrest    %q\nhovered %q", cell.label, x, idx, rest, hovered)
 			}
-			if lipgloss.Width(hovered) != lipgloss.Width(rest) || testui.AnsiEscapePattern.ReplaceAllString(hovered, "") != testui.AnsiEscapePattern.ReplaceAllString(rest, "") {
+			if lipgloss.Width(hovered) != lipgloss.Width(rest) || testui.Plain(hovered) != testui.Plain(rest) {
 				t.Errorf("%s, pointer at column %d: the hover moved text on the bar:\nrest    %q\nhovered %q", cell.label, x, rest, hovered)
 			}
 		}
@@ -438,7 +438,7 @@ func TestTheSearchButtonIsLitWhileTheSearchIsUp(t *testing.T) {
 	if !strings.Contains(bar, lit) {
 		t.Fatalf("while the search is up the button is not drawn as %q:\n%q", lit, bar)
 	}
-	x, _ := testui.FindCell(t, testui.AnsiEscapePattern.ReplaceAllString(bar, ""), "search")
+	x, _ := testui.FindCell(t, testui.Plain(bar), "search")
 	m.barPointer = &x
 	if hovered := m.renderMenuBar(); hovered != bar {
 		t.Errorf("the pointer changed the lit search button:\nlit     %q\nhovered %q", bar, hovered)
@@ -542,13 +542,13 @@ func TestDetailDrawsNoTabLine(t *testing.T) {
 	if len(header) != detailHeaderRows || strings.Trim(strings.TrimPrefix(header[1], " "), "─") != "" {
 		t.Fatalf("the Detail header is not the menu bar and the rule:\n%s", strings.Join(header, "\n"))
 	}
-	lines := strings.Split(plainShell(m), "\n")
+	lines := strings.Split(testui.Plain(testui.View(m)), "\n")
 	if len(lines) != 24 || !strings.HasPrefix(lines[detailHeaderRows], "╭─ Content") {
-		t.Fatalf("the Detail body does not start under the rule, in a frame of %d lines:\n%s", len(lines), plainShell(m))
+		t.Fatalf("the Detail body does not start under the rule, in a frame of %d lines:\n%s", len(lines), testui.Plain(testui.View(m)))
 	}
 	for _, tab := range []string{" Board ", " Docs "} {
-		if strings.Contains(plainShell(m), tab) {
-			t.Errorf("Detail draws the tab %q:\n%s", tab, plainShell(m))
+		if strings.Contains(testui.Plain(testui.View(m)), tab) {
+			t.Errorf("Detail draws the tab %q:\n%s", tab, testui.Plain(testui.View(m)))
 		}
 	}
 	if _, rows := m.workspaceSize(); rows != browseRows+1 || m.detailViewportHeight() != rows || lipgloss.Height(m.renderBody()) != rows {
@@ -615,7 +615,7 @@ func TestResizeInDetailLeavesTheBoardItsSize(t *testing.T) {
 		t.Fatalf("Escape left the shell on %q", m.active)
 	}
 	_, rows := m.workspaceSize()
-	body := strings.Split(testui.AnsiEscapePattern.ReplaceAllString(m.renderBody(), ""), "\n")
+	body := strings.Split(testui.Plain(m.renderBody()), "\n")
 	if len(body) != rows || !strings.HasPrefix(body[len(body)-1], "╰") {
 		t.Errorf("back on the board it draws %d lines into a workspace of %d, ending in %q", len(body), rows, body[len(body)-1])
 	}

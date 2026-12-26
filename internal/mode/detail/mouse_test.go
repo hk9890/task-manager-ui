@@ -2,7 +2,6 @@ package detail
 
 import (
 	"testing"
-	"time"
 
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
@@ -14,8 +13,6 @@ const (
 	mouseHeight = 24
 )
 
-var mouseStart = time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)
-
 func mouseDetail(t *testing.T) *Model {
 	t.Helper()
 	m := &Model{}
@@ -25,25 +22,19 @@ func mouseDetail(t *testing.T) *Model {
 	return m
 }
 
-func mouseAt(t *testing.T, m *Model, kind mode.MouseKind, text string, ms int) mode.MouseMsg {
-	t.Helper()
-	x, y := testui.FindCell(t, m.View(mouseWidth, mouseHeight, false, 0), text)
-	return mode.MouseMsg{Kind: kind, X: x, Y: y, At: mouseStart.Add(time.Duration(ms) * time.Millisecond)}
-}
-
 func TestClickPutsTheCursorOnAReferenceAndASecondClickOpensIt(t *testing.T) {
 	t.Parallel()
 
 	m := mouseDetail(t)
 
-	if cmd := m.HandleMouse(mouseAt(t, m, mode.MouseClick, "Dependency 4", 0), mouseWidth, mouseHeight); cmd != nil {
+	if cmd := m.HandleMouse(testui.MouseAt(t, m.View(mouseWidth, mouseHeight, false, 0), mode.MouseClick, "Dependency 4", 0), mouseWidth, mouseHeight); cmd != nil {
 		t.Fatalf("a single click produced %#v, want no command", cmd())
 	}
 	if m.FocusPane != uidetail.FocusPaneDependencies || m.browserSelectedIssueID() != "tm-dep-04" {
 		t.Fatalf("first click: focus %d cursor %q; want the Dependencies pane with the cursor on tm-dep-04", m.FocusPane, m.browserSelectedIssueID())
 	}
 
-	cmd := m.HandleMouse(mouseAt(t, m, mode.MouseClick, "Dependency 4", 200), mouseWidth, mouseHeight)
+	cmd := m.HandleMouse(testui.MouseAt(t, m.View(mouseWidth, mouseHeight, false, 0), mode.MouseClick, "Dependency 4", 200), mouseWidth, mouseHeight)
 	if cmd == nil {
 		t.Fatal("second click produced no command, want one that opens tm-dep-04")
 	}
@@ -51,7 +42,7 @@ func TestClickPutsTheCursorOnAReferenceAndASecondClickOpensIt(t *testing.T) {
 		t.Fatalf("second click produced %#v, want an OpenRelatedIssueMsg for tm-dep-04", cmd())
 	}
 
-	if cmd = m.HandleMouse(mouseAt(t, m, mode.MouseClick, "Dependency 4", 900), mouseWidth, mouseHeight); cmd != nil {
+	if cmd = m.HandleMouse(testui.MouseAt(t, m.View(mouseWidth, mouseHeight, false, 0), mode.MouseClick, "Dependency 4", 900), mouseWidth, mouseHeight); cmd != nil {
 		t.Fatal("a click outside the double-click window opened the reference")
 	}
 }
@@ -64,7 +55,7 @@ func TestClickFocusesThePaneUnderThePointer(t *testing.T) {
 		"Dependencies ─": uidetail.FocusPaneDependencies,
 		"Content ─":      uidetail.FocusPaneContent,
 	} {
-		if cmd := m.HandleMouse(mouseAt(t, m, mode.MouseClick, text, 0), mouseWidth, mouseHeight); cmd != nil || m.FocusPane != want {
+		if cmd := m.HandleMouse(testui.MouseAt(t, m.View(mouseWidth, mouseHeight, false, 0), mode.MouseClick, text, 0), mouseWidth, mouseHeight); cmd != nil || m.FocusPane != want {
 			t.Errorf("click on %q: focus %d, command %v; want focus %d and no command", text, m.FocusPane, cmd != nil, want)
 		}
 	}
@@ -77,18 +68,18 @@ func TestWheelScrollsTheTextPanesAndMovesTheDependencyCursor(t *testing.T) {
 
 	m := mouseDetail(t)
 
-	m.HandleMouse(mouseAt(t, m, mode.MouseWheelDown, "Content ─", 0), mouseWidth, mouseHeight)
+	m.HandleMouse(testui.MouseAt(t, m.View(mouseWidth, mouseHeight, false, 0), mode.MouseWheelDown, "Content ─", 0), mouseWidth, mouseHeight)
 	if m.ContentScrollOffset != wheelLines {
 		t.Fatalf("a notch over the content scrolled it to %d, want %d", m.ContentScrollOffset, wheelLines)
 	}
-	m.HandleMouse(mouseAt(t, m, mode.MouseWheelUp, "Content ─", 10), mouseWidth, mouseHeight)
-	m.HandleMouse(mouseAt(t, m, mode.MouseWheelUp, "Content ─", 20), mouseWidth, mouseHeight)
+	m.HandleMouse(testui.MouseAt(t, m.View(mouseWidth, mouseHeight, false, 0), mode.MouseWheelUp, "Content ─", 10), mouseWidth, mouseHeight)
+	m.HandleMouse(testui.MouseAt(t, m.View(mouseWidth, mouseHeight, false, 0), mode.MouseWheelUp, "Content ─", 20), mouseWidth, mouseHeight)
 	if m.ContentScrollOffset != 0 {
 		t.Fatalf("scrolling up past the top left the offset at %d", m.ContentScrollOffset)
 	}
 
 	before := m.browserSelectedIssueID()
-	m.HandleMouse(mouseAt(t, m, mode.MouseWheelDown, "Dependencies ─", 30), mouseWidth, mouseHeight)
+	m.HandleMouse(testui.MouseAt(t, m.View(mouseWidth, mouseHeight, false, 0), mode.MouseWheelDown, "Dependencies ─", 30), mouseWidth, mouseHeight)
 	if after := m.browserSelectedIssueID(); after == before {
 		t.Fatalf("a notch over the Dependencies pane left the cursor on %q", after)
 	}
@@ -107,7 +98,7 @@ func TestHoverFollowsThePointerAndClearsWhenItLeaves(t *testing.T) {
 	idle := m.View(mouseWidth, mouseHeight, false, 0)
 	cursor := m.browserSelectedIssueID()
 
-	m.HandleMouse(mouseAt(t, m, mode.MouseMove, "Dependency 6", 0), mouseWidth, mouseHeight)
+	m.HandleMouse(testui.MouseAt(t, m.View(mouseWidth, mouseHeight, false, 0), mode.MouseMove, "Dependency 6", 0), mouseWidth, mouseHeight)
 	if m.browserSelectedIssueID() != cursor {
 		t.Fatal("moving the pointer moved the cursor")
 	}

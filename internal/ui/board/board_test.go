@@ -41,7 +41,7 @@ func TestRenderColumnRowsStylesMetadataAndSelectionIndicator(t *testing.T) {
 		if !strings.Contains(line, "\x1b[") {
 			t.Fatalf("expected ANSI styling in rendered row, got: %q", line)
 		}
-		if !strings.HasPrefix(testui.AnsiEscapePattern.ReplaceAllString(line, ""), selectedGutter) {
+		if !strings.HasPrefix(testui.Plain(line), selectedGutter) {
 			t.Fatalf("expected the selected-row indicator on every line of the row, got: %q", line)
 		}
 		if !strings.HasPrefix(line, "\x1b[48;") || lipgloss.Width(line) != 72 {
@@ -49,11 +49,11 @@ func TestRenderColumnRowsStylesMetadataAndSelectionIndicator(t *testing.T) {
 		}
 	}
 
-	title := testui.AnsiEscapePattern.ReplaceAllString(lines[0], "")
+	title := testui.Plain(lines[0])
 	if !strings.Contains(title, "T Redesign board rows and metadata for compact scanability") {
 		t.Fatalf("expected the type token and the title on the first line, got: %q", title)
 	}
-	meta := testui.AnsiEscapePattern.ReplaceAllString(lines[1], "")
+	meta := testui.Plain(lines[1])
 	if !strings.Contains(meta, "P0 OPN task-manager-ui-u5s") {
 		t.Fatalf("expected compact metadata tokens on the second line, got: %q", meta)
 	}
@@ -189,7 +189,7 @@ func TestRenderBoardDrawsTheAgentMarkOnAnInProgressCard(t *testing.T) {
 	}
 
 	rendered := Render(state)
-	plain := testui.AnsiEscapePattern.ReplaceAllString(rendered, "")
+	plain := testui.Plain(rendered)
 	if got := strings.Count(plain, styles.Glyphs.Agent); got != 1 {
 		t.Errorf("the board draws the agent mark %d times, want once:\n%s", got, plain)
 	}
@@ -294,7 +294,7 @@ func TestDoneColumnHeaderBadge(t *testing.T) {
 		// 5 rows, total=5, exact=true, height=24 → 20 content lines — all 5
 		// two-line rows fit.
 		state := makeState(5, 5, true, 24)
-		plain := testui.AnsiEscapePattern.ReplaceAllString(Render(state), "")
+		plain := testui.Plain(Render(state))
 
 		if !strings.Contains(plain, "5") {
 			t.Fatalf("expected total count 5 in header, got:\n%s", plain)
@@ -312,7 +312,7 @@ func TestDoneColumnHeaderBadge(t *testing.T) {
 		// 75 rows, total=75, height=24 → 20 content lines → ten issues drawn,
 		// the other 65 noted on the bottom border.
 		state := makeState(75, 75, true, 24)
-		plain := testui.AnsiEscapePattern.ReplaceAllString(Render(state), "")
+		plain := testui.Plain(Render(state))
 
 		if !strings.Contains(plain, " 75 ─╮") {
 			t.Fatalf("expected the total '75' in header when window clips rows, got:\n%s", plain)
@@ -328,7 +328,7 @@ func TestDoneColumnHeaderBadge(t *testing.T) {
 		// Content = height-4 = 100 lines, so all 50 two-line rows fit.
 		// The header shows 75; the 25 not loaded yet are "25 more" below.
 		state := makeState(50, 75, false, 104)
-		plain := testui.AnsiEscapePattern.ReplaceAllString(Render(state), "")
+		plain := testui.Plain(Render(state))
 
 		if !strings.Contains(plain, " 75 ─╮") {
 			t.Fatalf("expected the total '75' in header, got:\n%s", plain)
@@ -375,7 +375,7 @@ func TestRenderLargeColumnScrollWindowGolden(t *testing.T) {
 	}
 
 	rendered := Render(state)
-	plain := testui.AnsiEscapePattern.ReplaceAllString(rendered, "")
+	plain := testui.Plain(rendered)
 
 	// The header keeps the total; the bottom border counts the 20 issues above
 	// the window and the 26 below it, the half-drawn row 24 among them.
@@ -440,7 +440,7 @@ func TestRenderDoneLoadingMore(t *testing.T) {
 	}
 
 	rendered := Render(state)
-	plain := testui.AnsiEscapePattern.ReplaceAllString(rendered, "")
+	plain := testui.Plain(rendered)
 
 	// The header shows the real total, not the loaded count, and the bottom
 	// border has no note while the page loads.
@@ -510,7 +510,7 @@ func TestRenderDoneDeepNavigation(t *testing.T) {
 	}
 
 	rendered := Render(state)
-	plain := testui.AnsiEscapePattern.ReplaceAllString(rendered, "")
+	plain := testui.Plain(rendered)
 
 	// Header must show exact count only — no "of M" suffix.
 	if !strings.Contains(plain, "60") {
@@ -577,7 +577,7 @@ func TestRenderErrorRowPinnedAboveScrolledWindow(t *testing.T) {
 		}},
 	}
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(Render(state), "")
+	plain := testui.Plain(Render(state))
 
 	// (a) The pinned error row must survive the scroll window. The pre-fix
 	// renderer sliced it off the top whenever ScrollOffset > 0.
@@ -642,12 +642,12 @@ func TestRenderFitsEveryWidth(t *testing.T) {
 		{ID: "demo-4z5w6", Title: "Ready work 17", Type: "task", Status: "open", Priority: 2},
 	}
 	for width := 1; width <= 40; width++ {
-		plain := testui.AnsiEscapePattern.ReplaceAllString(Render(State{
+		plain := testui.Plain(Render(State{
 			Placeholder: "filter issues",
 			Width:       width,
 			Height:      8,
 			Columns:     []Column{{Title: "Not Ready", Rows: rows, Total: 3, TotalIsExact: true}},
-		}), "")
+		}))
 		lines := strings.Split(plain, "\n")
 		for i, line := range lines {
 			if got := lipgloss.Width(line); got > width {

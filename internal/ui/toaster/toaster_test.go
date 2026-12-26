@@ -166,7 +166,7 @@ func TestTheToastClosesAboveTheBottomBorderWithABlankCellEachSide(t *testing.T) 
 
 	const width, height = 40, 10
 	bg := rectOf(".", width, height)
-	lines := strings.Split(ansi.Strip(New().Show("Saved", StyleSuccess).Overlay(bg, width, height)), "\n")
+	lines := strings.Split(testui.Plain(New().Show("Saved", StyleSuccess).Overlay(bg, width, height)), "\n")
 	if !strings.Contains(lines[7], "╰") || strings.Contains(lines[8], "╰") {
 		t.Errorf("the toast does not close on row 7:\n%s", strings.Join(lines, "\n"))
 	}

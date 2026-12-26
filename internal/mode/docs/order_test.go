@@ -28,7 +28,7 @@ func TestDocsModeOrdersByLastChangeWithoutAgeDividers(t *testing.T) {
 		t.Fatalf("expected docs ordered tm-2, tm-1, tm-3 by last change, got %v", got)
 	}
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	plain := testui.Plain(m.View(0))
 	testui.AssertContainsAll(t, plain, selectedGutter+"D Fresh", "tm-1", "tm-3")
 	testui.AssertNotContainsAny(t, plain, "older than")
 	assertSelectionDrawn(t, m)

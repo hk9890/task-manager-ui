@@ -1,6 +1,10 @@
 package ui
 
-import tea "charm.land/bubbletea/v2"
+import (
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/hk9890/task-manager-ui/internal/mode"
+)
 
 // InitializeModel runs Init and resolves all emitted messages/commands.
 func InitializeModel(model tea.Model) tea.Model {
@@ -81,4 +85,15 @@ func DrainCmd(cmd tea.Cmd) []tea.Msg {
 	}
 
 	return msgs
+}
+
+// OpenedIssueID is the issue cmd asks the shell to open the detail of from the
+// mode from, or "" for none.
+func OpenedIssueID(cmd tea.Cmd, from mode.ID) string {
+	for _, msg := range DrainCmd(cmd) {
+		if request, ok := msg.(mode.ActionRequestMsg); ok && request.Mode == from && request.Action == mode.ActionOpenDetail && request.Selection != nil {
+			return request.Selection.Issue.ID
+		}
+	}
+	return ""
 }

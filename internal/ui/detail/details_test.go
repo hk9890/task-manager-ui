@@ -32,10 +32,11 @@ func TestRenderMinimalGolden(t *testing.T) {
 				Priority: 1,
 			},
 		},
-		Width: 120,
+		ButtonKeys: defaultButtonKeys(t),
+		Width:      120,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "minimal_w120.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "minimal_w120.golden")
 }
 
 func TestRenderFullGolden(t *testing.T) {
@@ -67,10 +68,11 @@ func TestRenderFullGolden(t *testing.T) {
 			Blocks:    []domain.IssueReference{{ID: "tm-30", Title: "Integration checks"}},
 			Related:   []domain.IssueReference{{ID: "tm-44", Title: "Renderer cleanup"}},
 		},
-		Width: 120,
+		ButtonKeys: defaultButtonKeys(t),
+		Width:      120,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "full_w120.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "full_w120.golden")
 }
 
 func TestRenderCommentsGolden(t *testing.T) {
@@ -93,10 +95,11 @@ func TestRenderCommentsGolden(t *testing.T) {
 				{ID: "c-3", Body: "", CreatedAt: time.Time{}},
 			},
 		},
-		Width: 100,
+		ButtonKeys: defaultButtonKeys(t),
+		Width:      100,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "comments_w100.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "comments_w100.golden")
 }
 
 func TestRenderDependencyRichGolden(t *testing.T) {
@@ -126,10 +129,11 @@ func TestRenderDependencyRichGolden(t *testing.T) {
 				{ID: "tm-42", Title: "Search sync"},
 			},
 		},
-		Width: 100,
+		ButtonKeys: defaultButtonKeys(t),
+		Width:      100,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "dependency_rich_w100.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "dependency_rich_w100.golden")
 }
 
 func TestRenderDependencyRowsHighlightSelectedIssue(t *testing.T) {
@@ -146,11 +150,12 @@ func TestRenderDependencyRowsHighlightSelectedIssue(t *testing.T) {
 		},
 		BrowserSelectedIssueID: "tm-9",
 		FocusPane:              FocusPaneDependencies,
+		ButtonKeys:             defaultButtonKeys(t),
 		Width:                  100,
 	})
 
 	// The movable cursor row uses the app-wide selection prefix.
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	if !strings.Contains(plain, selectionGutter()) {
 		t.Fatalf("expected cursor row to carry the %q selection prefix, got:\n%s", selectionGutter(), plain)
 	}
@@ -184,7 +189,7 @@ func TestRenderCompactGolden(t *testing.T) {
 		Compact: true,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "compact_w56.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "compact_w56.golden")
 }
 
 func TestRenderCompactClosedDurationGolden(t *testing.T) {
@@ -211,7 +216,7 @@ func TestRenderCompactClosedDurationGolden(t *testing.T) {
 		Compact: true,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "compact_closed_duration_w56.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "compact_closed_duration_w56.golden")
 }
 
 func TestRenderCompactWithChildrenGolden(t *testing.T) {
@@ -240,7 +245,7 @@ func TestRenderCompactWithChildrenGolden(t *testing.T) {
 		Compact: true,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "compact_with_children_w56.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "compact_with_children_w56.golden")
 }
 
 func TestRenderWideThreeColumnGolden(t *testing.T) {
@@ -273,10 +278,11 @@ func TestRenderWideThreeColumnGolden(t *testing.T) {
 		},
 		// The cursor sits on the parent, the last row.
 		BrowserSelectedIssueID: "tm-parent",
+		ButtonKeys:             defaultButtonKeys(t),
 		Width:                  InspectorThreeColumnMinWidth,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "wide_three_column_w3col.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "wide_three_column_w3col.golden")
 }
 
 func TestRenderFallbackKeepsInlineRelatedWorkGolden(t *testing.T) {
@@ -297,10 +303,11 @@ func TestRenderFallbackKeepsInlineRelatedWorkGolden(t *testing.T) {
 			Blocks:      []domain.IssueReference{{ID: "tm-12", Title: "Dependency B"}},
 			Related:     []domain.IssueReference{{ID: "tm-13", Title: "Dependency C"}},
 		},
-		Width: InspectorThreeColumnMinWidth - 1,
+		ButtonKeys: defaultButtonKeys(t),
+		Width:      InspectorThreeColumnMinWidth - 1,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "fallback_inline_related_work_w3col_less1.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "fallback_inline_related_work_w3col_less1.golden")
 }
 
 func TestRenderUsesTwoColumnInspectorAtBreakpoint(t *testing.T) {
@@ -320,7 +327,8 @@ func TestRenderUsesTwoColumnInspectorAtBreakpoint(t *testing.T) {
 			},
 			Description: "Ship issue detail rendering for standalone mode.",
 		},
-		Width: InspectorTwoColumnMinWidth,
+		ButtonKeys: defaultButtonKeys(t),
+		Width:      InspectorTwoColumnMinWidth,
 	})
 
 	if !strings.Contains(view, "Dependencies") || !strings.Contains(view, "Content") || !strings.Contains(view, "Details") {
@@ -343,7 +351,8 @@ func TestRenderResponsiveLayoutBelowLegacyBreakpoints(t *testing.T) {
 			},
 			Description: "Description body",
 		},
-		Width: InspectorTwoColumnMinWidth - 1,
+		ButtonKeys: defaultButtonKeys(t),
+		Width:      InspectorTwoColumnMinWidth - 1,
 	})
 
 	if !strings.Contains(view, "Dependencies") || !strings.Contains(view, "Content") || !strings.Contains(view, "Details") {
@@ -416,7 +425,8 @@ func TestRenderWideLayoutWithoutBrowserFallsBackToPairedContentMetadata(t *testi
 			BlockedBy:   []domain.IssueReference{{ID: "tm-1", Title: "A"}},
 			Related:     []domain.IssueReference{{ID: "tm-2", Title: "B"}},
 		},
-		Width: InspectorThreeColumnMinWidth,
+		ButtonKeys: defaultButtonKeys(t),
+		Width:      InspectorThreeColumnMinWidth,
 	})
 
 	if strings.Contains(view, "Issue Browser") {
@@ -444,6 +454,7 @@ func TestRenderWideLayoutWithBrowserUsesLeftIssueBrowserPanel(t *testing.T) {
 		},
 		// The cursor sits on the parent, the only row.
 		BrowserSelectedIssueID: "tm-parent",
+		ButtonKeys:             defaultButtonKeys(t),
 		Width:                  InspectorThreeColumnMinWidth,
 	})
 
@@ -472,7 +483,8 @@ func TestRenderDependenciesOmitsParentGroupWhenNoParent(t *testing.T) {
 				{ID: "tm-3", Title: "C"},
 			},
 		},
-		Width: InspectorThreeColumnMinWidth,
+		ButtonKeys: defaultButtonKeys(t),
+		Width:      InspectorThreeColumnMinWidth,
 	})
 
 	if strings.Contains(view, "Parent ·") {
@@ -517,11 +529,12 @@ func TestRenderUsesMarkdownRendererForDescriptionAndNotes(t *testing.T) {
 			Description: "# Ship markdown\n\n- first\n- second",
 			Notes:       "## Follow up\n\n[link](https://example.com)",
 		},
-		Width:  90,
-		Height: 40,
+		ButtonKeys: defaultButtonKeys(t),
+		Width:      90,
+		Height:     40,
 	})
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	for _, want := range []string{"Ship markdown", "first", "Follow up", "link"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("expected %q in rendered markdown detail:\n%s", want, plain)
@@ -541,11 +554,12 @@ func TestRenderUsesMarkdownRendererForCommentBodies(t *testing.T) {
 				{ID: "c-1", Author: "alice", Body: "- literal markdown-like bullet", CreatedAt: mustTime(t, "2026-04-05T10:00:00Z")},
 			},
 		},
-		Width:  100,
-		Height: 40,
+		ButtonKeys: defaultButtonKeys(t),
+		Width:      100,
+		Height:     40,
 	})
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	if !strings.Contains(plain, "literal markdown-like bullet") {
 		t.Fatalf("expected markdown-rendered comment text to be present, got:\n%s", plain)
 	}
@@ -653,19 +667,20 @@ func TestRenderCommentHeavyMarkdownStaysPaneBounded(t *testing.T) {
 				{ID: "c-1", Author: "alice", Body: body, CreatedAt: mustTime(t, "2026-04-05T10:00:00Z")},
 			},
 		},
-		Width:  100,
-		Height: 22,
+		ButtonKeys: defaultButtonKeys(t),
+		Width:      100,
+		Height:     22,
 	}
 
 	view := Render(state)
 	lines := strings.Split(view, "\n")
 	for i, line := range lines {
 		if got := lipgloss.Width(line); got > state.Width {
-			t.Fatalf("line %d exceeds detail width (%d > %d): %q", i+1, got, state.Width, testui.AnsiEscapePattern.ReplaceAllString(line, ""))
+			t.Fatalf("line %d exceeds detail width (%d > %d): %q", i+1, got, state.Width, testui.Plain(line))
 		}
 	}
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	if !strings.Contains(plain, "Comments (1 · newest first)") {
 		t.Fatalf("expected comments section to render, got:\n%s", plain)
 	}
@@ -683,7 +698,7 @@ func TestRenderShowsTheConfiguredKeysOnTheContentButtons(t *testing.T) {
 		Width:      120,
 	})
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	for _, want := range []string{"edit ctrl+e", "add ctrl+a"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("expected the button %q in view:\n%s", want, plain)
@@ -726,7 +741,8 @@ func TestRenderDoesNotPanicAtExactMinWidth(t *testing.T) {
 				Type:   "task",
 			},
 		},
-		Width: 30,
+		ButtonKeys: defaultButtonKeys(t),
+		Width:      30,
 	}
 
 	// Must not panic; must not return the fallback message.
@@ -782,6 +798,7 @@ func TestColdStartSkeletonLayoutStabilityMatchesLoadedDetail(t *testing.T) {
 			loadedView := Render(State{
 				SelectionID: "tm-99",
 				Detail:      loadedDetail,
+				ButtonKeys:  defaultButtonKeys(t),
 				Width:       tc.width,
 				Height:      tc.height,
 			})
@@ -858,7 +875,7 @@ func TestRenderContentPaneLinesDrawsMetaRowAndRule(t *testing.T) {
 			Description: "Real description.",
 		}
 
-		lines := renderContentPaneLines(ContentPaneState{Detail: realDetail}, 80, 20).lines
+		lines := renderContentPaneLines(ContentPaneState{Detail: realDetail, ButtonKeys: defaultButtonKeys(t)}, 80, 20).lines
 		joined := strings.Join(lines, "\n")
 
 		// Must contain the thin rule (header separator).
@@ -1067,8 +1084,9 @@ func TestARefreshDrawsTheStaleDetailAsItIs(t *testing.T) {
 			Description: "Stale description body",
 			BlockedBy:   []domain.IssueReference{{ID: "tm-1", Title: "Blocker"}},
 		},
-		Width:  120,
-		Height: 24,
+		ButtonKeys: defaultButtonKeys(t),
+		Width:      120,
+		Height:     24,
 	}
 	loaded := Render(state)
 	state.Loading = true
@@ -1094,7 +1112,7 @@ func TestSkeletonRenderDoesNotShowLiteralZeroOrNoneInCountsAndDeps(t *testing.T)
 		Height:      30,
 	})
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	assertNoZeroCountOrEmptyState(t, plain)
 
 	// Skeleton glyph must be present (confirms loading-state treatment is active).
@@ -1117,7 +1135,7 @@ func TestSkeletonRenderAtTwoColumnWidthDoesNotShowLiteralZeroOrNone(t *testing.T
 		Height:      30,
 	})
 
-	assertNoZeroCountOrEmptyState(t, testui.AnsiEscapePattern.ReplaceAllString(view, ""))
+	assertNoZeroCountOrEmptyState(t, testui.Plain(view))
 }
 
 // assertNoZeroCountOrEmptyState fails when a skeleton draws a count or an
@@ -1151,11 +1169,12 @@ func TestSkeletonFalseStillShowsRealCountsAndDeps(t *testing.T) {
 			Comments:  []domain.IssueComment{{ID: "c-1"}, {ID: "c-2"}},
 			BlockedBy: []domain.IssueReference{{ID: "tm-dep", Title: "Dep"}},
 		},
-		Width:  180,
-		Height: 30,
+		ButtonKeys: defaultButtonKeys(t),
+		Width:      180,
+		Height:     30,
 	})
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 
 	if !strings.Contains(plain, "2 comments") {
 		t.Errorf("expected real comment count '2 comments' when skeleton=false, got:\n%s", plain)
@@ -1201,11 +1220,12 @@ func TestRenderLongDepsWindowGolden(t *testing.T) {
 		Detail:                   detail,
 		BrowserSelectedIssueID:   "tm-bb00",
 		DependenciesScrollOffset: 10,
+		ButtonKeys:               defaultButtonKeys(t),
 		Width:                    InspectorThreeColumnMinWidth,
 		Height:                   15,
 	})
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 
 	// The header reads every relation; the bottom border counts the ones
 	// outside the window, never lines.
@@ -1214,7 +1234,7 @@ func TestRenderLongDepsWindowGolden(t *testing.T) {
 		t.Fatalf("the Dependencies pane does not count its relations:\n%s", plain)
 	}
 
-	testui.AssertMatchesGolden(t, []byte(view), "long_deps_window_w3col.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "long_deps_window_w3col.golden")
 }
 
 // TestDependencyRefLineIndexChildrenConsistency asserts that BrowserSelectedIndex
@@ -1318,11 +1338,12 @@ func TestRenderChildrenGroupGolden(t *testing.T) {
 				{ID: "tm-child2", Title: "Second child task", Type: "task", Priority: 2, Status: "in_progress"},
 			},
 		},
-		Width:  InspectorTwoColumnMinWidth,
-		Height: 24,
+		ButtonKeys: defaultButtonKeys(t),
+		Width:      InspectorTwoColumnMinWidth,
+		Height:     24,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "children_group_w2col.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "children_group_w2col.golden")
 }
 
 // --- Browser-panel cursor golden assertions ---
@@ -1349,14 +1370,15 @@ func TestRenderCursorRowUsesSelectionPrefixGolden(t *testing.T) {
 		},
 		BrowserSelectedIssueID: "tm-cursor", // cursor on this row
 		FocusPane:              FocusPaneDependencies,
+		ButtonKeys:             defaultButtonKeys(t),
 		Width:                  InspectorTwoColumnMinWidth,
 		Height:                 18,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "cursor_row_selection_prefix_w2col.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "cursor_row_selection_prefix_w2col.golden")
 
 	// The cursor row, and only it, must carry the selection prefix.
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	if got := strings.Count(plain, selectionGutter()+"T P2 O"); got != 1 {
 		t.Errorf("expected the cursor row alone to carry the %q selection prefix, got %d:\n%s", selectionGutter(), got, plain)
 	}
@@ -1380,13 +1402,14 @@ func TestRenderEpicChildrenCursorPrefixGolden(t *testing.T) {
 		},
 		BrowserSelectedIssueID: "tm-child1", // cursor on child1 → carries the prefix
 		FocusPane:              FocusPaneDependencies,
+		ButtonKeys:             defaultButtonKeys(t),
 		Width:                  InspectorThreeColumnMinWidth,
 		Height:                 18,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "epic_children_cursor_w3col.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "epic_children_cursor_w3col.golden")
 
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	// The cursor row (tm-child1) must carry the selection prefix.
 	if !strings.Contains(plain, selectionGutter()) {
 		t.Errorf("expected cursor row (tm-child1) to carry the %q selection prefix, got:\n%s", selectionGutter(), plain)
@@ -1476,7 +1499,7 @@ func TestRelationSkeletonDrawsEveryGroup(t *testing.T) {
 		if got := lipgloss.Width(line); got > width {
 			t.Errorf("skeleton line %d is %d cells wide, want at most %d: %q", idx, got, width, line)
 		}
-		plain := textutil.StripANSI(line)
+		plain := testui.Plain(line)
 		if idx%2 == 0 {
 			if want := "  " + groups[idx/2].Label + " · " + issuerow.SkeletonGlyph; !strings.HasPrefix(plain, want) {
 				t.Errorf("skeleton line %d is %q, want the divider %q", idx, plain, want)
@@ -1497,7 +1520,7 @@ func TestTheDependenciesPaneDrawsOnlyTheGroupsThatHoldARelation(t *testing.T) {
 	lines := renderDependenciesPaneLines(domain.IssueDetail{
 		Children: []domain.IssueReference{{ID: "tm-c1", Title: "Child"}},
 	}, "", 40, false, 0)
-	plain := textutil.StripANSI(strings.Join(lines, "\n"))
+	plain := testui.Plain(strings.Join(lines, "\n"))
 	if want := "  Children · 1 ─"; !strings.HasPrefix(plain, want) {
 		t.Errorf("the pane does not open with %q:\n%s", want, plain)
 	}
@@ -1508,7 +1531,7 @@ func TestTheDependenciesPaneDrawsOnlyTheGroupsThatHoldARelation(t *testing.T) {
 	}
 
 	none := renderDependenciesPaneLines(domain.IssueDetail{}, "", 40, false, 0)
-	if len(none) != 1 || textutil.StripANSI(none[0]) != "  "+noDependencies {
+	if len(none) != 1 || testui.Plain(none[0]) != "  "+noDependencies {
 		t.Errorf("an issue with no relation draws %q, want one line %q", none, "  "+noDependencies)
 	}
 }
@@ -1526,7 +1549,7 @@ func TestDependencyRefLineIndexIsTheLineRenderDrawsTheChildOn(t *testing.T) {
 		},
 	}
 	items := detail.Children
-	view := testui.Downsample(Render(State{SelectionID: "tm-epic", Detail: detail, Width: InspectorThreeColumnMinWidth, Height: 24}))
+	view := testui.Downsample(Render(State{SelectionID: "tm-epic", Detail: detail, ButtonKeys: defaultButtonKeys(t), Width: InspectorThreeColumnMinWidth, Height: 24}))
 	_, header := testui.FindCell(t, view, "Dependencies")
 	for idx, ref := range items {
 		_, y := testui.FindCell(t, view, ref.Title)
@@ -1548,6 +1571,7 @@ func TestTheDependenciesCursorIsDrawnOnlyWithTheFocus(t *testing.T) {
 			Children: []domain.IssueReference{{ID: "tm-c1", Title: "First child", Type: "task", Priority: 2, Status: "open"}},
 		},
 		BrowserSelectedIssueID: "tm-c1",
+		ButtonKeys:             defaultButtonKeys(t),
 		Width:                  InspectorThreeColumnMinWidth,
 		Height:                 24,
 	}
@@ -1656,6 +1680,7 @@ func TestTheScrolledContentPaneKeepsItsHeaderAndCountsOnTheBorder(t *testing.T) 
 			Description: strings.Join(paragraphs, "\n\n"),
 		},
 		ContentScrollOffset: 5,
+		ButtonKeys:          defaultButtonKeys(t),
 		Width:               80,
 		Height:              24,
 	}))
@@ -1682,7 +1707,7 @@ func TestTheDependenciesHeaderCountsEveryRelation(t *testing.T) {
 		ParentGroupBrowser: domain.ParentGroupBrowserContext{Parent: domain.IssueReference{ID: "tm-4", Title: "Four"}},
 	}
 	for _, width := range []int{80, 140} {
-		view := testui.Downsample(Render(State{SelectionID: "tm-1", Detail: detail, Width: width, Height: 24}))
+		view := testui.Downsample(Render(State{SelectionID: "tm-1", Detail: detail, ButtonKeys: defaultButtonKeys(t), Width: width, Height: 24}))
 		var header string
 		for _, line := range strings.Split(view, "\n") {
 			if strings.Contains(line, "Dependencies") {
@@ -1732,10 +1757,11 @@ func TestContentPaneCountsOneCommentInTheSingular(t *testing.T) {
 				Summary:  domain.IssueSummary{ID: "tm-count", Title: "Count", Status: "open", Type: "task", Priority: 2},
 				Comments: make([]domain.IssueComment, count),
 			},
-			Width:  80,
-			Height: 10,
+			ButtonKeys: defaultButtonKeys(t),
+			Width:      80,
+			Height:     10,
 		})
-		top := strings.Split(testui.AnsiEscapePattern.ReplaceAllString(pane, ""), "\n")[0]
+		top := strings.Split(testui.Plain(pane), "\n")[0]
 		if !strings.Contains(top, want) {
 			t.Errorf("%d comments: top border %q, want it to hold %q", count, top, want)
 		}

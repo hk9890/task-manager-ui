@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 
+	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 )
 
@@ -79,7 +79,7 @@ func TestTruncateStringPreservesWellFormedANSI(t *testing.T) {
 		t.Fatalf("expected display width 18, got %d", got)
 	}
 
-	stripped := ansi.Strip(truncated)
+	stripped := testui.Plain(truncated)
 	if strings.Contains(stripped, "\x1b") {
 		t.Fatalf("expected no dangling/incomplete ANSI escapes after truncation, got %q", truncated)
 	}
@@ -134,7 +134,7 @@ func TestTruncateStringFrontPreservesWellFormedANSI(t *testing.T) {
 	if got := lipgloss.Width(truncated); got != 18 {
 		t.Fatalf("expected display width 18, got %d", got)
 	}
-	if got, want := ansi.Strip(truncated), "…"+strings.Repeat("x", 16)+"y"; got != want {
+	if got, want := testui.Plain(truncated), "…"+strings.Repeat("x", 16)+"y"; got != want {
 		t.Fatalf("stripped value %q, want %q", got, want)
 	}
 }

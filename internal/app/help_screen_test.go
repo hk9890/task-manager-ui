@@ -39,7 +39,7 @@ func newHelpShell(t *testing.T, cfg config.Model, height int) Model {
 
 // screenLines is the lines of the screen inside the margin, without colour.
 func screenLines(m Model) []string {
-	return strings.Split(testui.AnsiEscapePattern.ReplaceAllString(m.screen(), ""), "\n")
+	return strings.Split(testui.Plain(m.screen()), "\n")
 }
 
 // helpBody is the lines of the help screen between the rule under its
@@ -175,12 +175,12 @@ func TestHelpNamesTheWebAddressOnlyBesideTheWebInterface(t *testing.T) {
 		beside = "open the configuration screen: the theme, the glyph set, the web address of --ui=both"
 	)
 	m := newHelpShell(t, config.Default(), 140)
-	if view := plainShell(m); !strings.Contains(view, plain) || strings.Contains(view, "web address") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, plain) || strings.Contains(view, "web address") {
 		t.Errorf("the help of a plain start does not say %q alone:\n%s", plain, view)
 	}
 
 	m.runtime.WebURL = func() string { return "http://name.localhost:8275/?token=FIRST" }
-	if view := plainShell(m); !strings.Contains(view, beside) || strings.Contains(view, plain) {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, beside) || strings.Contains(view, plain) {
 		t.Errorf("the help beside the web interface does not say %q:\n%s", beside, view)
 	}
 }
@@ -250,7 +250,7 @@ func TestHelpShowsAReboundKey(t *testing.T) {
 	if m = send(t, m, testui.Press("f1")); !m.showHelp {
 		t.Fatal("the rebound key did not open the help screen")
 	}
-	view := plainShell(m)
+	view := testui.Plain(testui.View(m))
 	for _, want := range []string{"f1 ", "f3 "} {
 		if !strings.Contains(view, "   "+want) {
 			t.Errorf("the help screen does not show the rebound key %q:\n%s", want, view)
@@ -482,7 +482,10 @@ func TestTheWheelSkipsNoHelpLineOnAShortScreen(t *testing.T) {
 			for _, line := range helpBody(m) {
 				drawn[line] = true
 			}
-			m = send(t, m, testui.Wheel(10, 5, tea.MouseWheelDown))
+			offset := m.helpOffset
+			if m = send(t, m, testui.Wheel(10, 5, tea.MouseWheelDown)); m.helpOffset == offset {
+				break
+			}
 		}
 		for _, line := range all {
 			if !drawn[line] {
@@ -576,8 +579,8 @@ func TestTheHelpScreenFollowsAThemeChange(t *testing.T) {
 		t.Errorf("a section heading is not in the heading colour of the new theme:\n%q", latte)
 	}
 	// The legend draws the arrow keys in the glyph set, so only it may change.
-	before := strings.Split(testui.AnsiEscapePattern.ReplaceAllString(mocha, ""), "\n")
-	after := strings.Split(plainShell(m), "\n")
+	before := strings.Split(testui.Plain(mocha), "\n")
+	after := strings.Split(testui.Plain(testui.View(m)), "\n")
 	if len(after) != len(before) || strings.Join(after[:len(after)-1], "\n") != strings.Join(before[:len(before)-1], "\n") {
 		t.Error("the theme change moved the text of the help screen")
 	}

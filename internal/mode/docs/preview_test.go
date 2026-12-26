@@ -133,7 +133,7 @@ func TestThePreviewScrollStopsAtTheEndOfTheDoc(t *testing.T) {
 	for range 20 {
 		m.Update(testui.Press("pgdown"))
 	}
-	view := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	view := testui.Plain(m.View(0))
 	testui.AssertContainsAll(t, view, "Paragraph line 60.", " earlier ─╯")
 	testui.AssertNotContainsAny(t, view, " more ─╯")
 }

@@ -17,12 +17,12 @@ func TestAPasteFiltersTheActiveTabAlone(t *testing.T) {
 	m, _ := filterShell(t)
 
 	m = send(t, m, testui.Paste("login"))
-	if view := plainShell(m); !strings.Contains(view, "❯ login") || strings.Contains(view, "Triage inbox") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "❯ login") || strings.Contains(view, "Triage inbox") {
 		t.Fatalf("the paste did not filter the board:\n%s", view)
 	}
 
 	m = pressKey(t, m, "tab")
-	if view := plainShell(m); !strings.Contains(view, "❯ filter docs") || !strings.Contains(view, "Session notes") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "❯ filter docs") || !strings.Contains(view, "Session notes") {
 		t.Fatalf("the paste on the board reached the docs query:\n%s", view)
 	}
 }
@@ -31,7 +31,7 @@ func TestAPastedCRLFIsOneSpaceInTheQuery(t *testing.T) {
 	m, _ := filterShell(t)
 
 	m = send(t, m, testui.Paste("log\r\nin"))
-	if view := plainShell(m); !strings.Contains(view, "❯ log in ") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "❯ log in ") {
 		t.Fatalf("the pasted CRLF is not one space in the query:\n%s", view)
 	}
 }
@@ -44,7 +44,7 @@ func TestAPasteGoesToTheStoreFormsFocusedInput(t *testing.T) {
 
 	next, _ := m.Update(testui.Paste("xy"))
 	m = next.(Model)
-	if form := pickerView(m); !strings.Contains(form, "pfxxy") {
+	if form := testui.Plain(testui.View(m)); !strings.Contains(form, "pfxxy") {
 		t.Fatalf("the paste did not reach the prefix input:\n%s", form)
 	}
 }
@@ -67,7 +67,7 @@ func TestAPasteGoesToTheEditorsFocusedField(t *testing.T) {
 	if input := calls[0].Args.(domain.CreateIssueInput); input.Title != "Pasted title" || input.Description != "first line\nsecond line" {
 		t.Errorf("CreateIssue received title %q and description %q", input.Title, input.Description)
 	}
-	if view := plainShell(m); !strings.Contains(view, "❯ filter issues") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "❯ filter issues") {
 		t.Errorf("a paste into the editor reached the board query:\n%s", view)
 	}
 }
@@ -84,7 +84,7 @@ func TestAPasteUnderHelpReachesNothing(t *testing.T) {
 	}
 
 	m = pressKey(t, m, "esc")
-	if view := plainShell(m); m.active != mode.Board || !strings.Contains(view, "❯ filter issues") {
+	if view := testui.Plain(testui.View(m)); m.active != mode.Board || !strings.Contains(view, "❯ filter issues") {
 		t.Fatalf("a paste under help reached the board:\n%s", view)
 	}
 }

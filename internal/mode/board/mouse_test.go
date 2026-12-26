@@ -16,15 +16,6 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/issuerow"
 )
 
-var mouseStart = time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)
-
-// mouseAt is a mouse event on the cell where text is drawn, ms after the start.
-func mouseAt(t *testing.T, m *Model, kind mode.MouseKind, text string, ms int) mode.MouseMsg {
-	t.Helper()
-	x, y := testui.FindCell(t, m.View(0), text)
-	return mode.MouseMsg{Kind: kind, X: x, Y: y, At: mouseStart.Add(time.Duration(ms) * time.Millisecond)}
-}
-
 func mouseBoard(t *testing.T) *Model {
 	t.Helper()
 	m := newBoardModel(memoryrepo.New(fakes.FrozenClock()), resolvedBoardKeys(t))
@@ -61,21 +52,6 @@ func selectionFrom(t *testing.T, cmd tea.Cmd) string {
 	return ""
 }
 
-func opensDetail(cmd tea.Cmd) bool {
-	return openedIssueID(cmd) != ""
-}
-
-// openedIssueID is the issue cmd asks the shell to open the detail of, or ""
-// for none.
-func openedIssueID(cmd tea.Cmd) string {
-	for _, msg := range testui.DrainCmd(cmd) {
-		if request, ok := msg.(mode.ActionRequestMsg); ok && request.Mode == mode.Board && request.Action == mode.ActionOpenDetail && request.Selection != nil {
-			return request.Selection.Issue.ID
-		}
-	}
-	return ""
-}
-
 // TestClickSelectsAndASecondClickOpens is the click contract: one click moves
 // the focus and the selection to the row, a second on the same row inside the
 // double-click window opens it, and anything else is a fresh single click.
@@ -84,34 +60,34 @@ func TestClickSelectsAndASecondClickOpens(t *testing.T) {
 
 	m := mouseBoard(t)
 
-	cmd := m.Update(mouseAt(t, m, mode.MouseClick, "progress-two", 0))
+	cmd := m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, "progress-two", 0))
 	if got := selectionFrom(t, cmd); got != "tm-8" {
 		t.Fatalf("first click reported selection %q, want tm-8", got)
 	}
 	if m.focusedColumn != 1 || m.selectedRow[1] != 1 {
 		t.Fatalf("first click left focus on column %d row %d, want column 1 row 1", m.focusedColumn, m.selectedRow[1])
 	}
-	if opensDetail(cmd) {
+	if testui.OpenedIssueID(cmd, mode.Board) != "" {
 		t.Fatal("a single click opened Detail")
 	}
 
-	if got := openedIssueID(m.Update(mouseAt(t, m, mode.MouseClick, "progress-two", 200))); got != "tm-8" {
+	if got := testui.OpenedIssueID(m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, "progress-two", 200)), mode.Board); got != "tm-8" {
 		t.Fatalf("a second click on the same row inside the window opened %q, want Detail of tm-8", got)
 	}
 
 	// The double click was consumed: the next pair starts over, and a pair too
 	// far apart is two single clicks.
-	if cmd = m.Update(mouseAt(t, m, mode.MouseClick, "progress-two", 300)); opensDetail(cmd) {
+	if cmd = m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, "progress-two", 300)); testui.OpenedIssueID(cmd, mode.Board) != "" {
 		t.Fatal("a third click opened Detail again")
 	}
-	if cmd = m.Update(mouseAt(t, m, mode.MouseClick, "progress-two", 900)); opensDetail(cmd) {
+	if cmd = m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, "progress-two", 900)); testui.OpenedIssueID(cmd, mode.Board) != "" {
 		t.Fatal("a click outside the double-click window opened Detail")
 	}
 
 	// A second click on another row selects that row instead.
-	_ = m.Update(mouseAt(t, m, mode.MouseClick, "ready-one", 2000))
-	cmd = m.Update(mouseAt(t, m, mode.MouseClick, "ready-two", 2100))
-	if opensDetail(cmd) {
+	_ = m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, "ready-one", 2000))
+	cmd = m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, "ready-two", 2100))
+	if testui.OpenedIssueID(cmd, mode.Board) != "" {
 		t.Fatal("clicks on two different rows opened Detail")
 	}
 	if got := selectionFrom(t, cmd); got != "tm-2" {
@@ -131,7 +107,7 @@ func TestClickOnEitherLineOfARowSelectsAndOpensIt(t *testing.T) {
 		t.Fatalf("setup: the ID is on line %d, want it directly under the title on line %d", idY, titleY)
 	}
 
-	cmd := m.Update(mouseAt(t, m, mode.MouseClick, "tm-9", 0))
+	cmd := m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, "tm-9", 0))
 	if got := selectionFrom(t, cmd); got != "tm-9" {
 		t.Fatalf("a click on the second line of a row reported selection %q, want tm-9", got)
 	}
@@ -140,13 +116,13 @@ func TestClickOnEitherLineOfARowSelectsAndOpensIt(t *testing.T) {
 	}
 	assertSelectionDrawn(t, m)
 
-	if cmd = m.Update(mouseAt(t, m, mode.MouseClick, "progress-three", 200)); !opensDetail(cmd) {
+	if cmd = m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, "progress-three", 200)); testui.OpenedIssueID(cmd, mode.Board) == "" {
 		t.Fatal("a second click, on the other line of the same row, did not open Detail")
 	}
 
 	// The second line of the last row is its last line: the one below is empty.
 	x, y := testui.FindCell(t, m.View(0), "tm-9")
-	cmd = m.Update(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y + 1, At: mouseStart.Add(5 * time.Second)})
+	cmd = m.Update(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y + 1, At: testui.MouseStart.Add(5 * time.Second)})
 	if cmd != nil || m.selectedRow[1] != 2 {
 		t.Fatalf("a click below the last row changed the selection (row %d, cmd %v)", m.selectedRow[1], cmd != nil)
 	}
@@ -158,11 +134,11 @@ func TestAWheelNotchBetweenTwoClicksIsNotADoubleClick(t *testing.T) {
 	t.Parallel()
 
 	m := mouseBoard(t)
-	_ = m.Update(mouseAt(t, m, mode.MouseClick, "progress-one", 0))
-	_ = m.Update(mouseAt(t, m, mode.MouseWheelDown, "progress-one", 50))
+	_ = m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, "progress-one", 0))
+	_ = m.Update(testui.MouseAt(t, m.View(0), mode.MouseWheelDown, "progress-one", 50))
 
-	cmd := m.Update(mouseAt(t, m, mode.MouseClick, "progress-one", 100))
-	if opensDetail(cmd) {
+	cmd := m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, "progress-one", 100))
+	if testui.OpenedIssueID(cmd, mode.Board) != "" {
 		t.Fatal("a click after a wheel notch opened the row the wheel moved to")
 	}
 	if got := selectionFrom(t, cmd); got != "tm-7" {
@@ -186,7 +162,7 @@ func TestClickOffTheRowsSelectsNothing(t *testing.T) {
 		"query line":          {x, queryY},
 		"rule over the query": {x, queryY - 1},
 	} {
-		cmd := m.Update(mode.MouseMsg{Kind: mode.MouseClick, X: cell[0], Y: cell[1], At: mouseStart})
+		cmd := m.Update(mode.MouseMsg{Kind: mode.MouseClick, X: cell[0], Y: cell[1], At: testui.MouseStart})
 		if cmd != nil || m.focusedColumn != 0 || m.selectedRow[0] != 0 {
 			t.Errorf("click on the %s changed the selection (column %d, cmd %v)", name, m.focusedColumn, cmd != nil)
 		}
@@ -200,22 +176,22 @@ func TestWheelMovesTheSelectionOfTheColumnUnderThePointer(t *testing.T) {
 
 	m := mouseBoard(t)
 
-	cmd := m.Update(mouseAt(t, m, mode.MouseWheelDown, "progress-one", 1000))
+	cmd := m.Update(testui.MouseAt(t, m.View(0), mode.MouseWheelDown, "progress-one", 1000))
 	if got := selectionFrom(t, cmd); got != "tm-8" || m.focusedColumn != 1 {
 		t.Fatalf("a notch over In Progress selected %q in column %d, want tm-8 in column 1", got, m.focusedColumn)
 	}
-	cmd = m.Update(mouseAt(t, m, mode.MouseWheelDown, "progress-one", 1010))
+	cmd = m.Update(testui.MouseAt(t, m.View(0), mode.MouseWheelDown, "progress-one", 1010))
 	if got := selectionFrom(t, cmd); got != "tm-9" {
 		t.Fatalf("a second notch selected %q, want tm-9", got)
 	}
-	if cmd = m.Update(mouseAt(t, m, mode.MouseWheelDown, "progress-one", 1020)); cmd != nil {
+	if cmd = m.Update(testui.MouseAt(t, m.View(0), mode.MouseWheelDown, "progress-one", 1020)); cmd != nil {
 		t.Fatal("a notch past the last row reported a selection change")
 	}
-	cmd = m.Update(mouseAt(t, m, mode.MouseWheelUp, "progress-one", 1030))
+	cmd = m.Update(testui.MouseAt(t, m.View(0), mode.MouseWheelUp, "progress-one", 1030))
 	if got := selectionFrom(t, cmd); got != "tm-8" {
 		t.Fatalf("a notch up selected %q, want tm-8", got)
 	}
-	cmd = m.Update(mouseAt(t, m, mode.MouseWheelDown, "ready-one", 1040))
+	cmd = m.Update(testui.MouseAt(t, m.View(0), mode.MouseWheelDown, "ready-one", 1040))
 	if got := selectionFrom(t, cmd); got != "tm-2" || m.focusedColumn != 0 {
 		t.Fatalf("a notch over Ready selected %q in column %d, want tm-2 in column 0", got, m.focusedColumn)
 	}
@@ -252,7 +228,7 @@ func clippedBoard(t *testing.T) *Model {
 // first three columns, "‹ Not Ready" when it draws the last three.
 func assertHiddenColumns(t *testing.T, m *Model, want string) {
 	t.Helper()
-	view := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	view := testui.Plain(m.View(0))
 	for _, line := range strings.Split(view, "\n") {
 		if strings.Contains(line, "❯") {
 			if !strings.HasSuffix(line, "   "+want) {
@@ -266,7 +242,7 @@ func assertHiddenColumns(t *testing.T, m *Model, want string) {
 
 func assertColumnsDrawn(t *testing.T, m *Model, want string) {
 	t.Helper()
-	if view := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), ""); !strings.Contains(view, want) {
+	if view := testui.Plain(m.View(0)); !strings.Contains(view, want) {
 		t.Fatalf("the board does not draw %q:\n%s", want, view)
 	}
 }
@@ -280,7 +256,7 @@ func TestAClickLeavesTheColumnsUnderThePointer(t *testing.T) {
 	m := clippedBoard(t)
 	assertHiddenColumns(t, m, "Done ›")
 
-	click := mouseAt(t, m, mode.MouseClick, "progress-two", 0)
+	click := testui.MouseAt(t, m.View(0), mode.MouseClick, "progress-two", 0)
 	cmd := m.Update(click)
 	if got := selectionFrom(t, cmd); got != "tm-8" || m.focusedColumn != 2 {
 		t.Fatalf("the click selected %q in column %d, want tm-8 in column 2", got, m.focusedColumn)
@@ -291,7 +267,7 @@ func TestAClickLeavesTheColumnsUnderThePointer(t *testing.T) {
 	}
 
 	click.At = click.At.Add(200 * time.Millisecond)
-	if !opensDetail(m.Update(click)) {
+	if testui.OpenedIssueID(m.Update(click), mode.Board) == "" {
 		t.Fatal("a second click on the row of a column that was not focused did not open Detail")
 	}
 }
@@ -312,14 +288,14 @@ func TestADoubleClickOnAHalfDrawnRowOpensIt(t *testing.T) {
 	m.filterColumns()
 	m.SetSize(100, 25)
 
-	click := mouseAt(t, m, mode.MouseClick, "row-10", 0)
+	click := testui.MouseAt(t, m.View(0), mode.MouseClick, "row-10", 0)
 	cmd := m.Update(click)
 	if got := selectionFrom(t, cmd); got != "tm-10" || m.scrollOffset[0] == 0 {
 		t.Fatalf("setup: the click selected %q at offset %d, want tm-10 scrolled into the window", got, m.scrollOffset[0])
 	}
 
 	click.At = click.At.Add(200 * time.Millisecond)
-	if cmd = m.Update(click); !opensDetail(cmd) || m.selectedIssueID() != "tm-10" {
+	if cmd = m.Update(click); testui.OpenedIssueID(cmd, mode.Board) == "" || m.selectedIssueID() != "tm-10" {
 		t.Fatalf("the second click at the same cell did not open tm-10; the selection is %q", m.selectedIssueID())
 	}
 }
@@ -374,7 +350,7 @@ func TestTheWheelOverAnUnfocusedColumnStaysOnThatColumn(t *testing.T) {
 	t.Parallel()
 
 	m := clippedBoard(t)
-	notch := mouseAt(t, m, mode.MouseWheelDown, "progress-one", 0)
+	notch := testui.MouseAt(t, m.View(0), mode.MouseWheelDown, "progress-one", 0)
 
 	cmd := m.Update(notch)
 	if got := selectionFrom(t, cmd); got != "tm-8" || m.focusedColumn != 2 {
@@ -398,7 +374,7 @@ func TestHoverFollowsThePointerAndClearsWhenItLeaves(t *testing.T) {
 	m := mouseBoard(t)
 	idle := m.View(0)
 
-	if cmd := m.Update(mouseAt(t, m, mode.MouseMove, "progress-three", 0)); cmd != nil {
+	if cmd := m.Update(testui.MouseAt(t, m.View(0), mode.MouseMove, "progress-three", 0)); cmd != nil {
 		t.Fatal("moving the pointer returned a command")
 	}
 	if m.focusedColumn != 0 || m.selectedRow[0] != 0 {

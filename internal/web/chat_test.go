@@ -716,7 +716,7 @@ func TestTheControlsOfThePanelCallTheHost(t *testing.T) {
 		done("Close agent", h.press("close", started, ""), eventPanelHidden, calls...)
 		// The agent is gone now, and a second close would unlink it.
 		h.agents.Change(func() { h.agents.Agents = h.agents.Agents[:2] })
-		h.pollAgentsAgain(h.currentStore(), func() {})
+		h.pollAgents()
 		synctest.Wait()
 		done("Close agent on a gone one", h.press("close", started, ""), eventPanelHidden, calls...)
 		done("Unlink of a session", h.press("close", live, "", "session", "s-gone"), "", calls...)

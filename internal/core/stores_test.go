@@ -80,9 +80,12 @@ func TestCreateStoreTrimsWhatWasTyped(t *testing.T) {
 	}
 }
 
-func TestOpenAndCreateReportAMissingCatalog(t *testing.T) {
+func TestEveryStoreCallReportsAMissingCatalog(t *testing.T) {
 	t.Parallel()
 
+	if _, err := ListStores(context.Background(), nil); err == nil {
+		t.Error("ListStores without a catalog: got no error")
+	}
 	if _, err := OpenStore(context.Background(), nil, "acme"); err == nil {
 		t.Error("OpenStore without a catalog: got no error")
 	}

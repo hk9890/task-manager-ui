@@ -22,7 +22,7 @@ var (
 func polled(t *testing.T, agents ...agent.Agent) *AgentState {
 	t.Helper()
 	s := &AgentState{}
-	if !s.BeginPoll(time.Now()) || !s.EndPoll(slog.New(slog.DiscardHandler), "/project", agents, nil) {
+	if !s.BeginPoll(time.Now()) || !s.endPoll(slog.New(slog.DiscardHandler), "/project", agents, nil) {
 		t.Fatal("fixture: the poll did not land")
 	}
 	return s
@@ -36,15 +36,15 @@ func TestAPollThatBeganBeforeACloseDoesNotPutTheAgentBack(t *testing.T) {
 	s := polled(t, runningAgent, idleAgent)
 	logger := slog.New(slog.DiscardHandler)
 	s.BeginPoll(time.Now())
-	s.Drop(runningAgent)
+	s.drop(runningAgent)
 
-	if s.EndPoll(logger, "/project", []agent.Agent{runningAgent, idleAgent}, nil) {
+	if s.endPoll(logger, "/project", []agent.Agent{runningAgent, idleAgent}, nil) {
 		t.Error("the poll that began before the close was taken")
 	}
 	if got := s.Live(); !reflect.DeepEqual(got, []agent.Agent{idleAgent}) {
 		t.Errorf("live = %+v, want the closed agent gone", got)
 	}
-	if !s.BeginPoll(time.Now()) || !s.EndPoll(logger, "/project", nil, nil) {
+	if !s.BeginPoll(time.Now()) || !s.endPoll(logger, "/project", nil, nil) {
 		t.Error("the poll after the dropped one was not taken")
 	}
 }
@@ -56,11 +56,11 @@ func TestAPollThatBeganBeforeAStartDoesNotTakeTheAgentAway(t *testing.T) {
 
 	s := polled(t, idleAgent)
 	s.BeginPoll(time.Now())
-	if !s.Add(runningAgent) || !s.OutdatePoll() {
+	if !s.add(runningAgent) || !s.outdatePoll() {
 		t.Fatal("the started agent was not added, or no poll was in flight")
 	}
 
-	if s.EndPoll(slog.New(slog.DiscardHandler), "/project", []agent.Agent{idleAgent}, nil) {
+	if s.endPoll(slog.New(slog.DiscardHandler), "/project", []agent.Agent{idleAgent}, nil) {
 		t.Error("the poll that began before the start was taken")
 	}
 	if got := s.Live(); !reflect.DeepEqual(got, []agent.Agent{idleAgent, runningAgent}) {
@@ -89,7 +89,7 @@ func TestAPollOutsideAProjectWaitsBeforeItRunsAgain(t *testing.T) {
 	noProject := fmt.Errorf("not a revier project (%w)", agent.ErrNoProject)
 	s := &AgentState{}
 	s.BeginPoll(time.Now())
-	s.EndPoll(logger, "/project", nil, noProject)
+	s.endPoll(logger, "/project", nil, noProject)
 	for tick := range AgentPollRetryTicks {
 		if s.BeginPoll(time.Now()) {
 			t.Fatalf("tick %d after a poll outside a project began a poll", tick+1)
@@ -98,13 +98,13 @@ func TestAPollOutsideAProjectWaitsBeforeItRunsAgain(t *testing.T) {
 	if !s.BeginPoll(time.Now()) {
 		t.Fatal("the tick after the wait began no poll")
 	}
-	s.EndPoll(logger, "/project", nil, noProject)
+	s.endPoll(logger, "/project", nil, noProject)
 
 	s.LeaveStore()
 	if !s.BeginPoll(time.Now()) {
 		t.Fatal("a tick after a store switch began no poll")
 	}
-	s.EndPoll(logger, "/project", nil, errors.New("revier list: exit status 1"))
+	s.endPoll(logger, "/project", nil, errors.New("revier list: exit status 1"))
 	if !s.BeginPoll(time.Now()) {
 		t.Error("the tick after a listing failure began no poll")
 	}
@@ -121,24 +121,24 @@ func TestAFailingPollLogsOncePerFailure(t *testing.T) {
 	failed := errors.New("revier list: exit status 1")
 
 	s := &AgentState{}
-	s.EndPoll(logger, "/project", nil, failed)
-	s.EndPoll(logger, "/project", nil, failed)
+	s.endPoll(logger, "/project", nil, failed)
+	s.endPoll(logger, "/project", nil, failed)
 	if got := strings.Count(log.String(), "level=WARN msg=\"revier agent listing failed"); got != 1 {
 		t.Errorf("two failed polls logged %d WARN records:\n%s", got, log)
 	}
 	if !strings.Contains(log.String(), "project_root=/project error=\"revier list: exit status 1\"") {
 		t.Errorf("the record does not name the project root and the error:\n%s", log)
 	}
-	s.EndPoll(logger, "/project", nil, nil)
-	s.EndPoll(logger, "/project", nil, failed)
+	s.endPoll(logger, "/project", nil, nil)
+	s.endPoll(logger, "/project", nil, failed)
 	if got := strings.Count(log.String(), "level=WARN"); got != 2 {
 		t.Errorf("a failure after a success logged %d WARN records in all, want 2", got)
 	}
 
 	log.Reset()
 	s = &AgentState{}
-	s.EndPoll(logger, "/project", nil, agent.ErrNoProject)
-	s.EndPoll(logger, "/project", nil, agent.ErrNoProject)
+	s.endPoll(logger, "/project", nil, agent.ErrNoProject)
+	s.endPoll(logger, "/project", nil, agent.ErrNoProject)
 	if got := strings.Count(log.String(), "level=DEBUG msg=\"project is not a revier project"); got != 1 || strings.Contains(log.String(), "level=WARN") {
 		t.Errorf("two polls outside a revier project logged:\n%s", log)
 	}
@@ -156,7 +156,7 @@ func TestASessionIsNotResumedTwiceAtOnce(t *testing.T) {
 	if !s.BeginResume("s-2") {
 		t.Error("a resume of another session did not begin")
 	}
-	s.EndResume("s-1")
+	s.endResume("s-1")
 	if !s.BeginResume("s-1") {
 		t.Error("the session cannot be resumed again after its resume ended")
 	}
@@ -179,7 +179,7 @@ func TestAResumeInFlightSurvivesAStoreSwitch(t *testing.T) {
 	if s.BeginResume("s-gone") {
 		t.Error("a second resume of the session began after the store switch")
 	}
-	s.EndResume("s-gone")
+	s.endResume("s-gone")
 	if !s.Working() {
 		t.Error("the prompt in flight was forgotten by the store switch")
 	}
@@ -225,7 +225,7 @@ func TestTheLookupWaitEndsWithSkippedTicksOrARefresh(t *testing.T) {
 	} {
 		s := &AgentState{}
 		s.BeginPoll(time.Now())
-		s.EndPoll(slog.New(slog.DiscardHandler), "/project", nil, agent.ErrNoProject)
+		s.endPoll(slog.New(slog.DiscardHandler), "/project", nil, agent.ErrNoProject)
 		if !s.LookupWaits() {
 			t.Fatalf("%s: no wait after a poll outside a project", name)
 		}

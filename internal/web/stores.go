@@ -94,10 +94,11 @@ func (s *Server) serveStores(w http.ResponseWriter, r *http.Request) {
 	s.writePage(w, r, http.StatusOK, storesTemplate, "Stores", "/stores", view)
 }
 
-// listStores is the central stores and the sync line. A sync state that cannot
-// be read gives no line and is only logged: the list does not depend on it.
+// listStores is the central stores and the sync line. A failed list reads no
+// sync state. A sync state that cannot be read gives no line and is only
+// logged: the list does not depend on it.
 func (s *Server) listStores(catalog storecatalog.Catalog) (entries []storecatalog.Entry, sync string, err error) {
-	entries, err = catalog.Stores(s.ctx)
+	entries, err = core.ListStores(s.ctx, catalog)
 	if err != nil {
 		return nil, "", err
 	}

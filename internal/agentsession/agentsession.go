@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -26,6 +27,11 @@ const MaxAge = 30 * 24 * time.Hour
 const (
 	dirMode  = 0o700
 	fileMode = 0o600
+
+	// lockWait is how long a change waits for the other ones of its store. It is
+	// limited because a process that is suspended in a change keeps the lock.
+	lockWait = 2 * time.Second
+	lockPoll = 5 * time.Millisecond
 )
 
 // Turn is one prompt of the operator or one answer of the agent.
@@ -221,15 +227,38 @@ func Load(dir, storeDir string, now time.Time) ([]Session, error) {
 	return kept, nil
 }
 
-// saveMu lets one change of a session file run at a time in the process,
-// whichever Saver makes it.
-var saveMu sync.Mutex
+// lockStore keeps every other change, of this process and of another one, from
+// the session file of the store at storeDir until the returned file is closed,
+// or the process ends. The lock belongs to the open file, so each change opens
+// its own. It is on a file beside the session file, which stays: Save replaces
+// the session file, and with it a lock on it.
+func lockStore(dir, storeDir string) (*os.File, error) {
+	if err := os.MkdirAll(dir, dirMode); err != nil {
+		return nil, err
+	}
+	lock, err := os.OpenFile(path(dir, storeDir)+".lock", os.O_CREATE|os.O_RDWR, fileMode)
+	if err != nil {
+		return nil, err
+	}
+	for deadline := time.Now().Add(lockWait); ; time.Sleep(lockPoll) {
+		err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if err == nil {
+			return lock, nil
+		}
+		if !errors.Is(err, syscall.EWOULDBLOCK) || time.Now().After(deadline) {
+			return nil, errors.Join(fmt.Errorf("lock %s: %w", lock.Name(), err), lock.Close())
+		}
+	}
+}
 
 // Saver saves the snapshots of one instance of the app, which numbers them.
 // Two instances in one process each hold their own. The zero value is ready
 // to use.
 type Saver struct {
-	// written is the number of the last snapshot written to each file.
+	// written is the number of the last snapshot written to each file. mu guards
+	// the map alone, never a wait for the lock of a store: that would hold back
+	// the saves of the other stores.
+	mu      sync.Mutex
 	written map[string]int
 }
 
@@ -240,10 +269,13 @@ type Saver struct {
 // both hold the two copies are joined (Session.Merge). A file that does not
 // read is not written over.
 func (v *Saver) SaveNewest(dir, storeDir string, gen int, sessions []Session) error {
-	saveMu.Lock()
-	defer saveMu.Unlock()
+	lock, err := lockStore(dir, storeDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lock.Close() }()
 	target := path(dir, storeDir)
-	if gen <= v.written[target] {
+	if gen <= v.lastWritten(target) {
 		return nil
 	}
 	onDisk, err := Load(dir, storeDir, time.Now())
@@ -253,19 +285,34 @@ func (v *Saver) SaveNewest(dir, storeDir string, gen int, sessions []Session) er
 	if err := Save(dir, storeDir, merge(sessions, onDisk)); err != nil {
 		return err
 	}
+	v.recordWritten(target, gen)
+	return nil
+}
+
+func (v *Saver) lastWritten(target string) int {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.written[target]
+}
+
+func (v *Saver) recordWritten(target string, gen int) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
 	if v.written == nil {
 		v.written = make(map[string]int)
 	}
 	v.written[target] = gen
-	return nil
 }
 
 // Amend applies change to the kept conversation created at created, in the
 // file of the store at storeDir, one save at a time with SaveNewest. A
 // conversation of a store the app left meanwhile is amended so.
 func Amend(dir, storeDir string, created time.Time, change func(*Session)) error {
-	saveMu.Lock()
-	defer saveMu.Unlock()
+	lock, err := lockStore(dir, storeDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lock.Close() }()
 	sessions, err := Load(dir, storeDir, time.Now())
 	if err != nil {
 		return err
@@ -311,7 +358,10 @@ func key(s Session) string {
 
 // Save writes the conversations of the store at storeDir to dir, readable by
 // the operator alone. It writes a temporary file and renames it, so a crash
-// leaves the old file whole.
+// leaves the old file whole. The data is synced before the rename, so a power
+// loss does not leave the name on an empty file. It does not read the file
+// first and takes no lock: SaveNewest and Amend change a file that another
+// instance can hold.
 func Save(dir, storeDir string, sessions []Session) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return err
@@ -328,6 +378,9 @@ func Save(dir, storeDir string, sessions []Session) error {
 	_, err = tmp.Write(data)
 	if err == nil {
 		err = tmp.Chmod(fileMode)
+	}
+	if err == nil {
+		err = tmp.Sync()
 	}
 	if closeErr := tmp.Close(); err == nil {
 		err = closeErr

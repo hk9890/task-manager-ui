@@ -93,7 +93,7 @@ func TestTheDocsColumnDrawsTheStatusOfAClosedDocOnly(t *testing.T) {
 	gw := fakes.NewTracked()
 	seedMixed(gw)
 
-	view := testui.AnsiEscapePattern.ReplaceAllString(loadedModel(t, gw).View(0), "")
+	view := testui.Plain(loadedModel(t, gw).View(0))
 
 	testui.AssertContainsAll(t, view, "│▌   P2 tm-1 ", "│    P2 CLS tm-2 ")
 	testui.AssertNotContainsAny(t, view, "│▌   P2 OPN tm-1")
@@ -101,8 +101,7 @@ func TestTheDocsColumnDrawsTheStatusOfAClosedDocOnly(t *testing.T) {
 
 func TestDocsModeQueriesTheRepositoryWithTheDocTypeFilter(t *testing.T) {
 	repo := fakes.NewTracked()
-	m := NewModel(context.Background(), repo, nil)
-	m.SetSize(120, 30)
+	m := newModel(t, repo)
 
 	resolve(t, m, m.Init())
 
@@ -243,12 +242,12 @@ func TestDocsModeEmptyStateHasNoSelection(t *testing.T) {
 		t.Fatalf("expected movement to be inert with no docs, got %#v", cmd())
 	}
 
-	view := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	view := testui.Plain(m.View(0))
 	testui.AssertContainsAll(t, view, "│  No docs ")
 	testui.AssertNotContainsAny(t, view, "No issues")
 
 	typeText(m, "auth")
-	view = testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	view = testui.Plain(m.View(0))
 	testui.AssertContainsAll(t, view, "│  No docs ")
 	testui.AssertNotContainsAny(t, view, "No issues", "No matches")
 }

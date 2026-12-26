@@ -53,7 +53,7 @@ var fullScreenSurfaces = []string{"board", "docs", "store search", "detail", "st
 func terminalRows(t *testing.T, name, view string, width, height int) []string {
 	t.Helper()
 
-	rows := strings.Split(testui.AnsiEscapePattern.ReplaceAllString(view, ""), "\n")
+	rows := strings.Split(testui.Plain(view), "\n")
 	if len(rows) != height {
 		t.Fatalf("%s: the frame is %d rows in a terminal of %d:\n%s", name, len(rows), height, view)
 	}
@@ -171,7 +171,7 @@ func changedBox(over, under []string, width int) (left, right, top, bottom int) 
 	for y := range over {
 		for x := 0; x < width; x++ {
 			cell := ansi.Cut(over[y], x, x+1)
-			if cell != ansi.Cut(under[y], x, x+1) && ansi.Strip(cell) != " " {
+			if cell != ansi.Cut(under[y], x, x+1) && testui.Plain(cell) != " " {
 				left, right, top, bottom = min(left, x), max(right, x), min(top, y), max(bottom, y)
 			}
 		}
@@ -398,7 +398,7 @@ func TestTheWheelInTheMarginMovesNothing(t *testing.T) {
 		}
 
 		inside := send(t, m, testui.Wheel(10, 5, tea.MouseWheelDown))
-		if plainShell(inside) == testui.AnsiEscapePattern.ReplaceAllString(rest, "") {
+		if testui.Plain(testui.View(inside)) == testui.Plain(rest) {
 			t.Fatalf("fixture: a wheel notch on %s moved nothing", name)
 		}
 	}
@@ -429,7 +429,7 @@ func TestDragCopiesTheTextUnderTheBoxInsideTheMargin(t *testing.T) {
 	if !found || lipgloss.Width(before) != x || !strings.HasPrefix(box, title+"\x1b[0m") {
 		t.Fatalf("the box is not drawn over the title at column %d:\n%q", x, line)
 	}
-	if got, want := testui.AnsiEscapePattern.ReplaceAllString(testui.View(m), ""), testui.AnsiEscapePattern.ReplaceAllString(frozen, ""); got != want {
+	if got, want := testui.Plain(testui.View(m)), testui.Plain(frozen); got != want {
 		t.Fatalf("drawing the box moved text on the screen:\n%s", got)
 	}
 

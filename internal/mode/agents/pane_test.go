@@ -17,18 +17,28 @@ import (
 	uiagents "github.com/hk9890/task-manager-ui/internal/ui/agents"
 )
 
+// newPaneTab is a tab wide enough for the Agent pane, entered, whose pause
+// before a read ends at once.
+func newPaneTab(t *testing.T, bindings config.ResolvedKeyBindings, read Read) *Model {
+	t.Helper()
+	m := NewModel(context.Background(), memory.New(), nil, bindings, read)
+	if m.pause != readPause {
+		t.Fatalf("a new tab waits %v before it reads, want %v", m.pause, readPause)
+	}
+	m.pause = 0
+	m.SetSize(140, 30)
+	m.SetShown(true)
+	return m
+}
+
 // splitTab is a tab wide enough for the Agent pane, entered, whose reads
 // count into reads and answer "said <key>".
 func splitTab(t *testing.T, reads map[string]int) *Model {
 	t.Helper()
-	read := func(_ context.Context, a agent.Agent) (string, error) {
+	return newPaneTab(t, keys(t), func(_ context.Context, a agent.Agent) (string, error) {
 		reads[a.Key()]++
 		return "said " + a.Key(), nil
-	}
-	m := NewModel(context.Background(), memory.New(), nil, keys(t), read)
-	m.SetSize(140, 30)
-	m.SetShown(true)
-	return m
+	})
 }
 
 // settle runs cmd and every command it leads to: the pause of a read ends at
@@ -143,11 +153,9 @@ func TestOnlyTheRestingSelectionIsRead(t *testing.T) {
 // the wheel over it scrolls it; a new selection starts it at the top.
 func TestThePageKeysScrollThePane(t *testing.T) {
 	t.Parallel()
-	m := NewModel(context.Background(), memory.New(), nil, keys(t), func(context.Context, agent.Agent) (string, error) {
+	m := newPaneTab(t, keys(t), func(context.Context, agent.Agent) (string, error) {
 		return strings.Repeat("line\n\n", 60), nil
 	})
-	m.SetSize(140, 30)
-	m.SetShown(true)
 	settle(t, m, m.SetAgents([]agent.Agent{live("s-1", "1", agent.Idle), live("s-2", "2", agent.Idle)}, true, polledLater, "", nil))
 
 	m.Update(testui.Press("pgdown"))
@@ -179,11 +187,9 @@ func TestThePaneScrollsWithTheBoardPageKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := NewModel(context.Background(), memory.New(), nil, rebound, func(context.Context, agent.Agent) (string, error) {
+	m := newPaneTab(t, rebound, func(context.Context, agent.Agent) (string, error) {
 		return strings.Repeat("line\n\n", 60), nil
 	})
-	m.SetSize(140, 30)
-	m.SetShown(true)
 	agents := make([]agent.Agent, 0, 30)
 	for i := range 30 {
 		agents = append(agents, live(fmt.Sprintf("s-%02d", i), fmt.Sprintf("%02d", i), agent.Idle))

@@ -102,7 +102,7 @@ func TestCreateKeyOpensTheEditorAndSaveCreatesTheIssue(t *testing.T) {
 	m, gw := editorShell(t)
 
 	m = openEditor(t, m, "alt+n")
-	view := plainShell(m)
+	view := testui.Plain(testui.View(m))
 	testui.AssertContainsAll(t, view, "New issue", "a new issue", "Title", "Type", "Priority", "Assignee", "Labels", "Description", "Save ctrl+s", "Cancel esc")
 	if strings.Contains(view, "Status") || strings.Contains(view, "Board") {
 		t.Fatalf("a new issue draws a status row or the shell chrome:\n%s", view)
@@ -148,7 +148,7 @@ func TestUpdateKeyReadsTheIssueAgainAndSaveWritesTitleAndDescription(t *testing.
 	if !gw.HasCallSince(mark, fakes.MethodIssue) || !gw.HasCallSince(mark, fakes.MethodCatalogs) {
 		t.Fatalf("the editor opened without reading the issue and the catalogs again, calls=%#v", gw.Calls()[mark:])
 	}
-	testui.AssertContainsAll(t, plainShell(m), "Edit issue tm-1", "Ready first", "Status", "open", "hans", "ui", "The stored description.")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Edit issue tm-1", "Ready first", "Status", "open", "hans", "ui", "The stored description.")
 
 	m = typeInto(t, m, " again")
 	for range 6 {
@@ -185,7 +185,7 @@ func TestTheEditorHidesAndKeepsTheLinkLabels(t *testing.T) {
 	}
 
 	m = openEditor(t, m, "alt+u")
-	if view := plainShell(m); strings.Contains(view, "agent-session:") {
+	if view := testui.Plain(testui.View(m)); strings.Contains(view, "agent-session:") {
 		t.Fatalf("the editor shows the link label:\n%s", view)
 	}
 	for range 5 {
@@ -221,7 +221,7 @@ func TestCloseKeyOpensTheEditorOnTheReasonAndSaveCloses(t *testing.T) {
 		m, gw := editorShell(t)
 
 		m = openEditor(t, m, "delete")
-		testui.AssertContainsAll(t, plainShell(m), "Close issue tm-1", "closed", "Reason")
+		testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Close issue tm-1", "closed", "Reason")
 		if writes := writeCalls(gw); len(writes) != 0 {
 			t.Fatalf("the close key wrote %v before a save", writes)
 		}
@@ -296,7 +296,7 @@ func TestRefusedCloseAfterAWrittenUpdateSaysWhatIsSaved(t *testing.T) {
 	if m.active != mode.IssueEdit {
 		t.Fatalf("a refused close closed the editor; the shell is on %q", m.active)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "a hook refused the close", "The other changes are saved.", "Ready first!")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "a hook refused the close", "The other changes are saved.", "Ready first!")
 	if state := issueState(gw, "tm-1"); state.Summary.Title != "Ready first!" || state.Summary.Status != "open" {
 		t.Errorf("the store holds %+v", state.Summary)
 	}
@@ -323,12 +323,12 @@ func TestSteppingTheStatusOffClosedReopensInOneUpdate(t *testing.T) {
 	}
 
 	m = openEditor(t, m, "alt+u")
-	testui.AssertContainsAll(t, plainShell(m), "closed", "Reason", "earlier")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "closed", "Reason", "earlier")
 	m = pressKey(t, m, "tab")   // status; the reason is read-only
 	m = pressKey(t, m, "right") // wraps to open
 	m = pressKey(t, m, "tab")
-	if strings.Contains(plainShell(m), "Reason") {
-		t.Fatalf("the reason row stays under an open status:\n%s", plainShell(m))
+	if strings.Contains(testui.Plain(testui.View(m)), "Reason") {
+		t.Fatalf("the reason row stays under an open status:\n%s", testui.Plain(testui.View(m)))
 	}
 	m = pressKey(t, m, "ctrl+s")
 
@@ -358,7 +358,7 @@ func TestChangeToAClosedIssueIsRefusedOnTheEditor(t *testing.T) {
 	m = typeInto(t, m, " typed")
 	m = pressKey(t, m, "ctrl+s")
 
-	view := plainShell(m)
+	view := testui.Plain(testui.View(m))
 	if m.active != mode.IssueEdit || !strings.Contains(view, "issue is closed; reopen it before editing") || !strings.Contains(view, "Ready first typed") {
 		t.Errorf("the refusal is not on the editor (shell on %q):\n%s", m.active, view)
 	}
@@ -375,7 +375,7 @@ func TestCommentKeyOpensTheTextAloneAndSaveAddsTheComment(t *testing.T) {
 	if gw.CallCount() != mark {
 		t.Errorf("a new comment read the store before it opened: %#v", gw.Calls()[mark:])
 	}
-	view := plainShell(m)
+	view := testui.Plain(testui.View(m))
 	testui.AssertContainsAll(t, view, "New comment on tm-1", "Ready first", "Comment", "Save ctrl+s")
 	if strings.Contains(view, "Title") || strings.Contains(view, "Priority") {
 		t.Fatalf("a comment draws issue fields:\n%s", view)
@@ -475,7 +475,7 @@ func TestSaveAfterACloseElsewhereIsRefusedOnTheEditor(t *testing.T) {
 			m = send(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
 
 			m = tt.edit(t, m)
-			testui.AssertContainsAll(t, plainShell(m), tt.typed)
+			testui.AssertContainsAll(t, testui.Plain(testui.View(m)), tt.typed)
 			if err := repo.CloseIssue(t.Context(), created.IssueID, domain.CloseIssueInput{Reason: "their reason"}); err != nil {
 				t.Fatalf("CloseIssue: %v", err)
 			}
@@ -484,7 +484,7 @@ func TestSaveAfterACloseElsewhereIsRefusedOnTheEditor(t *testing.T) {
 			if m.active != mode.IssueEdit {
 				t.Fatalf("the save closed the editor; the shell is on %q with toast %q", m.active, m.toast.View())
 			}
-			testui.AssertContainsAll(t, plainShell(m), tt.refusal, tt.typed)
+			testui.AssertContainsAll(t, testui.Plain(testui.View(m)), tt.refusal, tt.typed)
 			issue, err := repo.Issue(t.Context(), created.IssueID)
 			if err != nil {
 				t.Fatalf("Issue: %v", err)
@@ -522,7 +522,7 @@ func TestRefusedWriteKeepsTheEditorAndTheTypedValues(t *testing.T) {
 			if m.active != mode.IssueEdit {
 				t.Fatalf("a refused write closed the editor; the shell is on %q", m.active)
 			}
-			testui.AssertContainsAll(t, plainShell(m), "the body has no Context section", "typed-by-hand", "Save ctrl+s")
+			testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "the body has no Context section", "typed-by-hand", "Save ctrl+s")
 			if m.toast.Visible() {
 				t.Errorf("a refused write raised the toast %q; the screen shows it", m.toast.View())
 			}
@@ -535,7 +535,7 @@ func TestRefusedWriteKeepsTheEditorAndTheTypedValues(t *testing.T) {
 			m = typeInto(t, m, "-more")
 			m = pressKey(t, m, "ctrl+s")
 			if m.active != mode.Board {
-				t.Errorf("the second save left the shell on %q; error %q", m.active, plainShell(m))
+				t.Errorf("the second save left the shell on %q; error %q", m.active, testui.Plain(testui.View(m)))
 			}
 		})
 	}
@@ -549,8 +549,8 @@ func TestStoreValidationIsShownOnTheEditor(t *testing.T) {
 		m = openEditor(t, m, key)
 		m = pressKey(t, m, "ctrl+s")
 
-		if m.active != mode.IssueEdit || !strings.Contains(plainShell(m), want) {
-			t.Errorf("%s: an empty save left the shell on %q:\n%s", key, m.active, plainShell(m))
+		if m.active != mode.IssueEdit || !strings.Contains(testui.Plain(testui.View(m)), want) {
+			t.Errorf("%s: an empty save left the shell on %q:\n%s", key, m.active, testui.Plain(testui.View(m)))
 		}
 		if writes := writeCalls(gw); len(writes) != 1 {
 			t.Errorf("%s: writes = %v, want the one the store refused", key, writes)
@@ -574,8 +574,8 @@ func TestEscapeDiscardsTheTypedTextAndWritesNothing(t *testing.T) {
 
 	// The next open starts from the store, not from what was discarded.
 	m = openEditor(t, m, "alt+u")
-	if strings.Contains(plainShell(m), "changed") {
-		t.Errorf("the discarded text is back:\n%s", plainShell(m))
+	if strings.Contains(testui.Plain(testui.View(m)), "changed") {
+		t.Errorf("the discarded text is back:\n%s", testui.Plain(testui.View(m)))
 	}
 }
 
@@ -633,8 +633,8 @@ func TestEscapeDuringASaveLeavesTheEditorOpen(t *testing.T) {
 	m = next.(Model)
 	next, save := m.Update(submit())
 	m = next.(Model)
-	if !strings.Contains(plainShell(m), "Saving…") {
-		t.Fatalf("a save in flight is not shown:\n%s", plainShell(m))
+	if !strings.Contains(testui.Plain(testui.View(m)), "Saving…") {
+		t.Fatalf("a save in flight is not shown:\n%s", testui.Plain(testui.View(m)))
 	}
 
 	m = pressKey(t, m, "esc")
@@ -646,7 +646,7 @@ func TestEscapeDuringASaveLeavesTheEditorOpen(t *testing.T) {
 	}
 
 	m = applyMessages(t, m, runBatch(save))
-	view := plainShell(m)
+	view := testui.Plain(testui.View(m))
 	if m.active != mode.IssueEdit || !strings.Contains(view, "update issue: refused") || !strings.Contains(view, "Ready first typed") || strings.Contains(view, "ignored") {
 		t.Errorf("the refused write did not find the typed values on screen (on %q):\n%s", m.active, view)
 	}
@@ -811,35 +811,13 @@ func TestSaveWritesTheIssueTheEditorWasOpenedOn(t *testing.T) {
 	}
 }
 
-func TestEditorHintsNameTheBuiltInKeysAndTheBoundOnes(t *testing.T) {
-	t.Parallel()
-
-	keys, err := config.ResolveKeyBindings(config.DefaultKeyBindings())
-	if err != nil {
-		t.Fatalf("ResolveKeyBindings: %v", err)
-	}
-	hint := func(kind issueeditmode.Kind) string {
-		var parts []string
-		for _, h := range editorHints(keys, kind) {
-			parts = append(parts, h.Key+" "+h.Desc)
-		}
-		return strings.Join(parts, ", ")
-	}
-	if got, want := hint(issueeditmode.KindEdit), "tab/shift+tab field, ctrl+s save, esc cancel, ←→ change, ctrl+c quit"; got != want {
-		t.Errorf("issue hints = %q, want %q", got, want)
-	}
-	if got, want := hint(issueeditmode.KindCommentAdd), "tab/shift+tab field, ctrl+s save, esc cancel, ctrl+c quit"; got != want {
-		t.Errorf("comment hints = %q, want %q", got, want)
-	}
-}
-
 func TestIssueEditorGolden(t *testing.T) {
 	withModelNow(t, time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC))
 	m, _ := editorShell(t)
 
 	m = openEditor(t, m, "alt+u")
-	if m.editorTarget.kind != issueeditmode.KindEdit || m.editorReturn != mode.Board {
-		t.Fatalf("the editor target is %+v, returning to %q", m.editorTarget, m.editorReturn)
+	if m.editorTarget.kind != issueeditmode.KindEdit || m.screenReturn != mode.Board {
+		t.Fatalf("the editor target is %+v, returning to %q", m.editorTarget, m.screenReturn)
 	}
 	testui.AssertMatchesGoldenNormalized(t, []byte(testui.View(m)), "model_issue_editor_w80.golden")
 }
@@ -850,7 +828,7 @@ func TestResizeSizesTheEditor(t *testing.T) {
 	m = openEditor(t, m, "alt+u")
 	m = send(t, m, tea.WindowSizeMsg{Width: 60, Height: 20})
 
-	lines := strings.Split(plainShell(m), "\n")
+	lines := strings.Split(testui.Plain(testui.View(m)), "\n")
 	if len(lines) != 20 {
 		t.Errorf("the editor is %d lines on a terminal of 20", len(lines))
 	}

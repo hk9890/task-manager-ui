@@ -8,13 +8,31 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
+	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
-// commentsState is an issue with three comments at 100x30, with the keys the
-// detail mode passes for the buttons. core.OrderedComments puts carol first.
+// defaultButtonKeys is the keys the detail mode passes for the buttons under the
+// default bindings.
+func defaultButtonKeys(t *testing.T) ButtonKeys {
+	t.Helper()
+	keys, err := config.ResolveKeyBindings(config.DefaultKeyBindings())
+	if err != nil {
+		t.Fatalf("ResolveKeyBindings: %v", err)
+	}
+	return ButtonKeys{
+		EditIssue:     keys.DisplayLabel(config.ShellContext, config.ShellActionUpdateIssue),
+		AddComment:    keys.DisplayLabel(config.ShellContext, config.ShellActionCommentIssue),
+		EditComment:   "enter",
+		DeleteComment: keys.DisplayLabel(config.DetailContext, config.DetailActionDeleteComment),
+		LaunchAgent:   keys.DisplayLabel(config.ShellContext, config.ShellActionLaunchAgent),
+	}
+}
+
+// commentsState is an issue with three comments at 100x30, with the default keys
+// on the buttons. core.OrderedComments puts carol first.
 func commentsState(t *testing.T) State {
 	t.Helper()
 	return State{
@@ -28,7 +46,7 @@ func commentsState(t *testing.T) State {
 				{ID: "c-3", Author: "carol", Body: "Third chronologically", CreatedAt: mustTime(t, "2026-04-05T14:00:00Z")},
 			},
 		},
-		ButtonKeys: ButtonKeys{EditIssue: "alt+u", AddComment: "alt+a", EditComment: "enter", DeleteComment: "alt+d", LaunchAgent: "alt+i"},
+		ButtonKeys: defaultButtonKeys(t),
 		Width:      100,
 		Height:     30,
 	}
@@ -51,7 +69,7 @@ func TestRenderSelectedCommentGolden(t *testing.T) {
 	state := commentsState(t)
 	state.FocusPane = FocusPaneComments
 	state.CommentIndex = 1
-	testui.AssertMatchesGolden(t, []byte(Render(state)), "comments_selected_w100.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(Render(state)), "comments_selected_w100.golden")
 }
 
 func TestRenderNoCommentsGolden(t *testing.T) {
@@ -59,7 +77,7 @@ func TestRenderNoCommentsGolden(t *testing.T) {
 
 	state := commentsState(t)
 	state.Detail.Comments = nil
-	testui.AssertMatchesGolden(t, []byte(Render(state)), "comments_none_w100.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(Render(state)), "comments_none_w100.golden")
 }
 
 // TestAQuotedCommentIsMarkdownNotALog: a comment that quotes three lines or
@@ -296,7 +314,7 @@ func TestTheEditButtonEndsInTheColumnOfTheAddButton(t *testing.T) {
 func TestAnIDLineWithoutRoomDrawsNoEditButton(t *testing.T) {
 	t.Parallel()
 
-	pane := ContentPaneState{Detail: commentsState(t).Detail}
+	pane := ContentPaneState{Detail: commentsState(t).Detail, ButtonKeys: defaultButtonKeys(t)}
 	pane.Detail.Summary.ID = "tm-a-long-issue-id"
 	content := renderContentPaneLines(pane, 30, 20)
 	if !strings.Contains(content.lines[0], "tm-a-long-issue-id") || strings.Contains(content.lines[0], "edit") || content.idButtons != nil {

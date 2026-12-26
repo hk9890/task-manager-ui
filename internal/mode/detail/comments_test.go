@@ -72,7 +72,7 @@ func selectedCommentID(m *Model) string {
 func barLines(m *Model) []string {
 	bar, _ := styles.SelectionPrefix(true, false)
 	var lines []string
-	for _, line := range strings.Split(testui.AnsiEscapePattern.ReplaceAllString(m.View(commentsWidth, commentsHeight, false, 0), ""), "\n") {
+	for _, line := range strings.Split(testui.Plain(m.View(commentsWidth, commentsHeight, false, 0)), "\n") {
 		if strings.HasPrefix(line, "│"+bar) {
 			lines = append(lines, line)
 		}
@@ -148,7 +148,7 @@ func TestAPageKeyKeepsTheSelectedCommentDrawn(t *testing.T) {
 		lines := barLines(m)
 		if len(lines) == 0 {
 			t.Fatalf("step %d (%s): the selected comment %s is not drawn:\n%s", step, press, comment.ID,
-				testui.AnsiEscapePattern.ReplaceAllString(m.View(commentsWidth, commentsHeight, false, 0), ""))
+				testui.Plain(m.View(commentsWidth, commentsHeight, false, 0)))
 		}
 		if step < 3 && m.ContentScrollOffset <= before {
 			t.Fatalf("step %d (%s): offset %d after %d, want the pane scrolled down", step, press, m.ContentScrollOffset, before)
@@ -205,13 +205,13 @@ func TestTheWheelKeepsTheSelectedCommentDrawn(t *testing.T) {
 	x, y := testui.FindCell(t, m.View(commentsWidth, commentsHeight, false, 0), "body-1 first")
 	for step, kind := range []mode.MouseKind{mode.MouseWheelDown, mode.MouseWheelDown, mode.MouseWheelDown, mode.MouseWheelDown, mode.MouseWheelDown, mode.MouseWheelUp, mode.MouseWheelUp} {
 		before := m.ContentScrollOffset
-		m.HandleMouse(mode.MouseMsg{Kind: kind, X: x, Y: y, At: mouseStart}, commentsWidth, commentsHeight)
+		m.HandleMouse(mode.MouseMsg{Kind: kind, X: x, Y: y, At: testui.MouseStart}, commentsWidth, commentsHeight)
 		if m.ContentScrollOffset == before {
 			t.Fatalf("step %d: the wheel did not scroll, offset %d", step, before)
 		}
 		if m.FocusPane != uidetail.FocusPaneComments || len(barLines(m)) == 0 {
 			t.Fatalf("step %d: focus %d, the selected comment %s is not drawn:\n%s", step, m.FocusPane, selectedCommentID(m),
-				testui.AnsiEscapePattern.ReplaceAllString(m.View(commentsWidth, commentsHeight, false, 0), ""))
+				testui.Plain(m.View(commentsWidth, commentsHeight, false, 0)))
 		}
 	}
 }
@@ -234,7 +234,7 @@ func TestAWindowOnTheGapBetweenTwoCommentsKeepsTheCommentsFocused(t *testing.T) 
 			for step := 0; step < 40; step++ {
 				before := m.ContentScrollOffset
 				if wheel {
-					m.HandleMouse(mode.MouseMsg{Kind: mode.MouseWheelDown, X: x, Y: y, At: mouseStart}, size.width, size.height)
+					m.HandleMouse(mode.MouseMsg{Kind: mode.MouseWheelDown, X: x, Y: y, At: testui.MouseStart}, size.width, size.height)
 				} else {
 					m.HandleKey(testui.Press("pgdown"), size.width, size.height)
 				}
@@ -306,7 +306,7 @@ func TestTheHeaderOfATallSelectedCommentIsDrawn(t *testing.T) {
 	for step, press := range []string{"down", "down", "down", "up", "up", "end", "home"} {
 		key(t, m, testui.Press(press))
 		comment, _ := m.SelectedComment()
-		view := testui.AnsiEscapePattern.ReplaceAllString(m.View(commentsWidth, commentsHeight, false, 0), "")
+		view := testui.Plain(m.View(commentsWidth, commentsHeight, false, 0))
 		lines := barLines(m)
 		if len(lines) == 0 || !strings.Contains(lines[0], comment.Author) {
 			t.Fatalf("step %d (%s): the header of %s is not drawn under the bar:\n%s", step, press, comment.Author, view)
@@ -349,8 +349,7 @@ func TestClicksOnTheButtonsAndOnAComment(t *testing.T) {
 	m := commentsDetail(t, 3)
 	click := func(text string) tea.Cmd {
 		t.Helper()
-		x, y := testui.FindCell(t, m.View(commentsWidth, commentsHeight, false, 0), text)
-		return m.HandleMouse(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y, At: mouseStart}, commentsWidth, commentsHeight)
+		return m.HandleMouse(testui.MouseAt(t, m.View(commentsWidth, commentsHeight, false, 0), mode.MouseClick, text, 0), commentsWidth, commentsHeight)
 	}
 
 	testui.AssertActionRequest(t, click("edit alt+u")(), mode.Detail, mode.ActionEditIssue)
@@ -389,7 +388,7 @@ func TestASecondClickInPlaceOnACommentPressesNoButtonDrawnUnderIt(t *testing.T) 
 	m.SelectComment(0)
 
 	clickAt := func(ms int) tea.Cmd {
-		at := mouseStart.Add(time.Duration(ms) * time.Millisecond)
+		at := testui.MouseStart.Add(time.Duration(ms) * time.Millisecond)
 		return m.HandleMouse(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y, At: at}, commentsWidth, commentsHeight)
 	}
 
@@ -407,8 +406,7 @@ func TestThePointerLightsAPaneButton(t *testing.T) {
 
 	m := commentsDetail(t, 1)
 	idle := m.View(commentsWidth, commentsHeight, false, 0)
-	x, y := testui.FindCell(t, idle, "add alt+a")
-	m.HandleMouse(mode.MouseMsg{Kind: mode.MouseMove, X: x, Y: y, At: mouseStart}, commentsWidth, commentsHeight)
+	m.HandleMouse(testui.MouseAt(t, idle, mode.MouseMove, "add alt+a", 0), commentsWidth, commentsHeight)
 	if m.View(commentsWidth, commentsHeight, false, 0) == idle {
 		t.Fatal("the button under the pointer is drawn as at rest")
 	}
@@ -517,7 +515,7 @@ func TestTheDetailsPaneNeverTakesTheFocus(t *testing.T) {
 	bar, _ := styles.SelectionPrefix(true, false)
 	metadataHasNoCursor := func(m *Model) {
 		t.Helper()
-		view := testui.AnsiEscapePattern.ReplaceAllString(m.View(width, height, false, 0), "")
+		view := testui.Plain(m.View(width, height, false, 0))
 		for _, field := range []string{"Status", "Priority"} {
 			if strings.Contains(view, bar+field) {
 				t.Fatalf("the Details pane draws a cursor on %s:\n%s", field, view)
@@ -544,8 +542,7 @@ func TestTheDetailsPaneNeverTakesTheFocus(t *testing.T) {
 
 	m.FocusPane = uidetail.FocusPaneDependencies
 	for _, kind := range []mode.MouseKind{mode.MouseClick, mode.MouseWheelDown} {
-		x, y := testui.FindCell(t, m.View(width, height, false, 0), "Priority")
-		if cmd := m.HandleMouse(mode.MouseMsg{Kind: kind, X: x, Y: y, At: mouseStart}, width, height); cmd != nil {
+		if cmd := m.HandleMouse(testui.MouseAt(t, m.View(width, height, false, 0), kind, "Priority", 0), width, height); cmd != nil {
 			t.Fatalf("mouse event %d on the Details pane produced %#v", kind, cmd())
 		}
 		if m.FocusPane != uidetail.FocusPaneDependencies || m.ContentScrollOffset != 0 {

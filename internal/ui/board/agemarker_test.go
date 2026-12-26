@@ -114,7 +114,7 @@ func renderAged(rows []domain.IssueSummary, offset, selected, height int, marker
 		Height: height,
 		Now:    now,
 	})
-	return testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	return testui.Plain(view)
 }
 
 func TestRenderWindowsOnIssueIndexAcrossDividers(t *testing.T) {
@@ -307,7 +307,7 @@ func TestEnsureVisibleKeepsBothLinesOfTheSelectedIssueDrawn(t *testing.T) {
 						}
 					}
 
-					plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+					plain := testui.Plain(view)
 					first, last := -1, -1
 					for idx := range rows {
 						if strings.Contains(plain, fmt.Sprintf("Issue %02d", idx)) && strings.Contains(plain, fmt.Sprintf("tm-%02d", idx)) {
@@ -354,7 +354,7 @@ func TestRenderCountsOnlyTheIssuesDrawnWhole(t *testing.T) {
 		Now:     markerNow,
 	}
 	view := Render(state)
-	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
+	plain := testui.Plain(view)
 	testui.AssertContainsAll(t, plain, "tm-00", "tm-01", "Issue 02", " 4 ─╮")
 	testui.AssertNotContainsAny(t, plain, "tm-02", "Issue 03")
 	assertExtentNote(t, plain, "2 more")
@@ -366,14 +366,14 @@ func TestRenderCountsOnlyTheIssuesDrawnWhole(t *testing.T) {
 
 	// An even number of content rows holds whole issues only.
 	state.Height = 10
-	plain = testui.AnsiEscapePattern.ReplaceAllString(Render(state), "")
+	plain = testui.Plain(Render(state))
 	testui.AssertContainsAll(t, plain, "tm-02")
 	testui.AssertNotContainsAny(t, plain, "Issue 03")
 	assertExtentNote(t, plain, "1 more")
 
 	// With every issue drawn whole the bottom border has no note.
 	state.Height = 12
-	plain = testui.AnsiEscapePattern.ReplaceAllString(Render(state), "")
+	plain = testui.Plain(Render(state))
 	testui.AssertContainsAll(t, plain, "tm-03", " 4 ─╮")
 	testui.AssertNotContainsAny(t, plain, " of 4")
 	assertExtentNote(t, plain, "")
@@ -425,7 +425,7 @@ func TestMaxOffsetIsTheFirstIssueTheRestOfTheListFitsFrom(t *testing.T) {
 				col := tc.col
 				col.ScrollOffset, col.SelectedRow, col.TotalIsExact = offset, -1, true
 				view := Render(State{Columns: []Column{col}, Width: 60, Height: tc.capacity + headLines + 2, Now: markerNow})
-				return strings.Contains(testui.AnsiEscapePattern.ReplaceAllString(view, ""), lastID)
+				return strings.Contains(testui.Plain(view), lastID)
 			}
 			if tc.capacity >= 2 && !draws(got) {
 				t.Errorf("offset %d does not draw the last issue %s", got, lastID)

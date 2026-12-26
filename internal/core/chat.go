@@ -233,8 +233,7 @@ type ChatStepKind int
 const (
 	// ChatStays does nothing. A note in the transcript says why.
 	ChatStays ChatStepKind = iota
-	// ChatPrompts sends Prompt, and then brings the agent it started to the
-	// front.
+	// ChatPrompts sends Prompt.
 	ChatPrompts
 	// ChatFocuses brings Agent, which is live, to the front.
 	ChatFocuses
@@ -273,14 +272,16 @@ func (c *Chat) Terminal(s Services, agents *AgentState, text string) ChatStep {
 		conv.Note("The agent is starting. Wait for it.")
 		return ChatStep{}
 	}
-	if oneLine(text) == "" {
-		return ChatStep{Kind: ChatPrompts, Prompt: c.request("Continue in the terminal.",
-			"Read the context, then wait for the operator's instructions in this terminal.")}
+	request := c.request("Continue in the terminal.",
+		"Read the context, then wait for the operator's instructions in this terminal.")
+	if oneLine(text) != "" {
+		typed, ok := c.Prompt(s, text)
+		if !ok {
+			return ChatStep{}
+		}
+		request = typed
 	}
-	request, ok := c.Prompt(s, text)
-	if !ok {
-		return ChatStep{}
-	}
+	request.Focus = true
 	return ChatStep{Kind: ChatPrompts, Prompt: request}
 }
 

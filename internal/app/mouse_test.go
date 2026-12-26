@@ -183,7 +183,7 @@ func TestClickOnATabSwitchesToIt(t *testing.T) {
 // headerLine is one line of the shell's header, without colour, as a hit-test
 // test finds a tab or a button on it with testui.FindCell.
 func headerLine(m Model, row int) string {
-	return testui.AnsiEscapePattern.ReplaceAllString(strings.Split(m.screen(), "\n")[row], "")
+	return testui.Plain(strings.Split(m.screen(), "\n")[row])
 }
 
 // topBar is the menu bar: the buttons and the version.
@@ -354,7 +354,6 @@ func TestClickOnABarButtonDoesWhatItsKeyDoes(t *testing.T) {
 		}
 		return m
 	}
-	plain := func(m Model) string { return testui.AnsiEscapePattern.ReplaceAllString(testui.View(m), "") }
 
 	cases := []struct {
 		label, action string
@@ -362,8 +361,8 @@ func TestClickOnABarButtonDoesWhatItsKeyDoes(t *testing.T) {
 	}{
 		{label: "stores", action: config.ShellActionStorePicker, check: func(t *testing.T, m Model) {
 			t.Helper()
-			if m.active != mode.StorePicker || m.pickerReturn != mode.Board {
-				t.Errorf("on %q returning to %q, want the picker returning to the board", m.active, m.pickerReturn)
+			if m.active != mode.StorePicker || m.screenReturn != mode.Board {
+				t.Errorf("on %q returning to %q, want the picker returning to the board", m.active, m.screenReturn)
 			}
 		}},
 		{label: "search", action: config.ShellActionOpenSearch, check: func(t *testing.T, m Model) {
@@ -374,13 +373,13 @@ func TestClickOnABarButtonDoesWhatItsKeyDoes(t *testing.T) {
 		}},
 		{label: "config", action: config.ShellActionOpenConfig, check: func(t *testing.T, m Model) {
 			t.Helper()
-			if m.active != mode.Config || m.configReturn != mode.Board {
-				t.Errorf("on %q returning to %q, want the configuration screen returning to the board", m.active, m.configReturn)
+			if m.active != mode.Config || m.screenReturn != mode.Board {
+				t.Errorf("on %q returning to %q, want the configuration screen returning to the board", m.active, m.screenReturn)
 			}
 		}},
 		{label: "help", action: config.ShellActionHelp, check: func(t *testing.T, m Model) {
 			t.Helper()
-			if !m.showHelp || !strings.Contains(plain(m), "Keyboard Help") {
+			if !m.showHelp || !strings.Contains(testui.Plain(testui.View(m)), "Keyboard Help") {
 				t.Errorf("the help overlay is not up (showHelp %v)", m.showHelp)
 			}
 		}},
@@ -399,7 +398,7 @@ func TestClickOnABarButtonDoesWhatItsKeyDoes(t *testing.T) {
 			for _, column := range []int{x - 1, x, x + len(tc.label), x + len(text) - 1, x + len(text)} {
 				byClick := step(base, onScreen(base, testui.Click(column, 0, tea.MouseLeft)))
 				tc.check(t, byClick)
-				if got, want := plain(byClick), plain(byKey); got != want {
+				if got, want := testui.Plain(testui.View(byClick)), testui.Plain(testui.View(byKey)); got != want {
 					t.Errorf("click on column %d of %q drew another screen than the %q key:\n%s\n--- key ---\n%s", column, text, key, got, want)
 				}
 			}
@@ -426,8 +425,8 @@ func TestBarButtonsWorkFromDetail(t *testing.T) {
 
 	x, _ := barButton(t, m, "stores", config.ShellActionStorePicker)
 	m = send(t, m, onScreen(m, testui.Click(x, 0, tea.MouseLeft)))
-	if m.active != mode.StorePicker || m.pickerReturn != mode.Detail {
-		t.Fatalf("click on stores from Detail: on %q returning to %q", m.active, m.pickerReturn)
+	if m.active != mode.StorePicker || m.screenReturn != mode.Detail {
+		t.Fatalf("click on stores from Detail: on %q returning to %q", m.active, m.screenReturn)
 	}
 	if m = send(t, m, testui.Press("esc")); m.active != mode.Detail {
 		t.Fatalf("escape from the picker landed on %q, want Detail", m.active)
@@ -523,7 +522,7 @@ func TestHoverLightsABarButtonAndLeavingClearsIt(t *testing.T) {
 	if lit == idle {
 		t.Fatal("the button under the pointer is drawn as it is at rest")
 	}
-	if got, want := testui.AnsiEscapePattern.ReplaceAllString(lit, ""), testui.AnsiEscapePattern.ReplaceAllString(idle, ""); got != want {
+	if got, want := testui.Plain(lit), testui.Plain(idle); got != want {
 		t.Fatalf("lighting a button moved text on the screen:\n%s", got)
 	}
 
@@ -651,7 +650,7 @@ func TestAnOverlayKeepsTheMouseFromTheSurfaceBelow(t *testing.T) {
 	m = send(t, m, testui.Wheel(x, y, tea.MouseWheelDown))
 	// One notch is helpWheelLines lines: the first row counts them, and
 	// stands on the fourth line, so the fifth is the first one drawn.
-	if scrolled := plainShell(m); !strings.Contains(scrolled, "… (3 earlier)") || strings.Contains(scrolled, "a page up / down") || !strings.Contains(scrolled, "the first / last row") {
+	if scrolled := testui.Plain(testui.View(m)); !strings.Contains(scrolled, "… (3 earlier)") || strings.Contains(scrolled, "a page up / down") || !strings.Contains(scrolled, "the first / last row") {
 		t.Fatalf("the wheel did not scroll the help screen three lines:\n%s", scrolled)
 	}
 	// Reopening starts at the top again.

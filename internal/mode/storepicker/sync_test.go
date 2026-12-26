@@ -10,8 +10,10 @@ import (
 	"time"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/storecatalog"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
+	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
 
 var syncNow = time.Date(2026, 11, 13, 15, 0, 0, 0, time.UTC)
@@ -49,7 +51,7 @@ func TestTheSyncStateLoadsWithTheStores(t *testing.T) {
 	if got := len(m.Entries()); got != 2 {
 		t.Errorf("listed %d entries, want 2", got)
 	}
-	view := ansi.ReplaceAllString(m.View(0, "help"), "")
+	view := testui.Plain(m.View(mode.ShellState{}))
 	if !strings.Contains(view, "Last sync 2 h ago · machine/box") {
 		t.Errorf("expected the sync line:\n%s", view)
 	}
@@ -68,7 +70,7 @@ func TestAMachineNotSetUpForSyncDrawsNoLine(t *testing.T) {
 
 	run(t, m, m.Init())
 
-	if view := m.View(0, "help"); strings.Contains(view, "machine/box") {
+	if view := m.View(mode.ShellState{}); strings.Contains(view, "machine/box") {
 		t.Errorf("a machine not set up for sync drew a sync line:\n%s", view)
 	}
 }
@@ -87,7 +89,7 @@ func TestAReopenDrawsNoSyncLineUntilItsListingLands(t *testing.T) {
 
 	m.Init()
 
-	if view := ansi.ReplaceAllString(m.View(0, "help"), ""); strings.Contains(view, "Last sync") {
+	if view := testui.Plain(m.View(mode.ShellState{})); strings.Contains(view, "Last sync") {
 		t.Errorf("the earlier open's sync line is drawn while the listing is in flight:\n%s", view)
 	}
 }
@@ -108,7 +110,7 @@ func TestASyncStateErrorLeavesTheListAndDrawsNoLine(t *testing.T) {
 	if got := len(m.Entries()); got != 2 {
 		t.Errorf("listed %d entries, want 2", got)
 	}
-	view := ansi.ReplaceAllString(m.View(0, "help"), "")
+	view := testui.Plain(m.View(mode.ShellState{}))
 	for _, unwanted := range []string{"sync", "Sync", "failed"} {
 		if strings.Contains(view, unwanted) {
 			t.Errorf("the view names %q after a failed sync read:\n%s", unwanted, view)
@@ -119,6 +121,32 @@ func TestASyncStateErrorLeavesTheListAndDrawsNoLine(t *testing.T) {
 	}
 	if line := logs.String(); !strings.Contains(line, "level=WARN") || !strings.Contains(line, "bad machine_id") {
 		t.Errorf("expected a warning naming the failure, got %q", line)
+	}
+}
+
+// A failed listing does not read the sync state: the picker draws the stale rows
+// with the reason and no sync line, and one warning tells the failure.
+func TestAFailedListingReadsNoSyncState(t *testing.T) {
+	t.Parallel()
+
+	catalog := &fakes.FakeStoreCatalog{
+		Entries: entries("alpha"),
+		Sync:    storecatalog.SyncStatus{SetUp: true, Branch: "machine/box", LastSync: syncNow},
+	}
+	m, logs := newSyncModel(t, catalog)
+	run(t, m, m.Init())
+
+	catalog.Err = errors.New("registry is corrupt")
+	run(t, m, m.reload())
+
+	if got := catalog.SyncCalls(); got != 1 {
+		t.Errorf("sync state read %d times, want the 1 of the listing that succeeded", got)
+	}
+	if view := testui.Plain(m.View(mode.ShellState{})); strings.Contains(view, "machine/box") {
+		t.Errorf("a failed listing drew a sync line:\n%s", view)
+	}
+	if line := logs.String(); strings.Count(line, "level=") != 1 || !strings.Contains(line, "level=WARN") || !strings.Contains(line, "registry is corrupt") {
+		t.Errorf("expected one warning naming the failure, got %q", line)
 	}
 }
 
@@ -133,7 +161,7 @@ func TestAReloadReadsTheSyncStateAgain(t *testing.T) {
 	}
 	m, _ := newSyncModel(t, catalog)
 	run(t, m, m.Init())
-	if view := ansi.ReplaceAllString(m.View(0, "help"), ""); !strings.Contains(view, "Sync running · machine/box") {
+	if view := testui.Plain(m.View(mode.ShellState{})); !strings.Contains(view, "Sync running · machine/box") {
 		t.Fatalf("expected the running line:\n%s", view)
 	}
 
@@ -148,7 +176,7 @@ func TestAReloadReadsTheSyncStateAgain(t *testing.T) {
 	if got := catalog.SyncCalls(); got != 2 {
 		t.Errorf("sync state read %d times, want 2", got)
 	}
-	if view := ansi.ReplaceAllString(m.View(0, "help"), ""); !strings.Contains(view, "Last sync 5 min ago · machine/box") {
+	if view := testui.Plain(m.View(mode.ShellState{})); !strings.Contains(view, "Last sync 5 min ago · machine/box") {
 		t.Errorf("expected the reloaded sync line:\n%s", view)
 	}
 }

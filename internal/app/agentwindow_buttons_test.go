@@ -15,7 +15,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
-	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
@@ -33,7 +33,7 @@ func TestSessionsListsTheSessionsLinkedToAnIssue(t *testing.T) {
 
 	m = pressKey(t, m, "alt+i")
 	m = pressKey(t, m, "alt+s")
-	testui.AssertContainsAll(t, plainShell(m), "sessions of this project", "running", "Tab 3", "gone", "Session s-gone-0")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "sessions of this project", "running", "Tab 3", "gone", "Session s-gone-0")
 
 	m = pressKey(t, m, "down")
 	pressKey(t, m, "alt+t")
@@ -49,9 +49,7 @@ func TestAClickOnAButtonRunsIt(t *testing.T) {
 	m = pressKey(t, m, "alt+i")
 	x, y := testui.FindCell(t, testui.View(m), "Sessions alt+s")
 	m = send(t, m, testui.Click(x+1, y, tea.MouseLeft))
-	if !m.agentWin.sessions {
-		t.Fatalf("a click on Sessions did not open the list:\n%s", plainShell(m))
-	}
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "sessions of this project")
 }
 
 // On the Board, the window opens on the live agent linked to the selected
@@ -67,7 +65,7 @@ func TestTheBoardOpensTheWindowOnTheLiveLinkedAgent(t *testing.T) {
 	m = send(t, m, agentPollTickMsg{})
 
 	m = pressKey(t, m, "alt+i")
-	if got := m.agentWin.chat.Conv.Kept.Session; got != "s-1" {
+	if got := m.agentWin.Chat().Conv.Kept.Session; got != "s-1" {
 		t.Errorf("the window opened on session %q, want the live linked agent s-1", got)
 	}
 }
@@ -84,14 +82,14 @@ func TestTheWindowShowsTheLastAnswerOfAnAgentItDidNotDrive(t *testing.T) {
 	if got := callsOf(client, "Read")[before:]; !reflect.DeepEqual(got, []string{"demo:home:4"}) {
 		t.Errorf("the window read %v, want one read of demo:home:4", got)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "I renamed the column.", "earlier history", "Terminal opens it")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "I renamed the column.", "earlier history", "Terminal opens it")
 }
 
 // Ask the agent about it is off while the last poll says the host fails: the
 // window could start no agent.
 func TestAskIsOffWhileTheAgentHostFails(t *testing.T) {
 	m, _, _, _ := agentShell(t)
-	m.agentState.EndPoll(m.logger(), "", nil, errors.New("revier is not installed"))
+	m.services.ApplyPoll(m.logger(), &m.agentState, nil, errors.New("revier is not installed"))
 	for _, action := range m.selectionActions("some text") {
 		if action.entry.Label == "Ask the agent about it" && !action.entry.Disabled {
 			t.Error("Ask is on while the agent host fails")
@@ -112,13 +110,13 @@ func TestSessionsShowsALinkedAgentWithNoKeptConversation(t *testing.T) {
 	before := len(callsOf(client, "Read"))
 	m = pressKey(t, m, "enter")
 
-	if got := m.agentWin.chat.Conv.Kept.Session; got != "s-1" {
+	if got := m.agentWin.Chat().Conv.Kept.Session; got != "s-1" {
 		t.Errorf("the window is on session %q, want s-1", got)
 	}
 	if got := callsOf(client, "Read")[before:]; !reflect.DeepEqual(got, []string{"demo:home:3"}) {
 		t.Errorf("the window read %v, want one read of demo:home:3", got)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "issue tm-1", "The last answer.")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "issue tm-1", "The last answer.")
 }
 
 // A live agent whose harness named no session yet is listed and continued in
@@ -128,7 +126,7 @@ func TestTerminalOnAnAgentWithNoSessionYetFocusesIt(t *testing.T) {
 	m = send(t, m, agentPollTickMsg{})
 	m = pressKey(t, m, "alt+i")
 	m = pressKey(t, m, "alt+s")
-	testui.AssertContainsAll(t, plainShell(m), "Tab 6")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Tab 6")
 	pressKey(t, m, "alt+t")
 	if got := callsOf(client, "Focus"); !reflect.DeepEqual(got, []string{"demo:home:6"}) {
 		t.Errorf("Focus calls = %v, want demo:home:6", got)
@@ -168,26 +166,8 @@ func TestCloseAgentUnlinksAGoneConversation(t *testing.T) {
 	if labels := labelsIn(t, m.services.Repo, "tm-1"); len(labels) != 0 {
 		t.Errorf("labels = %v, want the link label gone", labels)
 	}
-	if m.agentWin.visible {
+	if m.agentWin.Visible() {
 		t.Error("the window is still up")
-	}
-}
-
-// Enter on an intent typed in full runs it, though a longer intent starts
-// with its name and comes first in the config.
-func TestEnterRunsTheIntentTypedInFull(t *testing.T) {
-	m, client, _, _ := agentShell(t)
-	client.Started = startedOnTab9()
-	m.services.Config.Agent.Intents = []config.Intent{
-		{Name: "review-all", Prompt: "Review every issue."},
-		{Name: "review", Prompt: "Review {{issue.id}} only."},
-	}
-	m = pressKey(t, m, "alt+i")
-	m = typeInto(t, m, "/review")
-	pressKey(t, m, "enter")
-	specs := startCalls(client)
-	if len(specs) != 1 || !strings.Contains(specs[0].Prompt, "Review tm-1 only.") {
-		t.Fatalf("starts = %+v, want the review intent", specs)
 	}
 }
 
@@ -217,7 +197,7 @@ func TestTerminalWaitsUntilTheAgentsAreKnown(t *testing.T) {
 	if got := hostCalls(client, "Resume", "Focus", "Start"); len(got) != 0 {
 		t.Errorf("calls = %+v, want none while the agents are not known", got)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "the agents of the project are not known yet")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "the agents of the project are not known yet")
 }
 
 // While a resume of the session runs, Close agent unlinks nothing, in the
@@ -245,7 +225,7 @@ func TestCloseAgentWaitsForAResumeInFlight(t *testing.T) {
 			if got := hostCalls(client, "Close"); len(got) != 0 {
 				t.Errorf("Close calls = %+v, want none", got)
 			}
-			testui.AssertContainsAll(t, plainShell(m), "the agent is being resumed")
+			testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "the agent is being resumed")
 		})
 	}
 }
@@ -279,7 +259,7 @@ func TestTerminalRunsAnIntentTyped(t *testing.T) {
 		if got := startCalls(client); len(got) != 0 {
 			t.Fatalf("starts = %+v, want none on a closed issue", got)
 		}
-		testui.AssertContainsAll(t, plainShell(m), "/implement is off")
+		testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "/implement is off")
 	})
 }
 
@@ -291,7 +271,7 @@ func TestAResumedAgentIsLiveBeforeThePoll(t *testing.T) {
 	m = send(t, m, agentPollTickMsg{})
 	m = pressKey(t, m, "alt+i")
 	resumed := agent.Agent{Ref: "demo:home:5", Session: "s-gone-0123", Label: "Tab 5", Status: agent.Idle}
-	m = updateOnly(m, agentResumedMsg{epoch: m.storeEpoch, agent: agent.GoneAgent("s-gone-0123"), resumed: resumed})
+	m = updateOnly(m, agentResumedMsg{epoch: m.storeEpoch, resumed: core.AgentResumed{Gone: agent.GoneAgent("s-gone-0123"), Agent: resumed}})
 
 	pressKey(t, m, "alt+t")
 	if got := hostCalls(client, "Resume"); len(got) != 0 {
@@ -318,7 +298,7 @@ func TestTheWindowReadsTheBoardsCopyAfterDetailIsLeft(t *testing.T) {
 	}
 
 	m = pressKey(t, m, "alt+i")
-	if got := m.agentWin.chat.Conv.Kept.Session; got != "s-5" {
+	if got := m.agentWin.Chat().Conv.Kept.Session; got != "s-5" {
 		t.Errorf("the window opened on session %q, want the live linked agent s-5", got)
 	}
 }
@@ -332,19 +312,19 @@ func TestTheSessionsCursorFollowsItsSessionAcrossAPoll(t *testing.T) {
 	m = pressKey(t, m, "alt+i")
 	m = pressKey(t, m, "alt+s")
 	m = pressKey(t, m, "down")
-	if entry, _ := m.selectedSession(); entry.Session() != "s-4" {
-		t.Fatalf("fixture: the cursor is on %q, want s-4", entry.Session())
+	if entries := sessionEntries(m); len(entries) != 2 || entries[1].Session() != "s-4" {
+		t.Fatalf("fixture: the cursor is not on s-4, in the second row of %+v", entries)
 	}
 
 	idleZed, runningScratch := zed, idleOnTab4()
 	idleZed.Status, runningScratch.Status = agent.Idle, agent.Running
 	m = updateOnly(m, agentsListedMsg{agents: []agent.Agent{idleZed, runningScratch}})
-	if entries := m.sessionEntries(); len(entries) < 2 || entries[0].Session() != "s-4" {
+	if entries := sessionEntries(m); len(entries) < 2 || entries[0].Session() != "s-4" {
 		t.Fatalf("fixture: the poll did not move s-4 to the first row: %+v", entries)
 	}
 
 	m = pressKey(t, m, "enter")
-	if got := m.agentWin.chat.Conv.Kept.Session; got != "s-4" {
+	if got := m.agentWin.Chat().Conv.Kept.Session; got != "s-4" {
 		t.Errorf("Enter opened session %q, want s-4, the one the cursor was on", got)
 	}
 }

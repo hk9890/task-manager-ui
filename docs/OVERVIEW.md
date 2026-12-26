@@ -13,15 +13,17 @@ cmd/taskmgr-ui/           entrypoint: flag parsing, config resolution, logging s
 internal/
   app/                    the root shell: mode lifecycle, routing, selection and detail
                           coordination, the screen margin, the shell half of the issue editor
-                          (issue_editor.go) and the content of the help screen (help.go)
-  mode/                   board, docs, agents, search, detail, storepicker, configscreen and issueedit
-                          feature models, plus the shell message contracts and Query, the keys
-                          that type the filter text (query.go).
+                          (issue_editor.go) and of the agent window (agentwindow.go), and the
+                          content of the help screen (help.go)
+  mode/                   board, docs, agents, search, detail, storepicker, configscreen, issueedit
+                          and agentwindow feature models, plus the shell message contracts and
+                          Query, the keys that type the filter text (query.go).
                           Type.IsWork() is false for doc, so doc issues reach no board column —
                           docs/ is the tab that browses them. search/ is the store search: a
                           browse surface that is not a tab. rowlist/ is the list code those
                           two share. agents/ is the tab of the project's agents, linked to
-                          an issue or not
+                          an issue or not. agentwindow/ is the window over the screen for the
+                          conversation with one agent
   core/                   what the app does, apart from any interface: the services an interface runs
                           on (services.go), what startup found (startup.go), and the rules to open
                           and create a store (stores.go), to open a form on an issue
@@ -33,8 +35,9 @@ internal/
                           What an agent gets of the context (agentcontext.go), the text of its
                           prompts and the status line of its answers (agentprompt.go), the agent
                           conversations of the store (conversations.go), one of them on screen with
-                          its context and its controls (chat.go), and the flow of one
-                          prompt, from the send to the answer (agentflow.go).
+                          its context and its controls (chat.go), the flow of one prompt, from the
+                          send to the answer (agentflow.go), and the work that follows a change of the
+                          agents (followups.go).
                           What the lists show: the filter text (query.go), the reads and their
                           order (lists.go) and the rows of the Agents tab (agentrows.go). Also
                           what Detail shows of an issue: the comment order, the relation groups,
@@ -95,8 +98,8 @@ internal/
   agent/                  the agent Host: start, list, focus, resume, prompt, wait on, read and close
                           the coding agents of a project
     revier/                 the Host over the revier command line
-  agentsession/           the agent conversations of a store, kept in one file per store under
-                          the state dir
+  agentsession/           the agent conversations of a store, kept in one file per store, with a lock
+                          file beside it, under the state dir
   logging/                the single logging entrypoint: session IDs, JSON Lines sink, stderr mirroring
   testing/                repository fakes, the UI test harness, and repofixture — the writer for
                           the `--repo-file` JSONL that filestorage only reads

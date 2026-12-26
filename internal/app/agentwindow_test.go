@@ -25,13 +25,13 @@ func TestAltIOpensTheAgentWindowOnTheIssueInDetail(t *testing.T) {
 	m, _, _, _ := agentShell(t)
 	m = pressKey(t, m, "alt+i")
 
-	if !m.agentWin.visible {
+	if !m.agentWin.Visible() {
 		t.Fatal("alt+i opened no agent window")
 	}
-	testui.AssertContainsAll(t, plainShell(m), "Agent · new conversation", "issue tm-1", "answers only")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Agent · new conversation", "issue tm-1", "answers only")
 	m = pressKey(t, m, "esc")
-	if m.agentWin.visible || m.active != mode.Detail {
-		t.Errorf("esc: window %v on %q, want it hidden on Detail", m.agentWin.visible, m.active)
+	if m.agentWin.Visible() || m.active != mode.Detail {
+		t.Errorf("esc: window %v on %q, want it hidden on Detail", m.agentWin.Visible(), m.active)
 	}
 }
 
@@ -53,7 +53,7 @@ func TestAQuestionStartsAnAgentThatAnswersInTheWindow(t *testing.T) {
 			t.Errorf("prompt %q does not hold %q", specs[0].Prompt, part)
 		}
 	}
-	view := plainShell(m)
+	view := testui.Plain(testui.View(m))
 	testui.AssertContainsAll(t, view, "you:", "is this true?", "agent:", "Partly true.")
 	if strings.Contains(view, `"status"`) {
 		t.Errorf("the transcript shows the status line:\n%s", view)
@@ -82,25 +82,7 @@ func TestTheNextPromptGoesToTheSameAgent(t *testing.T) {
 	if len(prompts) != 1 || prompts[0].Arg != "demo:home:9" || !strings.Contains(prompts[0].Spec.Prompt, "and then?") {
 		t.Fatalf("Prompt calls = %+v, want one to demo:home:9 with the follow-up", prompts)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "First answer.", "and then?", "Second answer.")
-}
-
-func TestSlashListsTheCommandsAndTabCompletesOne(t *testing.T) {
-	m, _, _, _ := agentShell(t)
-	m = pressKey(t, m, "alt+i")
-	m = typeInto(t, m, "/")
-	testui.AssertContainsAll(t, plainShell(m), "/implement", "/review", "/groom")
-	for _, gone := range []string{"/new", "/sessions", "/focus", "/close"} {
-		if strings.Contains(plainShell(m), gone) {
-			t.Errorf("the list still offers %s, now a button", gone)
-		}
-	}
-
-	m = typeInto(t, m, "re")
-	m = pressKey(t, m, "tab")
-	if m.agentWin.input != "/review " {
-		t.Errorf("input after tab = %q, want %q", m.agentWin.input, "/review ")
-	}
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "First answer.", "and then?", "Second answer.")
 }
 
 func TestAnIntentCommandMayChangeTheIssue(t *testing.T) {
@@ -123,10 +105,10 @@ func TestOnTheBoardTheContextIsTheQueryResult(t *testing.T) {
 	m = typeInto(t, m, "ready")
 	m = pressKey(t, m, "alt+i")
 
-	testui.AssertContainsAll(t, plainShell(m), "query ready · 1 open issue", "issue tm-1")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "query ready · 1 open issue", "issue tm-1")
 	m = pressKey(t, m, "alt+d")
-	if len(m.agentWin.chat.Chips) != 1 {
-		t.Errorf("chips after alt+d = %+v, want one", m.agentWin.chat.Chips)
+	if len(m.agentWin.Chat().Chips) != 1 {
+		t.Errorf("chips after alt+d = %+v, want one", m.agentWin.Chat().Chips)
 	}
 }
 
@@ -140,7 +122,7 @@ func TestADragInTheWindowAsksAboutTheAnswer(t *testing.T) {
 	m = pressKey(t, m, "alt+i")
 	m = typeInto(t, m, "how slow?")
 	m = pressKey(t, m, "enter")
-	conv := m.agentWin.chat.Conv
+	conv := m.agentWin.Chat().Conv
 
 	x, y := testui.FindCell(t, testui.View(m), "two seconds")
 	end := x + len("two seconds") - 1
@@ -151,8 +133,8 @@ func TestADragInTheWindowAsksAboutTheAnswer(t *testing.T) {
 		t.Fatal("a drag in the window opened no selection menu")
 	}
 	m = pressKey(t, m, "enter")
-	if m.agentWin.chat.Conv != conv || !strings.Contains(plainShell(m), "selection ·") {
-		t.Fatalf("Ask left the conversation or added no selection chip:\n%s", plainShell(m))
+	if m.agentWin.Chat().Conv != conv || !strings.Contains(testui.Plain(testui.View(m)), "selection ·") {
+		t.Fatalf("Ask left the conversation or added no selection chip:\n%s", testui.Plain(testui.View(m)))
 	}
 
 	m = typeInto(t, m, "why?")
@@ -182,14 +164,14 @@ func TestNewDuringAPromptKeepsTheSelectionForTheNewAgent(t *testing.T) {
 	m = send(t, m, testui.Drag(end, y))
 	m = send(t, m, testui.Release(end, y))
 	m = pressKey(t, m, "enter")
-	old := m.agentWin.chat.Conv
+	old := m.agentWin.Chat().Conv
 	m = typeInto(t, m, "first")
-	inFlight := m.submitAgentInput()
+	m, inFlight := submitPrompt(t, m)
 
 	m = pressKey(t, m, "alt+n")
 	m = applyMessages(t, m, runBatch(inFlight))
-	if m.agentWin.chat.Conv == old || !old.Kept.ContextSent {
-		t.Fatalf("fixture: new conversation %v, old prompt delivered %v; want both", m.agentWin.chat.Conv != old, old.Kept.ContextSent)
+	if m.agentWin.Chat().Conv == old || !old.Kept.ContextSent {
+		t.Fatalf("fixture: new conversation %v, old prompt delivered %v; want both", m.agentWin.Chat().Conv != old, old.Kept.ContextSent)
 	}
 	m = typeInto(t, m, "second")
 	pressKey(t, m, "enter")
@@ -216,41 +198,15 @@ func TestTheKeyOfTheAnswerToastOpensTheConversationThatAnswered(t *testing.T) {
 	m = pressKey(t, m, "alt+i")
 	m = typeInto(t, m, "which is easiest?")
 	// The answer lands after esc hid the window: run the send by hand.
-	cmd := m.submitAgentInput()
-	m.agentWin.visible = false
+	m, cmd := submitPrompt(t, m)
+	m.agentWin.Hide()
 	m = applyMessages(t, m, runBatch(cmd))
 	if view := m.toast.View(); !strings.Contains(view, "alt+i to read") {
 		t.Fatalf("toast = %q, want it to name the key", view)
 	}
 	m = pressKey(t, m, "esc")
 	m = pressKey(t, m, "alt+i")
-	testui.AssertContainsAll(t, plainShell(m), "which is easiest?", "Answered while away.")
-}
-
-// Enter runs the command under the cursor of the list: a part of its name is
-// enough.
-func TestEnterRunsTheCommandUnderTheCursor(t *testing.T) {
-	m, client, _, _ := agentShell(t)
-	client.Started = startedOnTab9()
-	m = pressKey(t, m, "alt+i")
-	m = typeInto(t, m, "/imp")
-	pressKey(t, m, "enter")
-	specs := startCalls(client)
-	if len(specs) != 1 || !strings.Contains(specs[0].Prompt, "Implement taskmgr issue tm-1") {
-		t.Fatalf("Start calls = %+v, want the implement intent", specs)
-	}
-}
-
-// A lone slash and Enter run no command.
-func TestASlashAloneRunsNothing(t *testing.T) {
-	m, client, _, _ := agentShell(t)
-	m = pressKey(t, m, "alt+i")
-	m = typeInto(t, m, "/")
-	m = pressKey(t, m, "enter")
-	if got := startCalls(client); len(got) != 0 {
-		t.Errorf("Start calls = %+v, want none", got)
-	}
-	testui.AssertContainsAll(t, plainShell(m), "No command /.")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "which is easiest?", "Answered while away.")
 }
 
 // On a closed issue a question links nothing, and an intent starts nothing.
@@ -288,7 +244,7 @@ func TestAltIAfterEscShowsTheSameConversation(t *testing.T) {
 	m = pressKey(t, m, "enter")
 	m = pressKey(t, m, "esc")
 	m = pressKey(t, m, "alt+i")
-	testui.AssertContainsAll(t, plainShell(m), "which is easiest?", "Kept in view.")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "which is easiest?", "Kept in view.")
 }
 
 // A session file that does not read is not written over.
@@ -322,7 +278,7 @@ func TestAnUnreadableSessionFileIsNotOverwritten(t *testing.T) {
 func TestAConversationOfAStoreLeftIsNotFollowed(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	m = pressKey(t, m, "alt+i")
-	c := m.agentWin.chat.Conv
+	c := m.agentWin.Chat().Conv
 	stale := m.storeEpoch - 1
 
 	m = send(t, m, promptDeliveredMsg{epoch: stale, delivery: core.PromptDelivery{Conv: c, Agent: startedOnTab9(), Started: true}})
@@ -353,9 +309,9 @@ func TestAConversationIsKeptAndListedBySessions(t *testing.T) {
 	}
 
 	m = pressKey(t, m, "alt+s")
-	if entries := m.sessionEntries(); len(entries) != 1 {
+	if entries := sessionEntries(m); len(entries) != 1 {
 		t.Fatalf("the Sessions list has %d entries, want 1", len(entries))
 	}
 	m = pressKey(t, m, "enter")
-	testui.AssertContainsAll(t, plainShell(m), "remember me")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "remember me")
 }

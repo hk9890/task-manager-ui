@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/agentsession"
+	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/repository/memory"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 )
@@ -45,26 +47,96 @@ func newFlow(t *testing.T, live ...agent.Agent) *flow {
 
 var quiet = slog.New(slog.DiscardHandler)
 
-// prepare prepares the prompt text, and runs its save.
+// prepare prepares the prompt text.
 func (f *flow) prepare(t *testing.T, text string) PromptWork {
 	t.Helper()
 	work, ok := f.services.PreparePrompt(quiet, f.agents, f.conversations, f.conv, PromptRequest{Shown: text, Text: text, Chips: f.chat.Chips})
 	if !ok {
 		t.Fatalf("the prompt %q was refused: %+v", text, f.conv.Kept.Turns)
 	}
-	work.Save()
 	return work
 }
 
+// record records how a prompt ended, and returns the follow-ups.
+func (f *flow) record(d PromptDelivery) []FollowUp {
+	return f.services.ApplyDelivery(quiet, f.agents, f.conversations, d, f.chat)
+}
+
 // deliver sends the prompt text and records how it ended.
-func (f *flow) deliver(t *testing.T, text string) DeliveryResult {
+func (f *flow) deliver(t *testing.T, text string) []FollowUp {
 	t.Helper()
-	return ApplyDelivery(f.agents, f.prepare(t, text).Run(context.Background()), f.chat)
+	return f.record(f.prepare(t, text).Run(context.Background()))
+}
+
+// recordAnswer records the answer of a turn, and returns the follow-ups.
+func (f *flow) recordAnswer(a Answer) []FollowUp {
+	return f.services.ApplyAnswer(quiet, f.agents, f.conversations, a)
 }
 
 // answer waits for the turn of the last prompt and records its answer.
-func (f *flow) answer() StatusReport {
-	return ApplyAnswer(f.agents, WaitForAnswer(context.Background(), f.host, f.conv, f.conv.Agent))
+func (f *flow) answer() []FollowUp {
+	return f.recordAnswer(WaitForAnswer(context.Background(), f.host, f.conv, f.conv.Agent))
+}
+
+// run runs work and what follows it to the end, as an interface does, and returns
+// the reports.
+func (f *flow) run(work []FollowUp) []string {
+	ctx := context.Background()
+	var reports []string
+	for ; len(work) > 0; work = work[1:] {
+		switch next := work[0]; next.Kind {
+		case FollowUpPoll:
+			if f.agents.BeginPoll(time.Now()) {
+				listed, err := f.host.List(ctx, f.services.ProjectRoot)
+				work = append(work, f.services.ApplyPoll(quiet, f.agents, listed, err, f.chat)...)
+			}
+		case FollowUpSave:
+			next.Save()
+		case FollowUpFocus:
+			_ = f.host.Focus(ctx, next.Agent)
+		case FollowUpWait:
+			work = append(work, f.recordAnswer(next.Wait(ctx))...)
+		case FollowUpReport:
+			reports = append(reports, next.Report)
+		}
+	}
+	return reports
+}
+
+// steps names each follow-up, in order.
+func steps(work []FollowUp) []string {
+	var names []string
+	for _, next := range work {
+		name := map[FollowUpKind]string{
+			FollowUpShowAgents: "show agents",
+			FollowUpPoll:       "poll",
+			FollowUpReload:     "reload " + strings.Join(slices.Compact(slices.Clone(next.IssueIDs)), " "),
+			FollowUpSave:       "save",
+			FollowUpDropLinks:  "drop links " + next.Agent.Label,
+			FollowUpFocus:      "focus " + next.Agent.Label,
+			FollowUpWait:       "wait",
+			FollowUpReport:     "report",
+		}[next.Kind]
+		names = append(names, name)
+	}
+	return names
+}
+
+func assertSteps(t *testing.T, name string, work []FollowUp, want ...string) {
+	t.Helper()
+	if got := steps(work); !slices.Equal(got, want) {
+		t.Errorf("%s: the follow-ups are %q, want %q", name, got, want)
+	}
+}
+
+// reported is the report of work, zero for none.
+func reported(work []FollowUp) FollowUp {
+	for _, next := range work {
+		if next.Kind == FollowUpReport {
+			return next
+		}
+	}
+	return FollowUp{}
 }
 
 // save writes the conversations to the session file.
@@ -138,6 +210,34 @@ func TestAPreparedPromptIsInTheTranscriptBeforeItIsSent(t *testing.T) {
 	}
 }
 
+// startingHost calls starting when a start begins.
+type startingHost struct {
+	*fakes.FakeAgentHost
+	starting func()
+}
+
+func (h startingHost) Start(ctx context.Context, spec agent.Spec) (agent.Agent, error) {
+	h.starting()
+	return h.FakeAgentHost.Start(ctx, spec)
+}
+
+// A delivery after a store switch marks the prompt in the file, so the file holds
+// it before the agent starts.
+func TestTheFileHoldsAPromptBeforeItIsSent(t *testing.T) {
+	t.Parallel()
+	f := newFlow(t)
+	var kept []agentsession.Session
+	f.services.Agents = startingHost{f.host, func() {
+		kept, _ = agentsession.Load(f.services.AgentSessions, f.services.ActiveStorePath, time.Now())
+	}}
+
+	f.prepare(t, "hello").Run(context.Background())
+
+	if len(kept) != 1 || len(kept[0].Turns) != 1 || kept[0].Turns[0].Text != "hello" {
+		t.Errorf("the file held %+v at the start, want the prompt", kept)
+	}
+}
+
 func TestAPromptThatMayNotGoLeavesANoteAlone(t *testing.T) {
 	t.Parallel()
 	needsYou := idleAgent
@@ -178,10 +278,10 @@ func TestAFirstPromptStartsAnAgentThatAnswers(t *testing.T) {
 	f := newFlow(t)
 	f.host.Said = "Partly.\n" + `{"status":"question","summary":"Which part?"}`
 
-	result := f.deliver(t, "is this true?")
+	assertSteps(t, "delivery", f.deliver(t, "is this true?"), "show agents", "poll", "reload demo-1", "save", "wait")
 
-	if result != (DeliveryResult{Outcome: PromptTaken, Opened: true}) || !f.conv.Busy || f.agents.Working() {
-		t.Fatalf("result %+v, busy %v, working %v; want the prompt taken and its answer to come", result, f.conv.Busy, f.agents.Working())
+	if !f.conv.Busy || f.agents.Working() {
+		t.Fatalf("busy %v, working %v; want the prompt taken and its answer to come", f.conv.Busy, f.agents.Working())
 	}
 	if kept := f.conv.Kept; f.conv.Agent != idleAgent || kept.Session != idleAgent.Session || !kept.ContextSent || !kept.Turns[0].Sent {
 		t.Errorf("conversation = %+v, want the agent, its session and the prompt marked sent", f.conv)
@@ -193,9 +293,10 @@ func TestAFirstPromptStartsAnAgentThatAnswers(t *testing.T) {
 		t.Errorf("prompt = %q, want one line", f.lastPrompt())
 	}
 
-	report := f.answer()
+	work := f.answer()
 
-	if report != (StatusReport{Status: ReportQuestion, Summary: "Which part?"}) || f.conv.Busy {
+	assertSteps(t, "answer", work, "show agents", "poll", "reload demo-1", "save", "report")
+	if report := reported(work); report.Report != "Tab 4 answered: Which part?" || report.Outcome != OutcomeNeedsYou || report.Conv != f.conv || f.conv.Busy {
 		t.Errorf("report %+v, busy %v; want the report of the agent and the turn ended", report, f.conv.Busy)
 	}
 	if turn := f.lastTurn(); turn.Role != agentsession.RoleAgent || turn.Text != "Partly." {
@@ -206,15 +307,158 @@ func TestAFirstPromptStartsAnAgentThatAnswers(t *testing.T) {
 	}
 }
 
+// An interface that only runs the follow-ups takes a prompt to its answer.
+func TestTheFollowUpsLeadFromAPromptToItsAnswer(t *testing.T) {
+	t.Parallel()
+	f := newFlow(t)
+	f.host.Started.Status = agent.Running
+	f.host.Said = "Yes."
+
+	reports := f.run(f.deliver(t, "is this true?"))
+
+	if !slices.Equal(reports, []string{"Tab 4 answered"}) || !slices.Equal(f.texts(), []string{"is this true?", "Yes."}) {
+		t.Errorf("reports %q, transcript %q; want the answer in both", reports, f.texts())
+	}
+	if got, want := f.calls(), []string{"Start", "List", "Wait", "Read", "List"}; !slices.Equal(got, want) {
+		t.Errorf("host calls = %v, want %v", got, want)
+	}
+	kept, err := agentsession.Load(f.services.AgentSessions, f.services.ActiveStorePath, time.Now())
+	if err != nil || len(kept) != 1 || len(kept[0].Turns) != 2 || kept[0].Session != idleAgent.Session {
+		t.Errorf("kept = %+v, %v; want the agent and both turns", kept, err)
+	}
+}
+
+// The agents can be unknown when a chat opens. The first poll that answers brings
+// the missed answer, once, also to two chats on one conversation.
+func TestAPollBringsTheAnswerThatAShownConversationMissed(t *testing.T) {
+	t.Parallel()
+	f := newFlow(t)
+	f.agents.LeaveStore()
+	f.conv.Kept.Session = idleAgent.Session
+	f.conv.Kept.Turns = []agentsession.Turn{{Role: agentsession.RoleYou, Text: "go on", Sent: true}}
+	poll := func(listed []agent.Agent, err error, shown ...*Chat) []FollowUp {
+		f.agents.BeginPoll(time.Now())
+		return f.services.ApplyPoll(quiet, f.agents, listed, err, shown...)
+	}
+
+	assertSteps(t, "failed poll", poll(nil, errors.New("revier list: exit status 1"), f.chat), "show agents")
+	assertSteps(t, "no chat shown", poll([]agent.Agent{idleAgent}, nil), "show agents")
+	missed := poll([]agent.Agent{idleAgent}, nil, f.chat, &Chat{Conv: f.conv})
+	assertSteps(t, "chat shown", missed, "show agents", "wait")
+	assertSteps(t, "a wait runs", poll([]agent.Agent{idleAgent}, nil, f.chat), "show agents")
+
+	f.host.Said = "Done at last."
+	f.run(missed[1:])
+	if f.lastTurn().Text != "Done at last." {
+		t.Errorf("last turn = %+v, want the missed answer", f.lastTurn())
+	}
+	assertSteps(t, "answered", poll([]agent.Agent{idleAgent}, nil, f.chat), "show agents")
+}
+
+// An interface need not draw the agents again after a poll that changed nothing a
+// screen shows.
+func TestAPollSaysWhetherItListedTheSame(t *testing.T) {
+	t.Parallel()
+	f := newFlow(t)
+	f.agents = &AgentState{}
+	down := errors.New("revier list: exit status 1")
+	for _, tc := range []struct {
+		name      string
+		listed    []agent.Agent
+		err       error
+		unchanged bool
+	}{
+		{name: "first answer, no agent"},
+		{name: "no agent again", unchanged: true},
+		{name: "an agent", listed: []agent.Agent{idleAgent}},
+		{name: "the agent again", listed: []agent.Agent{idleAgent}, unchanged: true},
+		{name: "failure", err: down},
+		{name: "the failure again", err: errors.New(down.Error()), unchanged: true},
+		{name: "another failure", err: agent.ErrNoProject},
+	} {
+		f.agents.BeginPoll(time.Now())
+		work := f.services.ApplyPoll(quiet, f.agents, tc.listed, tc.err)
+		assertSteps(t, tc.name, work, "show agents")
+		if work[0].Unchanged != tc.unchanged {
+			t.Errorf("%s: unchanged = %v, want %v", tc.name, work[0].Unchanged, tc.unchanged)
+		}
+	}
+}
+
+// The agent that Terminal starts comes to the front, and only once it took the
+// prompt.
+func TestAnAgentStartedForItsTabComesToTheFront(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		startErr error
+		steps    []string
+	}{
+		"started":       {steps: []string{"show agents", "poll", "reload demo-1", "save", "focus Tab 4", "wait"}},
+		"prompt failed": {startErr: errors.New("timed out"), steps: []string{"show agents", "poll", "reload demo-1", "save", "report"}},
+	} {
+		f := newFlow(t)
+		f.host.StartErr = tc.startErr
+		step := f.chat.Terminal(f.services, f.agents, "")
+		work, _ := f.services.PreparePrompt(quiet, f.agents, f.conversations, f.conv, step.Prompt)
+		assertSteps(t, name, f.record(work.Run(context.Background())), tc.steps...)
+	}
+}
+
+// A poll that began before the start or before the end of a turn does not show
+// it. No second poll starts beside it: its result is dropped.
+func TestADeliveryAndAnAnswerOutdateThePollInFlight(t *testing.T) {
+	t.Parallel()
+	f := newFlow(t)
+	f.agents.BeginPoll(time.Now())
+
+	assertSteps(t, "delivery", f.deliver(t, "go"), "show agents", "reload demo-1", "save", "wait")
+	assertSteps(t, "poll from before the start", f.services.ApplyPoll(quiet, f.agents, nil, nil), "poll")
+	if len(f.agents.Live()) != 1 {
+		t.Errorf("live = %+v, want the started agent kept", f.agents.Live())
+	}
+
+	f.agents.BeginPoll(time.Now())
+	assertSteps(t, "answer", f.answer(), "show agents", "reload demo-1", "save", "report")
+	assertSteps(t, "poll from before the end of the turn", f.services.ApplyPoll(quiet, f.agents, []agent.Agent{runningAgent}, nil), "poll")
+}
+
+// A later prompt can carry another issue than the first one, link it and lead the
+// agent to change it.
+func TestTheIssuesOfALaterPromptAreReadAgain(t *testing.T) {
+	t.Parallel()
+	f := newFlow(t)
+	f.repo.Memory.Seed(memory.Issue{ID: "demo-2", Title: "Other"})
+	f.deliver(t, "one")
+	f.answer()
+	f.chat.Chips = AgentContext{Issue: selectedIssue("demo-2", "open")}.Chips()
+
+	assertSteps(t, "delivery", f.deliver(t, "two"), "reload demo-1 demo-2", "save", "wait")
+	assertSteps(t, "answer", f.answer(), "show agents", "poll", "reload demo-1 demo-2", "save", "report")
+}
+
+func TestTheReportOfAnAnswerSaysWhatTheAgentReported(t *testing.T) {
+	t.Parallel()
+	for reply, want := range map[string]FollowUp{
+		"Done.": {Report: "Tab 4 answered", Outcome: OutcomeDone},
+		`{"status":"done","summary":"Renamed it."}`:    {Report: "Tab 4 answered: Renamed it.", Outcome: OutcomeDone},
+		`{"status":"failed","summary":"No\n access."}`: {Report: "Tab 4 answered: No  access.", Outcome: OutcomeFailed},
+	} {
+		f := newFlow(t)
+		f.host.Said = reply
+		f.deliver(t, "go")
+		if got := reported(f.answer()); got.Report != want.Report || got.Outcome != want.Outcome {
+			t.Errorf("%s: report = %+v, want %q with outcome %d", reply, got, want.Report, want.Outcome)
+		}
+	}
+}
+
 func TestAFollowUpGoesToTheSameAgent(t *testing.T) {
 	t.Parallel()
 
 	t.Run("live", func(t *testing.T) {
 		f := newFlow(t, idleAgent)
 		f.conv.Kept.Session = idleAgent.Session
-		if result := f.deliver(t, "and then?"); result != (DeliveryResult{Outcome: PromptTaken}) {
-			t.Errorf("result = %+v, want the prompt taken and no agent opened", result)
-		}
+		assertSteps(t, "no agent opened", f.deliver(t, "and then?"), "reload demo-1", "save", "wait")
 		if got := f.calls(); !reflect.DeepEqual(got, []string{"Prompt"}) {
 			t.Errorf("host calls = %v, want one prompt", got)
 		}
@@ -227,9 +471,9 @@ func TestAFollowUpGoesToTheSameAgent(t *testing.T) {
 		if !f.agents.Resuming(idleAgent.Session) {
 			t.Error("the resume is not in flight, so a second one could open a second tab")
 		}
-		result := ApplyDelivery(f.agents, work.Run(context.Background()))
-		if result != (DeliveryResult{Outcome: PromptTaken, Opened: true}) || f.agents.Working() || f.conv.Agent != idleAgent {
-			t.Errorf("result %+v, working %v, agent %+v; want the resumed agent at work on the prompt", result, f.agents.Working(), f.conv.Agent)
+		assertSteps(t, "agent opened", f.record(work.Run(context.Background())), "show agents", "poll", "reload demo-1", "save", "wait")
+		if f.agents.Working() || f.conv.Agent != idleAgent {
+			t.Errorf("working %v, agent %+v; want the resumed agent at work on the prompt", f.agents.Working(), f.conv.Agent)
 		}
 		if got := f.calls(); !reflect.DeepEqual(got, []string{"Resume", "Prompt"}) {
 			t.Errorf("host calls = %v, want a resume and then a prompt", got)
@@ -245,33 +489,44 @@ func TestAPromptThatFailedHasNoTurnToWaitFor(t *testing.T) {
 		live    []agent.Agent
 		session string
 		host    func(*fakes.FakeAgentHost)
-		want    DeliveryOutcome
-		opened  bool
+		steps   []string
+		report  string
+		outcome Outcome
 		note    string
 	}{
 		"start": {host: func(h *fakes.FakeAgentHost) { h.Started, h.StartErr = agent.Agent{}, down },
-			want: NoAgentStarted, note: "Could not start an agent: revier is down"},
+			steps: []string{"save", "report"}, outcome: OutcomeFailed,
+			report: "Could not start an agent: revier is down", note: "Could not start an agent: revier is down"},
 		"start with no session": {host: func(h *fakes.FakeAgentHost) { h.Started = noSession },
-			want: NoAgentStarted, note: "Could not start an agent: the agent host reported no session"},
+			steps: []string{"save", "report"}, outcome: OutcomeFailed,
+			report: "Could not start an agent: the agent host reported no session", note: "Could not start an agent: the agent host reported no session"},
 		"prompt of a start": {host: func(h *fakes.FakeAgentHost) { h.StartErr = down },
-			want: FirstPromptFailed, opened: true, note: "Started Tab 4, but the prompt failed: revier is down"},
+			steps: []string{"show agents", "poll", "reload demo-1", "save", "report"}, outcome: OutcomeFailed,
+			report: "Tab 4 started, but the prompt failed: revier is down", note: "Started Tab 4, but the prompt failed: revier is down"},
 		"follow-up": {live: []agent.Agent{idleAgent}, session: "s-4", host: func(h *fakes.FakeAgentHost) { h.PromptErr = down },
-			want: PromptNotSent, note: "Not sent: revier is down"},
+			steps: []string{"save", "report"}, outcome: OutcomeFailed,
+			report: "Not sent to Tab 4: revier is down", note: "Not sent: revier is down"},
 		"follow-up not started on": {live: []agent.Agent{idleAgent}, session: "s-4", host: func(h *fakes.FakeAgentHost) { h.PromptErr = agent.ErrStillIdle },
-			want: PromptNotStartedOn, note: "The agent took the text but did not start on it: check its tab (Terminal)."},
+			steps: []string{"save", "report"}, outcome: OutcomeNeedsYou,
+			report: "Tab 4 did not start on the prompt", note: "The agent took the text but did not start on it: check its tab (Terminal)."},
 		"resume": {session: "s-4", host: func(h *fakes.FakeAgentHost) { h.ResumeErr = down },
-			want: PromptNotSent, note: "Not sent: resume: revier is down"},
+			steps: []string{"save", "report"}, outcome: OutcomeFailed,
+			report: "Not sent to Tab 4: resume: revier is down", note: "Not sent: resume: revier is down"},
 		"follow-up of a resume": {session: "s-4", host: func(h *fakes.FakeAgentHost) { h.PromptErr = down },
-			want: PromptNotSent, opened: true, note: "Not sent: revier is down"},
+			steps: []string{"show agents", "poll", "save", "report"}, outcome: OutcomeFailed,
+			report: "Not sent to Tab 4: revier is down", note: "Not sent: revier is down"},
 	} {
 		f := newFlow(t, tc.live...)
-		f.conv.Kept.Session = tc.session
+		if tc.session != "" {
+			f.conv.Agent, f.conv.Kept.Session = idleAgent, tc.session
+		}
 		tc.host(f.host)
 
-		result := f.deliver(t, "go")
+		work := f.deliver(t, "go")
 
-		if result.Outcome != tc.want || result.Opened != tc.opened || result.Err == nil {
-			t.Errorf("%s: result = %+v, want outcome %d, opened %v and the error", name, result, tc.want, tc.opened)
+		assertSteps(t, name, work, tc.steps...)
+		if report := reported(work); report.Report != tc.report || report.Outcome != tc.outcome || report.Conv != f.conv {
+			t.Errorf("%s: report = %+v, want %q with outcome %d", name, report, tc.report, tc.outcome)
 		}
 		if f.conv.Busy || f.agents.Working() || f.conv.Kept.ContextSent || f.conv.Kept.Turns[0].Sent {
 			t.Errorf("%s: conversation %+v, working %v; want the prompt ended and not sent", name, f.conv, f.agents.Working())
@@ -288,9 +543,7 @@ func TestAnAgentThatIsNotLinkedIsWaitedFor(t *testing.T) {
 	f := newFlow(t)
 	f.repo.SetError(fakes.MethodUpdateIssue, errors.New("store locked"))
 
-	if result := f.deliver(t, "go"); result.Outcome != PromptTaken {
-		t.Errorf("result = %+v, want the prompt taken", result)
-	}
+	assertSteps(t, "not linked", f.deliver(t, "go"), "show agents", "poll", "reload demo-1", "save", "wait")
 	if note := f.lastTurn().Text; note != "Not linked to every issue: demo-1: store locked" {
 		t.Errorf("note = %q, want the issue that is not linked", note)
 	}
@@ -303,7 +556,7 @@ func TestTheContextGoesAgainAfterAFailedFirstPrompt(t *testing.T) {
 	f := newFlow(t)
 	f.host.StartErr = errors.New("the prompt timed out")
 	f.deliver(t, "first")
-	f.agents.Add(idleAgent)
+	f.agents.add(idleAgent)
 
 	f.deliver(t, "try again")
 
@@ -368,9 +621,9 @@ func TestADeliveryAfterAStoreSwitchGoesToTheFileOfItsStore(t *testing.T) {
 		f.agents.LeaveStore()
 		f.conversations.LeaveStore()
 		f.conversations.Take(quiet, Services{AgentSessions: dir, ActiveStorePath: "/stores/b"}.ReadConversations())
-		if keep := ApplyLeftDelivery(quiet, f.agents, work.Run(context.Background())); keep != nil {
-			keep()
-		}
+		left := ApplyLeftDelivery(quiet, f.agents, work.Run(context.Background()))
+		assertSteps(t, name, left, "save", "report")
+		left[0].Save()
 
 		kept, err := agentsession.Load(dir, "/stores/a", time.Now())
 		if err != nil || len(kept) != 1 || kept[0].Session != tc.want || kept[0].ContextSent != tc.sent || kept[0].Turns[0].Sent != tc.sent {
@@ -389,14 +642,38 @@ func TestADeliveryAfterAStoreSwitchGoesToTheFileOfItsStore(t *testing.T) {
 	}
 }
 
+// The report names one failure, and the log has the link label that the store
+// refused, whatever became of the prompt.
+func TestALinkTheStoreRefusedIsLogged(t *testing.T) {
+	t.Parallel()
+	log := &bytes.Buffer{}
+	logger := slog.New(slog.NewTextHandler(log, nil))
+	d := PromptDelivery{Conv: &Conversation{}, Agent: idleAgent, Started: true, LinkErr: domain.RepositoryError{Code: domain.ErrorCodeTimeout, Operation: "update issue", Message: "store busy"}}
+	for name, tc := range map[string]struct {
+		err    error
+		report string
+	}{
+		"prompt taken":  {report: "Tab 4 works in the store you left, but is not linked to every issue: update issue: store busy"},
+		"prompt failed": {err: errors.New("timed out"), report: "The agent start in the store you left failed: timed out"},
+	} {
+		log.Reset()
+		d.Err = tc.err
+		report := reported(ApplyLeftDelivery(logger, &AgentState{}, d))
+		if report.Report != tc.report || report.Outcome != OutcomeFailed || report.Conv != nil {
+			t.Errorf("%s: report = %+v, want %q", name, report, tc.report)
+		}
+		if got := strings.Count(log.String(), "issue write failed"); got != 1 {
+			t.Errorf("%s: %d records of the refused label, want 1:\n%s", name, got, log)
+		}
+	}
+}
+
 func TestADeliveryOfAStoreLeftThatKeepsNoFileWritesNothing(t *testing.T) {
 	t.Parallel()
 	f := newFlow(t)
 	f.services.AgentSessions = ""
 	work, _ := f.services.PreparePrompt(quiet, f.agents, f.conversations, f.conv, PromptRequest{Shown: "go", Text: "go"})
-	if work.Save != nil || ApplyLeftDelivery(quiet, f.agents, work.Run(context.Background())) != nil {
-		t.Error("a store with no session file returned a write, want none")
-	}
+	assertSteps(t, "store left", ApplyLeftDelivery(quiet, f.agents, work.Run(context.Background())), "report")
 }
 
 // A turn that ended with no answer to read leaves a note. An agent that needs
@@ -404,26 +681,31 @@ func TestADeliveryOfAStoreLeftThatKeepsNoFileWritesNothing(t *testing.T) {
 func TestATurnWithNoAnswerLeavesANote(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		host   func(*fakes.FakeAgentHost)
-		note   string
-		status agent.Status
-		calls  []string
+		host    func(*fakes.FakeAgentHost)
+		note    string
+		report  string
+		outcome Outcome
+		status  agent.Status
+		calls   []string
 	}{
 		"wait fails": {host: func(h *fakes.FakeAgentHost) { h.WaitErr = errors.New("timed out") },
-			note: "No answer: timed out", status: agent.Running, calls: []string{"Wait"}},
+			note: "No answer: timed out", report: "Tab 3 did not answer: timed out", outcome: OutcomeFailed, status: agent.Running, calls: []string{"Wait"}},
 		"read fails": {host: func(h *fakes.FakeAgentHost) { h.ReadErr = errors.New("no message") },
-			note: "No answer: no message", status: agent.Running, calls: []string{"Wait", "Read"}},
+			note: "No answer: no message", report: "Tab 3 did not answer: no message", outcome: OutcomeFailed, status: agent.Running, calls: []string{"Wait", "Read"}},
 		"agent needs you": {host: func(h *fakes.FakeAgentHost) { h.StoppedOn = agent.NeedsYou },
-			note: "The agent waits for you in its tab: Terminal brings it to the front.", status: agent.NeedsYou, calls: []string{"Wait"}},
+			note: "The agent waits for you in its tab: Terminal brings it to the front.", report: "Tab 3 waits for you", outcome: OutcomeNeedsYou, status: agent.NeedsYou, calls: []string{"Wait"}},
 	} {
 		f := newFlow(t, runningAgent)
 		f.conv.Agent, f.conv.Kept.Session, f.conv.Busy = runningAgent, runningAgent.Session, true
 		tc.host(f.host)
 
-		report := f.answer()
+		report := reported(f.answer())
 
-		if report != (StatusReport{}) || f.conv.Busy || f.lastTurn().Text != tc.note || f.conv.Kept.Updated.IsZero() {
-			t.Errorf("%s: report %+v, conversation %+v; want the turn ended with the note %q", name, report, f.conv, tc.note)
+		if report.Report != tc.report || report.Outcome != tc.outcome || report.Conv != f.conv {
+			t.Errorf("%s: report = %+v, want %q with outcome %d", name, report, tc.report, tc.outcome)
+		}
+		if f.conv.Busy || f.lastTurn().Text != tc.note || f.conv.Kept.Updated.IsZero() {
+			t.Errorf("%s: conversation %+v; want the turn ended with the note %q", name, f.conv, tc.note)
 		}
 		if live, _ := f.agents.AgentOf(f.conv); live.Status != tc.status {
 			t.Errorf("%s: live agent = %+v, want it %s", name, live, tc.status)
@@ -489,7 +771,7 @@ func TestCatchUpGetsTheAnswerOfASentPromptOnly(t *testing.T) {
 		if work == nil {
 			continue
 		}
-		ApplyAnswer(f.agents, work(context.Background()))
+		f.recordAnswer(work(context.Background()))
 		if got := f.calls(); !reflect.DeepEqual(got, tc.calls) || f.lastTurn().Text != "Done at last." || f.conv.Busy {
 			t.Errorf("%s: calls %v, last turn %+v; want %v and the answer", name, got, f.lastTurn(), tc.calls)
 		}
@@ -546,7 +828,7 @@ func TestARefusedPromptDoesNotHideTheAnswerOfTheOneBefore(t *testing.T) {
 	if _, ok := f.services.PreparePrompt(quiet, f.agents, f.conversations, f.conv, PromptRequest{Shown: "hurry", Text: "hurry"}); ok {
 		t.Fatal("fixture: the second prompt was taken")
 	}
-	ApplyDelivery(f.agents, work.Run(context.Background()), f.chat)
+	f.record(work.Run(context.Background()))
 	f.conversations.Save(quiet, f.services.AgentSessions, f.services.ActiveStorePath)()
 
 	f.conversations.LeaveStore()
@@ -557,7 +839,7 @@ func TestARefusedPromptDoesNotHideTheAnswerOfTheOneBefore(t *testing.T) {
 	if catchUp == nil {
 		t.Fatalf("nothing to catch up on in %+v", f.conv.Kept.Turns)
 	}
-	ApplyAnswer(f.agents, catchUp(context.Background()))
+	f.recordAnswer(catchUp(context.Background()))
 	if f.lastTurn().Text != "The answer." {
 		t.Errorf("last turn = %+v, want the answer", f.lastTurn())
 	}
@@ -573,7 +855,6 @@ func TestAStartLandsInTheConversationOfAStoreOpenedAgain(t *testing.T) {
 			f.services.AgentSessions = ""
 		}
 		work, _ := f.services.PreparePrompt(quiet, f.agents, f.conversations, f.conv, PromptRequest{Shown: "first", Text: "first", Chips: f.chat.Chips})
-		runs(work.Save)
 		other := Services{AgentSessions: f.services.AgentSessions, ActiveStorePath: "/stores/b"}
 		for _, s := range []Services{other, f.services, other, f.services} {
 			f.conversations.LeaveStore()
@@ -595,15 +876,10 @@ func TestAStartLandsInTheConversationOfAStoreOpenedAgain(t *testing.T) {
 		if !f.conversations.Rejoin(quiet, f.services.ReadConversations(), d) {
 			t.Fatalf("%s: the delivery did not find its conversation", name)
 		}
-		if result := ApplyDelivery(f.agents, d, chat); result.Outcome != PromptTaken || chat.Conv.Kept.Session != idleAgent.Session || !chat.Conv.Kept.Turns[0].Sent {
-			t.Errorf("%s: %+v on %+v, want the agent and the prompt sent", name, result, chat.Conv.Kept)
+		followUps := f.services.ApplyDelivery(quiet, f.agents, f.conversations, d, chat)
+		if !slices.Contains(steps(followUps), "wait") || chat.Conv.Kept.Session != idleAgent.Session || !chat.Conv.Kept.Turns[0].Sent {
+			t.Errorf("%s: %q on %+v, want the agent and the prompt sent", name, steps(followUps), chat.Conv.Kept)
 		}
-	}
-}
-
-func runs(save func()) {
-	if save != nil {
-		save()
 	}
 }
 
@@ -679,7 +955,7 @@ func TestAPromptOfTheOtherInterfaceGetsItsOwnAnswerOnce(t *testing.T) {
 	web.answer()
 	web.save()
 	tui.conversations.Take(quiet, tui.services.ReadConversations())
-	ApplyAnswer(tui.agents, missed)
+	tui.recordAnswer(missed)
 	tui.save()
 	web.open()
 
