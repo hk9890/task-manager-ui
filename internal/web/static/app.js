@@ -200,8 +200,8 @@
     if (menu && !menu.contains(target) && !menu.parentElement.contains(target)) menu.hidePopover();
   });
   document.addEventListener("click", async ({ target }) => {
-    const id = target.dataset?.copy;
-    if (!id) return;
+    if (target.dataset?.does !== "issue.copy-id") return;
+    const id = target.dataset.copy;
     try {
       await navigator.clipboard.writeText(id);
       show(`Copied ${id}`, true);

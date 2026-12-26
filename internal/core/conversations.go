@@ -30,6 +30,15 @@ type Conversation struct {
 // Started reports whether the conversation has an agent, live or gone.
 func (c *Conversation) Started() bool { return c.Kept.Session != "" || c.Agent.Ref != "" }
 
+// heldBy reports whether a is the agent of the conversation. An agent whose
+// harness has not named its session yet is known by its handle alone.
+func (c *Conversation) heldBy(a agent.Agent) bool {
+	if c.Kept.Session != "" {
+		return a.Session == c.Kept.Session
+	}
+	return c.Agent.Ref != "" && a.Ref == c.Agent.Ref
+}
+
 // Title is what the operator calls the conversation: the title of its agent, or
 // its first prompt.
 func (c *Conversation) Title() string {
@@ -71,7 +80,8 @@ type KeptConversations struct {
 }
 
 // ReadConversations reads the conversations kept of the store, for
-// Conversations.Take: none when nothing is kept. It blocks.
+// Conversations.Take: none when nothing is kept. It blocks, and takes no context:
+// nothing cuts the read of one local file short.
 func (s Services) ReadConversations() KeptConversations {
 	kept := KeptConversations{store: s.ActiveStorePath}
 	if s.AgentSessions != "" {
@@ -85,12 +95,7 @@ func (s Services) ReadConversations() KeptConversations {
 // to one that a chat shows. One with a prompt still on its way since the
 // interface left this store is here again.
 func (c *Conversations) Take(logger *slog.Logger, kept KeptConversations) {
-	for _, conv := range c.sending {
-		if conv.sendingIn != "" && conv.sendingIn == kept.store {
-			c.Add(conv)
-		}
-	}
-	c.sending = slices.DeleteFunc(c.sending, func(conv *Conversation) bool { return conv.sendingIn == "" || conv.sendingIn == kept.store })
+	c.returnTo(kept.store)
 	if kept.err != nil {
 		if !c.unreadable {
 			logger.Warn("agent sessions not loaded", "error", kept.err)
@@ -118,14 +123,26 @@ func (c *Conversations) Take(logger *slog.Logger, kept KeptConversations) {
 	}
 }
 
+// returnTo puts the conversations with a prompt still on its way in store, the
+// open one, among the ones of it again.
+func (c *Conversations) returnTo(store string) {
+	for _, conv := range c.sending {
+		if conv.sendingIn != "" && conv.sendingIn == store {
+			c.Add(conv)
+		}
+	}
+	c.sending = slices.DeleteFunc(c.sending, func(conv *Conversation) bool { return conv.sendingIn == "" || conv.sendingIn == store })
+}
+
 // Rejoin reports whether the interface is back in the store that the prompt of
-// d began in, with its conversation among the ones of kept, the open store:
-// ApplyDelivery then records d as if the interface had never left.
-func (c *Conversations) Rejoin(logger *slog.Logger, kept KeptConversations, d PromptDelivery) bool {
-	if d.store == "" || kept.store != d.store {
+// d began in, with store the open one, and has its conversation: ApplyDelivery
+// then records d as if the interface had never left. It needs no read of the
+// session file: a save joins what the file holds.
+func (c *Conversations) Rejoin(store string, d PromptDelivery) bool {
+	if store != d.store {
 		return false
 	}
-	c.Take(logger, kept)
+	c.returnTo(store)
 	return slices.Contains(c.list, d.Conv)
 }
 
@@ -160,6 +177,22 @@ func (c *Conversations) Add(conv *Conversation) {
 	if !slices.Contains(c.list, conv) {
 		c.list = slices.Insert(c.list, 0, conv)
 	}
+}
+
+// busyOn reports whether a prompt to a waits for its answer, or can wait for it:
+// until a start returns, nothing says which agent is the new one, so it can be each
+// agent that holds no conversation. A prompt of a store left counts until its
+// delivery: nothing records its answer here.
+func (c *Conversations) busyOn(a agent.Agent) bool {
+	left := slices.DeleteFunc(slices.Clone(c.sending), func(conv *Conversation) bool { return conv.sendingIn == "" })
+	starting := false
+	for _, conv := range slices.Concat(c.list, left) {
+		if conv.heldBy(a) {
+			return conv.Busy
+		}
+		starting = starting || conv.Busy && !conv.Started()
+	}
+	return starting
 }
 
 // For is the conversation to open in the context x. A selected agent has its

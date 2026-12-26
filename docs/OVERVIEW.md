@@ -102,7 +102,8 @@ internal/
                           file beside it, under the state dir
   logging/                the single logging entrypoint: session IDs, JSON Lines sink, stderr mirroring
   testing/                repository fakes, the UI test harness, and repofixture — the writer for
-                          the `--repo-file` JSONL that filestorage only reads
+                          the `--repo-file` JSONL that filestorage only reads. hygiene/ is the
+                          scans of the tracked docs and source files (DOCUMENTING.md)
   version/                build-time injected Version, Commit, Date
 scripts/                  release-notes.sh and the git hooks
 ```

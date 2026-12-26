@@ -8,5 +8,5 @@
 <div id="menu-{{.ID}}" class="menu" popover>
 <a href="{{.URL}}">Open</a>
 {{template "ask" .}}
-<button type="button" data-copy="{{.ID}}" popovertarget="menu-{{.ID}}" popovertargetaction="hide">Copy ID</button>
+<button type="button" data-does="issue.copy-id" data-copy="{{.ID}}" popovertarget="menu-{{.ID}}" popovertargetaction="hide">Copy ID</button>
 </div>{{end}}

@@ -8,7 +8,7 @@
 <h2 id="setting-{{.Key}}-title">{{.Title}}</h2>
 {{with .Note}}<p class="empty">{{.}}</p>
 {{end}}<input type="hidden" name="key" value="{{.Key}}">
-{{range .Values}}<button name="value" value="{{.Name}}" aria-pressed="{{.Chosen}}">{{.Name}}</button>
+{{range .Values}}<button type="submit" name="value" value="{{.Name}}" aria-pressed="{{.Chosen}}">{{.Name}}</button>
 {{end}}</form>
 {{end}}</div>
 {{end}}

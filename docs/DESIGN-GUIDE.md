@@ -406,13 +406,14 @@ and the key legend below (`Model.renderFooter`).
   them. `KeyLegend` drops the hints that do not fit from the end and marks the drop with ` …`
   where that fits. Order a surface's hints in
   `footerHints` by how much an operator needs them. The tab keys come last: the tab strip names the
-  tabs. A shell action with no button, such as creating an issue, is named there.
+  tabs. A shell action with no button, such as creating an issue, is named there. The copy key comes
+  last before the tab keys, on the Agents tab only with a linked issue.
   Detail's legend follows the focused pane: `←→ panes`, then what ↑↓ and Enter do there, then
-  Escape, the comment key, help and quit. A Dependencies pane with no relation names no ↑↓ and no
-  Enter: the keys do nothing there (`footerState.detailRelations`). The edit and agent keys stand
-  on their buttons on the ID line, so the legend leaves them out. Where the width drops a button
-  (`placeIDLineButtons`), or a pane under `pinMinRows` scrolls the ID line away, help names its
-  key: a narrow legend has no room for more hints.
+  Escape, the comment key, help, quit and the copy key. A Dependencies pane with no relation names
+  no ↑↓ and no Enter: the keys do nothing there (`footerState.detailRelations`). The edit and agent
+  keys stand on their buttons on the ID line, so the legend leaves them out. Where the width drops a
+  button (`placeIDLineButtons`), or a pane under `pinMinRows` scrolls the ID line away, help names
+  its key: a narrow legend has no room for more hints.
   The workspace height is measured from the rendered chrome (`Model.workspaceSize`), so none of
   the four lines may wrap. `Model.renderSurface` cuts the body to that height: a renderer keeps a
   floor of rows, and a frame taller than the screen loses its top lines and puts every click a
@@ -540,7 +541,10 @@ store's project. It draws the list head of the board — the rule and the query 
   the front and resumes a gone one first (`ActionOpenAgent`). A resume raises an info toast,
   `Resuming <title>…`, and turns the header spinner until it ends; an Enter on the same session
   while it is in flight starts nothing (`Model.resumeAgent`). `close_agent` closes it, and asks
-  first when it is running or needs you (`ActionCloseAgent`, `Model.requestAgentClose`). On a gone
+  first when it is running or needs you (`ActionCloseAgent`, `Model.requestAgentClose`). An agent
+  with a prompt that waits for its answer counts as running, also while the last poll still says
+  idle (`core.AgentState.CloseStep`). While an agent starts, each idle agent with no conversation in
+  the app counts so too: it can be the new one. On a gone
   one it unlinks the agent without a host call (`Model.unlinkGoneAgent`), and a success toast says
   `Unlinked <title>`; while a resume of it is in flight it unlinks nothing, and a warning toast says
   `Not closed: the agent is being resumed. Try again once it is up.` A close that succeeds unlinks
@@ -814,8 +818,10 @@ the surface it was opened from.
   write ([CODING.md](CODING.md)'s rule 5).
 - A request to edit or close an issue reads the issue and the catalogs first, and one to create
   an issue reads the catalogs. Any key, click or wheel notch before the answer drops the request
-  (`pendingEditor`), because each can move the selection the editor was asked for. A comment
-  opens at once, with no read.
+  (`pendingEditor`), because each can move the selection the editor was asked for. So does a drag
+  that selects text, also one from the press on the `edit` button, and so does a full screen that
+  opens (`Model.showScreen`): the later request wins, and the editor never opens under a selection
+  or in place of another screen. A comment opens at once, with no read.
 - The legend names `tab/shift+tab`, the save key, Escape, `←→` on an issue, and quit
   (`Model.hints`, `internal/mode/issueedit/model.go`).
 
@@ -1053,7 +1059,8 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   press, so it leaves the box clear, and on the other side where it would leave the screen.
   - Its hint, `shift+drag if not copied`, is the note on its bottom border, cut with `…` on a
     narrow screen.
-  - Its title says sent, not copied: OSC 52 has no reply.
+  - Its title says sent, not copied: OSC 52 has no reply. The toast of `copy_issue_id`
+    (`Model.copyIssueID`, `internal/app/selection.go`) says sent for the same reason.
   - It offers, in this order, `Ask the agent about it`, a store search for the text on one line,
     a quote of the text in a new comment on the selected issue, and close; each entry behind its
     icon, `MenuAsk`, `MenuSearch`, `MenuQuote` and `MenuClose` of the glyph set. The quote goes to
@@ -1064,7 +1071,8 @@ The selection menu is the one exception: no key selects text, so no key reaches 
     its glyphs; the clipboard keeps the box as drawn. The search runs once, at once
     (`search.Model.SetQuery`). Quote, ask and search are off on the picker, the configuration
     screen, the issue editor, help and under a dialog, where each would leave the surface with work
-    on it, and for a box of chrome alone. Ask is off where the agent window would not open on the
+    on it, while the agent window reads, where each would act before the input that waits, and for a
+    box of chrome alone. Ask is off where the agent window would not open on the
     store's project and while the last agent poll failed (`Model.selectionActions`).
   - Ask opens [the agent window](#the-agent-window) with the text as a `selection` chip, on one
     line (`Model.openAgentWindow`). With the window up on a conversation, the chip joins that
@@ -1235,6 +1243,15 @@ in `internal/app/agentwindow.go`) is a conversation with one coding agent, over 
   [decision 0010](decisions/0010-taskmgr-ui-keeps-the-agent-conversations-of-a-store-on-this-machine.md)).
   A store switch empties the window (`Model.bindStore`). Each open of the window or of `Sessions`
   reads the file again and shows the turns that another interface added (`core.Conversations.Take`).
+- The window and the `Sessions` list are on screen before that read lands. A window on a conversation
+  that the app does not hold yet draws `Agent` as its title, the chips, no status word, and a muted
+  `reading…` as its transcript; the list draws one row, `reading…`. The prompt line takes text at once.
+  A key or a click that acts on the conversation or on the list, `enter` included, waits for the read,
+  and so does all that is typed behind it, in order (`waits`,
+  `internal/mode/agentwindow/model.go`). Escape waits only behind such a key, and the line typed is still
+  there when the window opens again on the same context. When one of them hides the window, the ones
+  behind it are dropped (`Model.replayInput`): they were typed at the window, and must not answer the
+  question of a close that came up since. Quit does not wait: a prompt that still waits for the read is not sent and not kept.
 
 ## Width and height
 
@@ -1290,9 +1307,10 @@ in `internal/app/agentwindow.go`) is a conversation with one coding agent, over 
   `loading.Glyph`, drive it with `loading.SpinnerTickCmd`.
 - The shell says work is in flight with the spinner cell in front of the tabs
   (`Model.headerSpinnerCell`), drawn while `Model.workInFlight` reports a surface loading, the
-  Agents tab waiting for the first answer of the agent host (`agents.Model.WaitsForHost`), or an
-  agent start, prompt or resume in flight: each waits for the agent's harness, which takes seconds; idle
-  draws nothing.
+  Agents tab waiting for the first answer of the agent host (`agents.Model.WaitsForHost`), the agent
+  window reading the kept conversations (`agentwindow.Model.Reading`), or an agent start, prompt or
+  resume in flight: each of these three waits for the agent's harness, which takes seconds; idle draws
+  nothing.
   In Detail, which has no tab line, the glyph stands in the menu bar's first cell
   ([The shell chrome](#the-shell-chrome)).
 - A cold start draws skeleton rows (`issuerow.RenderCompactSkeleton`) rather than an empty frame.

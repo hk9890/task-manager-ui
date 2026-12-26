@@ -4,13 +4,13 @@ The generic standard — which file owns what, and how a project doc is written 
 `instruction-writing:writing-project-docs` skill. This file records only the delta, and wins where
 the two disagree.
 
-All four gates below scan the **git-tracked** set (`git ls-files`), not the working tree, and run
+All five gates below scan the **git-tracked** set (`git ls-files`), not the working tree, and run
 under `mise run ci` rather than the unit suite because they shell out to `git`. So `git add` a new
 doc before `mise run ci`, or the gates never see it.
 
 ## The citation gate
 
-`TestDocsCiteLivePaths` (`cmd/taskmgr-ui/doc_citation_hygiene_integration_test.go`) fails when a
+`TestDocsCiteLivePaths` (`internal/testing/hygiene/doc_citation_hygiene_integration_test.go`) fails when a
 tracked Markdown file cites a path under `internal/`, `cmd/`, `scripts/`, `docs/` or `.github/` that
 does not exist.
 
@@ -40,7 +40,7 @@ target file still exists.
 
 ## The tracker-ID gate
 
-`TestNoLeakedLocalTrackerIDs` (`cmd/taskmgr-ui/tracker_id_hygiene_integration_test.go`) scans tracked
+`TestNoLeakedLocalTrackerIDs` (`internal/testing/hygiene/tracker_id_hygiene_integration_test.go`) scans tracked
 `*.go` and `*.md` files and fails on a `taskmgr` issue ID.
 
 - Name the behaviour, not the issue key. A reader outside this machine cannot resolve a store-local
@@ -49,13 +49,26 @@ target file still exists.
 
 ## The package-map gate
 
-`TestOverviewMapsEveryInternalPackage` (`cmd/taskmgr-ui/overview_package_map_integration_test.go`)
+`TestOverviewMapsEveryInternalPackage` (`internal/testing/hygiene/overview_package_map_integration_test.go`)
 fails when a tracked package under `internal/` is not named, as a word, in the layout block of
 [OVERVIEW.md](OVERVIEW.md).
 
 - Add a line for a new package to the layout block, in its place in the tree.
 - A package the map leaves out on purpose goes into `unmappedPackages`, in that file, with the
   reason.
+
+## The log-message gate
+
+`TestMonitoringNamesEveryLogMessage` (`internal/testing/hygiene/log_message_hygiene_integration_test.go`)
+fails when the message of an `Info`, `Warn` or `Error` log call does not stand between backticks in
+[MONITORING.md](MONITORING.md). A line break inside the message is fine there.
+
+- A message that stays out of the doc on purpose goes into `undocumentedMessages`, in that file, with
+  the reason.
+- The gate reads a message that is one string literal in an `Info`, `Warn` or `Error` call. It does
+  not see one that reaches the call through a variable, as in `Server.writeReadError`, one that is
+  put together from parts, or one of a `WarnContext` or `Log` call, and it reads no DEBUG call.
+- It cannot prove that an entry is still true, nor that its message is still in the code.
 
 ## Doc trees outside the canonical set
 
@@ -92,7 +105,8 @@ gap somewhere else. A decision about the product itself is a record in [decision
   review ([REVIEWING.md](REVIEWING.md)); a third copy in prose would drift from both.
 - **The log-record list stays in [MONITORING.md](MONITORING.md).** The standard leaves a catalogue of
   log messages to code comments. An agent that reads a log starts from the message, not from the file
-  that wrote it, and [REVIEWING.md](REVIEWING.md) holds the list to the code.
+  that wrote it. [The log-message gate](#the-log-message-gate) and [REVIEWING.md](REVIEWING.md) hold the
+  list to the code.
 - **No manual gate list.** [CODING.md](CODING.md) says which gate enforces a rule and where that rule
   is written; `mise tasks` and `.mise.toml` say what each task runs. Restating a task body in prose
   is a copy that goes stale on the next edit.

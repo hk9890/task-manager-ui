@@ -773,6 +773,37 @@ func TestTheControlsOfThePanelCallTheHost(t *testing.T) {
 	})
 }
 
+// Right behind a prompt the last poll still says idle. Each close asks first all
+// the same: the host refuses an unforced close of an agent at work.
+func TestACloseRightAfterAPromptAsks(t *testing.T) {
+	t.Parallel()
+
+	inChat(t, func(t *testing.T, h *harness) {
+		h.store.services.Agents = workingHost{&steppedHost{FakeAgentHost: h.agents}}
+		p := h.openChat(t, "issue", "demo-1")
+		h.send(t, p, "status?")
+		for name, body := range map[string]string{
+			"panel":       h.press("close", p, "").Body.String(),
+			"sessions":    h.press("close", p, "", "session", "s-1").Body.String(),
+			"agents page": h.act(t, "close", "s-1"),
+		} {
+			if !strings.Contains(body, "fix-the-parser is running. Close it anyway?") {
+				t.Errorf("%s: the close did not ask: %q", name, body)
+			}
+		}
+		synctest.Wait()
+		if got := h.callsOf("Close"); len(got) != 0 {
+			t.Errorf("a close went to the host before the answer: %+v", got)
+		}
+
+		h.act(t, "close", "s-1", "force")
+		want := []fakes.AgentHostCall{{Method: "Close", Arg: "demo:home:1", Force: true}}
+		if got := h.callsOf("Close"); !slices.Equal(got, want) {
+			t.Errorf("Close calls = %+v, want %+v", got, want)
+		}
+	})
+}
+
 // A resume ends while a control of the Sessions list reads the store.
 func TestAControlOfASessionSeesAResumeThatEndedWhileItReadTheStore(t *testing.T) {
 	t.Parallel()

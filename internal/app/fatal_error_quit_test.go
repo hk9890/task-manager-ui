@@ -3,7 +3,6 @@ package app
 import (
 	"errors"
 	"reflect"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -86,10 +85,6 @@ func TestFatalErrorScreen_QuitKeyQuits(t *testing.T) {
 // "ctrl+c" by string; this test prevents accidental regression of that
 // path (which is the user's only reliable way out today).
 func TestFatalErrorScreen_CtrlCQuits(t *testing.T) {
-	// macOS Bubble Tea key handling for Ctrl+C may diverge; keep the test
-	// platform-portable by skipping if needed. Today both linux and darwin
-	// handle this identically.
-	_ = runtime.GOOS
 	m := enterFatalErrorState(t)
 	_, cmd := m.Update(testui.Press("ctrl+c"))
 	if !isQuitCmd(cmd) {

@@ -120,6 +120,9 @@ func (m Model) mouseHeld(msg pointer) (next Model, cmd tea.Cmd, handled bool) {
 				return m, nil, true
 			}
 			m.sel = textSelection{active: true, from: *m.press, screen: m.frozenScreen()}
+			// The press can have asked for the editor. The drag is the later
+			// request, as a key or another click is.
+			m.pendingEditor = 0
 		}
 		m.sel.to = at
 		return m, nil, true
@@ -145,6 +148,10 @@ func (m Model) mouseHeld(msg pointer) (next Model, cmd tea.Cmd, handled bool) {
 	}
 	return m, nil, m.sel.active
 }
+
+// selecting reports whether a drag or the menu of its selection stands over the
+// screen.
+func (m Model) selecting() bool { return m.sel.active || m.selMenu != nil }
 
 // selectingKey is a key pressed during a drag. Escape drops the selection and
 // copies nothing, and quit still quits. Every other key is dropped, because it

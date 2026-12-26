@@ -184,7 +184,7 @@ func (s *Server) beginStep(w http.ResponseWriter, r *http.Request, conv *core.Co
 			run = func() { s.notify("Already resuming "+titleOf(step.Agent), false) }
 		}
 	case core.ChatCloses:
-		closing := s.agentState.CloseStep(step.Agent)
+		closing := s.agentState.CloseStep(&s.conversations, step.Agent)
 		return func() {
 			if hidden != "" {
 				w.Header().Set("HX-Trigger", hidden)
@@ -230,9 +230,8 @@ func (s *Server) promptDelivered(store openStore, d core.PromptDelivery) {
 		followUps = s.beginFollowUps(store, work)
 	}
 	if !s.withStore(store.number, record) {
-		kept := store.services.ReadConversations()
 		s.mu.Lock()
-		if s.store.services.ActiveStorePath == store.services.ActiveStorePath && s.conversations.Rejoin(s.log, kept, d) {
+		if s.conversations.Rejoin(s.store.services.ActiveStorePath, d) {
 			store = s.store
 			record()
 		} else {

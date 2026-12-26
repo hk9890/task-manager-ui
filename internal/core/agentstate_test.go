@@ -204,7 +204,7 @@ func TestCloseStepFollowsTheStatusOfTheAgent(t *testing.T) {
 		"gone":          {agent.GoneAgent("s-gone"), CloseAgentUnlinks},
 		"being resumed": {agent.GoneAgent("s-resuming"), CloseAgentWaits},
 	} {
-		if got := s.CloseStep(tc.agent); got != tc.want {
+		if got := s.CloseStep(&Conversations{}, tc.agent); got != tc.want {
 			t.Errorf("%s: step %v, want %v", name, got, tc.want)
 		}
 	}

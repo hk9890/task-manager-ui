@@ -196,12 +196,7 @@ func (s *AgentState) StatusBySession() map[string]agent.Status {
 // AgentOf is the live agent that holds conv, from the last poll.
 func (s *AgentState) AgentOf(conv *Conversation) (agent.Agent, bool) {
 	for _, a := range s.live {
-		if conv.Kept.Session != "" && a.Session == conv.Kept.Session {
-			return a, true
-		}
-		// An agent whose harness has not named its session yet is known by
-		// its handle alone.
-		if conv.Kept.Session == "" && conv.Agent.Ref != "" && a.Ref == conv.Agent.Ref {
+		if conv.heldBy(a) {
 			return a, true
 		}
 	}
@@ -321,14 +316,16 @@ const (
 	CloseAgentWaits
 )
 
-// CloseStep is what a request to close a leads to.
-func (s *AgentState) CloseStep(a agent.Agent) AgentCloseStep {
+// CloseStep is what a request to close a leads to. An agent with a prompt that
+// waits for its answer runs, also while the last poll, from before that prompt,
+// says idle.
+func (s *AgentState) CloseStep(conversations *Conversations, a agent.Agent) AgentCloseStep {
 	switch {
 	case a.Status == agent.Gone && s.Resuming(a.Session):
 		return CloseAgentWaits
 	case a.Status == agent.Gone:
 		return CloseAgentUnlinks
-	case a.Status == agent.Running || a.Status == agent.NeedsYou:
+	case a.Status == agent.Running || a.Status == agent.NeedsYou || conversations.busyOn(a):
 		return CloseAgentAsks
 	}
 	return CloseAgentNow
@@ -336,7 +333,7 @@ func (s *AgentState) CloseStep(a agent.Agent) AgentCloseStep {
 
 // CloseAgentQuestion is what CloseAgentAsks asks about a.
 func CloseAgentQuestion(a agent.Agent) string {
-	status := string(a.Status)
+	status := string(agent.Running)
 	if a.Status == agent.NeedsYou {
 		status = "waiting for you"
 	}

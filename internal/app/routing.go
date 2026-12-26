@@ -81,8 +81,10 @@ func (m *Model) openScreen() mode.FullScreen {
 }
 
 // showScreen puts the full screen with this id in the place of the surface on
-// screen, which it closes to.
+// screen, which it closes to. The editor of an older request, still to load, must
+// not take the place of this one: it would close to it, and drop what it holds.
 func (m *Model) showScreen(id mode.ID) {
+	m.pendingEditor = 0
 	m.screenReturn = m.active
 	m.active = id
 	m.openScreen().SetSize(m.width, m.height)

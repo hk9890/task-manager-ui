@@ -895,6 +895,80 @@ func TestARefusedPromptDoesNotHideTheAnswerOfTheOneBefore(t *testing.T) {
 	}
 }
 
+// From a prompt to its answer a close of the agent asks first, though the last
+// poll is from before the prompt. Another agent closes at once.
+func TestACloseAsksWhileAPromptWaitsForItsAnswer(t *testing.T) {
+	t.Parallel()
+	f := newFlow(t, idleAgent)
+	f.conv.Kept.Session = idleAgent.Session
+	leads := func(when string, want AgentCloseStep) {
+		t.Helper()
+		if got := f.agents.CloseStep(f.conversations, idleAgent); got != want {
+			t.Errorf("%s: step %v, want %v", when, got, want)
+		}
+		if got := f.agents.CloseStep(f.conversations, agent.Agent{Ref: "demo:home:8", Status: agent.Idle}); got != CloseAgentNow {
+			t.Errorf("%s: another agent: step %v, want %v", when, got, CloseAgentNow)
+		}
+	}
+	leads("before the prompt", CloseAgentNow)
+	work := f.prepare(t, "why")
+	leads("during the send", CloseAgentAsks)
+	f.conversations.LeaveStore()
+	leads("back in the store, before its file is read", CloseAgentAsks)
+	f.conversations.Take(quiet, f.services.ReadConversations())
+	f.record(work.Run(context.Background()))
+	leads("during the turn", CloseAgentAsks)
+	f.answer()
+	leads("after the answer", CloseAgentNow)
+
+	if got, want := CloseAgentQuestion(idleAgent), idleAgent.Title()+" is running. Close it anyway?"; got != want {
+		t.Errorf("the question is %q, want %q", got, want)
+	}
+}
+
+// A poll can list a new agent, idle, before its start returns. A close of it then
+// asks too: nothing says yet that it is the agent of the start. An agent with a
+// conversation of its own is not that one.
+func TestACloseAsksWhileAnAgentStarts(t *testing.T) {
+	t.Parallel()
+	other := agent.Agent{Ref: "demo:home:8", Session: "s-8", Status: agent.Idle}
+	f := newFlow(t, idleAgent, other)
+	f.conversations.Add(&Conversation{Agent: other, Kept: agentsession.Session{Session: other.Session}})
+	leads := func(when string, a agent.Agent, want AgentCloseStep) {
+		t.Helper()
+		if got := f.agents.CloseStep(f.conversations, a); got != want {
+			t.Errorf("%s: a close of %s: step %v, want %v", when, a.Ref, got, want)
+		}
+	}
+	leads("before the start", idleAgent, CloseAgentNow)
+	work := f.prepare(t, "why")
+	leads("during the start", idleAgent, CloseAgentAsks)
+	leads("during the start", other, CloseAgentNow)
+	f.record(work.Run(context.Background()))
+	leads("during the turn", idleAgent, CloseAgentAsks)
+	f.answer()
+	leads("after the answer", idleAgent, CloseAgentNow)
+}
+
+// A start of a store left makes a close ask in the other store only until it ends.
+func TestAStartOfAStoreLeftEndsWithItsDelivery(t *testing.T) {
+	t.Parallel()
+	for name, startErr := range map[string]error{"started": nil, "failed": errors.New("no slot")} {
+		f := newFlow(t, idleAgent)
+		f.host.StartErr = startErr
+		work := f.prepare(t, "why")
+		f.conversations.LeaveStore()
+		unrelated := agent.Agent{Ref: "other:home:2", Session: "s-2", Status: agent.Idle}
+		if got := f.agents.CloseStep(f.conversations, unrelated); got != CloseAgentAsks {
+			t.Errorf("%s: during the start: step %v, want %v", name, got, CloseAgentAsks)
+		}
+		ApplyLeftDelivery(quiet, f.agents, work.Run(context.Background()))
+		if got := f.agents.CloseStep(f.conversations, unrelated); got != CloseAgentNow {
+			t.Errorf("%s: after the start: step %v, want %v", name, got, CloseAgentNow)
+		}
+	}
+}
+
 // Back in the store before the start ended, the conversation is the one that
 // the start is for: it takes no second prompt, and then has the agent.
 func TestAStartLandsInTheConversationOfAStoreOpenedAgain(t *testing.T) {
@@ -920,10 +994,10 @@ func TestAStartLandsInTheConversationOfAStoreOpenedAgain(t *testing.T) {
 			t.Errorf("%s: a second prompt went during the start", name)
 		}
 		d := work.Run(context.Background())
-		if f.conversations.Rejoin(quiet, other.ReadConversations(), d) {
+		if f.conversations.Rejoin(other.ActiveStorePath, d) {
 			t.Errorf("%s: the delivery joined the other store", name)
 		}
-		if !f.conversations.Rejoin(quiet, f.services.ReadConversations(), d) {
+		if !f.conversations.Rejoin(f.services.ActiveStorePath, d) {
 			t.Fatalf("%s: the delivery did not find its conversation", name)
 		}
 		followUps := f.services.ApplyDelivery(quiet, f.agents, f.conversations, d, chat)

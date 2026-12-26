@@ -24,6 +24,7 @@ chords and on keys that print nothing.
 - `alt+u` — edit the selected issue, its description included
 - `delete` — close the selected issue: opens the editor with the status on `closed` and the cursor on the close reason; nothing is written until you save
 - `alt+a` — comment on the selected issue, in the editor
+- `alt+y` — copy the ID of the selected issue: sent to the clipboard through the terminal, as [a drag](#mouse) sends text
 - `alt+s` — open the store picker: every central task store on this machine
 - `alt+c` — open the configuration screen: the theme and the glyph set, and with `--ui=both` the address of the web interface
 - `alt+v` — launch `nvim` action in detail mode
@@ -43,7 +44,9 @@ agent, as on the Agents tab. What it does is on the Agents tab.
 
 A close from the agent window or the Agents tab removes the agent's label from
 its open issues, so the issue is no longer linked. A close of an agent that is
-running or waits for you asks first, then closes it with force. An agent that
+running, waits for you or has a prompt without an answer asks first, then closes
+it with force. While an agent starts, a close of an idle agent that taskmgr-ui
+has no conversation with asks too: it can be the new one. An agent that
 ends by itself keeps its label: it shows as `gone`, and you can resume it or
 unlink it. Unlink removes the label from its open issues and starts nothing.
 
@@ -143,7 +146,9 @@ while the window is up; `alt+x` follows the Agents tab's `close_agent`,
 
 taskmgr-ui keeps the conversations of each store on this machine, under
 `$XDG_STATE_HOME/taskmgr-ui/sessions/`, and drops one 30 days after its last
-prompt or answer.
+prompt or answer. The window reads them each time it opens. While it says
+`reading…` you can type: a prompt goes once they are read, and a quit before that
+drops it.
 
 ## Filter
 
@@ -224,7 +229,8 @@ when the agent moves on to other work. A `gone` agent has nothing to read.
   and the legend reads `enter resume`. A resume takes seconds: a toast says it
   started, the spinner turns until it ends, and a second `enter` meanwhile opens
   no second tab
-- `alt+x` — close the selected agent; one that runs or needs you asks first.
+- `alt+x` — close the selected agent; one that runs, needs you, has a prompt
+  without an answer or can be the one that starts now asks first.
   On a `gone` agent it unlinks the agent from its open issues, and the legend
   reads `alt+x unlink`; while its resume runs it unlinks nothing, and a toast
   says so. A closed or unlinked agent leaves the tab and the Details pane at
@@ -234,7 +240,7 @@ when the agent moves on to other work. A `gone` agent has nothing to read.
 - `alt+r` — read the linked issues again and ask revier for the agents at once
 
 A click selects an agent and a second click brings it to the front. Edit,
-comment and close act on the issue of the selected agent.
+comment, close and copy ID act on the issue of the selected agent.
 
 ## Store Search
 
@@ -258,8 +264,8 @@ the filter of a tab reads only the titles and IDs of the rows already loaded.
 Opened with `alt+f`, with an empty query, the search lists the open issues. A search returns at most
 100 issues; the header reads `100 of M` when the store holds `M` matches. The
 matched words are marked in the title and the ID, so a result found through its
-description carries no mark. Edit, comment and close act on the selected
-result.
+description carries no mark. Edit, comment, close and copy ID act on the
+selected result.
 
 A query link (`taskmgr-ui 'taskmgr://<store>/query?q=…'`) opens the search with
 the link's filter instead: an empty query lists what the link selects, the
@@ -519,7 +525,8 @@ instead.
   to close; each entry has an icon of the glyph set. `up`/`down` and
   `enter` or a click choose; `esc` or a click outside closes it, and the click
   outside does nothing else. Quote, ask and search are off on screens where
-  they would drop work in progress, such as the issue editor. Ask is off
+  they would drop work in progress, such as the issue editor, and while the agent
+  window says `reading…`. Ask is off
   where no agent can start, for example without revier.
 - Ask the agent about it opens the agent window with the text as a chip. Text
   selected inside the window goes to the conversation on screen. Quote and
@@ -550,7 +557,8 @@ instead.
 - Modal `y`/`n` behavior exists in addition to the configurable modal keymap.
 - The startup-error screen also quits on `q`.
 - An `esc` pressed while the issue editor is still opening cancels it and leaves
-  the filter as it is. So does any other key, a click or the wheel.
+  the filter as it is. So does any other key, a click, the wheel or a drag that
+  selects text.
 - A terminal sends `alt+u` as `esc` followed by `u`, so `esc` and a letter that
   reach the app together are read as the `alt+` key: `esc` then a quick `u`
   opens the editor where you meant to clear the filter and type. A local

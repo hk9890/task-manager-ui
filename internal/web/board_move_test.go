@@ -190,7 +190,7 @@ func TestACardMovesByDragAndFromItsMenu(t *testing.T) {
 	h.seed("demo-1", "Fix the parser", "open")
 	body := h.get("/board").Body.String()
 	assertHas(t, body, `data-id="demo-1" draggable="true"`, `<a href="/issues/demo-1" draggable="false">Fix the parser</a>`,
-		`popovertarget="menu-demo-1"`, `<div id="menu-demo-1" class="menu" popover`, `data-copy="demo-1"`)
+		`popovertarget="menu-demo-1"`, `<div id="menu-demo-1" class="menu" popover`, `data-does="issue.copy-id" data-copy="demo-1"`)
 	if count := strings.Count(body, `id="dialog"`); count != 1 {
 		t.Errorf("the page has %d places for a dialog, want 1", count)
 	}

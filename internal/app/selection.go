@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -8,6 +9,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/mode/detail"
+	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
 )
 
 func (m Model) currentSelection() *mode.Selection {
@@ -151,6 +153,16 @@ func (m Model) selectedIssueID() (string, bool) {
 	}
 
 	return selection.Issue.ID, true
+}
+
+// copyIssueID sends the ID of the selected issue to the clipboard. The toast
+// does not say that it arrived: OSC 52 has no reply.
+func (m *Model) copyIssueID() tea.Cmd {
+	issueID, ok := m.selectedIssueID()
+	if !ok {
+		return m.showToast("No selected issue to copy the ID of", toaster.StyleWarn)
+	}
+	return batchCmds(m.copyText(issueID), m.showToast(fmt.Sprintf("Sent %s to the clipboard", issueID), toaster.StyleInfo))
 }
 
 func (m Model) selectedIssueContext() (domain.IssueDetail, bool) {

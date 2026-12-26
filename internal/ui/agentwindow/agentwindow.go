@@ -21,6 +21,10 @@ const (
 	RoleNote  = "note"
 )
 
+// ReadingText stands for what the session file is still read for: the
+// conversation, or the Sessions list.
+const ReadingText = "reading…"
+
 // Line is one turn of the transcript.
 type Line struct {
 	Role string
@@ -47,6 +51,9 @@ type Button struct {
 type State struct {
 	Width, Height int
 	Title         string
+	// Loading is true until the conversation is known: the window then draws no
+	// status word, and ReadingText as the transcript.
+	Loading       bool
 	Status        agent.Status
 	Chips         []string
 	Lines         []Line
@@ -156,7 +163,10 @@ func Render(s State) string {
 func contextLine(s State, width int) string {
 	muted := lipgloss.NewStyle().Foreground(styles.TextMutedColor)
 	chip := lipgloss.NewStyle().Foreground(styles.TextSecondaryColor).Background(styles.RowSelectedBgColor)
-	status := styles.AgentStatusStyle(s.Status).Render(statusWord(s.Status))
+	status := ""
+	if !s.Loading {
+		status = styles.AgentStatusStyle(s.Status).Render(statusWord(s.Status))
+	}
 	line := " " + muted.Render("context ")
 	if len(s.Chips) == 0 {
 		line += muted.Render("none")
@@ -184,6 +194,9 @@ func statusWord(status agent.Status) string {
 
 func transcript(s State, width int) []string {
 	muted := lipgloss.NewStyle().Foreground(styles.TextMutedColor)
+	if s.Loading {
+		return []string{" " + muted.Render(ReadingText)}
+	}
 	if len(s.Lines) == 0 {
 		var out []string
 		for _, l := range textutil.WrapAtSpaces(s.Hint, width-2) {

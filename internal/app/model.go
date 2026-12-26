@@ -140,8 +140,9 @@ type Model struct {
 	// pendingEditor is the request to open the editor that is still reading
 	// what the editor opens with, and 0 for none; editorSeq numbers the
 	// requests. Any key, click or wheel notch sets it to 0 at one choke point,
-	// so the result that arrives later is dropped: the operator has moved on,
-	// and Escape in particular cancels the open.
+	// and so do a drag that selects text and a full screen that opens. The
+	// result that arrives later is then dropped: the operator has moved on, and
+	// Escape in particular cancels the open.
 	editorSeq     int
 	pendingEditor int
 
@@ -174,6 +175,8 @@ type Model struct {
 	agentWin     *agentwindowmode.Model
 	agentConvs   core.Conversations
 	unreadAnswer *core.Conversation
+	// conversationReads numbers the reads of the session file for the window.
+	conversationReads int
 	// saves is the writes of the session files in flight.
 	saves *pendingSaves
 	// agentButtonHover is true while the pointer is on the agent button of
@@ -783,6 +786,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, batchCmds(modeCmd, m.applyAgentList(msg))
 	case promptDeliveredMsg:
 		return m, batchCmds(modeCmd, m.handlePromptDelivered(msg))
+	case conversationsReadMsg:
+		return m, batchCmds(modeCmd, m.handleConversationsRead(msg))
 	case savedIssuesMsg:
 		m.handleSavedIssues(msg)
 		return m, modeCmd
@@ -943,9 +948,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.Mode != m.active {
 			return m, modeCmd
 		}
-		// Only the detail opens under an overlay: the editor would take the
-		// screen the overlay stands over.
-		if m.overlayOpen() && msg.Action != mode.ActionOpenDetail {
+		// Only the detail opens under an overlay or a selection: the editor
+		// would take the screen it stands over.
+		if (m.overlayOpen() || m.selecting()) && msg.Action != mode.ActionOpenDetail {
 			return m, modeCmd
 		}
 		switch msg.Action {
@@ -1246,6 +1251,8 @@ func (m Model) handleShellKey(msg tea.KeyPressMsg, modeCmd tea.Cmd) (tea.Model, 
 		return m, batchCmds(modeCmd, m.openIssueClose())
 	case m.keys.Match(config.ShellContext, config.ShellActionCommentIssue, msg):
 		return m, batchCmds(modeCmd, m.openCommentAdd())
+	case m.keys.Match(config.ShellContext, config.ShellActionCopyIssueID, msg):
+		return m, batchCmds(modeCmd, m.copyIssueID())
 	case m.keys.Match(config.ShellContext, config.ShellActionLaunchNvim, msg):
 		if m.active != mode.Detail {
 			return m, modeCmd

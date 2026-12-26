@@ -28,10 +28,10 @@ func (p helpPage) Linked() bool { return !strings.Contains(p.Address, "{") }
 type helpPart struct{ Name, Text string }
 
 var helpPages = []helpPage{
-	{"Board", "/board", "The issues in the columns Not Ready, Ready, In Progress and Done. The filter narrows the cards by title or ID. Drag a card to another column, or use Move to in its menu; Done asks for the close reason first. The end of Done loads older issues."},
-	{"Docs", "/docs", "The issues of type doc, open and closed, with a filter. A click on one shows it beside the list."},
+	{"Board", "/board", "The issues in the columns Not Ready, Ready, In Progress and Done. The filter narrows the cards by title or ID. Drag a card to another column, or use Move to in its menu; Done asks for the close reason first. Copy ID in the menu copies the ID of the issue. The end of Done loads older issues."},
+	{"Docs", "/docs", "The issues of type doc, open and closed, with a filter. A click on one shows it beside the list. Copy ID in its menu copies its ID."},
 	{"Agents", "/agents", "The coding agents of the project, linked to an issue or not. Select one to see its last message, bring it to the front, talk to it or close it. A gone agent can be resumed or unlinked."},
-	{"Search", "/search", "Searches the titles, IDs and descriptions of the whole store while you type in the field at the top. A switch includes the closed issues."},
+	{"Search", "/search", "Searches the titles, IDs and descriptions of the whole store while you type in the field at the top. A switch includes the closed issues. Copy ID in the menu of a result copies its ID."},
 	{"Issue", "/issues/{id}", "One issue: its description, notes, comments, fields, relations and agents. Add, edit and delete comments here, and start a launcher on the issue."},
 	{"New issue", "/issues/new", "The form that creates an issue."},
 	{"Edit issue", "/issues/{id}/edit", "The form for all fields of an issue, its description included. The field Status closes and reopens it. Nothing is written before Save."},

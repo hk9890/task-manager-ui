@@ -50,11 +50,14 @@ content formatted into a shell body from Go, and unsafe launcher examples added 
 - A new or changed **config key or launcher placeholder** reaches
   [CONFIGURATION.md](CONFIGURATION.md).
 - A new or moved **`internal/` package** reaches [OVERVIEW.md](OVERVIEW.md)'s package map:
-  `TestOverviewMapsEveryInternalPackage` (`cmd/taskmgr-ui/overview_package_map_integration_test.go`)
+  `TestOverviewMapsEveryInternalPackage` (`internal/testing/hygiene/overview_package_map_integration_test.go`)
   fails on a package the layout block does not name.
 - A new **CLI flag or exit code** reaches [CODING.md](CODING.md)'s startup section, and
   [README.md](../README.md) when a user would type it.
-- A change to what the log records reaches [MONITORING.md](MONITORING.md).
+- A change to what the log records reaches [MONITORING.md](MONITORING.md):
+  `TestMonitoringNamesEveryLogMessage`
+  (`internal/testing/hygiene/log_message_hygiene_integration_test.go`) fails on a message literal that
+  is not there, but nothing proves that its entry is right.
 - A change to what a gate task in `.mise.toml` runs reaches its row in
   [CODING.md](CODING.md#what-the-tools-enforce)'s table — nothing proves the Enforces cell still
   matches the task body.

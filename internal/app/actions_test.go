@@ -28,6 +28,7 @@ var bindingActions = map[string]string{
 	"shell/update_issue":         "issue.edit issue.reopen board.move-card",
 	"shell/close_issue":          "issue.close",
 	"shell/comment_issue":        "comment.add",
+	"shell/copy_issue_id":        "issue.copy-id",
 	"shell/save_edit":            "editor.save",
 	"shell/launch_nvim":          "launch.nvim",
 	"shell/launch_opencode":      "launch.opencode",
