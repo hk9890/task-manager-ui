@@ -122,6 +122,32 @@ func TestASyncStateErrorLeavesTheListAndDrawsNoLine(t *testing.T) {
 	}
 }
 
+// A failed listing does not read the sync state: the picker draws the stale rows
+// with the reason and no sync line, and one warning tells the failure.
+func TestAFailedListingReadsNoSyncState(t *testing.T) {
+	t.Parallel()
+
+	catalog := &fakes.FakeStoreCatalog{
+		Entries: entries("alpha"),
+		Sync:    storecatalog.SyncStatus{SetUp: true, Branch: "machine/box", LastSync: syncNow},
+	}
+	m, logs := newSyncModel(t, catalog)
+	run(t, m, m.Init())
+
+	catalog.Err = errors.New("registry is corrupt")
+	run(t, m, m.reload())
+
+	if got := catalog.SyncCalls(); got != 1 {
+		t.Errorf("sync state read %d times, want the 1 of the listing that succeeded", got)
+	}
+	if view := ansi.ReplaceAllString(m.View(0, "help"), ""); strings.Contains(view, "machine/box") {
+		t.Errorf("a failed listing drew a sync line:\n%s", view)
+	}
+	if line := logs.String(); strings.Count(line, "level=") != 1 || !strings.Contains(line, "level=WARN") || !strings.Contains(line, "registry is corrupt") {
+		t.Errorf("expected one warning naming the failure, got %q", line)
+	}
+}
+
 // A reload reads the sync state again, and the relative time counts from the
 // reload.
 func TestAReloadReadsTheSyncStateAgain(t *testing.T) {

@@ -875,8 +875,9 @@ line is not a row. It sits after the selection gutter in `TextMutedColor`, costs
 in `RowCapacity`, and `HitTest` does not reach it. It reads `Sync running`, `Last sync N min ago`
 (or `h`, `d`, `just now`) or `Not synced yet`, then `·` and the branch; a line too long for the box
 cuts the branch, not the time. The time counts from when the listing landed, so it changes only on
-a load or a reload. With no sync set up, or a read that failed, there is no line; the failure is
-logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
+a load or a reload. There is no line with no sync set up, when its read failed, or when the
+listing failed, which then does not read the sync state; the failure is logged
+([MONITORING.md](MONITORING.md#runtime-failure-records)).
 
 ## Selection and scrolling
 

@@ -8,7 +8,6 @@ package storepicker
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -30,8 +29,8 @@ import (
 type StoresLoadedMsg struct {
 	Entries []storecatalog.Entry
 	Err     error
-	// Sync is this machine's sync state. SyncErr is why it could not be read;
-	// it fails no listing.
+	// Sync is this machine's sync state, which a failed listing does not read.
+	// SyncErr is why it could not be read; it fails no listing.
 	Sync    storecatalog.SyncStatus
 	SyncErr error
 	// Generation is the listing this result belongs to. A Bubble Tea command
@@ -367,7 +366,7 @@ func (m *Model) apply(msg StoresLoadedMsg) {
 	m.applySync(msg.Sync, msg.SyncErr)
 
 	if msg.Err != nil {
-		m.logger.Error("failed to list central task-manager stores", "error", msg.Err)
+		m.logger.Warn("failed to list central task-manager stores", "error", msg.Err)
 		// Keep the stale rows on screen; the inline error row says why they may
 		// be out of date. The clamp below still runs: the error row costs one
 		// store row, so the scroll window narrows even though the rows did not
@@ -432,13 +431,11 @@ func (m *Model) itemCapacity() int {
 
 func loadStoresCmd(ctx context.Context, catalog storecatalog.Catalog, generation int) tea.Cmd {
 	return func() tea.Msg {
-		// A programmatic embed can build the shell without a catalog. Report
-		// that on the picker rather than panicking on the first listing.
-		if catalog == nil {
-			return StoresLoadedMsg{Err: errors.New("no store catalog is configured for this session"), Generation: generation}
+		entries, err := core.ListStores(ctx, catalog)
+		if err != nil {
+			return StoresLoadedMsg{Err: err, Generation: generation}
 		}
-		entries, err := catalog.Stores(ctx)
 		sync, syncErr := catalog.SyncStatus(ctx)
-		return StoresLoadedMsg{Entries: entries, Err: err, Sync: sync, SyncErr: syncErr, Generation: generation}
+		return StoresLoadedMsg{Entries: entries, Sync: sync, SyncErr: syncErr, Generation: generation}
 	}
 }

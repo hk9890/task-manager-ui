@@ -175,9 +175,11 @@ and errors reach stderr too.
 - `load-more for Done column failed` (WARN, with `error`) — a Done page did not arrive. The error is set
   on the Done column, so the operator sees it on screen too
   (`applyLoadMoreClosed`, `internal/mode/board/model.go`).
-- `failed to list central task-manager stores` (`storepicker`) — the store picker could
-  not read the central registry. The picker shows the cause inline and keeps whatever it
-  listed before; on a first open it has nothing to keep and shows the error alone.
+- `failed to list central task-manager stores` (WARN, with `error`, `storepicker`) — the store
+  picker could not read the central registry (`core.ListStores`, `internal/core/stores.go`). The
+  picker shows the cause inline and keeps whatever it listed before; on a first open it has nothing
+  to keep and shows the error alone. It does not read the sync state then, so no
+  `failed to read this machine's sync state` comes with it.
 - `failed to read this machine's sync state` (WARN, with `error`, `storepicker`) — the picker's
   read of `tasks.PublishStatus` failed (`Model.applySync`, `internal/mode/storepicker/model.go`):
   a damaged publish state, or no machine ID. No toast and no sync line; the store list does not
