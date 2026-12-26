@@ -1,6 +1,6 @@
 //go:build integration
 
-package main
+package hygiene
 
 // Repo-wide documentation hygiene, as the citation scan next to it: it shells
 // out to git, so it is Tier 2 per docs/TESTING.md.

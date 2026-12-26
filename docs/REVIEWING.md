@@ -50,7 +50,7 @@ content formatted into a shell body from Go, and unsafe launcher examples added 
 - A new or changed **config key or launcher placeholder** reaches
   [CONFIGURATION.md](CONFIGURATION.md).
 - A new or moved **`internal/` package** reaches [OVERVIEW.md](OVERVIEW.md)'s package map:
-  `TestOverviewMapsEveryInternalPackage` (`cmd/taskmgr-ui/overview_package_map_integration_test.go`)
+  `TestOverviewMapsEveryInternalPackage` (`internal/testing/hygiene/overview_package_map_integration_test.go`)
   fails on a package the layout block does not name.
 - A new **CLI flag or exit code** reaches [CODING.md](CODING.md)'s startup section, and
   [README.md](../README.md) when a user would type it.

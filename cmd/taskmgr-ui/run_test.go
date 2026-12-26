@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -15,17 +14,6 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/logging"
 	appversion "github.com/hk9890/task-manager-ui/internal/version"
 )
-
-func moduleRootDir(t *testing.T) string {
-	t.Helper()
-
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("unable to resolve test file path")
-	}
-
-	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
-}
 
 func TestRun_NonInteractiveFlagsDoNotStartBubbleTea(t *testing.T) {
 	restoreStyles(t)

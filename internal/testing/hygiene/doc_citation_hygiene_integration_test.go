@@ -1,6 +1,6 @@
 //go:build integration
 
-package main
+package hygiene
 
 // Repo-wide documentation hygiene, not an architecture guardrail: this scan
 // shells out to git, which is a real OS seam, so it is Tier 2 per

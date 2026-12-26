@@ -10,7 +10,7 @@ doc before `mise run ci`, or the gates never see it.
 
 ## The citation gate
 
-`TestDocsCiteLivePaths` (`cmd/taskmgr-ui/doc_citation_hygiene_integration_test.go`) fails when a
+`TestDocsCiteLivePaths` (`internal/testing/hygiene/doc_citation_hygiene_integration_test.go`) fails when a
 tracked Markdown file cites a path under `internal/`, `cmd/`, `scripts/`, `docs/` or `.github/` that
 does not exist.
 
@@ -39,7 +39,7 @@ target file still exists.
 
 ## The tracker-ID gate
 
-`TestNoLeakedLocalTrackerIDs` (`cmd/taskmgr-ui/tracker_id_hygiene_integration_test.go`) scans tracked
+`TestNoLeakedLocalTrackerIDs` (`internal/testing/hygiene/tracker_id_hygiene_integration_test.go`) scans tracked
 `*.go` and `*.md` files and fails on a `taskmgr` issue ID.
 
 - Name the behaviour, not the issue key. A reader outside this machine cannot resolve a store-local
@@ -48,7 +48,7 @@ target file still exists.
 
 ## The package-map gate
 
-`TestOverviewMapsEveryInternalPackage` (`cmd/taskmgr-ui/overview_package_map_integration_test.go`)
+`TestOverviewMapsEveryInternalPackage` (`internal/testing/hygiene/overview_package_map_integration_test.go`)
 fails when a tracked package under `internal/` is not named, as a word, in the layout block of
 [OVERVIEW.md](OVERVIEW.md).
 
