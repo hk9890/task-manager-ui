@@ -950,6 +950,25 @@ func TestACloseAsksWhileAnAgentStarts(t *testing.T) {
 	leads("after the answer", idleAgent, CloseAgentNow)
 }
 
+// A start of a store left makes a close ask in the other store only until it ends.
+func TestAStartOfAStoreLeftEndsWithItsDelivery(t *testing.T) {
+	t.Parallel()
+	for name, startErr := range map[string]error{"started": nil, "failed": errors.New("no slot")} {
+		f := newFlow(t, idleAgent)
+		f.host.StartErr = startErr
+		work := f.prepare(t, "why")
+		f.conversations.LeaveStore()
+		unrelated := agent.Agent{Ref: "other:home:2", Session: "s-2", Status: agent.Idle}
+		if got := f.agents.CloseStep(f.conversations, unrelated); got != CloseAgentAsks {
+			t.Errorf("%s: during the start: step %v, want %v", name, got, CloseAgentAsks)
+		}
+		ApplyLeftDelivery(quiet, f.agents, work.Run(context.Background()))
+		if got := f.agents.CloseStep(f.conversations, unrelated); got != CloseAgentNow {
+			t.Errorf("%s: after the start: step %v, want %v", name, got, CloseAgentNow)
+		}
+	}
+}
+
 // Back in the store before the start ended, the conversation is the one that
 // the start is for: it takes no second prompt, and then has the agent.
 func TestAStartLandsInTheConversationOfAStoreOpenedAgain(t *testing.T) {

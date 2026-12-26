@@ -181,11 +181,12 @@ func (c *Conversations) Add(conv *Conversation) {
 
 // busyOn reports whether a prompt to a waits for its answer, or can wait for it:
 // until a start returns, nothing says which agent is the new one, so it can be each
-// agent that holds no conversation. A prompt on its way since the interface left
-// the store counts too.
+// agent that holds no conversation. A prompt of a store left counts until its
+// delivery: nothing records its answer here.
 func (c *Conversations) busyOn(a agent.Agent) bool {
+	left := slices.DeleteFunc(slices.Clone(c.sending), func(conv *Conversation) bool { return conv.sendingIn == "" })
 	starting := false
-	for _, conv := range slices.Concat(c.list, c.sending) {
+	for _, conv := range slices.Concat(c.list, left) {
 		if conv.heldBy(a) {
 			return conv.Busy
 		}
