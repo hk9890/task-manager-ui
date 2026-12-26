@@ -248,7 +248,7 @@ func TestARefusedCloseSaysThatTheOtherChangesAreSaved(t *testing.T) {
 func TestAnIssueClosedSinceTheFormOpenedStaysClosed(t *testing.T) {
 	t.Parallel()
 
-	for status, want := range map[string]string{"blocked": "was closed after this form opened", domain.StatusClosed: "closed already"} {
+	for status, want := range map[string]string{"blocked": "was closed in the meantime", domain.StatusClosed: "closed already"} {
 		h := newHarness(t, t.TempDir())
 		h.seedForm()
 		fields := h.openForm(t, "/issues/demo-1/edit")
