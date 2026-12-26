@@ -29,7 +29,9 @@ const helpWheelLines = 3
 // keys that step a value on the configuration screen, the keys that move in
 // the issue editor, the keys of the agent window, and the mouse. An action with several keys names them
 // joined by ", "; " / " joins only the two keys of a pair of directions.
-func helpSections(keys config.ResolvedKeyBindings) []helpscreen.Section {
+// besideWeb says that the web interface runs in this process: only then does
+// the configuration screen show its address.
+func helpSections(keys config.ResolvedKeyBindings, besideWeb bool) []helpscreen.Section {
 	either := func(context, action string) string {
 		bound := keys.Keys(context, action)
 		for idx, key := range bound {
@@ -42,6 +44,11 @@ func helpSections(keys config.ResolvedKeyBindings) []helpscreen.Section {
 	detail := func(action string) string { return either(config.DetailContext, action) }
 	dialog := func(action string) string { return either(config.ModalContext, action) }
 	pair := func(first, second string) string { return first + " / " + second }
+
+	configDesc := "open the configuration screen: the theme and the glyph set"
+	if besideWeb {
+		configDesc = "open the configuration screen: the theme, the glyph set, the web address of --ui=both"
+	}
 
 	return []helpscreen.Section{
 		{Title: "Moving and opening", Entries: []helpscreen.Entry{
@@ -128,7 +135,7 @@ func helpSections(keys config.ResolvedKeyBindings) []helpscreen.Section {
 		{Title: "Menu bar and stores", Entries: []helpscreen.Entry{
 			{Key: shell(config.ShellActionStorePicker), Desc: "list the task stores on this machine and open one"},
 			{Key: board(config.BoardActionReload), Desc: "reload the tab, the search or the store list"},
-			{Key: shell(config.ShellActionOpenConfig), Desc: "open the configuration screen: the theme, the glyph set, the web address of --ui=both"},
+			{Key: shell(config.ShellActionOpenConfig), Desc: configDesc},
 			{Key: shell(config.ShellActionHelp), Desc: "show and hide this screen"},
 			{Key: shell(config.ShellActionQuit), Desc: "quit"},
 		}},
@@ -181,9 +188,14 @@ func helpHints(keys config.ResolvedKeyBindings) []styles.KeyHint {
 	}
 }
 
+// helpSections is the content of the help screen of this run.
+func (m Model) helpSections() []helpscreen.Section {
+	return helpSections(m.keys, m.runtime.WebURL != nil)
+}
+
 func (m Model) renderHelp() string {
 	return helpscreen.Render(helpscreen.State{
-		Sections: helpSections(m.keys),
+		Sections: m.helpSections(),
 		Offset:   m.helpOffset,
 		Version:  version.Version,
 		Legend:   styles.KeyLegend(helpHints(m.keys), styles.ScreenTextWidth(m.width)),
@@ -211,7 +223,7 @@ func (m *Model) helpKey(k tea.KeyPressMsg) {
 func (m *Model) scrollHelp(k tea.KeyPressMsg) {
 	detailKey := func(action string) bool { return m.keys.Match(config.DetailContext, action, k) }
 	page := func(direction int) int {
-		return helpscreen.PageOffset(helpSections(m.keys), m.width, m.height, min(m.helpOffset, m.helpLastOffset()), direction)
+		return helpscreen.PageOffset(m.helpSections(), m.width, m.height, min(m.helpOffset, m.helpLastOffset()), direction)
 	}
 	switch {
 	case detailKey(config.DetailActionScrollUp):
@@ -237,5 +249,5 @@ func (m *Model) scrollHelpBy(lines int) {
 }
 
 func (m Model) helpLastOffset() int {
-	return helpscreen.MaxOffset(helpSections(m.keys), m.width, m.height)
+	return helpscreen.MaxOffset(m.helpSections(), m.width, m.height)
 }

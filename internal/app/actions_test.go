@@ -201,7 +201,7 @@ func defaultHelpSections(t *testing.T, bindings config.KeyBindings) []helpscreen
 	if err != nil {
 		t.Fatalf("ResolveKeyBindings: %v", err)
 	}
-	return helpSections(keys)
+	return helpSections(keys, false)
 }
 
 // Every key of the terminal interface runs an action of core.Actions or moves
