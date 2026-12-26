@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -12,13 +11,12 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/core"
+	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/storecatalog"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
-
-var ansi = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 
 func entries(names ...string) []storecatalog.Entry {
 	out := make([]storecatalog.Entry, 0, len(names))
@@ -221,7 +219,7 @@ func TestFailedReloadKeepsTheStaleRows(t *testing.T) {
 	if got := len(m.Entries()); got != 2 {
 		t.Errorf("kept %d rows after a failed reload, want the 2 already listed", got)
 	}
-	if !strings.Contains(m.View(0, "help"), "registry is corrupt") {
+	if !strings.Contains(m.View(mode.ShellState{}), "registry is corrupt") {
 		t.Error("expected the failure to be named on the picker")
 	}
 }
@@ -234,8 +232,8 @@ func TestNilCatalogReportsRatherThanPanics(t *testing.T) {
 	m := newModel(t, nil)
 	run(t, m, m.Init())
 
-	if !strings.Contains(m.View(0, "help"), "no store catalog") {
-		t.Errorf("expected the missing catalog to be named on the picker:\n%s", m.View(0, "help"))
+	if !strings.Contains(m.View(mode.ShellState{}), "no store catalog") {
+		t.Errorf("expected the missing catalog to be named on the picker:\n%s", m.View(mode.ShellState{}))
 	}
 }
 
@@ -251,7 +249,7 @@ func TestActiveStoreIsMarkedOnTheRowThatMatchesTheStorePath(t *testing.T) {
 	// count. This is the only coverage of the Services.ActiveStorePath ->
 	// SetActiveStorePath -> Row.Active chain. The marker rides the row's first
 	// line, beside the name; the project path is the line under it.
-	lines := strings.Split(ansi.ReplaceAllString(m.View(0, "help"), ""), "\n")
+	lines := strings.Split(testui.Plain(m.View(mode.ShellState{})), "\n")
 	found := false
 	for idx, plain := range lines {
 		marked := strings.Contains(plain, "active")
@@ -269,7 +267,7 @@ func TestActiveStoreIsMarkedOnTheRowThatMatchesTheStorePath(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Errorf("the active store's name line is not drawn:\n%s", m.View(0, "help"))
+		t.Errorf("the active store's name line is not drawn:\n%s", m.View(mode.ShellState{}))
 	}
 }
 
@@ -283,7 +281,7 @@ func TestActiveStoreIsNotMarkedFromTheProjectPath(t *testing.T) {
 	m.SetActiveStorePath("/home/user/dev/bravo") // the project path, not the store
 	run(t, m, m.Init())
 
-	if strings.Contains(ansi.ReplaceAllString(m.View(0, "help"), ""), "active") {
+	if strings.Contains(testui.Plain(m.View(mode.ShellState{})), "active") {
 		t.Error("a project path matched the active store; only the store directory may")
 	}
 }
@@ -299,7 +297,7 @@ func TestNoRowIsMarkedWithoutAnActiveStore(t *testing.T) {
 	m.SetSize(100, 24)
 	run(t, m, m.Init())
 
-	if strings.Contains(ansi.ReplaceAllString(m.View(0, "help"), ""), "active") {
+	if strings.Contains(testui.Plain(m.View(mode.ShellState{})), "active") {
 		t.Error("a row is marked active with no store open")
 	}
 }
@@ -368,8 +366,8 @@ func TestFailedReloadKeepsTheChevronOnScreen(t *testing.T) {
 	// The selection bar runs down both lines of the selected row; a window one
 	// row too long would leave it on a row the frame cuts.
 	gutter, _ := styles.SelectionPrefix(true, false)
-	if got := strings.Count(ansi.ReplaceAllString(m.View(0, "help"), ""), "│"+gutter); got != 2 {
-		t.Errorf("the selection bar is on %d lines after a failed reload, want both lines of the selected row:\n%s", got, m.View(0, "help"))
+	if got := strings.Count(testui.Plain(m.View(mode.ShellState{})), "│"+gutter); got != 2 {
+		t.Errorf("the selection bar is on %d lines after a failed reload, want both lines of the selected row:\n%s", got, m.View(mode.ShellState{}))
 	}
 }
 
@@ -423,7 +421,7 @@ func TestSelectionStaysOnScreenBeforeTheFirstResize(t *testing.T) {
 	gutter, _ := styles.SelectionPrefix(true, false)
 	for i := 0; i < 29; i++ {
 		m.HandleKey(testui.Press("down"))
-		view := ansi.ReplaceAllString(m.View(0, "help"), "")
+		view := testui.Plain(m.View(mode.ShellState{}))
 		if got := strings.Count(view, "│"+gutter); got != 2 {
 			t.Fatalf("after %d moves the selection bar is on %d lines, want both lines of the selected row:\n%s", i+1, got, view)
 		}
@@ -450,7 +448,7 @@ func TestSelectedRowIsDrawnWholeAtEvenAndOddHeights(t *testing.T) {
 		for _, move := range []tea.KeyPressMsg{testui.Press("down"), testui.Press("up")} {
 			for i := 0; i < len(names); i++ {
 				m.HandleKey(move)
-				view := ansi.ReplaceAllString(m.View(0, "help"), "")
+				view := testui.Plain(m.View(mode.ShellState{}))
 				name := names[m.selectedRow]
 				for _, want := range []string{"│" + gutter + name + " ", "│" + gutter + "/home/user/dev/" + name + " "} {
 					if !strings.Contains(view, want) {
@@ -487,7 +485,7 @@ func TestCreateRowsAskToCreateAStore(t *testing.T) {
 	m.SetCreateTarget("/home/user/dev/widget")
 	run(t, m, m.Init())
 
-	view := ansi.ReplaceAllString(m.View(0, "help"), "")
+	view := testui.Plain(m.View(mode.ShellState{}))
 	for _, want := range []string{"▌ Create a local store ", "  Create a central store ", "  /home/user/dev/widget "} {
 		if !strings.Contains(view, want) {
 			t.Errorf("expected %q on the picker:\n%s", want, view)
@@ -531,7 +529,7 @@ func TestWithdrawingTheCreateOfferKeepsTheSelectionOnARow(t *testing.T) {
 
 	m.SetCreateTarget("")
 
-	if strings.Contains(ansi.ReplaceAllString(m.View(0, "help"), ""), "Create a") {
+	if strings.Contains(testui.Plain(m.View(mode.ShellState{})), "Create a") {
 		t.Error("the create rows are still drawn after the offer was withdrawn")
 	}
 	if _, ok := m.SelectedEntry(); !ok {

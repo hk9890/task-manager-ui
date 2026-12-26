@@ -332,8 +332,8 @@ agents are not known: no labelled agent is listed, none is offered for resume,
 and no card carries the mark. The Agents tab says which of the two it is. The
 agent window still opens, and a start fails with a line in its transcript.
 
-A resume or a close of an agent runs to its end and is reported after a store
-switch too.
+A resume, a close or an unlink of an agent runs to its end and is reported after
+a store switch too.
 
 `left`, `right` and `enter` are built in and cannot be rebound.
 

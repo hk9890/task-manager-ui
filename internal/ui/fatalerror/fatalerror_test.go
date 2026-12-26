@@ -17,7 +17,7 @@ func TestTheBodyKeepsAMeasureOnAWideScreen(t *testing.T) {
 	t.Parallel()
 
 	body := strings.Repeat("word ", 60)
-	view := testui.AnsiEscapePattern.ReplaceAllString(fatalerror.Render(fatalerror.State{Title: "title", Body: body, Width: 200, Height: 30}), "")
+	view := testui.Plain(fatalerror.Render(fatalerror.State{Title: "title", Body: body, Width: 200, Height: 30}))
 
 	for _, line := range strings.Split(view, "\n") {
 		if got := lipgloss.Width(strings.TrimSpace(line)); got > 72 {

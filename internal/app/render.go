@@ -157,22 +157,22 @@ func (m Model) withToast(view string) string {
 
 // renderSurface renders whatever surface is active, without overlays.
 //
-// The picker is not a tab and not a drill-in: it renders instead of the shell,
-// so the header and the legend are absent while it is up and it draws its own
-// legend (docs/DESIGN-GUIDE.md). The configuration screen and the issue editor
-// are the same, and so is the help screen, which stands in the place of whatever surface is active.
+// A full screen is not a tab and not a drill-in: it renders instead of the
+// shell, so the header and the legend are absent while it is up and it draws
+// its own legend (docs/DESIGN-GUIDE.md). So does the help screen, which stands
+// in the place of whatever surface is active.
 func (m Model) renderSurface() string {
 	if m.showHelp {
 		return firstLines(m.renderHelp(), m.height)
 	}
 
-	switch m.active {
-	case mode.StorePicker:
-		return firstLines(m.storePicker.View(m.spinnerFrame, styles.KeyLegend(storePickerHints(m.keys, m.storeOpen), styles.ScreenTextWidth(m.width))), m.height)
-	case mode.Config:
-		return firstLines(m.configScreen.View(version.Version, styles.KeyLegend(configScreenHints(m.keys), styles.ScreenTextWidth(m.width)), m.webURL()), m.height)
-	case mode.IssueEdit:
-		return firstLines(m.editor.View(version.Version, styles.KeyLegend(editorHints(m.keys, m.editorTarget.kind), styles.ScreenTextWidth(m.width))), m.height)
+	if screen := m.openScreen(); screen != nil {
+		return firstLines(screen.View(mode.ShellState{
+			SpinnerFrame: m.spinnerFrame,
+			Version:      version.Version,
+			StoreOpen:    m.storeOpen,
+			WebURL:       m.webURL(),
+		}), m.height)
 	}
 
 	// A renderer keeps a floor of rows however short the workspace is. The body
@@ -601,8 +601,8 @@ func (m Model) renderFooter() string {
 
 // workInFlight reports whether a browse surface or the detail is loading, on
 // screen or not, the Agents tab waits for the first answer of the agent host,
-// an agent start or resume is in flight, or the store picker is loading while
-// it is up: it is what draws the header spinner and arms its tick, which also
+// an agent start or resume is in flight, or the full screen that is up is
+// loading: it is what draws the header spinner and arms its tick, which also
 // pulses the skeleton rows.
 //
 // With no store open the browse surfaces and the detail load nothing: the
@@ -623,44 +623,12 @@ func (m Model) workInFlight() bool {
 	if m.agentState.Working() {
 		return true
 	}
-	// The picker draws its own spinner, and this is what arms the tick that
-	// advances it. Reported only while the picker is on screen: a listing still
-	// in flight after the operator switched to a browse tab would otherwise spin
-	// that tab's header for a surface nobody is looking at.
-	return m.active == mode.StorePicker && m.storePicker != nil && m.storePicker.IsLoading()
-}
-
-// storePickerHints is the picker's own legend. The shell footer is not
-// rendered while the picker is up, so this line is the only place its keys are
-// named on screen. With no store open, Escape quits rather than going back, so
-// the quit key is not named a second time.
-func storePickerHints(keys config.ResolvedKeyBindings, storeOpen bool) []styles.KeyHint {
-	primary := keys.DisplayPrimary
-	hints := []styles.KeyHint{
-		{Key: styles.LegendPair(primary(config.BoardContext, config.BoardActionMoveUp), primary(config.BoardContext, config.BoardActionMoveDown)), Desc: "move"},
-		{Key: primary(config.BoardContext, config.BoardActionOpenDetail), Desc: "open"},
-		{Key: primary(config.BoardContext, config.BoardActionReload), Desc: "reload"},
-	}
-	if !storeOpen {
-		return append(hints, styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "quit"})
-	}
-	return append(hints,
-		styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "back"},
-		styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionQuit), Desc: "quit"},
-	)
-}
-
-// configScreenHints is the configuration screen's own legend, for the reason
-// the picker has one. Left, Right and Enter are built in there, so the legend
-// names the keys themselves rather than a binding.
-func configScreenHints(keys config.ResolvedKeyBindings) []styles.KeyHint {
-	primary := keys.DisplayPrimary
-	return []styles.KeyHint{
-		{Key: styles.LegendPair(primary(config.BoardContext, config.BoardActionMoveUp), primary(config.BoardContext, config.BoardActionMoveDown)), Desc: "move"},
-		{Key: styles.LegendPair("left", "right"), Desc: "change"},
-		{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "back"},
-		{Key: primary(config.ShellContext, config.ShellActionQuit), Desc: "quit"},
-	}
+	// A full screen draws its own spinner, and this is what arms the tick that
+	// advances it. Reported only while it is up: a store listing still in flight
+	// after the operator switched to a browse tab would otherwise spin that
+	// tab's header for a surface nobody is looking at.
+	screen := m.openScreen()
+	return screen != nil && screen.IsLoading()
 }
 
 // paneScrolls reports whether the active tab draws the pane beside its list,

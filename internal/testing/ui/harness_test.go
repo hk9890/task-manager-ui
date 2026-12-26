@@ -45,5 +45,5 @@ func TestHarnessSupportsTeaTestGoldenVerification(t *testing.T) {
 		t.Fatalf("expected modalTeaModel final type, got %T", tmModel)
 	}
 
-	AssertModelViewMatchesGolden(t, modalModel, "modal_confirm.golden")
+	AssertMatchesGoldenNormalized(t, []byte(View(modalModel)), "modal_confirm.golden")
 }

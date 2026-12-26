@@ -50,7 +50,7 @@ func TestModelDetailViewShowsTheConfiguredCommentKeyOnTheAddButton(t *testing.T)
 	m = next.(Model)
 	m = applyMessages(t, m, runBatch(cmd))
 
-	view := testui.AnsiEscapePattern.ReplaceAllString(testui.View(m), "")
+	view := testui.Plain(testui.View(m))
 	if !strings.Contains(view, "add ctrl+a") {
 		t.Fatalf("expected the add button to show the configured comment binding, got:\n%s", view)
 	}

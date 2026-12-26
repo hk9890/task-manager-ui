@@ -1,5 +1,5 @@
 ╭─ Dependencies ──────── 0 ─╮  ╭─ Content ────────────────────────────── 0 comments ─╮  ╭─ Details ────────────────────╮
-│  No dependencies          │  │  T P1 OPN tm-1                   agent i  ·  edit e │  │  Core ────────────────────── │
+│  No dependencies          │  │  T P1 OPN tm-1           agent alt+i  ·  edit alt+u │  │  Core ────────────────────── │
 │                           │  │  Minimal detail                                     │  │  Type      task              │
 │                           │  │─────────────────────────────────────────────────────│  │  Status    open              │
 │                           │  │  Description                                        │  │  Priority  P1                │
@@ -20,5 +20,5 @@
 │                           │  │                                                     │  │                              │
 │                           │  │                                                     │  │                              │
 │                           │  │                                                     │  │                              │
-│                           │  │  Comments (0)                                 add a │  │                              │
+│                           │  │  Comments (0)                             add alt+a │  │                              │
 ╰───────────────────────────╯  ╰─────────────────────────────────────────────────────╯  ╰──────────────────────────────╯

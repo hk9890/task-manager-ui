@@ -7,7 +7,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
-	"github.com/hk9890/task-manager-ui/internal/ui/detail"
+	uidetail "github.com/hk9890/task-manager-ui/internal/ui/detail"
 )
 
 // issueWithLongContent returns an IssueDetail with enough content lines for
@@ -99,7 +99,7 @@ func TestDetailsTeatestFocusSwitchRetainsScrollOffsets(t *testing.T) {
 	}
 
 	// Final focus should be back on content.
-	if final.focusPane() != detail.FocusPaneContent {
+	if final.focusPane() != uidetail.FocusPaneContent {
 		t.Errorf("expected final focus on content pane, got %v", final.focusPane())
 	}
 }

@@ -5,6 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 )
 
@@ -61,6 +62,57 @@ func (m *Model) browseController(id mode.ID) mode.Browse {
 		return m.search
 	}
 	return nil
+}
+
+// fullScreens registers the full screens. An entry here is what wires one into
+// the keys, the paste, the mouse, the sizing, the drawing, the spinner and
+// Escape at once.
+func (m *Model) fullScreens() map[mode.ID]mode.FullScreen {
+	return map[mode.ID]mode.FullScreen{
+		mode.StorePicker: m.storePicker,
+		mode.Config:      m.configScreen,
+		mode.IssueEdit:   m.editor,
+	}
+}
+
+// openScreen is the full screen that stands over the shell, nil for none.
+func (m *Model) openScreen() mode.FullScreen {
+	return m.fullScreens()[m.active]
+}
+
+// showScreen puts the full screen with this id in the place of the surface on
+// screen, which it closes to.
+func (m *Model) showScreen(id mode.ID) {
+	m.screenReturn = m.active
+	m.active = id
+	m.openScreen().SetSize(m.width, m.height)
+}
+
+// closeScreen returns to the surface the open full screen was opened from. A
+// selection that landed under the screen started no detail load, so that
+// surface catches up here. After the store picker it does not.
+func (m *Model) closeScreen() tea.Cmd {
+	fromPicker := m.active == mode.StorePicker
+	m.active = m.screenReturn
+	if fromPicker {
+		return nil
+	}
+	return m.ensureDetailForCurrentSelectionCmd()
+}
+
+// runsUnderScreen reports whether a key the open full screen left runs its
+// shell action: Escape, quit and help do, and the tab keys where the screen
+// says so and there is a tab to go to. Every other action is inert. It would
+// act on "the selected issue", which currentSelection() answers with a row that
+// is not on screen, or put a surface over one that is itself above the shell.
+func (m Model) runsUnderScreen(screen mode.FullScreen, msg tea.KeyPressMsg) bool {
+	actions := []string{config.ShellActionEscape, config.ShellActionQuit, config.ShellActionHelp}
+	if screen.TabKeysLeave() && m.storeOpen {
+		actions = append(actions, config.ShellActionModeCycleNext, config.ShellActionModeCyclePrev)
+	}
+	return slices.ContainsFunc(actions, func(action string) bool {
+		return m.keys.Match(config.ShellContext, action, msg)
+	})
 }
 
 func (m *Model) forwardModeMessages(msg tea.Msg) tea.Cmd {

@@ -16,6 +16,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/theme"
 	uiconfigscreen "github.com/hk9890/task-manager-ui/internal/ui/configscreen"
+	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
 // ChangeMsg asks the shell for a new theme or a new glyph set: Key is the key
@@ -104,6 +105,18 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 	return false, nil
 }
 
+// TabKeysLeave is false: a tab key does nothing on the screen.
+func (m *Model) TabKeysLeave() bool { return false }
+
+// HandlePaste drops the paste: the screen has no text field.
+func (m *Model) HandlePaste(tea.PasteMsg) {}
+
+// HandleMouse does nothing: the screen is worked by keys alone.
+func (m *Model) HandleMouse(mode.MouseMsg) tea.Cmd { return nil }
+
+// IsLoading is false: the screen reads nothing.
+func (m *Model) IsLoading() bool { return false }
+
 // step asks the shell for the value before or after the selected row's, and
 // wraps at both ends of the list.
 func (m *Model) step(delta int) tea.Cmd {
@@ -118,9 +131,20 @@ func cycle(values []string, current string, delta int) string {
 	return values[(slices.Index(values, current)+delta+len(values))%len(values)]
 }
 
-// View renders the screen full size. webURL is the address of the web
-// interface that runs beside this one, empty for none.
-func (m *Model) View(version, help, webURL string) string {
+// hints is the key legend. Left, Right and Enter are built in, so the legend
+// names the keys themselves rather than a binding.
+func (m *Model) hints() []styles.KeyHint {
+	primary := m.keys.DisplayPrimary
+	return []styles.KeyHint{
+		{Key: styles.LegendPair(primary(config.BoardContext, config.BoardActionMoveUp), primary(config.BoardContext, config.BoardActionMoveDown)), Desc: "move"},
+		{Key: styles.LegendPair("left", "right"), Desc: "change"},
+		{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "back"},
+		{Key: primary(config.ShellContext, config.ShellActionQuit), Desc: "quit"},
+	}
+}
+
+// View renders the screen full size.
+func (m *Model) View(shell mode.ShellState) string {
 	return uiconfigscreen.Render(uiconfigscreen.State{
 		Path: m.path,
 		Rows: []uiconfigscreen.Row{
@@ -128,9 +152,9 @@ func (m *Model) View(version, help, webURL string) string {
 			rowGlyphs: {Label: "glyphs", Value: m.glyphs},
 		},
 		SelectedRow: m.selectedRow,
-		WebURL:      webURL,
-		Version:     version,
-		Help:        help,
+		WebURL:      shell.WebURL,
+		Version:     shell.Version,
+		Help:        styles.KeyLegend(m.hints(), styles.ScreenTextWidth(m.width)),
 		Width:       m.width,
 		Height:      m.height,
 	})

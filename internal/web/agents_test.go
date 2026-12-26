@@ -606,7 +606,7 @@ func TestAFailedActionSaysWhy(t *testing.T) {
 	inProject(t, func(t *testing.T, h *harness) {
 		h.followAgents()
 		synctest.Wait()
-		failure := errors.New("no such tab")
+		failure := errors.New("no such\ntab")
 		h.agents.FocusErr, h.agents.CloseErr, h.agents.ResumeErr = failure, failure, failure
 		h.act(t, "focus", "s-1")
 		h.act(t, "close", "s-2")
@@ -629,6 +629,67 @@ func TestAFailedActionSaysWhy(t *testing.T) {
 			t.Errorf("%d records of the refused write, want 1", got)
 		}
 	})
+}
+
+// A store switch or the stop between two issues of an unlink ends neither the
+// write to the second one nor its report.
+func TestAnUnlinkOutlivesTheStoreAndTheStop(t *testing.T) {
+	t.Parallel()
+
+	for name, end := range map[string]func(t *testing.T, h *harness){
+		"store switch": func(t *testing.T, h *harness) { assertLeadsToTheBoard(t, h.post("/stores/open", named("other"))) },
+		"stop":         func(_ *testing.T, h *harness) { h.Shutdown(func(string) {}) },
+	} {
+		for outcome, tc := range map[string]struct {
+			secondUpdate error
+			notice       string
+			links        int
+			records      int
+		}{
+			"both issues are written": {notice: "Unlinked Session s-gone"},
+			"the second write fails":  {domain.RepositoryError{Code: domain.ErrorCodeTimeout, Operation: "update issue", Message: "store busy"}, "Could not unlink Session s-gone: demo-2: update issue: ", 1, 1},
+		} {
+			t.Run(name+", "+outcome, func(t *testing.T) {
+				t.Parallel()
+				inProject(t, func(t *testing.T, h *harness) {
+					h.repo.Memory.Seed(memoryrepo.Issue{ID: "demo-2", Title: "Write the guide", Status: "open", Labels: []string{"agent-session:s-gone"}})
+					other := h.offer("other")
+					h.followAgents()
+					synctest.Wait()
+					goOn := make(chan struct{})
+					h.store.services.Repo = slowRepository{h.repo, goOn}
+					h.act(t, "unlink", "s-gone")
+					goOn <- struct{}{}
+					synctest.Wait()
+
+					ended := make(chan struct{})
+					go func() {
+						defer close(ended)
+						end(t, h)
+					}()
+					synctest.Wait()
+					h.repo.SetError(fakes.MethodUpdateIssue, tc.secondUpdate)
+					close(goOn)
+					<-ended
+					synctest.Wait()
+
+					if got := h.noticeTexts(); len(got) == 0 || !strings.HasPrefix(got[len(got)-1], tc.notice) {
+						t.Errorf("the notices are %q, want %q at the end", got, tc.notice)
+					}
+					if got := len(h.logged.records(t, "issue write failed")); got != tc.records {
+						t.Errorf("%d records of a refused write, want %d", got, tc.records)
+					}
+					left, err := h.repo.Search(t.Context(), domain.SearchIssuesQuery{Labels: []string{"agent-session:s-gone"}})
+					if err != nil || len(left.Results) != tc.links {
+						t.Errorf("%d issues are still linked (%v), want %d", len(left.Results), err, tc.links)
+					}
+					if calls := other.CallsFor(fakes.MethodUpdateIssue); len(calls) != 0 {
+						t.Errorf("the new store got %+v", calls)
+					}
+				}, func(o *Options) { o.NoAutoRefresh = true })
+			})
+		}
+	}
 }
 
 // The operator closes the tab of the browser while the harness of the agent

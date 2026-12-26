@@ -17,7 +17,6 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/storecatalog"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
-	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 )
 
 // twoStores is an app open on store alpha, with store bravo registered and
@@ -86,8 +85,8 @@ func switchToBravo(t *testing.T, m Model) Model {
 
 func TestSwitchingStoresReplacesEverySurfaceInPlace(t *testing.T) {
 	s := newTwoStores(t)
-	if !strings.Contains(pickerView(s.m), "Alpha store issue") {
-		t.Fatalf("fixture: expected alpha's issue on the board before the switch:\n%s", pickerView(s.m))
+	if !strings.Contains(testui.Plain(testui.View(s.m)), "Alpha store issue") {
+		t.Fatalf("fixture: expected alpha's issue on the board before the switch:\n%s", testui.Plain(testui.View(s.m)))
 	}
 
 	m := switchToBravo(t, s.m)
@@ -95,7 +94,7 @@ func TestSwitchingStoresReplacesEverySurfaceInPlace(t *testing.T) {
 	if m.active != mode.Board {
 		t.Errorf("active mode after the switch: got %q, want %q", m.active, mode.Board)
 	}
-	view := pickerView(m)
+	view := testui.Plain(testui.View(m))
 	if !strings.Contains(view, "Bravo store issue") {
 		t.Errorf("the board does not show the opened store's issue:\n%s", view)
 	}
@@ -135,7 +134,7 @@ func TestResultIssuedAgainstThePreviousStoreIsDropped(t *testing.T) {
 	m = switchToBravo(t, m)
 	m = applyMessages(t, m, stale)
 
-	view := pickerView(m)
+	view := testui.Plain(testui.View(m))
 	if strings.Contains(view, "Alpha store issue") {
 		t.Errorf("a result issued against the previous store reached the new board:\n%s", view)
 	}
@@ -237,7 +236,7 @@ func TestAnUnusableStoreWithADetailShowsItInTheToast(t *testing.T) {
 	if got := s.catalog.Opened(); len(got) != 0 {
 		t.Errorf("catalog opened %v for an unusable entry, want nothing", got)
 	}
-	lines := strings.Split(textutil.StripANSI(m.toast.View()), "\n")
+	lines := strings.Split(testui.Plain(m.toast.View()), "\n")
 	refusal, detail := -1, -1
 	for i, line := range lines {
 		if strings.Contains(line, "Store refused is broken and cannot be opened") {
@@ -280,7 +279,7 @@ func TestThePickerMarksTheOpenedStoreActive(t *testing.T) {
 	// match the row assertions below without being a row.
 	m.toast = m.toast.Hide()
 
-	for _, line := range strings.Split(pickerView(m), "\n") {
+	for _, line := range strings.Split(testui.Plain(testui.View(m)), "\n") {
 		marked := strings.Contains(line, "active")
 		switch {
 		case strings.Contains(line, "bravo"):

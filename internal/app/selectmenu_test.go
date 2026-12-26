@@ -66,7 +66,7 @@ func TestTheMenuStandsInABlankRing(t *testing.T) {
 	view := testui.View(m)
 	left, top := testui.FindCell(t, view, "╭─ Sent ")
 	width, _ := selectmenu.Size(m.selMenu.state())
-	above := ansi.Strip(ansi.Cut(strings.Split(view, "\n")[top-1], left-1, left+width+1))
+	above := testui.Plain(ansi.Cut(strings.Split(view, "\n")[top-1], left-1, left+width+1))
 	if strings.TrimSpace(above) != "" || len(above) != width+2 {
 		t.Fatalf("the row above the menu is %q, want %d blank cells:\n%s", above, width+2, view)
 	}
@@ -79,7 +79,7 @@ func TestQuoteInACommentOpensTheCommentEditorWithTheTextQuoted(t *testing.T) {
 	if m.selMenu != nil || m.active != mode.IssueEdit || m.editorTarget.issueID != "tm-4" {
 		t.Fatalf("menu %v, active %v on %q: want the comment editor on tm-4", m.selMenu != nil, m.active, m.editorTarget.issueID)
 	}
-	view := testui.AnsiEscapePattern.ReplaceAllString(testui.View(m), "")
+	view := testui.Plain(testui.View(m))
 	if !strings.Contains(view, "> progress-first") || !strings.Contains(view, "> progress-second") {
 		t.Fatalf("the comment does not quote the selection:\n%s", view)
 	}

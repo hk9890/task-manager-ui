@@ -10,7 +10,6 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
-	"github.com/hk9890/task-manager-ui/internal/repository/memory"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
 
@@ -56,15 +55,13 @@ func TestSelectClearsAQueryThatHidesTheAgent(t *testing.T) {
 func TestAFailedReadIsTriedAgainOnTheNextPoll(t *testing.T) {
 	t.Parallel()
 	calls, fail := 0, true
-	m := NewModel(context.Background(), memory.New(), nil, keys(t), func(context.Context, agent.Agent) (string, error) {
+	m := newPaneTab(t, keys(t), func(context.Context, agent.Agent) (string, error) {
 		calls++
 		if fail {
 			return "", errors.New("timed out")
 		}
 		return "done", nil
 	})
-	m.SetSize(140, 30)
-	m.SetShown(true)
 	agents := []agent.Agent{live("s-1", "1", agent.Idle)}
 	settle(t, m, m.SetAgents(agents, true, polledLater, "", nil))
 	if calls != 1 || m.pane().Error == "" {

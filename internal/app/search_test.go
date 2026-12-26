@@ -83,7 +83,7 @@ func TestSearchOpensByKeyAndByButtonFromBoardDocsAndDetail(t *testing.T) {
 				if m.lastBrowse == mode.Search || !mode.IsBrowse(m.lastBrowse) {
 					t.Fatalf("%s: lastBrowse is %q, which is not a tab", name, m.lastBrowse)
 				}
-				view := plainShell(m)
+				view := testui.Plain(testui.View(m))
 				for _, want := range []string{"search alt+f", " Board ", " Docs ", "❯ search the store", "─ Results · open ", " 5 ─", "Fix login prompt", "Auth redesign", "type search"} {
 					if !strings.Contains(view, want) {
 						t.Errorf("%s: the search surface does not draw %q:\n%s", name, want, view)
@@ -130,7 +130,7 @@ func TestSearchTypingAndTheScopeKeyRunTheStoreSearch(t *testing.T) {
 	if got := lastStoreSearch(t, gw); got.Text != "login" || got.IncludeClosed {
 		t.Fatalf("typing searched for %#v, want login in open issues", got)
 	}
-	view := plainShell(m)
+	view := testui.Plain(testui.View(m))
 	if !strings.Contains(view, "❯ login") || !strings.Contains(view, " 2 ─") || strings.Contains(view, "Triage inbox") {
 		t.Fatalf("the results do not follow the query:\n%s", view)
 	}
@@ -143,7 +143,7 @@ func TestSearchTypingAndTheScopeKeyRunTheStoreSearch(t *testing.T) {
 	if got := lastStoreSearch(t, gw); got.Text != "login" || !got.IncludeClosed {
 		t.Fatalf("the scope key searched for %#v, want login in all issues", got)
 	}
-	if view := plainShell(m); !strings.Contains(view, "─ Results · all ") || !strings.Contains(view, "Old login page") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "─ Results · all ") || !strings.Contains(view, "Old login page") {
 		t.Fatalf("the scope key did not widen the results:\n%s", view)
 	}
 }
@@ -171,7 +171,7 @@ func TestSearchEnterOpensDetailAndEscapeReturnsWithStateKept(t *testing.T) {
 	if m.active != mode.Search || m.searchFrom != mode.Board {
 		t.Fatalf("esc left detail for %q (opened from %q), want the search", m.active, m.searchFrom)
 	}
-	view := plainShell(m)
+	view := testui.Plain(testui.View(m))
 	if sel := m.currentSelection(); !strings.Contains(view, "❯ login") || sel == nil || sel.Issue.ID != "tm-3" {
 		t.Fatalf("the search did not keep its query and selection:\n%s", view)
 	}
@@ -287,7 +287,7 @@ func TestOpenDetailRequestWithoutASelectionOpensNothing(t *testing.T) {
 	if m.active != mode.Board {
 		t.Fatalf("a request without a selection left the board for %q", m.active)
 	}
-	if view := plainShell(m); !strings.Contains(view, "No selected issue to open in detail mode") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "No selected issue to open in detail mode") {
 		t.Fatalf("the shell does not say why nothing opened:\n%s", view)
 	}
 }
@@ -314,7 +314,7 @@ func TestSearchEscapeClearsTheQueryThenReturnsToTheOpeningSurface(t *testing.T) 
 			if got := lastStoreSearch(t, gw); got.Text != "" {
 				t.Fatalf("the clear searched for %q, want the empty query", got.Text)
 			}
-			if view := plainShell(m); !strings.Contains(view, "❯ search the store") || !strings.Contains(view, " 5 ─") {
+			if view := testui.Plain(testui.View(m)); !strings.Contains(view, "❯ search the store") || !strings.Contains(view, " 5 ─") {
 				t.Fatalf("esc did not clear the query:\n%s", view)
 			}
 
@@ -429,7 +429,7 @@ func TestSearchReloadsOnAStoreChangeAndKeepsTheSelectedIssue(t *testing.T) {
 	if got := lastStoreSearch(t, gw); got.Text != "login" {
 		t.Fatalf("the reload searched for %q, want the query login", got.Text)
 	}
-	if view := plainShell(m); !strings.Contains(view, "Login banner") || !strings.Contains(view, " 3 ─") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "Login banner") || !strings.Contains(view, " 3 ─") {
 		t.Fatalf("the results did not reload:\n%s", view)
 	}
 	if got := firstSelectionID(m, mode.Search); got != "tm-3" {
@@ -455,7 +455,7 @@ func TestStoreSwitchRebuildsTheSearch(t *testing.T) {
 	m := applyMessages(t, s.m, []tea.Msg{tea.WindowSizeMsg{Width: 160, Height: 30}})
 	m = press(t, m, "alt+f")
 	m = typeInto(t, m, "alpha")
-	if view := plainShell(m); !strings.Contains(view, "❯ alpha") || !strings.Contains(view, "Alpha store issue") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "❯ alpha") || !strings.Contains(view, "Alpha store issue") {
 		t.Fatalf("fixture: the search does not show alpha's issue:\n%s", view)
 	}
 
@@ -465,7 +465,7 @@ func TestStoreSwitchRebuildsTheSearch(t *testing.T) {
 	}
 
 	m = press(t, m, "alt+f")
-	view := plainShell(m)
+	view := testui.Plain(testui.View(m))
 	if !strings.Contains(view, "❯ search the store") || !strings.Contains(view, "Bravo store issue") || strings.Contains(view, "Alpha store issue") {
 		t.Fatalf("the search was not rebuilt for the new store:\n%s", view)
 	}
@@ -496,7 +496,7 @@ func TestStoreSwitchDropsAPendingEditPause(t *testing.T) {
 	if got := storeSearchCount(bravo) - searches; got != 0 {
 		t.Fatalf("the pause of the previous store ran %d searches in the new one", got)
 	}
-	if view := plainShell(m); !strings.Contains(view, "❯ search the store") || !strings.Contains(view, "Bravo store issue") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "❯ search the store") || !strings.Contains(view, "Bravo store issue") {
 		t.Fatalf("the new store's search did not stay as it was:\n%s", view)
 	}
 }

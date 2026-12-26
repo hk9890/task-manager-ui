@@ -68,7 +68,7 @@ func TestEditorOnADrilledInIssueShowsItsLabelsAndAnUnchangedSaveKeepsThem(t *tes
 	if m.active != mode.IssueEdit || m.editorTarget.issueID != "tm-child" {
 		t.Fatalf("the editor opened on %q (surface %q), want tm-child", m.editorTarget.issueID, m.active)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "infra, launcher", "hans")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "infra, launcher", "hans")
 
 	m = pressKey(t, m, "ctrl+s")
 	if gw.HasCall(fakes.MethodUpdateIssue) {

@@ -4,11 +4,14 @@ package app
 // before the reload drops its link label.
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
+	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
 
 // dropLinkLabel removes the link label of session from tm-1 in the store, as
@@ -28,9 +31,9 @@ func TestAClosedAgentIsNotDrawnGoneOnTheAgentsTab(t *testing.T) {
 	client.Agents = []agent.Agent{idleOnTab4()}
 	dropLinkLabel(t, m, "s-1")
 
-	m = updateOnly(m, agentClosedMsg{epoch: m.storeEpoch, agent: runningOnTab3(), unlinked: []string{"tm-1"}})
+	m = updateOnly(m, agentClosedMsg{epoch: m.storeEpoch, closed: core.AgentClosed{Agent: runningOnTab3(), Unlinked: []string{"tm-1"}}})
 	m = updateOnly(m, agentsListedMsg{agents: client.Agents})
-	if view := plainShell(m); strings.Contains(view, "  gone") || strings.Contains(view, "Tab 3  running") {
+	if view := testui.Plain(testui.View(m)); strings.Contains(view, "  gone") || strings.Contains(view, "Tab 3  running") {
 		t.Errorf("the Agents tab draws the closed agent:\n%s", view)
 	}
 	if row, _ := m.agents.SelectedRow(); row.Agent.Session == "s-1" {
@@ -46,13 +49,30 @@ func TestAClosedAgentIsNotDrawnGoneInTheDetailsPane(t *testing.T) {
 	client.Agents = nil
 	dropLinkLabel(t, m, "s-3")
 
-	m = updateOnly(m, agentClosedMsg{epoch: m.storeEpoch, agent: idle, unlinked: []string{"tm-1"}})
-	if view := plainShell(m); strings.Contains(view, "idle  Tab 3") {
+	m = updateOnly(m, agentClosedMsg{epoch: m.storeEpoch, closed: core.AgentClosed{Agent: idle, Unlinked: []string{"tm-1"}}})
+	if view := testui.Plain(testui.View(m)); strings.Contains(view, "idle  Tab 3") {
 		t.Errorf("the Details pane draws the closed agent:\n%s", view)
 	}
 	m = updateOnly(m, agentsListedMsg{})
-	if view := plainShell(m); strings.Contains(view, "gone  ") || strings.Contains(view, "  gone") {
+	if view := testui.Plain(testui.View(m)); strings.Contains(view, "gone  ") || strings.Contains(view, "  gone") {
 		t.Errorf("the Details pane draws the closed agent gone:\n%s", view)
+	}
+}
+
+// An agent that is closed and still linked shows as gone at once: Enter resumes
+// it, and the close key unlinks it.
+func TestAClosedAgentThatIsStillLinkedIsGoneBeforeThePoll(t *testing.T) {
+	m, _ := agentsTab(t)
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Tab 3  running")
+
+	m = updateOnly(m, agentClosedMsg{epoch: m.storeEpoch, closed: core.AgentClosed{Agent: runningOnTab3(), UnlinkErr: errors.New("tm-1: store locked")}})
+
+	row, _ := m.agents.SelectedRow()
+	if row.Agent.Session != "s-1" || row.Agent.Status != agent.Gone {
+		t.Errorf("the selected agent is %+v, want s-1 gone", row.Agent)
+	}
+	if view := m.toast.View(); !strings.Contains(view, "Closed Tab 3, but could not unlink it from tm-1: store locked") {
+		t.Errorf("toast = %q, want the failed unlink", view)
 	}
 }
 
@@ -62,8 +82,8 @@ func TestAnUnlinkedAgentLeavesTheAgentsTabBeforeTheReload(t *testing.T) {
 	gone := agent.GoneAgent("s-gone-0123")
 	dropLinkLabel(t, m, gone.Session)
 
-	m = updateOnly(m, agentUnlinkedMsg{agent: gone, unlinked: []string{"tm-1"}})
-	if view := plainShell(m); strings.Contains(view, "gone  ") || strings.Contains(view, "  gone") {
+	m = updateOnly(m, agentUnlinkedMsg{epoch: m.storeEpoch, unlinked: core.AgentUnlinked{Agent: gone, Unlinked: []string{"tm-1"}}})
+	if view := testui.Plain(testui.View(m)); strings.Contains(view, "gone  ") || strings.Contains(view, "  gone") {
 		t.Errorf("the Agents tab draws the unlinked agent:\n%s", view)
 	}
 }

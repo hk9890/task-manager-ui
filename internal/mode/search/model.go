@@ -2,7 +2,6 @@ package search
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"slices"
 	"time"
@@ -130,21 +129,10 @@ func (m *Model) TakesKey(msg tea.KeyPressMsg) bool {
 	return mode.IsQueryKey(msg) || isScopeKey(msg)
 }
 
-// NewModel builds the store search controller. Keybindings default to the
-// resolved defaults when no resolved set is supplied.
-func NewModel(ctx context.Context, repo repository.Repository, logger *slog.Logger, resolved ...config.ResolvedKeyBindings) *Model {
+// NewModel builds the store search controller.
+func NewModel(ctx context.Context, repo repository.Repository, logger *slog.Logger, keys config.ResolvedKeyBindings) *Model {
 	if logger == nil {
 		logger = slog.Default()
-	}
-	var keys config.ResolvedKeyBindings
-	if len(resolved) > 0 {
-		keys = resolved[0]
-	} else {
-		var err error
-		keys, err = config.ResolveKeyBindings(config.DefaultKeyBindings())
-		if err != nil {
-			panic(fmt.Sprintf("invalid default search keybindings: %v", err))
-		}
 	}
 
 	return &Model{

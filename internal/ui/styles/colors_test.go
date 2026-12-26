@@ -133,10 +133,10 @@ func TestIssueStatusStyle(t *testing.T) {
 func TestAnOpenStatusIsTheGreyOfSecondaryText(t *testing.T) {
 	testui.ForceTrueColor(t)
 
-	if got := IssueStatusStyle("open").Render("OPN"); !strings.HasPrefix(got, drawnIn(TextSecondaryColor, "OPN")) {
+	if got := IssueStatusStyle("open").Render("OPN"); !strings.HasPrefix(got, testui.DrawnIn(TextSecondaryColor, "OPN")) {
 		t.Errorf("OPN is not drawn in secondary text: %q", got)
 	}
-	if got := IssueStatusStyle("in_progress").Render("IP"); strings.HasPrefix(got, drawnIn(TextSecondaryColor, "IP")) {
+	if got := IssueStatusStyle("in_progress").Render("IP"); strings.HasPrefix(got, testui.DrawnIn(TextSecondaryColor, "IP")) {
 		t.Errorf("IP lost its hue: %q", got)
 	}
 }

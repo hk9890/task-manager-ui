@@ -166,7 +166,7 @@ func TestRenderGoldens(t *testing.T) {
 func TestEmptyStateNamesWhatWouldBeListed(t *testing.T) {
 	t.Parallel()
 
-	view := testui.AnsiEscapePattern.ReplaceAllString(Render(State{Width: 100, Height: 16}), "")
+	view := testui.Plain(Render(State{Width: 100, Height: 16}))
 
 	for _, want := range []string{"No central task-manager stores", "taskmgr init --central", "local .tasks store"} {
 		if !strings.Contains(view, want) {
@@ -195,7 +195,7 @@ func TestRowCapacityMatchesRenderedRows(t *testing.T) {
 				state.Error = "registry unreadable"
 			}
 
-			view := testui.AnsiEscapePattern.ReplaceAllString(Render(state), "")
+			view := testui.Plain(Render(state))
 			if got := len(strings.Split(view, "\n")); got != height {
 				t.Errorf("height %d, error %v: the frame is %d lines", height, hasError, got)
 			}
@@ -260,7 +260,7 @@ func TestRowDrawsTheStatusOnTheNameLineAndThePathUnderIt(t *testing.T) {
 	strip := func(lines []string) []string {
 		out := make([]string, len(lines))
 		for idx, line := range lines {
-			out[idx] = testui.AnsiEscapePattern.ReplaceAllString(line, "")
+			out[idx] = testui.Plain(line)
 		}
 		return out
 	}
@@ -305,8 +305,8 @@ func TestADirectoryWithALineBreakInItsNameKeepsTheFrame(t *testing.T) {
 			SelectedRow: 1, Width: 60, Height: 12, Help: "help",
 		}
 	}
-	plain := testui.AnsiEscapePattern.ReplaceAllString(Render(state("a b", "/home/x/dev/a b", "Create a local store in /x/a b")), "")
-	broken := testui.AnsiEscapePattern.ReplaceAllString(Render(state("a\nb", "/home/x/dev/a\nb", "Create a local store in /x/a\tb")), "")
+	plain := testui.Plain(Render(state("a b", "/home/x/dev/a b", "Create a local store in /x/a b")))
+	broken := testui.Plain(Render(state("a\nb", "/home/x/dev/a\nb", "Create a local store in /x/a\tb")))
 	if broken != plain {
 		t.Errorf("control characters in a row change the frame:\n%s\nwant\n%s", broken, plain)
 	}
@@ -319,9 +319,9 @@ func TestAListingErrorWithALineBreakKeepsTheFrame(t *testing.T) {
 	t.Parallel()
 
 	render := func(message string) string {
-		return testui.AnsiEscapePattern.ReplaceAllString(Render(State{
+		return testui.Plain(Render(State{
 			Rows: sampleRows(), Error: message, Width: 100, Height: 12, Help: "help",
-		}), "")
+		}))
 	}
 	plain := render("parse registry: yaml: unmarshal errors: line 1: cannot unmarshal")
 	broken := render("parse registry: yaml: unmarshal errors:\nline 1: cannot unmarshal")
@@ -374,12 +374,12 @@ func TestEveryStateFillsTheFrame(t *testing.T) {
 func TestFailedListingWithNoRowsDoesNotClaimAnEmptyRegistry(t *testing.T) {
 	t.Parallel()
 
-	view := testui.AnsiEscapePattern.ReplaceAllString(Render(State{
+	view := testui.Plain(Render(State{
 		Error:  "failed to read the central store registry: permission denied",
 		Help:   "help",
 		Width:  100,
 		Height: 16,
-	}), "")
+	}))
 
 	if !strings.Contains(view, "permission denied") {
 		t.Errorf("expected the failure to be named:\n%s", view)
@@ -423,8 +423,8 @@ func TestColumnsDoNotShiftAsTheListScrolls(t *testing.T) {
 	// Counted in cells, not bytes: the border and the selection chevron are both
 	// multi-byte, so a byte index reports a column that is not there.
 	pathColumn := func(offset int) int {
-		view := testui.AnsiEscapePattern.ReplaceAllString(
-			Render(State{Rows: rows, ScrollOffset: offset, Help: "help", Width: 60, Height: 5}), "")
+		view := testui.Plain(
+			Render(State{Rows: rows, ScrollOffset: offset, Help: "help", Width: 60, Height: 5}))
 		for _, line := range strings.Split(view, "\n") {
 			if idx := cellIndex(line, "/p/"); idx >= 0 {
 				return idx
@@ -444,7 +444,7 @@ func TestColumnsDoNotShiftAsTheListScrolls(t *testing.T) {
 func TestStatusTokensShareOneRightEdge(t *testing.T) {
 	t.Parallel()
 
-	view := testui.AnsiEscapePattern.ReplaceAllString(Render(State{
+	view := testui.Plain(Render(State{
 		Rows: []Row{
 			{Name: "task-manager-ui", ProjectPath: "/home/user/dev/github/task-manager-ui", Health: "ok", Usable: true, Active: true},
 			{Name: "moved-away", ProjectPath: "/home/user/dev/moved-away", Health: "dangling"},
@@ -452,7 +452,7 @@ func TestStatusTokensShareOneRightEdge(t *testing.T) {
 		Help:   "help",
 		Width:  40,
 		Height: 8,
-	}), "")
+	}))
 
 	ends := make([]int, 0, 2)
 	for _, line := range strings.Split(view, "\n") {
@@ -516,7 +516,7 @@ func TestTheBottomBorderCountsTheStoresOutsideTheWindow(t *testing.T) {
 		{offset: 4, top: " 10 ─╮", notes: "─ 2 earlier · 5 more ─╯"},
 		{offset: 9, top: " 10 ─╮", notes: "─ 7 earlier ─╯"},
 	} {
-		view := testui.AnsiEscapePattern.ReplaceAllString(Render(State{Rows: rows, ScrollOffset: tc.offset, Width: 100, Height: 10, Help: "help"}), "")
+		view := testui.Plain(Render(State{Rows: rows, ScrollOffset: tc.offset, Width: 100, Height: 10, Help: "help"}))
 		lines := strings.Split(view, "\n")
 		if !strings.HasSuffix(strings.TrimRight(lines[0], " "), tc.top) {
 			t.Errorf("offset %d: header %q, want it to end in %q", tc.offset, lines[0], tc.top)
@@ -570,10 +570,10 @@ func TestACreateRowKeepsTheLastPartOfALongDirectory(t *testing.T) {
 	t.Parallel()
 
 	dir := "/tmp/claude-1000/s/800953169027/scratchpad/a/rather/deep/tree/of/folders/picker/empty"
-	view := testui.AnsiEscapePattern.ReplaceAllString(Render(State{
+	view := testui.Plain(Render(State{
 		Rows:  []Row{{Action: "Create a local store", ProjectPath: dir}},
 		Width: 80, Height: 12, Help: "help",
-	}), "")
+	}))
 	lines := strings.Split(view, "\n")
 
 	if !strings.HasPrefix(lines[1], "│▌ Create a local store ") {

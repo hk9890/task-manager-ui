@@ -46,7 +46,7 @@ func agentBoard(t *testing.T) *Model {
 // agent mark and the ID.
 func cardMeta(t *testing.T, m *Model, id string) string {
 	t.Helper()
-	plain := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	plain := testui.Plain(m.View(0))
 	for _, line := range strings.Split(plain, "\n") {
 		for _, cell := range strings.Split(line, "│") {
 			if strings.Contains(cell, " "+id) {

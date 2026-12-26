@@ -63,8 +63,7 @@ func (m *Model) openSelectionMenu(selected textSelection, text string, release s
 // move the selection before the entry is chosen. The ask reads the screen's
 // context when it runs.
 func (m *Model) selectionActions(text string) []selectionAction {
-	canAct := quotableLine(text) != "" && !m.showHelp && !m.showActionModal && m.storeOpen &&
-		m.active != mode.StorePicker && m.active != mode.Config && m.active != mode.IssueEdit
+	canAct := quotableLine(text) != "" && !m.showHelp && !m.showActionModal && m.storeOpen && m.openScreen() == nil
 	quote := "Quote in a comment"
 	var issue domain.IssueSummary
 	selection := m.currentSelection()
@@ -85,11 +84,11 @@ func (m *Model) selectionActions(text string) []selectionAction {
 			return m.openAgentWindow(text)
 		}},
 		{entry: selectmenu.Entry{Icon: styles.Glyphs.MenuSearch, Label: "Search the store", Disabled: !canAct}, run: func(m *Model) tea.Cmd {
-			m.agentWin.visible = false
+			m.agentWin.Hide()
 			return m.searchSelection(text)
 		}},
 		{entry: selectmenu.Entry{Icon: styles.Glyphs.MenuQuote, Label: quote, Disabled: !canQuote}, run: func(m *Model) tea.Cmd {
-			m.agentWin.visible = false
+			m.agentWin.Hide()
 			m.quoteInComment(issue, text)
 			return nil
 		}},

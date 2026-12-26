@@ -8,7 +8,6 @@ import (
 	"charm.land/lipgloss/v2"
 
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
-	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
@@ -44,7 +43,7 @@ func TestALongListKeepsItsTitleAndShowsTheCursor(t *testing.T) {
 		commands = append(commands, Command{Name: fmt.Sprintf("entry-%02d", i)})
 	}
 	for _, cursor := range []int{0, 29} {
-		view := textutil.StripANSI(Render(State{Width: 80, Height: 24, Commands: commands, CommandCursor: cursor, ListTitle: "conversations"}))
+		view := testui.Plain(Render(State{Width: 80, Height: 24, Commands: commands, CommandCursor: cursor, ListTitle: "conversations"}))
 		want := fmt.Sprintf("entry-%02d", cursor)
 		if !strings.Contains(view, "conversations") || !strings.Contains(view, want) {
 			t.Errorf("cursor %d: the view lacks the title or %s:\n%s", cursor, want, view)
@@ -100,7 +99,7 @@ func TestANarrowWindowDrawsTheWholeButtonsOnly(t *testing.T) {
 		{Label: "New", Key: "alt+n"}, {Label: "Sessions", Key: "alt+s"},
 		{Label: "Terminal", Key: "alt+t"}, {Label: "Close agent", Key: "alt+x"},
 	}}
-	view := textutil.StripANSI(Render(state))
+	view := testui.Plain(Render(state))
 	if !strings.Contains(view, "Sessions alt+s") || strings.Contains(view, "Close") || strings.Contains(view, "Termina") {
 		t.Fatalf("the row draws a cut button or misses a whole one:\n%s", view)
 	}

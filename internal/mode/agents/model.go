@@ -115,6 +115,8 @@ type Model struct {
 	due            string
 	readGeneration int
 	paneOffset     int
+	// pause is readPause. A test shortens it.
+	pause time.Duration
 }
 
 // NewModel builds the Agents tab. read is nil when there is no agent host:
@@ -123,7 +125,14 @@ func NewModel(ctx context.Context, repo repository.Repository, logger *slog.Logg
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Model{ctx: ctx, repo: repo, read: read, logger: logger, keys: keys}
+	return &Model{ctx: ctx, repo: repo, read: read, logger: logger, keys: keys, pause: readPause}
+}
+
+// SetReadPause replaces the pause before the last message of the selected agent
+// is read. A test of the shell passes zero: it runs every command to its
+// message, and would otherwise sleep through each pause.
+func (m *Model) SetReadPause(pause time.Duration) {
+	m.pause = pause
 }
 
 // Init reads the issues that carry a link label.
@@ -425,7 +434,7 @@ func (m *Model) readSoon() tea.Cmd {
 	}
 	m.due = row.Agent.Key()
 	due := readDueMsg{key: m.due, generation: m.readGeneration}
-	return tea.Tick(readPause, func(time.Time) tea.Msg { return due })
+	return tea.Tick(m.pause, func(time.Time) tea.Msg { return due })
 }
 
 // wantsRead reports whether the last message of a is to be read: the pane is

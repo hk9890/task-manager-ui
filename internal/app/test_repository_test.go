@@ -118,8 +118,8 @@ func seedInProgress(g *fakes.TrackedRepository, id, title string, issueType stri
 // mustNewModel wraps NewModel and fails the test if an error is returned.
 // It pre-sets sizeKnown=true and installs no-op scheduler functions so that
 // tests run without real time-based ticks and without any global shared state.
-// The store search waits no pause after an edit, for the same reason; a store
-// switch builds a new search, which waits the real one.
+// The store search waits no pause after an edit and the Agents tab none before a
+// read, for the same reason; a store switch builds both new, with the real ones.
 // Tests that specifically validate the sizeKnown=false/empty-view behaviour
 // should call NewModelWithOptions directly and leave sizeKnown at its zero value.
 func mustNewModel(t *testing.T, services core.Services) Model {
@@ -135,6 +135,7 @@ func mustNewModel(t *testing.T, services core.Services) Model {
 	m.scheduleAgentPoll = func() tea.Cmd { return nil }
 	m.awaitStoreChange = func(<-chan struct{}) tea.Cmd { return nil }
 	m.search.SetEditPause(0)
+	m.agents.SetReadPause(0)
 	return m
 }
 
@@ -156,6 +157,7 @@ func mustNewModelWithOptions(t *testing.T, services core.Services, runtime Runti
 	m.scheduleAgentPoll = func() tea.Cmd { return nil }
 	m.awaitStoreChange = func(<-chan struct{}) tea.Cmd { return nil }
 	m.search.SetEditPause(0)
+	m.agents.SetReadPause(0)
 	return m
 }
 

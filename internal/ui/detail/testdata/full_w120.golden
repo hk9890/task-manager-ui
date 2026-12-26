@@ -1,5 +1,5 @@
 ╭─ Dependencies ──────── 3 ─╮  ╭─ Content ─────────────────────────────── 1 comment ─╮  ╭─ Details ────────────────────╮
-│  Blocked by · 1 ───────── │  │  F P2 IP tm-22                   agent i  ·  edit e │  │  Core ────────────────────── │
+│  Blocked by · 1 ───────── │  │  F P2 IP tm-22           agent alt+i  ·  edit alt+u │  │  Core ────────────────────── │
 │  ? P0 - tm-10 Data model …│  │  Full detail sample                                 │  │  Type      feature           │
 │  Blocks · 1 ───────────── │  │─────────────────────────────────────────────────────│  │  Status    in_progress       │
 │  ? P0 - tm-30 Integration…│  │  Description                                        │  │  Priority  P2                │
@@ -18,7 +18,7 @@
 │                           │  │                                                     │  │  • ui                        │
 │                           │  │                                                     │  │                              │
 │                           │  │                                                     │  │                              │
-│                           │  │  Comments (1 · newest first)                  add a │  │                              │
+│                           │  │  Comments (1 · newest first)              add alt+a │  │                              │
 │                           │  │  [1/1] reviewer · 2026-04-05 12:00                  │  │                              │
 │                           │  │  Looks good to me                                   │  │                              │
 ╰───────────────────────────╯  ╰─────────────────────────────────────────────────────╯  ╰──────────────────────────────╯

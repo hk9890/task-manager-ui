@@ -2,7 +2,6 @@ package board
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"slices"
 	"time"
@@ -189,19 +188,9 @@ type Model struct {
 // pass the application lifecycle context so repository operations can be
 // cancelled when the app exits.
 // logger may be nil; a nil logger falls back to slog.Default().
-func NewModel(ctx context.Context, repo repository.Repository, logger *slog.Logger, resolved ...config.ResolvedKeyBindings) *Model {
+func NewModel(ctx context.Context, repo repository.Repository, logger *slog.Logger, keys config.ResolvedKeyBindings) *Model {
 	if logger == nil {
 		logger = slog.Default()
-	}
-	var keys config.ResolvedKeyBindings
-	if len(resolved) > 0 {
-		keys = resolved[0]
-	} else {
-		var err error
-		keys, err = config.ResolveKeyBindings(config.DefaultKeyBindings())
-		if err != nil {
-			panic(fmt.Sprintf("invalid default board keybindings: %v", err))
-		}
 	}
 
 	m := &Model{
@@ -595,7 +584,7 @@ func (m *Model) composeFailed(loadErr error) tea.Cmd {
 		m.columns[i].err = loadErr
 	}
 
-	m.logger.Warn("dashboard refresh failed; keeping the last loaded columns", "err", loadErr)
+	m.logger.Warn("dashboard refresh failed; keeping the last loaded columns", "error", loadErr)
 
 	// startReload zeroed the load-more counter for the page-1 reset that never
 	// happened. The rows it described are still on screen, so put it back.
@@ -1055,7 +1044,7 @@ func (m *Model) applyLoadMoreClosed(msg loadMoreClosedDoneMsg) tea.Cmd {
 	m.doneLoadInFlight = false
 
 	if msg.err != nil {
-		m.logger.Warn("load-more for Done column failed", "err", msg.err)
+		m.logger.Warn("load-more for Done column failed", "error", msg.err)
 		m.anchorSearch = nil
 		// Surface the error on the Done column so the user gets feedback.
 		if len(m.columns) > doneColumnIndex {

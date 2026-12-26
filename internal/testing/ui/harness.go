@@ -88,14 +88,14 @@ func updateGolden(tb testing.TB, got []byte, name string) {
 	}
 }
 
-// AssertMatchesGolden compares output against a package-local golden file
+// assertMatchesGolden compares output against a package-local golden file
 // byte-for-byte, colour codes included. It strips \r from the golden file
 // before comparison to handle Windows CRLF line endings that may be present in
 // existing checkouts. Set TASKMGR_UI_UPDATE_GOLDEN=1 to regenerate.
 //
-// Prefer AssertMatchesGoldenNormalized for rendered layout: trailing spaces are
-// invisible in a diff and this helper fails on them.
-func AssertMatchesGolden(tb testing.TB, output []byte, name string) {
+// It is private because trailing spaces are invisible in a diff and this helper
+// fails on them: other packages compare with AssertMatchesGoldenNormalized.
+func assertMatchesGolden(tb testing.TB, output []byte, name string) {
 	tb.Helper()
 
 	output = downsampleToTestProfile(output)
@@ -156,7 +156,7 @@ func AssertMatchesGoldenNormalized(tb testing.TB, output []byte, name string) {
 // StripANSI removes SGR colour escapes and then normalizes, for goldens that
 // pin layout and text but deliberately not colour.
 func StripANSI(output []byte) []byte {
-	return NormalizeOutput(AnsiEscapePattern.ReplaceAll(output, nil))
+	return NormalizeOutput([]byte(Plain(string(output))))
 }
 
 // AssertMatchesGoldenStripANSI compares output against a golden with colour
@@ -170,17 +170,10 @@ func AssertMatchesGoldenStripANSI(tb testing.TB, output []byte, name string) {
 	got := StripANSI(downsampleToTestProfile(output))
 	updateGolden(tb, got, name)
 
-	want := normalizeGolden(AnsiEscapePattern.ReplaceAll(ReadGolden(tb, name), nil))
+	want := normalizeGolden([]byte(Plain(string(ReadGolden(tb, name)))))
 	if !bytes.Equal(got, want) {
 		tb.Fatalf("output mismatch for %s\n--- want ---\n%s\n--- got ---\n%s", name, string(want), string(got))
 	}
-}
-
-// AssertModelViewMatchesGolden compares a model View() output to golden text.
-func AssertModelViewMatchesGolden(tb testing.TB, model tea.Model, name string) {
-	tb.Helper()
-
-	AssertMatchesGolden(tb, []byte(model.View().Content), name)
 }
 
 // WaitForOutputContainsAll waits until output includes all snippets and returns matched render.
