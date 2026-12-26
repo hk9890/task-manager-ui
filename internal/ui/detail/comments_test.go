@@ -40,7 +40,7 @@ func TestRenderSelectedCommentGolden(t *testing.T) {
 	state := commentsState(t)
 	state.FocusPane = FocusPaneComments
 	state.CommentIndex = 1
-	testui.AssertMatchesGolden(t, []byte(Render(state)), "comments_selected_w100.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(Render(state)), "comments_selected_w100.golden")
 }
 
 func TestRenderNoCommentsGolden(t *testing.T) {
@@ -48,7 +48,7 @@ func TestRenderNoCommentsGolden(t *testing.T) {
 
 	state := commentsState(t)
 	state.Detail.Comments = nil
-	testui.AssertMatchesGolden(t, []byte(Render(state)), "comments_none_w100.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(Render(state)), "comments_none_w100.golden")
 }
 
 // TestAQuotedCommentIsMarkdownNotALog: a comment that quotes three lines or

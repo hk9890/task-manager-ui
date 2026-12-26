@@ -348,7 +348,7 @@ func TestRenderMetadataRailWithChildrenGolden(t *testing.T) {
 		},
 	}, 44)
 
-	testui.AssertMatchesGolden(t, []byte(strings.Join(lines, "\n")), "metadata_with_children_w44.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(strings.Join(lines, "\n")), "metadata_with_children_w44.golden")
 }
 
 // The Agents group follows Core, one field per linked agent in the order

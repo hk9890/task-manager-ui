@@ -35,7 +35,7 @@ func TestRenderMinimalGolden(t *testing.T) {
 		Width: 120,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "minimal_w120.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "minimal_w120.golden")
 }
 
 func TestRenderFullGolden(t *testing.T) {
@@ -70,7 +70,7 @@ func TestRenderFullGolden(t *testing.T) {
 		Width: 120,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "full_w120.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "full_w120.golden")
 }
 
 func TestRenderCommentsGolden(t *testing.T) {
@@ -96,7 +96,7 @@ func TestRenderCommentsGolden(t *testing.T) {
 		Width: 100,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "comments_w100.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "comments_w100.golden")
 }
 
 func TestRenderDependencyRichGolden(t *testing.T) {
@@ -129,7 +129,7 @@ func TestRenderDependencyRichGolden(t *testing.T) {
 		Width: 100,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "dependency_rich_w100.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "dependency_rich_w100.golden")
 }
 
 func TestRenderDependencyRowsHighlightSelectedIssue(t *testing.T) {
@@ -184,7 +184,7 @@ func TestRenderCompactGolden(t *testing.T) {
 		Compact: true,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "compact_w56.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "compact_w56.golden")
 }
 
 func TestRenderCompactClosedDurationGolden(t *testing.T) {
@@ -211,7 +211,7 @@ func TestRenderCompactClosedDurationGolden(t *testing.T) {
 		Compact: true,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "compact_closed_duration_w56.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "compact_closed_duration_w56.golden")
 }
 
 func TestRenderCompactWithChildrenGolden(t *testing.T) {
@@ -240,7 +240,7 @@ func TestRenderCompactWithChildrenGolden(t *testing.T) {
 		Compact: true,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "compact_with_children_w56.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "compact_with_children_w56.golden")
 }
 
 func TestRenderWideThreeColumnGolden(t *testing.T) {
@@ -276,7 +276,7 @@ func TestRenderWideThreeColumnGolden(t *testing.T) {
 		Width:                  InspectorThreeColumnMinWidth,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "wide_three_column_w3col.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "wide_three_column_w3col.golden")
 }
 
 func TestRenderFallbackKeepsInlineRelatedWorkGolden(t *testing.T) {
@@ -300,7 +300,7 @@ func TestRenderFallbackKeepsInlineRelatedWorkGolden(t *testing.T) {
 		Width: InspectorThreeColumnMinWidth - 1,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "fallback_inline_related_work_w3col_less1.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "fallback_inline_related_work_w3col_less1.golden")
 }
 
 func TestRenderUsesTwoColumnInspectorAtBreakpoint(t *testing.T) {
@@ -1214,7 +1214,7 @@ func TestRenderLongDepsWindowGolden(t *testing.T) {
 		t.Fatalf("the Dependencies pane does not count its relations:\n%s", plain)
 	}
 
-	testui.AssertMatchesGolden(t, []byte(view), "long_deps_window_w3col.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "long_deps_window_w3col.golden")
 }
 
 // TestDependencyRefLineIndexChildrenConsistency asserts that BrowserSelectedIndex
@@ -1322,7 +1322,7 @@ func TestRenderChildrenGroupGolden(t *testing.T) {
 		Height: 24,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "children_group_w2col.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "children_group_w2col.golden")
 }
 
 // --- Browser-panel cursor golden assertions ---
@@ -1353,7 +1353,7 @@ func TestRenderCursorRowUsesSelectionPrefixGolden(t *testing.T) {
 		Height:                 18,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "cursor_row_selection_prefix_w2col.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "cursor_row_selection_prefix_w2col.golden")
 
 	// The cursor row, and only it, must carry the selection prefix.
 	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
@@ -1384,7 +1384,7 @@ func TestRenderEpicChildrenCursorPrefixGolden(t *testing.T) {
 		Height:                 18,
 	})
 
-	testui.AssertMatchesGolden(t, []byte(view), "epic_children_cursor_w3col.golden")
+	testui.AssertMatchesGoldenNormalized(t, []byte(view), "epic_children_cursor_w3col.golden")
 
 	plain := testui.AnsiEscapePattern.ReplaceAllString(view, "")
 	// The cursor row (tm-child1) must carry the selection prefix.
