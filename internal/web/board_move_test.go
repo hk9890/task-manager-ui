@@ -156,7 +156,10 @@ func TestACardMovesByDragAndFromItsMenu(t *testing.T) {
 	h.seed("demo-1", "Fix the parser", "open")
 	body := h.get("/board").Body.String()
 	assertHas(t, body, `data-id="demo-1" draggable="true"`, `<a href="/issues/demo-1" draggable="false">Fix the parser</a>`,
-		`popovertarget="menu-demo-1"`, `<div id="menu-demo-1" class="menu" popover`, `data-copy="demo-1"`, `<div id="dialog"></div>`)
+		`popovertarget="menu-demo-1"`, `<div id="menu-demo-1" class="menu" popover`, `data-copy="demo-1"`)
+	if count := strings.Count(body, `id="dialog"`); count != 1 {
+		t.Errorf("the page has %d places for a dialog, want 1", count)
+	}
 	for _, column := range newBoardView(core.NewBoard(dashboard.Inputs{}), core.Query{}, 1, time.Now()).Columns {
 		button := `data-column="` + column.Anchor + `" aria-label="Move to ` + column.Title +
 			`" popovertarget="menu-demo-1" popovertargetaction="hide" hx-post="/issues/demo-1/move" hx-vals='{"from": "Ready", "to": "` + column.Title + `"}'`

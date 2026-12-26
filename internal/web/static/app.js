@@ -124,6 +124,8 @@
       const read = answer.text.bind(answer);
       answer.text = async () => {
         const text = await read();
+        // The wait is no part of the time that htmx gives the server.
+        clearTimeout(ctx.requestTimeout);
         while (isHeld()) await whenFree.promise;
         ctx.request.signal.throwIfAborted();
         return text;
