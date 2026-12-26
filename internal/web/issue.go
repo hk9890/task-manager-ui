@@ -42,6 +42,8 @@ type commentView struct {
 	Anchor string
 	By     string
 	Body   template.HTML
+	// Text is the source of Body. app.js finds a comment that it sent by it.
+	Text string
 	// URL is the dialog to edit the comment.
 	URL string
 }
@@ -128,6 +130,7 @@ func newIssueView(detail domain.IssueDetail) issueView {
 			Anchor: "comment-" + displaytext.OneLine(comment.ID),
 			By:     commentBy(comment),
 			Body:   renderMarkdown(comment.Body),
+			Text:   strings.TrimSpace(core.LineFeeds(comment.Body)),
 			URL:    commentURL(summary.ID, comment.ID),
 		})
 	}

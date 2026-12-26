@@ -22,7 +22,7 @@
 </section>
 {{end}}<section aria-labelledby="comments-title">
 <h2 id="comments-title">Comments <span class="count">{{len .Comments}}{{if .Comments}}, newest first{{end}}</span></h2>
-{{range .Comments}}<article class="comment" id="{{.Anchor}}">
+{{range .Comments}}<article class="comment" id="{{.Anchor}}" data-text="{{.Text}}">
 <p class="by">{{.By}} <button type="button" aria-label="Edit comment of {{.By}}" hx-get="{{.URL}}" hx-target="#dialog" hx-swap="innerHTML">Edit</button> <button type="button" aria-label="Delete comment of {{.By}}" hx-get="{{.URL}}/delete" hx-target="#dialog" hx-swap="innerHTML">Delete</button></p>
 <div class="markdown">{{.Body}}</div>
 </article>

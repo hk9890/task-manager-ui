@@ -152,13 +152,42 @@
     if (!saved && changedForms().some((form) => !("draft" in form.dataset))) event.preventDefault();
   });
   const draft = `draft ${document.querySelector(".store").textContent} ${location.pathname}`;
-  const comment = document.querySelector("[data-draft] textarea");
-  if (comment) comment.value = sessionStorage.getItem(draft) ?? comment.value;
+  const newComment = () => document.querySelector("[data-draft] textarea");
+  if (newComment()) newComment().value = sessionStorage.getItem(draft) ?? newComment().value;
   document.addEventListener("input", (event) => {
     if (event.target.closest("[data-draft]")) sessionStorage.setItem(draft, event.target.value);
   });
 
+  // A refusal leaves its reason and the typed text in the form.
+  const emptyDraft = () => {
+    const field = newComment();
+    sessionStorage.removeItem(draft);
+    field.closest("form").querySelector(".refusal")?.remove();
+    field.defaultValue = "";
+    field.value = "";
+  };
+
+  // The tab also keeps the text that it sent until the answer comes. A page left
+  // before that does not get the answer, so the next one looks for the text in
+  // the comments. A send that still runs on this page has its answer to come.
+  const sent = `sent ${draft}`;
+  const dropSentDraft = () => {
+    const field = newComment();
+    const text = sessionStorage.getItem(sent);
+    if (!field || field.matches(":disabled") || text === null) return;
+    if (![...document.querySelectorAll(".comment")].some(({ dataset }) => dataset.text === text.trim())) return;
+    sessionStorage.removeItem(sent);
+    if (field.value === text) emptyDraft();
+  };
+  dropSentDraft();
+  document.addEventListener("htmx:after:swap", dropSentDraft);
+  document.addEventListener("htmx:before:request", (event) => {
+    if (event.detail.ctx.sourceElement.matches("[data-draft]")) sessionStorage.setItem(sent, newComment().value);
+  });
+
   document.addEventListener("keydown", (event) => {
+    // A refusal needs the dialog that sent the form.
+    if (event.key === "Escape" && document.querySelector("dialog[open] fieldset:disabled")) event.preventDefault();
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && event.target.matches("input, select, textarea")) {
       event.preventDefault();
       event.target.form?.requestSubmit();
@@ -168,11 +197,9 @@
   document.addEventListener("htmx:after:request", (event) => {
     const { sourceElement, response, hx } = event.detail.ctx;
     if (hx.redirect) saved = true;
+    if (sourceElement.matches("[data-draft]")) sessionStorage.removeItem(sent);
     if (response.status !== 204 || !sourceElement.matches("form")) return;
-    if ("draft" in sourceElement.dataset) {
-      sessionStorage.removeItem(draft);
-      sourceElement.querySelector("textarea").value = "";
-    }
+    if ("draft" in sourceElement.dataset) emptyDraft();
     sourceElement.closest("dialog")?.close();
   });
 
@@ -183,6 +210,7 @@
   });
   const followFoot = () => {
     const foot = document.querySelector("[data-foot]");
+    feet.disconnect();
     if (foot) feet.observe(foot);
   };
   followFoot();

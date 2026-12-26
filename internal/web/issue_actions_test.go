@@ -29,7 +29,7 @@ func TestACommentIsAddedEditedAndDeleted(t *testing.T) {
 	}
 
 	address := commentURL("demo-1", comment.ID)
-	assertHas(t, h.get("/issues/demo-1").Body.String(), `hx-get="`+address+`"`, `hx-get="`+address+`/delete"`)
+	assertHas(t, h.get("/issues/demo-1").Body.String(), "data-text=\"&gt; quoted\n\nseen\">", `hx-get="`+address+`"`, `hx-get="`+address+`/delete"`)
 	dialog := h.region(address).Body.String()
 	assertHas(t, dialog, "<dialog", `hx-post="`+address+`"`)
 	fields := formFields(t, dialog)
