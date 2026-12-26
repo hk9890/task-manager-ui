@@ -38,13 +38,14 @@ The repository uses a two-tier model.
 |---|---|---|
 | App behavior given any repository state (model logic, view rendering, key handling) | Tier 1 — unit | hand-rolled stub `repository.Repository` or `memory.New()` seeded via `Seed` / `SeedComments` / `SeedClosed` / `SeedCatalogs` |
 | `taskmgr` backend semantics (reads, mutations, write-path error mapping) | `internal/repository/taskmgr/repository_test.go` | a real `tasks.Store` via `tasks.Init(t.TempDir(), ...)` wrapped by `taskmgr.New` |
-| A real OS seam (subprocess execution, filesystem) | Tier 2 — a `//go:build integration` test | real process/filesystem, run under `mise run test:integration` |
+| Files the code reads or writes | Tier 1 — unit | real files under `t.TempDir()` |
+| A real OS seam, such as a subprocess | Tier 2 — a `//go:build integration` test | the real process, run under `mise run test:integration` |
 
 - Build a `memory.Repository` with `memory.New(...)`; use `WithClock` / `WithIDGenerator` for
   deterministic timestamps and IDs.
 - Keep seeded data small and focused so each test states one intent clearly.
 
-Decision rule: if the test does not touch a real OS seam (subprocess, filesystem) and costs <100ms, it is a unit test; otherwise tag it `integration`. The in-process task-manager SDK store built via `tasks.Init(t.TempDir(), ...)` counts as a unit seam (in-process, <100ms), not an OS seam — so the backend behavior and conformance tests that use it stay untagged.
+Decision rule: if the test does not touch a real OS seam, such as a subprocess, and costs <100ms, it is a unit test; otherwise tag it `integration`. Files under `t.TempDir()` are a unit seam, not an OS seam, and so is the in-process task-manager SDK store built there via `tasks.Init(t.TempDir(), ...)` — so the backend behavior and conformance tests that use it stay untagged.
 
 ## Commands
 
