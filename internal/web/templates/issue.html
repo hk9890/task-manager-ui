@@ -3,7 +3,7 @@
 {{template "comment-add" .NewComment}}
 {{end}}
 
-{{define "region"}}<article id="region" class="issue" data-topics="issues agents" hx-sync="this:abort">
+{{define "region"}}<article id="region" class="issue" data-topics="issues agents" data-comments="{{.NewComment.Action}}" hx-sync="this:abort">
 <header>
 <p class="meta"><span class="id">{{.ID}}</span> <span class="type">{{.Type}}</span> <span class="priority" data-priority="{{.Priority}}">P{{.Priority}}</span> <span class="status">{{.Status}}</span></p>
 <h1>{{.Title}}</h1>

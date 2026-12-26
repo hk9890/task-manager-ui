@@ -70,3 +70,11 @@ func TestMarkAgentsMarksTheCardsWithALiveAgent(t *testing.T) {
 		}
 	}
 }
+
+func TestFirstOpenStopsAtTheLimitAndCountsAll(t *testing.T) {
+	t.Parallel()
+	got, total := FirstOpen([][]domain.IssueSummary{issues(2), nil, issues(3)}, 3)
+	if len(got) != 3 || got[2].ID != "tm-1" || total != 5 {
+		t.Errorf("FirstOpen = %+v of %d, want 3 of 5", got, total)
+	}
+}

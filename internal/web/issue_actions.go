@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
@@ -18,7 +19,8 @@ import (
 type commentFormView struct {
 	// Action is where the form is sent.
 	Action string
-	// By is the author and the time of the comment of a dialog.
+	// By is the author and the time of the comment of a dialog, or the issue of
+	// a new one.
 	By string
 	// Before is the text the dialog opened with, and Text what it holds.
 	Before string
@@ -43,10 +45,38 @@ func (s *Server) serveAddComment(w http.ResponseWriter, r *http.Request) {
 	err := s.runWrite("comment add", func(ctx context.Context) error { return core.AddComment(ctx, repo, id, text) })
 	if err != nil {
 		core.LogWriteFailure(s.log, id, err)
-		s.writeCommentRefusal(w, "comment-add", commentFormView{Action: commentsURL(id), Text: text}, err)
+		form := "comment-add"
+		if r.PostForm.Has("dialog") {
+			form = "comment-new-form"
+		}
+		s.writeCommentRefusal(w, form, commentFormView{Action: commentsURL(id), Text: text}, err)
 		return
 	}
 	s.endInPlace(w, r, "Added comment to "+id)
+}
+
+// serveQuote puts a selected text in a new comment as a quote, and writes
+// nothing: in the field of the issue page, after the draft that it posts, or
+// else in a dialog.
+func (s *Server) serveQuote(w http.ResponseWriter, r *http.Request) {
+	if s.writeNoStore(w, r) || !parsePost(w, r) {
+		return
+	}
+	id := r.PathValue("id")
+	selection := strings.Trim(core.LineFeeds(r.PostForm.Get("selection")), "\n")
+	if strings.TrimSpace(selection) == "" {
+		s.refuse(w, r, "No text is selected.")
+		return
+	}
+	view := commentFormView{Action: commentsURL(id), By: "On " + displaytext.OneLine(id), Text: core.Quote(selection)}
+	form := "comment-new"
+	if r.PostForm.Has("draft") {
+		form = "comment-add"
+		if draft := strings.TrimRight(core.LineFeeds(r.PostForm.Get("draft")), "\n"); draft != "" {
+			view.Text = draft + "\n\n" + view.Text
+		}
+	}
+	s.write(w, http.StatusOK, commentTemplate, form, view, true)
 }
 
 // serveCommentDialog answers with the dialog to edit a comment, or to delete

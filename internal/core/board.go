@@ -55,6 +55,16 @@ func NewBoard(in dashboard.Inputs) Board {
 	}
 }
 
+// FirstOpen is the first limit issues of columns, the open ones of the board as
+// a filter leaves them, and how many they hold in all.
+func FirstOpen(columns [][]domain.IssueSummary, limit int) (issues []domain.IssueSummary, total int) {
+	for _, column := range columns {
+		total += len(column)
+		issues = append(issues, column[:min(len(column), limit-len(issues))]...)
+	}
+	return issues, total
+}
+
 // MarkAgents gives the cards of every column their agent marks (AgentMarks).
 func (b Board) MarkAgents(live map[string]agent.Status, commentSessions map[string][]string) {
 	for i, column := range b.Columns {

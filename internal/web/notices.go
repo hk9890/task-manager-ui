@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strconv"
 	"time"
+
+	"github.com/hk9890/task-manager-ui/internal/core"
 )
 
 const (
@@ -22,9 +24,14 @@ type notice struct {
 	Success bool
 	// Progress says that work runs. The end of the work ends the notice.
 	Progress bool
+	// conv is the conversation that Open shows, nil for none.
+	conv *core.Conversation
 	// ending says that the time of a success runs.
 	ending bool
 }
+
+// CanOpen reports whether the notice leads to a conversation.
+func (n notice) CanOpen() bool { return n.conv != nil }
 
 // notify shows text on every page. The same outcome again replaces its older
 // notice, so a refresh that fails each minute is one line.
@@ -46,7 +53,12 @@ func (s *Server) notifyProgress(text string) (ended func()) {
 // addNotice is notify for a caller that holds s.mu. After a success, the
 // caller calls endShownSuccesses once it let the lock go.
 func (s *Server) addNotice(added notice) (id int) {
-	s.notices = slices.DeleteFunc(s.notices, func(n notice) bool { return n.Text == added.Text && n.Success == added.Success })
+	s.notices = slices.DeleteFunc(s.notices, func(n notice) bool {
+		if added.conv != nil || n.conv != nil {
+			return n.conv == added.conv
+		}
+		return n.Text == added.Text && n.Success == added.Success
+	})
 	if len(s.notices) == maxNotices {
 		oldest := max(0, slices.IndexFunc(s.notices, func(n notice) bool { return n.Success }))
 		s.notices = slices.Delete(s.notices, oldest, oldest+1)
@@ -62,6 +74,8 @@ func (s *Server) addNotice(added notice) (id int) {
 // text as a notice.
 func (s *Server) refuse(w http.ResponseWriter, r *http.Request, text string) {
 	if s.finish(w, r, func() { s.addNotice(notice{Text: text}) }) {
+		// htmx swaps a 422, and this one has no text: it would empty the target.
+		w.Header().Set("HX-Reswap", "none")
 		w.WriteHeader(http.StatusUnprocessableEntity)
 	}
 }

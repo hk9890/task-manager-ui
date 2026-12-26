@@ -7,6 +7,23 @@
 </form>
 {{end}}
 
+{{define "comment-new"}}<dialog aria-labelledby="dialog-title">
+<h2 id="dialog-title">Add comment</h2>
+<p class="by">{{.By}}</p>
+{{template "comment-new-form" .}}<form method="dialog" id="dialog-cancel"></form>
+</dialog>
+{{end}}
+
+{{define "comment-new-form"}}<form id="comment-new" method="post" hx-post="{{.Action}}" hx-target="this" hx-swap="outerHTML" hx-sync="this:drop" hx-disable="find fieldset" autocomplete="off" data-changed>
+{{template "refusal" .Refusal}}<fieldset>
+<input type="hidden" name="dialog" value="1">
+<textarea name="text" rows="10" aria-label="New comment" autofocus>
+{{.Text}}</textarea>
+<div class="actions"><button type="submit" class="primary">Comment</button> <button type="submit" form="dialog-cancel">Cancel</button></div>
+</fieldset>
+</form>
+{{end}}
+
 {{define "comment-edit"}}<dialog aria-labelledby="dialog-title">
 <h2 id="dialog-title">Edit comment</h2>
 <p class="by">{{.By}}</p>

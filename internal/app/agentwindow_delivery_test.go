@@ -210,7 +210,7 @@ func TestAnIntentLeavesTheSwitchAsItWas(t *testing.T) {
 	m = pressKey(t, m, "alt+i")
 	m = command(t, m, "/implement")
 
-	if m.agentWin.conv.Kept.MayChange {
+	if m.agentWin.chat.Conv.Kept.MayChange {
 		t.Error("the conversation keeps may change after an intent, want answers only")
 	}
 }

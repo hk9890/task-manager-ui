@@ -25,6 +25,7 @@ var (
 	agentsTemplate  = pageTemplate("agents.html", "rows.html")
 	issueTemplate   = pageTemplate("issue.html", "comment.html")
 	problemTemplate = pageTemplate("problem.html")
+	chatTemplate    = template.Must(template.ParseFS(templateFiles, "templates/chat.html"))
 	noticesTemplate = template.Must(template.ParseFS(templateFiles, "templates/notices.html"))
 	refusedTemplate = template.Must(template.ParseFS(templateFiles, "templates/refused.html"))
 

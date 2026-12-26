@@ -3,6 +3,7 @@ package core
 import (
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
@@ -12,13 +13,23 @@ import (
 
 // Conversation is one agent conversation: what is kept of it, and the live
 // agent that holds it, zero until its first prompt started one. Busy is true
-// while a prompt waits for its answer. Chips is the context its next prompt
-// carries, which the interface sets and a delivery marks.
+// while a prompt waits for its answer.
 type Conversation struct {
 	Kept  agentsession.Session
 	Agent agent.Agent
 	Busy  bool
-	Chips []ContextChip
+}
+
+// Started reports whether the conversation has an agent, live or gone.
+func (c *Conversation) Started() bool { return c.Kept.Session != "" || c.Agent.Ref != "" }
+
+// Title is what the operator calls the conversation: the title of its agent, or
+// its first prompt.
+func (c *Conversation) Title() string {
+	if title := c.Agent.Title(); title != "" {
+		return title
+	}
+	return c.Kept.Title
 }
 
 // Conversations is the agent conversations of the store an interface shows.
@@ -183,6 +194,21 @@ func (e SessionEntry) Session() string {
 		return e.Agent.Session
 	}
 	return e.Conv.Kept.Session
+}
+
+// Label is the title and the issues of the entry.
+func (e SessionEntry) Label() string {
+	title, issues := e.Agent.Title(), ""
+	if e.Conv != nil && e.Conv.Kept.Title != "" {
+		title = e.Conv.Kept.Title
+	}
+	switch {
+	case e.Issue != nil:
+		issues = e.Issue.ID
+	case e.Conv != nil:
+		issues = strings.Join(e.Conv.Kept.IssueIDs, " ")
+	}
+	return strings.TrimSpace(title + "  " + issues)
 }
 
 // Key tells the entry from the others of the list, whatever its row: a poll

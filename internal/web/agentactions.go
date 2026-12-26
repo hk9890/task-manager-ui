@@ -69,6 +69,7 @@ func (s *Server) pollAgents() {
 			again = false
 			s.whileOpen(store, func() { again = s.applyPoll(store, agents, err) })
 		}
+		s.catchUpChats(store)
 	})
 }
 
@@ -230,6 +231,11 @@ func (s *Server) serveAgentClose(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
+	s.answerClose(w, store, a, step, force)
+}
+
+// answerClose does step, what a close of a leads to, and answers the request.
+func (s *Server) answerClose(w http.ResponseWriter, store openStore, a agent.Agent, step core.AgentCloseStep, force bool) {
 	switch {
 	case step == core.CloseAgentWaits:
 		s.notify("Not closed: the agent is being resumed. Try again once it is up.", false)

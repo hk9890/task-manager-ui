@@ -313,7 +313,7 @@ func TestCloseAgentDropsANewConversation(t *testing.T) {
 		t.Error("the window is still up")
 	}
 	m = pressKey(t, m, "alt+i")
-	if turns := m.agentWin.conv.Kept.Turns; len(turns) != 0 {
+	if turns := m.agentWin.chat.Conv.Kept.Turns; len(turns) != 0 {
 		t.Errorf("the next window holds %+v, want a new conversation", turns)
 	}
 }

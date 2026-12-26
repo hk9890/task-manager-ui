@@ -67,7 +67,7 @@ func TestTheBoardOpensTheWindowOnTheLiveLinkedAgent(t *testing.T) {
 	m = send(t, m, agentPollTickMsg{})
 
 	m = pressKey(t, m, "alt+i")
-	if got := m.agentWin.conv.Kept.Session; got != "s-1" {
+	if got := m.agentWin.chat.Conv.Kept.Session; got != "s-1" {
 		t.Errorf("the window opened on session %q, want the live linked agent s-1", got)
 	}
 }
@@ -112,7 +112,7 @@ func TestSessionsShowsALinkedAgentWithNoKeptConversation(t *testing.T) {
 	before := len(callsOf(client, "Read"))
 	m = pressKey(t, m, "enter")
 
-	if got := m.agentWin.conv.Kept.Session; got != "s-1" {
+	if got := m.agentWin.chat.Conv.Kept.Session; got != "s-1" {
 		t.Errorf("the window is on session %q, want s-1", got)
 	}
 	if got := callsOf(client, "Read")[before:]; !reflect.DeepEqual(got, []string{"demo:home:3"}) {
@@ -318,7 +318,7 @@ func TestTheWindowReadsTheBoardsCopyAfterDetailIsLeft(t *testing.T) {
 	}
 
 	m = pressKey(t, m, "alt+i")
-	if got := m.agentWin.conv.Kept.Session; got != "s-5" {
+	if got := m.agentWin.chat.Conv.Kept.Session; got != "s-5" {
 		t.Errorf("the window opened on session %q, want the live linked agent s-5", got)
 	}
 }
@@ -344,7 +344,7 @@ func TestTheSessionsCursorFollowsItsSessionAcrossAPoll(t *testing.T) {
 	}
 
 	m = pressKey(t, m, "enter")
-	if got := m.agentWin.conv.Kept.Session; got != "s-4" {
+	if got := m.agentWin.chat.Conv.Kept.Session; got != "s-4" {
 		t.Errorf("Enter opened session %q, want s-4, the one the cursor was on", got)
 	}
 }

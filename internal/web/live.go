@@ -19,6 +19,7 @@ import (
 const (
 	topicIssues  = "issues"
 	topicAgents  = "agents"
+	topicChat    = "chat"
 	topicNotices = "notices"
 	topicStore   = "store"
 	topicTheme   = "theme"
@@ -50,7 +51,7 @@ type feed struct {
 func newFeed(storeNumber, theme string) feed {
 	return feed{
 		process: rand.Text(),
-		topics:  []topic{{name: topicIssues}, {name: topicAgents}, {name: topicNotices}, {name: topicTheme, value: theme}, {name: topicStore, value: storeNumber}},
+		topics:  []topic{{name: topicIssues}, {name: topicAgents}, {name: topicChat}, {name: topicNotices}, {name: topicTheme, value: theme}, {name: topicStore, value: storeNumber}},
 		changed: make(chan struct{}),
 	}
 }
@@ -102,8 +103,9 @@ func (s *Server) serveEvents(w http.ResponseWriter, r *http.Request) {
 	if _, err := fmt.Fprint(w, ": open\n\n"); err != nil || flush() != nil {
 		return
 	}
-	s.pageCame()
-	defer s.pageLeft()
+	chat := r.URL.Query().Get("chat")
+	s.pageCame(chat)
+	defer s.pageLeft(chat)
 
 	since := r.URL.Query().Get("since")
 	for {
@@ -128,17 +130,26 @@ func (s *Server) serveEvents(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) pageCame() {
+// pageCame counts a visible page, and the chat that its panel shows, "" for
+// none.
+func (s *Server) pageCame(chat string) {
 	s.mu.Lock()
 	s.pages++
+	if open := s.chatOf(chat); open != nil {
+		s.shownChats[chat]++
+		s.markSeen(open.Conv)
+	}
 	s.mu.Unlock()
 	s.endShownSuccesses()
 }
 
-func (s *Server) pageLeft() {
+func (s *Server) pageLeft(chat string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.pages--
+	if s.shownChats[chat]--; s.shownChats[chat] <= 0 {
+		delete(s.shownChats, chat)
+	}
 }
 
 // follow publishes the changes of the open store: from its watch, or from a

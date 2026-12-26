@@ -61,7 +61,7 @@ mark { color: var(--text); font-weight: 700; background: var(--surface0); box-sh
 /* A card is dragged from anywhere on it, so its text cannot be selected. The
    columns grow to one height during a drag, and each says what a drop does. */
 .card[draggable] { user-select: none; }
-.card[draggable] .title { padding-right: 1.8rem; }
+.card:has(.menu-button) .title { padding-right: 1.8rem; }
 .dragged { opacity: .5; }
 .board.dragging { align-items: stretch; min-height: calc(100vh - 10rem); }
 .board.dragging > section:not(:has(.dragged)) { outline: 2px dashed var(--overlay1); outline-offset: .3rem; border-radius: .2rem; }
@@ -162,6 +162,42 @@ dialog .actions { margin-top: .8rem; }
 .pane dd { margin: 0; overflow-wrap: anywhere; }
 .pane .id { font-family: ui-monospace, monospace; }
 
+/* The panel stands beside the page on a wide window, over its edge on a
+   narrower one, and takes the whole width of a small one. */
+#agent:not(:empty) { position: fixed; top: 0; right: 0; bottom: 0; z-index: 2; width: 27rem; max-width: 100vw; background: var(--mantle); border-left: 1px solid var(--surface2); }
+.chat { display: flex; flex-direction: column; height: 100%; padding: .7rem .9rem; }
+.chat h2 { font-size: 1rem; overflow-wrap: anywhere; }
+.chat h3 { margin: 0; font-size: 1rem; }
+.chat .actions { margin-top: .5rem; gap: .4rem; }
+.chat-bar { display: flex; align-items: start; gap: .7rem; }
+#chat-head { display: flex; flex: 1; justify-content: space-between; gap: .7rem; }
+#chat-head .agent { white-space: nowrap; }
+#chat-form { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.chips { margin-top: .5rem; font-size: .85rem; color: var(--subtext1); }
+.chip { display: inline-block; margin: .15rem .2rem .15rem 0; padding: 0 .2rem 0 .5rem; overflow-wrap: anywhere; color: var(--text); background: var(--surface0); border-radius: .3rem; }
+.chip button { padding: 0 .3rem; background: none; border: 0; }
+.chips:has(.chip) .none { display: none; }
+#transcript { display: flex; flex: 1; flex-direction: column; min-height: 0; margin-top: .6rem; padding: .3rem 0; border-block: 1px solid var(--surface2); }
+.turns, .sessions { flex: 1; min-height: 0; overflow-y: auto; }
+.turn { margin-top: .7rem; overflow-wrap: anywhere; }
+.turn p { white-space: pre-line; }
+.turn .by { font-size: .85rem; font-weight: 700; }
+.turn .by button { padding: 0 .4rem; font-weight: 400; }
+.turn[data-role="note"] { font-size: .85rem; color: var(--subtext1); }
+.offer, .working { padding: .3rem 0; font-size: .9rem; overflow-wrap: anywhere; }
+.working { color: var(--subtext1); }
+.sessions li { margin-top: .6rem; overflow-wrap: anywhere; }
+.sessions > button { margin-top: .8rem; }
+.switch { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin-top: .5rem; }
+.ask { display: flex; align-items: end; gap: .6rem; margin-top: .5rem; }
+.ask textarea { margin-top: 0; background: var(--base); field-sizing: content; min-height: 3.6rem; max-height: 30vh; }
+.bar .ask-agent { margin-left: auto; }
+.bar .ask-agent + .reload { margin-left: 0; }
+.selection-menu { inset: auto; margin: 0; padding: .3rem; color: var(--text); background: var(--base); border: 1px solid var(--overlay1); border-radius: .4rem; }
+.selection-menu:popover-open { display: grid; }
+.selection-menu button { text-align: left; border-color: transparent; background: none; }
+.selection-menu button:enabled:hover { background: var(--surface0); }
+
 .markdown { margin-top: .5rem; overflow-wrap: anywhere; }
 .markdown > * + *, .markdown li > * + * { margin-top: .7rem; }
 .markdown h1 { font-size: 1.2rem; }
@@ -206,7 +242,12 @@ main > h1 + .problem { margin-top: .7rem; }
 .notice { display: flex; align-items: start; gap: .9rem; margin-top: .5rem; padding: .6rem .9rem; background: var(--mantle); border: 1px solid var(--red); border-radius: .4rem; }
 .notice[data-success] { border-color: var(--green); }
 .notice[data-progress] { border-color: var(--blue); }
+.notice[data-open] { border-color: var(--mauve); }
 .notice p { flex: 1; overflow-wrap: anywhere; }
+
+@media (min-width: 1400px) {
+  body:has(#agent:not(:empty)) { padding-right: 27rem; }
+}
 
 @media (max-width: 999px) {
   .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -223,4 +264,5 @@ main > h1 + .problem { margin-top: .7rem; }
 @media (max-width: 699px) {
   .board { grid-template-columns: minmax(0, 1fr); }
   .bar { flex-wrap: wrap; gap: .5rem 1rem; }
+  #agent:not(:empty) { left: 0; width: auto; }
 }

@@ -23,6 +23,7 @@
 <input type="search" name="q" value="{{.SearchText}}" placeholder="Search the store" aria-label="Search the store" autocomplete="off" spellcheck="false">
 </form>
 <a class="button" href="/issues/new">New issue</a>
+<button class="ask-agent" id="agent-button" type="button" name="unread" value="1" hx-post="/chats" hx-target="#agent" hx-swap="innerHTML">Agent</button>
 <button class="reload" type="button" hx-post="/reload" hx-swap="none">Reload</button>
 <a class="settings-link" id="settings-link" href="/settings"{{if eq .Tab "/settings"}} aria-current="page"{{end}}>Settings</a>
 <span class="version">{{.Version}}</span>
@@ -31,6 +32,13 @@
 <main>
 {{template "page" .Content}}
 </main>
+<aside id="agent" aria-label="Agent"></aside>
+<div id="selection-menu" class="selection-menu" popover="manual" role="group" aria-label="Selected text">
+<button type="button" name="selection" hx-post="/chats" hx-target="#agent" hx-swap="innerHTML">Ask the agent</button>
+<button type="button" data-does="selection.search">Search the store</button>
+<button type="button" id="selection-quote">Quote in a comment</button>
+<button type="button" data-does="selection.close-menu">Close</button>
+</div>
 <div id="dialog"></div>
 <aside class="notices" aria-label="Notices">
 <div id="line" role="alert"></div>

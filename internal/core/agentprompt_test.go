@@ -28,12 +28,25 @@ func TestTheFirstPromptCarriesTheContext(t *testing.T) {
 func TestALaterPromptLeavesOutWhatTheAgentHas(t *testing.T) {
 	t.Parallel()
 	chips := AgentContext{Issue: selectedIssue("tm-1", "open"), SelectedText: "a claim"}.Chips()
-	chips[1].Sent = true
+	chips[0].Sent, chips[1].Sent = true, true
 
 	got := ConversationPrompt(chips, "fix it", true, false, false)
 	want := "You may change the taskmgr issues and the code to do this. Request: fix it" + statusLineRequest
 	if got != want {
 		t.Errorf("later prompt = %q, want %q", got, want)
+	}
+}
+
+// A chat can open on a conversation about another issue: its first prompt names
+// the issue its page shows.
+func TestALaterPromptNamesAnIssueTheAgentDoesNotKnow(t *testing.T) {
+	t.Parallel()
+	chips := AgentContext{Issue: selectedIssue("tm-2", "open")}.Chips()
+	got := ConversationPrompt(chips, "why?", false, false, true)
+	want := "The selected issue is taskmgr issue tm-2. Read an issue with taskmgr show <id>." +
+		" Answer only: change no issue, no file and no code. Request: why?" + statusLineRequest
+	if got != want {
+		t.Errorf("prompt = %q, want %q", got, want)
 	}
 }
 

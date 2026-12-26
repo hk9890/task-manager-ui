@@ -20,6 +20,7 @@
 <button type="button" class="menu-button" popovertarget="menu-{{.ID}}" aria-label="Menu of {{.ID}}">⋯</button>
 <div id="menu-{{.ID}}" class="menu" popover hx-target:inherited="#dialog" hx-swap:inherited="innerHTML">
 <a href="{{.URL}}" draggable="false">Open</a>
+{{template "ask" .}}
 <button type="button" data-copy="{{.ID}}" popovertarget="menu-{{.ID}}" popovertargetaction="hide">Copy ID</button>
 <p>Move to</p>
 {{$id := .ID}}{{$url := .URL}}{{range $.Columns}}<button type="button" data-column="{{.Anchor}}" aria-label="Move to {{.Title}}" popovertarget="menu-{{$id}}" popovertargetaction="hide" hx-post="{{$url}}/move" hx-vals='{"from": "{{$column.Title}}", "to": "{{.Title}}"}'{{if eq .Title $column.Title}} disabled{{end}}>{{.Title}}</button>

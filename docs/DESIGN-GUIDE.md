@@ -1129,7 +1129,9 @@ conversation with one coding agent, over the live screen
   tab: the selected agent, `agent <title>`, and its issue. With a selection: the text,
   `selection · <n> chars`. `alt+d` drops the last chip. The first prompt names the selected issue
   apart from the other issues of the chips, and on Board with no query says the board shows
-  every open issue, which `taskmgr ready` and `taskmgr list` list (`core.ConversationPrompt`).
+  every open issue, which `taskmgr ready` and `taskmgr list` list. A later prompt names only an issue
+  that no prompt of the conversation named, as when the window opens on the agent of another issue
+  (`core.ConversationPrompt`).
 - The window opens on a conversation in this order (`Model.openAgentWindow`): the one whose answer
   a toast announced; the one it hid, while the context is the same; on the Agents tab, the one the
   selected agent holds (`core.Conversations.OfAgent`); when the context is one issue
@@ -1167,7 +1169,7 @@ conversation with one coding agent, over the live screen
   and with an empty line the request is to wait for the operator. The window stays on the
   conversation and reads the answer of that first prompt.
 - `Close agent` hides the window and closes the agent as `close_agent` does on the Agents tab,
-  or unlinks a gone one; while a resume of its session runs it does neither (`Model.unlinkSession`). Before the first prompt there is no agent: it drops the new
+  or unlinks a gone one; while a resume of its session runs it does neither (`core.Chat.Close`). Before the first prompt there is no agent: it drops the new
   conversation and hides the window.
 - `Sessions` lists the sessions of the store's project, in the list at the foot of the
   transcript, as the intents are listed: first

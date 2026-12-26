@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
@@ -213,11 +214,7 @@ func (m Model) runSelectionAction(entry int) (tea.Model, tea.Cmd) {
 // quoteInComment opens a new comment on issue with the text in it as a
 // Markdown quote, and the cursor on the line after it.
 func (m *Model) quoteInComment(issue domain.IssueSummary, text string) {
-	lines := quotable(text)
-	for i, line := range lines {
-		lines[i] = strings.TrimRight("> "+line, " ")
-	}
-	m.openCommentOn(issue, strings.Join(lines, "\n")+"\n\n")
+	m.openCommentOn(issue, core.Quote(strings.Join(quotable(text), "\n")))
 }
 
 // quotable is the text of a selection without the screen's chrome around it:

@@ -52,7 +52,10 @@ type Session struct {
 	MayChange bool     `json:"may_change,omitempty"`
 	// ContextSent marks a conversation whose agent took a prompt with its
 	// context: later prompts leave the context out.
-	ContextSent bool      `json:"context_sent,omitempty"`
+	ContextSent bool `json:"context_sent,omitempty"`
+	// NamedIssues is the issues that the prompts the agent took named. IssueIDs
+	// can hold one that no prompt named: the issue the conversation opened on.
+	NamedIssues []string  `json:"named_issues,omitempty"`
 	Turns       []Turn    `json:"turns,omitempty"`
 	Created     time.Time `json:"created"`
 	// Updated is the time of the last turn: MaxAge and the order of the list

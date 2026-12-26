@@ -199,6 +199,39 @@ func (s *AgentState) AgentOf(conv *Conversation) (agent.Agent, bool) {
 	return agent.Agent{}, false
 }
 
+// StatusOf is the status of the agent of conv, "" before its first prompt and
+// while it is not known. A prompt that waits for its answer runs.
+func (s *AgentState) StatusOf(conv *Conversation) agent.Status {
+	if conv.Busy {
+		return agent.Running
+	}
+	if !conv.Started() {
+		return ""
+	}
+	if live, ok := s.AgentOf(conv); ok {
+		return live.Status
+	}
+	if s.known {
+		return agent.Gone
+	}
+	return ""
+}
+
+// StatusOfEntry is the status of an entry of the Sessions list: its agent's,
+// or for a kept conversation its live agent's, gone, or no agent at all.
+func (s *AgentState) StatusOfEntry(e SessionEntry) agent.Status {
+	switch {
+	case e.Agent.Status != "" || e.Conv == nil:
+		return e.Agent.Status
+	case !e.Conv.Started():
+		return "no agent"
+	}
+	if live, ok := s.AgentOf(e.Conv); ok {
+		return live.Status
+	}
+	return agent.Gone
+}
+
 // Add puts an agent the interface started among the live agents, and reports
 // whether it did: until a poll holds it, its link label would draw it gone.
 // While the live agents are not known nothing is drawn gone, so it waits for

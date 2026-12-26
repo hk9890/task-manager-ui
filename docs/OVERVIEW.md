@@ -32,7 +32,8 @@ internal/
                           last message of each agent, with when it is read again (lastmessages.go).
                           What an agent gets of the context (agentcontext.go), the text of its
                           prompts and the status line of its answers (agentprompt.go), the agent
-                          conversations of the store (conversations.go), and the flow of one
+                          conversations of the store (conversations.go), one of them on screen with
+                          its context and its controls (chat.go), and the flow of one
                           prompt, from the send to the answer (agentflow.go).
                           What the lists show: the filter text (query.go), the reads and their
                           order (lists.go) and the rows of the Agents tab (agentrows.go). Also
@@ -51,7 +52,8 @@ internal/
                           settings.go),
                           the move of a card (board_move.go), the issue form and its saves (issue_form.go), and the comments and launchers of
                           the issue page (issue_actions.go). The poll of the agents and what a page
-                          does to one are in agentactions.go. templates/ is the HTML; static/ the style,
+                          does to one are in agentactions.go. The agent panel is in chat.go, and the way
+                          of its prompts in chat_flow.go. templates/ is the HTML; static/ the style,
                           the script and the vendored htmx
   theme/                  the theme names, the colours of each as hex values, and the glyph set names
   ui/                     rendering: a state struct in, a string out (DESIGN-GUIDE.md)

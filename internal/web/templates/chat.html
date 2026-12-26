@@ -1,0 +1,49 @@
+{{define "panel"}}<section class="chat" data-chat="{{.Number}}" aria-labelledby="chat-title">
+<div class="chat-bar">{{template "chat-head" .}}<button type="button" data-does="conversation.hide">Hide</button></div>
+{{if .Number}}<form id="chat-form" method="post" hx-post="{{.URL}}/send" hx-swap="none" hx-sync="this:drop" hx-disable="find .primary" autocomplete="off">
+<p class="actions"><button type="button" hx-post="{{.URL}}/new" hx-target="#agent" hx-swap="innerHTML">New</button> <button type="button" hx-get="{{.URL}}?part=update&amp;sessions=1" hx-target="#transcript" hx-swap="outerMorph">Sessions</button> <button type="button" hx-post="{{.URL}}/terminal" hx-swap="none" hx-disable="this">Terminal</button> <button type="button" hx-post="{{.URL}}/close" hx-target="#dialog" hx-swap="innerHTML" hx-disable="this">Close agent</button></p>
+<p class="chips">Context: {{range .Chips}}<span class="chip" data-chip="{{.Key}}"><input type="hidden" name="chip" value="{{.Key}}">{{.Label}} <button type="button" data-does="conversation.drop-chip" aria-label="Remove {{.Label}}">×</button></span> {{end}}{{if .WholeBoard}}the whole board{{else}}<span class="none">none</span>{{end}}</p>
+{{template "transcript" .}}
+<fieldset class="switch"><legend class="hidden">What the agent may do</legend>
+<label><input type="radio" name="may-change" value=""{{if not .MayChange}} checked{{end}}> Answers only</label>
+<label><input type="radio" name="may-change" value="1"{{if .MayChange}} checked{{end}}> May change issues</label>
+</fieldset>
+{{if .Intents}}<p class="actions">{{range .Intents}}<button type="button" data-intent="{{.Name}}" title="{{.Help}}">{{.Name}}</button> {{end}}</p>
+{{end}}<div class="ask">
+<textarea name="prompt" rows="2" aria-label="Prompt" placeholder="{{if .About}}Ask about {{.About}}{{else}}Ask the agent{{end}}"></textarea>
+<button type="submit" class="primary">Send</button>
+</div>
+</form>
+{{else}}<p class="actions"><button type="button" hx-post="/chats" hx-target="#agent" hx-swap="innerHTML">Ask about this page</button> <button type="button" hx-get="{{.URL}}?part=update&amp;sessions=1" hx-target="#transcript" hx-swap="outerMorph">Sessions</button></p>
+{{template "transcript" .}}
+{{end}}</section>
+{{end}}
+
+{{define "panel-update"}}{{template "chat-head" .}}
+{{template "transcript" .}}
+{{end}}
+
+{{define "chat-head"}}<div id="chat-head"{{if .Update}} hx-swap-oob="outerMorph"{{end}}><h2 id="chat-title">{{or .Title "Agent"}}</h2> {{if .Mark.Words}}<span class="agent" data-status="{{.Mark.Status}}">{{.Mark.Words}}</span>{{end}}</div>{{end}}
+
+{{define "transcript"}}<div id="transcript" data-topics="chat agents issues" data-url="{{.URL}}?part=update{{if .Listed}}&amp;sessions=1{{end}}"{{if .Comments}} data-comments="{{.Comments}}"{{end}} hx-sync="this:abort">
+{{with .Offer}}<p class="offer">This page: {{.ID}} {{.Title}}. <button type="button" name="issue" value="{{.ID}}" hx-post="/chats" hx-target="#agent" hx-swap="innerHTML">Ask about it</button></p>
+{{end}}{{if .Listed}}<section class="sessions" aria-labelledby="sessions-title">
+<h3 id="sessions-title">Sessions of this project</h3>
+<ul>
+{{range .Sessions}}<li id="session-{{.Key}}">
+<p class="meta"><span class="agent" data-status="{{.Mark.Status}}">{{.Mark.Words}}</span> <span>{{.Label}}</span></p>
+<p class="actions"><button type="button" name="session" value="{{.Key}}" hx-post="/chats" hx-target="#agent" hx-swap="innerHTML">Open</button>{{if .HasAgent}} <button type="button" name="session" value="{{.Key}}" hx-post="{{$.URL}}/terminal" hx-swap="none">Terminal</button> <button type="button" name="session" value="{{.Key}}" hx-post="{{$.URL}}/close{{if .Gone}}?unlink=1{{end}}" hx-target="#dialog" hx-swap="innerHTML">{{if .Gone}}Unlink{{else}}Close agent{{end}}</button>{{end}}</p>
+</li>
+{{else}}<li class="empty">No session in this project yet</li>
+{{end}}</ul>
+<button type="button" hx-get="{{.URL}}?part=update" hx-target="#transcript" hx-swap="outerMorph">Back to the conversation</button>
+</section>
+{{else if .Number}}<div class="turns" role="log" aria-label="Conversation" tabindex="0">
+{{range $i, $turn := .Turns}}<div class="turn" id="turn-{{$i}}" data-role="{{.Role}}"{{if eq .Role "you"}} data-text="{{.Text}}"{{end}}>{{if .Label}}<p class="by">{{.Label}}{{if eq .Role "you"}} <button type="button" data-does="conversation.recall-prompt">Use again</button>{{end}}</p>
+{{end}}{{if .Body}}<div class="markdown">{{.Body}}</div>{{else}}<p>{{.Text}}</p>{{end}}</div>
+{{else}}<p class="empty">Ask anything. The agent gets the context above. It answers only, unless you let it change the issues.</p>
+{{end}}</div>
+{{else}}<p class="empty">No conversation is open here.</p>
+{{end}}{{if .Working}}<p class="working">{{.Working}}</p>
+{{end}}</div>
+{{end}}
