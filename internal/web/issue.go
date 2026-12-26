@@ -139,6 +139,7 @@ func issueFields(detail domain.IssueDetail) []fieldView {
 		{"Owner", detail.Creator},
 		{"Created", timeText(detail.Summary.CreatedAt)},
 		{"Updated", timeText(detail.Summary.UpdatedAt)},
+		{"Duration", core.OpenDuration(detail)},
 		{"Closed", timeText(detail.ClosedAt)},
 		{"Close reason", detail.CloseReason},
 	} {

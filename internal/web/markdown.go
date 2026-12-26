@@ -20,7 +20,9 @@ import (
 
 // issueMarkdown is GitHub Flavored Markdown for text that nobody checked. What
 // goldmark leaves out of the page without a sign, it shows as escaped text: an
-// agent reads the whole source, so the operator must see it too.
+// agent reads the whole source, so the operator must see it too. One limit is
+// left: a character that displaytext keeps and a browser does not draw, such as
+// a tag character outside a flag, stays without a sign.
 var issueMarkdown = goldmark.New(
 	goldmark.WithExtensions(
 		extension.Linkify,
@@ -191,27 +193,50 @@ func renderAutoLink(w util.BufWriter, source []byte, node ast.Node, entering boo
 	return ast.WalkContinue, nil
 }
 
-func renderLink(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+func renderLink(w util.BufWriter, source []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
 	link := node.(*ast.Link)
-	writeLinkEdge(w, node, link.Destination, link.Title, entering)
+	writeLinkEdge(w, source, node, link.Destination, link.Title, entering)
 	return ast.WalkContinue, nil
 }
 
 // renderImage draws an image as a link to it: a page loads nothing from the
 // network.
-func renderImage(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+func renderImage(w util.BufWriter, source []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
 	image := node.(*ast.Image)
 	if entering {
 		_, _ = w.WriteString("Image: ")
 	}
-	writeLinkEdge(w, node, image.Destination, image.Title, entering)
+	writeLinkEdge(w, source, node, image.Destination, image.Title, entering)
 	return ast.WalkContinue, nil
+}
+
+// hasVisibleText reports whether the text of the link or image node draws
+// anything: a blank or a zero-width character leaves nothing to see or click.
+func hasVisibleText(link ast.Node, source []byte) bool {
+	visible := false
+	_ = ast.Walk(link, func(node ast.Node, entering bool) (ast.WalkStatus, error) {
+		switch node := node.(type) {
+		case *ast.Text:
+			text := util.ResolveEntityNames(util.ResolveNumericReferences(node.Value(source)))
+			visible = visible || displaytext.Visible(displaytext.OneLine(string(text)))
+		case *ast.RawHTML, *ast.AutoLink:
+			visible = true
+		case *ast.Image:
+			// An image in a link starts with a word of its own.
+			visible = visible || ast.Node(node) != link
+		}
+		if visible {
+			return ast.WalkStop, nil
+		}
+		return ast.WalkContinue, nil
+	})
+	return visible
 }
 
 // writeLinkEdge writes what stands before and after the text of a link. A
 // destination that is no target, and a title, stand after it as text. The
-// destination is the text of a link that has none.
-func writeLinkEdge(w util.BufWriter, node ast.Node, destination, title []byte, entering bool) {
+// destination is the text of a link whose own text draws nothing.
+func writeLinkEdge(w util.BufWriter, source []byte, node ast.Node, destination, title []byte, entering bool) {
 	target := linkTarget(destination)
 	if inLink(node) {
 		target = ""
@@ -220,7 +245,7 @@ func writeLinkEdge(w util.BufWriter, node ast.Node, destination, title []byte, e
 		if target != "" {
 			openLink(w, target)
 		}
-		if !node.HasChildren() {
+		if !hasVisibleText(node, source) {
 			writeEscaped(w, destination)
 		}
 		return

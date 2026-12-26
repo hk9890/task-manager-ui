@@ -68,7 +68,7 @@ in-process via the [task-manager](https://github.com/hk9890/task-manager) Go SDK
 taskmgr-ui                          # run against the current project's store
 taskmgr-ui --cwd /path/to/project   # run against another project's store
 taskmgr-ui --store-name acme        # run against a central store, by registry name
-taskmgr-ui --ui=web                 # serve the board to a browser on this machine
+taskmgr-ui --ui=web                 # serve the board and the issues to a browser on this machine
 ```
 
 The store is resolved the way the `taskmgr` CLI resolves it: a local `.tasks/`
@@ -80,9 +80,10 @@ directory.
 
 `--ui=web` prints an address to open in a browser on the same machine, and `--ui=both` runs it beside
 the terminal interface, where `alt+c` shows the address. The web interface is not complete: it shows
-the board, read-only. The address holds a token that works once; after it the browser stays logged in
-for 30 days, and a bookmark of the board works after a restart. `--port` changes the port, 8275. To log
-every browser out, stop the app and delete `~/.local/state/taskmgr-ui/web/login.json`.
+the board and the issues, read-only. The address holds a token that works once; after it the browser
+stays logged in for 30 days, and a bookmark of the board works after a restart. `--port` changes the
+port, 8275. To log every browser out, stop the app and delete
+`~/.local/state/taskmgr-ui/web/login.json`.
 
 The default theme, `catppuccin-mocha`, is dark and does not follow the terminal background. On a
 light terminal press `alt+c` and step the theme to `catppuccin-latte`, or put this in

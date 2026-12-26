@@ -52,6 +52,18 @@ func TestTheIssuePageShowsTheWholeIssue(t *testing.T) {
 	assertHas(t, h.get("/board").Body.String(), `<a href="/issues/demo-1">Fix the parser</a>`)
 }
 
+func TestTheIssuePageShowsHowLongAClosedIssueWasOpen(t *testing.T) {
+	t.Parallel()
+
+	at := time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)
+	h := newHarness(t, t.TempDir())
+	h.repo.Memory.Seed(memoryrepo.Issue{ID: "demo-1", Title: "Fix the parser", Status: "closed", Created: at})
+	h.repo.Memory.SeedClosed("demo-1", at.Add(26*time.Hour), "Fixed.")
+
+	assertHas(t, h.get("/issues/demo-1").Body.String(), "<dt>Duration</dt><dd>1d 2h</dd>",
+		"<dt>Closed</dt><dd>2026-01-03 05:04</dd>", "<dt>Close reason</dt><dd>Fixed.</dd>")
+}
+
 func TestTheIssuePageShowsTextOfAnIssueAsText(t *testing.T) {
 	t.Parallel()
 

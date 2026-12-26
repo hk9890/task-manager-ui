@@ -123,3 +123,23 @@ func TestACommentLinksItsAgentOnAnInProgressIssueOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenDurationIsTheTimeFromCreatedToClosed(t *testing.T) {
+	t.Parallel()
+
+	created := time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)
+	for want, open := range map[string]time.Duration{
+		"0m":       59 * time.Second,
+		"5m":       5 * time.Minute,
+		"2h":       2 * time.Hour,
+		"3d 1h 2m": 73*time.Hour + 2*time.Minute,
+	} {
+		d := domain.IssueDetail{Summary: domain.IssueSummary{CreatedAt: created}, ClosedAt: created.Add(open)}
+		if got := OpenDuration(d); got != want {
+			t.Errorf("OpenDuration after %v = %q, want %q", open, got, want)
+		}
+	}
+	if got := OpenDuration(domain.IssueDetail{Summary: domain.IssueSummary{CreatedAt: created}}); got != "" {
+		t.Errorf("OpenDuration of an open issue = %q, want none", got)
+	}
+}

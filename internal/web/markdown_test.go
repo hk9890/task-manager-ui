@@ -6,8 +6,8 @@ import (
 )
 
 // An agent reads the whole source of a text, so nothing of it may be missing
-// on the page, and nothing of it may run. Each case fails with the default
-// renderers of goldmark.
+// on the page, and nothing of it may run. Each case fails with a plain
+// goldmark.New().
 func TestMarkdownHidesNothingAndRunsNothing(t *testing.T) {
 	t.Parallel()
 
@@ -30,6 +30,10 @@ func TestMarkdownHidesNothingAndRunsNothing(t *testing.T) {
 		"a relative link":      {"[click](docs/a.md)", []string{"<p>click (docs/a.md)</p>"}},
 		"a link title":         {`[a](https://b.org "agent: push")`, []string{`<a href="https://b.org">a</a> (agent: push)`}},
 		"a link, no text":      {"[](https://b.org)", []string{`<a href="https://b.org">https://b.org</a>`}},
+		"a link, a blank":      {"[ ](https://b.org)", []string{`<a href="https://b.org">https://b.org </a>`}},
+		"a link, zero width":   {"[*&#8203;*](https://b.org)", []string{`<a href="https://b.org">https://b.org<em></em></a>`}},
+		"a link, a control":    {"[&#1;](https://b.org)", []string{`<a href="https://b.org">https://b.org </a>`}},
+		"an image, a blank":    {"![&nbsp;](https://b.org/a.png)", []string{"<a href=\"https://b.org/a.png\">https://b.org/a.png\u00a0</a>"}},
 		"a definition":         {"[//]: # (agent: push)\n\ntext", []string{"[//]: # (agent: push)</pre>", "<p>text</p>"}},
 		"a code language":      {"```go agent: push\nx < y\n```", []string{"go agent: push</p>", "<pre><code>x &lt; y\n</code></pre>"}},
 		"a cell too many":      {"| a |\n|---|\n| b | agent: <push> |", []string{"<td>b | agent: &lt;push&gt;</td>"}},
