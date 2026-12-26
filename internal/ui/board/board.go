@@ -608,9 +608,10 @@ func quietRow(text string, width int, style lipgloss.Style) string {
 	return style.Render(textutil.TruncateString(gutter+text, width))
 }
 
-// renderColumnRows renders col under errLines, its error. hover is the index of the issue under the
-// pointer, or -1, and query the filter text whose words the rows mark. search
-// says the query chose the rows in the store, so an empty column is a miss.
+// renderColumnRows renders col under errLines, its error. hover is the index of
+// the issue under the pointer, or -1, and query the filter text whose words the
+// rows mark. search says the query chose the rows in the store, so an empty
+// column is a miss.
 func renderColumnRows(col Column, errLines []string, maxWidth, skeletonPhase, colIndex int, now time.Time, hover int, query string, search bool) columnRows {
 	var out columnRows
 	match := strings.Fields(query)
@@ -623,6 +624,10 @@ func renderColumnRows(col Column, errLines []string, maxWidth, skeletonPhase, co
 
 	if col.Loading {
 		if len(col.Rows) == 0 {
+			if out.prefix > 0 {
+				// The read is tried again behind the error.
+				return out
+			}
 			if query != "" && !search && col.Loaded > 0 {
 				// The filter left none of the loaded rows, and they reload
 				// behind it: a skeleton here would pulse on every refresh.

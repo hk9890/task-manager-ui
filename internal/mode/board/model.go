@@ -467,9 +467,13 @@ func (m *Model) startReload(rm mode.RefreshMode) tea.Cmd {
 	m.inflight = true
 
 	// Mark all columns as loading, preserve existing issues for stale rendering.
+	// An auto refresh keeps the error too until its result lands: while the store
+	// stays unreadable, the rows would jump up over the error and back each time.
 	for i := range m.columns {
 		m.columns[i].loading = true
-		m.columns[i].err = nil
+		if rm != mode.RefreshAuto {
+			m.columns[i].err = nil
+		}
 	}
 
 	m.refreshMode = rm

@@ -1873,6 +1873,37 @@ func TestMoveRowUnderAWrappedErrorKeepsTheSelectionDrawn(t *testing.T) {
 	}
 }
 
+// While the store stays unreadable, an auto refresh leaves the error and the rows
+// under it where they are; the reload key clears the error.
+func TestAnAutoRefreshKeepsTheErrorUntilItsResult(t *testing.T) {
+	m := newBoardModel(memoryrepo.New(fakes.FrozenClock()), resolvedBoardKeys(t))
+	m.SetSize(80, 20)
+	feedDashboardErr(m, errors.New(strings.Repeat("the store is not readable ", 6)))
+	body := func() string {
+		// The header spinner may change; the lines in the columns may not.
+		return strings.Join(strings.Split(testui.Plain(m.View(0)), "\n")[3:], "\n")
+	}
+	failed := body()
+
+	if m.AutoRefresh() == nil {
+		t.Fatal("the auto refresh read nothing")
+	}
+	if got := body(); got != failed {
+		t.Errorf("the columns moved while the refresh ran:\n%s\nwant:\n%s", got, failed)
+	}
+
+	feedDashboardData(m, repository.DashboardData{})
+	if got := body(); strings.Contains(got, "load failed") {
+		t.Errorf("the error stayed after a good read:\n%s", got)
+	}
+
+	feedDashboardErr(m, errors.New("boom"))
+	m.Reload()
+	if got := body(); strings.Contains(got, "load failed") {
+		t.Errorf("the error stayed after the reload key:\n%s", got)
+	}
+}
+
 // TestClampScrollOffsetsKeepsTheSelectedRowInsideTheWindow pins the offset
 // clampScrollOffsets writes. It runs on every compose, but only its side effect
 // matters and nothing read it, so the anchor it scrolls to — and the argument

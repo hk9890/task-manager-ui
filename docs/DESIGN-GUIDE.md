@@ -936,8 +936,9 @@ listing failed, which then does not read the sync state; the failure is logged
 - An empty column says `No issues`, or `No matches` when a query emptied it, after the selection
   gutter in `TextMutedColor`. A failed column pins `load failed: <error>` there in
   `ErrorTextColor`, wrapped: over an empty column whole at most, and over half of one that still has
-  rows (`errorLines`, `internal/ui/board/board.go`). The store picker draws its loading line, its
-  empty state and its listing error the same way: after the gutter, the error in `ErrorTextColor`.
+  rows (`errorLines`, `internal/ui/board/board.go`). An auto refresh keeps it until its result lands.
+  The store picker draws its loading line, its empty state and its listing error the same way: after
+  the gutter, the error in `ErrorTextColor`.
   A list that names its rows says it in their noun through `Column.Empty`: `No docs` on the Docs
   tab, and `No open issue matches` in the open scope of the store search, where closed issues were
   not searched.
