@@ -1255,7 +1255,9 @@ conversation with one coding agent, over the live screen
     is the value that is written;
   - the source of a body, in `markdown.Renderer.RenderReadOnly` and `markdown.RenderPlain`
     (`drawable`), which also expands a TAB to its 4-cell stop: a TAB measures as no cell and the
-    terminal draws it to the next stop, so a line with one runs past its pane.
+    terminal draws it to the next stop, so a line with one runs past its pane. glamour turns a
+    character reference such as `&#27;` into its character later, so `drawableReferences` cleans
+    the references of a Markdown body before the render.
 
   A new place that draws such a string calls `displaytext.OneLine` itself. A log record is not
   cleaned ([MONITORING.md](MONITORING.md#what-a-healthy-run-logs-after-startup)).
