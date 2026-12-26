@@ -31,6 +31,7 @@ func (s *Server) routeTable() []route {
 		{method: http.MethodPost, pattern: "/stores", actions: []string{"store.create-local", "store.create-central"}, handler: s.serveCreateStore},
 		{method: http.MethodGet, pattern: "/settings", actions: []string{"nav.open-settings"}, handler: s.serveSettings},
 		{method: http.MethodPost, pattern: "/settings", actions: []string{"settings.theme", "settings.glyphs"}, handler: s.serveSaveSetting},
+		{method: http.MethodGet, pattern: "/help", actions: []string{"nav.open-help"}, handler: s.serveHelp},
 		{method: http.MethodGet, pattern: "/issues/new", actions: []string{"issue.create"}, handler: s.serveNewIssue},
 		{method: http.MethodPost, pattern: "/issues", actions: []string{"editor.save"}, handler: s.serveCreateIssue},
 		{method: http.MethodGet, pattern: "/issues/{id}/edit", actions: []string{"issue.edit", "issue.close", "issue.reopen", "editor.cancel"}, handler: s.serveEditIssue},

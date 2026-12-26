@@ -31,15 +31,22 @@ var Actions = []string{
 	"app.quit", "selection.copy",
 }
 
-// WebExempt is the actions the web interface does not have, each with the
-// reason.
-var WebExempt = map[string]string{
-	"app.quit":       "closing the page leaves it, and the process stops in its terminal; a stop button in --ui=both would also end the terminal interface",
-	"selection.copy": "the browser copies selected text itself",
+// Exemption is why an interface does not have an action, in words for the
+// operator.
+type Exemption struct {
+	Action string
+	Reason string
 }
 
-// WebPending is the actions the web interface does not have yet. A change that
-// brings one takes its ID off.
-var WebPending = []string{
-	"nav.open-help",
+// WebExempt is the actions the web interface does not have. Its help page shows
+// them.
+var WebExempt = map[string]Exemption{
+	"app.quit": {
+		Action: "Quit",
+		Reason: "Close the page to leave it, and stop taskmgr-ui in its terminal. With --ui=both, a stop button here would also end the terminal interface.",
+	},
+	"selection.copy": {
+		Action: "Copy a selected text",
+		Reason: "The browser copies selected text itself.",
+	},
 }

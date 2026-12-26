@@ -92,11 +92,7 @@ func (s *Server) serveSearch(w http.ResponseWriter, r *http.Request) {
 	// gets neither header: it would add an entry on each Back. A refresh of the
 	// region gets none too: its page can be left before the answer.
 	if isHtmxRequest(r) && !isRegionRequest(r) {
-		if from, err := url.Parse(r.Header.Get("HX-Current-URL")); err == nil && from.Path == "/search" {
-			w.Header().Set("HX-Replace-Url", "true")
-		} else {
-			w.Header().Set("HX-Push-Url", "true")
-		}
+		w.Header().Set(historyHeader(r, "/search"), "true")
 	}
 	s.writePage(w, r, http.StatusOK, searchTemplate, "Search", "/search", newSearchView(issues, total, query, includeClosed, link))
 }

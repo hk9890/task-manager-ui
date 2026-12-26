@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
 	"slices"
 
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
@@ -98,6 +99,16 @@ func isRegionRequest(r *http.Request) bool {
 // the whole page and has no HX-Request.
 func isHistoryRestore(r *http.Request) bool {
 	return r.Header.Get("HX-History-Restore-Request") == "true"
+}
+
+// historyHeader is the header that gives an answer the address path. Text typed
+// on that page replaces its entry in the history, and any other page gets a new
+// entry, so that Back leads to it.
+func historyHeader(r *http.Request, path string) string {
+	if from, err := url.Parse(r.Header.Get("HX-Current-URL")); err == nil && from.Path == path {
+		return "HX-Replace-Url"
+	}
+	return "HX-Push-Url"
 }
 
 // write draws tmpl to a buffer first, so that an error in it is a 500 and not

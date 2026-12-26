@@ -2,7 +2,8 @@
 
 [![CI](https://github.com/hk9890/task-manager-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/hk9890/task-manager-ui/actions/workflows/ci.yml)
 
-A standalone terminal UI for browsing and updating task-manager issues.
+A standalone terminal UI for browsing and updating task-manager issues, with a web interface that does
+the same in a browser.
 
 What it does:
 
@@ -24,6 +25,8 @@ What it does:
   hold `shift` and drag for the terminal's own selection.
 - **Themes and glyph sets** — four Catppuccin themes, and issue tokens as letters or as Nerd Font
   icons. `alt+c` changes both while the app runs and writes the choice to the config file.
+- **Web interface** — `--ui=web` serves the same features to a browser on the same machine, and
+  `--ui=both` runs it beside the terminal interface.
 - **No daemon** — the store is opened in-process through the task-manager Go SDK.
 
 ## Getting Started
@@ -78,14 +81,10 @@ directory found by walking up, otherwise the central registry
 on the store picker, where you can open a registered store or create one for the
 directory.
 
-`--ui=web` prints an address to open in a browser on the same machine, and `--ui=both` runs it beside
-the terminal interface, where `alt+c` shows the address. The web interface is not complete: it shows
-the board, the docs, the store search and the issues, writes issues and comments, moves cards, starts the
-launchers, and shows and controls the agents of the project. It follows the store as it changes. It opens
-and creates stores, and sets the theme and the glyph set. The address holds a token that works once;
-after it the browser stays logged in for 30 days, and a bookmark of the board works after a restart.
-`--port` changes the port, 8275. To log every browser out, stop the app and delete
-`~/.local/state/taskmgr-ui/web/login.json`.
+`--ui=web` prints an address to open in a browser on the same machine. The address works once; after it
+the browser stays logged in, and a bookmark of the board works after a restart.
+[The web interface](./docs/user-guide/web-interface.md) has the port, the login, how to stop it, and its
+limits.
 
 The default theme, `catppuccin-mocha`, is dark and does not follow the terminal background. On a
 light terminal press `alt+c` and step the theme to `catppuccin-latte`, or put this in
@@ -138,6 +137,7 @@ templates — is
 ## Docs
 
 - [`docs/user-guide/key-bindings.md`](./docs/user-guide/key-bindings.md) — the default keybindings
+- [`docs/user-guide/web-interface.md`](./docs/user-guide/web-interface.md) — start, log in to and stop the web interface, and its limits
 - [`docs/CONFIGURATION.md`](./docs/CONFIGURATION.md) — the config file, the theme and glyph set, keybinding overrides, and launcher templates
 - [`CHANGELOG.md`](./CHANGELOG.md) — release history
 

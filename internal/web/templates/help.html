@@ -1,0 +1,22 @@
+{{define "page"}}<h1>Help</h1>
+<div class="help">
+<section aria-labelledby="help-pages-title">
+<h2 id="help-pages-title">Pages</h2>
+<dl>
+{{range .Pages}}<dt>{{if .Linked}}<a href="{{.Address}}">{{.Name}}</a>{{else}}{{.Name}}{{end}} <code>{{.Address}}</code></dt><dd>{{.Text}}</dd>
+{{end}}</dl>
+</section>
+<section aria-labelledby="help-frame-title">
+<h2 id="help-frame-title">On every page</h2>
+<dl>
+{{range .Frame}}<dt>{{.Name}}</dt><dd>{{.Text}}</dd>
+{{end}}</dl>
+</section>
+<section id="exempt" aria-labelledby="help-exempt-title">
+<h2 id="help-exempt-title">Only in the terminal interface</h2>
+<dl>
+{{range .Exempt}}<dt>{{.Action}}</dt><dd>{{.Reason}}</dd>
+{{end}}</dl>
+</section>
+</div>
+{{end}}

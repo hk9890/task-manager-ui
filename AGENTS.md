@@ -3,10 +3,9 @@
 ## Repository purpose
 
 A terminal UI for browsing task-manager issues, creating and updating work, and launching external
-tools from issue context, and a web interface beside it (`--ui=web`, `--ui=both`), which is not
-complete. Go, Bubble Tea and htmx over the task-manager Go SDK
-(`github.com/hk9890/task-manager/sdk/tasks`) — the store is opened in-process, so there is no server
-to install, no daemon, no database and no tracker subprocess.
+tools from issue context, and a web interface beside it (`--ui=web`, `--ui=both`). Go, Bubble Tea and
+htmx over the task-manager Go SDK (`github.com/hk9890/task-manager/sdk/tasks`) — the store is opened
+in-process, so there is no server to install, no daemon, no database and no tracker subprocess.
 
 ## Use-case routing
 
@@ -45,6 +44,10 @@ rest is held at review.
 **MUST read the record 0011 in [docs/decisions/](docs/decisions/) and
 [The web interface](docs/CODING.md#the-web-interface) before creating or editing ANY file under
 `internal/web/`.** They own the gate that every request passes and the rules a page is built on.
+
+**MUST read [docs/user-guide/web-interface.md](docs/user-guide/web-interface.md) before changing how the
+web interface starts, logs in or stops, or a way in which it differs from the terminal interface.** It
+owns what the operator is told about these.
 
 ### Go tooling
 

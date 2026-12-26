@@ -339,7 +339,7 @@ func TestNoControlOfAPageIsDead(t *testing.T) {
 	h.catalog.Entries = []storecatalog.Entry{{Name: "other", Health: storecatalog.HealthOK}}
 	for page, least := range map[string]int{
 		"/board": 15, "/issues/demo-2": 21, "/issues/demo-2/edit": 13, "/issues/new": 13,
-		"/docs?doc=demo-3": 12, "/search?q=parser": 11, "/stores": 13, "/settings": 13, "/agents": 11,
+		"/docs?doc=demo-3": 12, "/search?q=parser": 11, "/stores": 13, "/settings": 13, "/agents": 11, "/help": 20,
 	} {
 		h.notify("Not saved", false)
 		body := h.get(page).Body.String()
