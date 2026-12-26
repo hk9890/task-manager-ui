@@ -25,7 +25,7 @@ func (r *Repository) CreateIssue(ctx context.Context, input domain.CreateIssueIn
 		Labels:      input.Labels,
 	})
 	if err != nil {
-		return domain.CreateIssueResult{}, mapWriteErr("create issue", err)
+		return domain.CreateIssueResult{}, r.writeErr("create issue", err)
 	}
 	return domain.CreateIssueResult{IssueID: res.Issue.ID}, nil
 }
@@ -58,7 +58,7 @@ func (r *Repository) UpdateIssue(ctx context.Context, id string, input domain.Up
 		in.SetLabels = input.Labels
 	}
 	if _, err := r.store.Update(id, in); err != nil {
-		return mapWriteErr("update issue", err)
+		return r.writeErr("update issue", err)
 	}
 	return nil
 }
@@ -70,7 +70,7 @@ func (r *Repository) CloseIssue(ctx context.Context, id string, input domain.Clo
 		return err
 	}
 	if _, err := r.store.Close(id, input.Reason); err != nil {
-		return mapWriteErr("close issue", err)
+		return r.writeErr("close issue", err)
 	}
 	return nil
 }
@@ -81,7 +81,7 @@ func (r *Repository) AddComment(ctx context.Context, id string, input domain.Add
 		return err
 	}
 	if _, err := r.store.AddComment(id, tasks.Actor{Name: r.author}, input.Body); err != nil {
-		return mapWriteErr("add comment", err)
+		return r.writeErr("add comment", err)
 	}
 	return nil
 }
@@ -93,7 +93,7 @@ func (r *Repository) EditComment(ctx context.Context, id, commentID string, inpu
 		return err
 	}
 	if _, err := r.store.EditComment(id, commentID, tasks.Actor{Name: r.author}, input.Body); err != nil {
-		return mapWriteErr("edit comment", err)
+		return r.writeErr("edit comment", err)
 	}
 	return nil
 }
@@ -104,7 +104,7 @@ func (r *Repository) DeleteComment(ctx context.Context, id, commentID string) er
 		return err
 	}
 	if err := r.store.DeleteComment(id, commentID, tasks.Actor{Name: r.author}); err != nil {
-		return mapWriteErr("delete comment", err)
+		return r.writeErr("delete comment", err)
 	}
 	return nil
 }

@@ -226,10 +226,12 @@ func (m *Model) startReload(rm mode.RefreshMode) tea.Cmd {
 	}
 	m.inflight = true
 	m.loading = true
-	m.err = nil
 
 	m.anchorIssueID = ""
+	// An auto refresh keeps the error on screen until its result lands, as the
+	// board does.
 	if rm == mode.RefreshReload {
+		m.err = nil
 		m.list.SelectedRow = 0
 		m.list.ScrollOffset = 0
 		m.followSelection()
@@ -250,6 +252,7 @@ func (m *Model) apply(msg docsLoadedMsg) tea.Cmd {
 		// Keep the stale rows on screen; the inline error row explains why they
 		// may be out of date.
 		m.anchorIssueID = ""
+		m.clampSelection()
 		return m.selectionChangedCmd()
 	}
 

@@ -24,7 +24,7 @@ func (r *Repository) Dashboard(ctx context.Context, opts repository.DashboardOpt
 
 	nodes, err := r.store.Graph()
 	if err != nil {
-		return repository.DashboardData{}, mapReadErr("dashboard", err)
+		return repository.DashboardData{}, r.readErr("dashboard", err)
 	}
 	var (
 		ready, inProgress, notReady []*tasks.Issue
@@ -62,7 +62,7 @@ func (r *Repository) Dashboard(ctx context.Context, opts repository.DashboardOpt
 		Limit:         opts.ClosedLimit,
 	})
 	if err != nil {
-		return repository.DashboardData{}, mapReadErr("dashboard", err)
+		return repository.DashboardData{}, r.readErr("dashboard", err)
 	}
 
 	return repository.DashboardData{
@@ -115,7 +115,7 @@ func (r *Repository) Issue(ctx context.Context, id string) (domain.IssueDetail, 
 	}
 	d, err := r.store.Detail(id)
 	if err != nil {
-		return domain.IssueDetail{}, mapIssueErr("issue", err)
+		return domain.IssueDetail{}, r.issueErr("issue", err)
 	}
 	return toDetail(d), nil
 }
@@ -127,7 +127,7 @@ func (r *Repository) Catalogs(ctx context.Context) (repository.Catalogs, error) 
 	}
 	labels, err := r.store.Labels()
 	if err != nil {
-		return repository.Catalogs{}, mapReadErr("catalogs", err)
+		return repository.Catalogs{}, r.readErr("catalogs", err)
 	}
 	return staticCatalogs(labels), nil
 }
@@ -138,7 +138,7 @@ func (r *Repository) HealthCheck(ctx context.Context) error {
 		return err
 	}
 	if _, err := r.store.Labels(); err != nil {
-		return mapReadErr("health check", err)
+		return r.readErr("health check", err)
 	}
 	return nil
 }

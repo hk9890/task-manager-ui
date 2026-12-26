@@ -2,6 +2,7 @@ package rowlist
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
@@ -43,7 +44,7 @@ func TestPageKeyBeforeTheFirstSizeMovesByTheDefaultWindow(t *testing.T) {
 
 	var l List
 	moved, handled := l.MoveKey(keys, testui.Press("pgdown"), stateOf(&l, 40, 0))
-	if !moved || !handled || l.SelectedRow != pageRows(0) || pageRows(0) != 10 {
+	if !moved || !handled || l.SelectedRow != 10 {
 		t.Fatalf("page down with no height: moved %v, handled %v, row %d; want the ten rows of the default window", moved, handled, l.SelectedRow)
 	}
 
@@ -93,5 +94,20 @@ func TestSelectionOutsideTheRowsIsTheFirstRow(t *testing.T) {
 	}
 	if got := l.SelectedID(nil); got != "" || l.Selection(nil) != nil {
 		t.Fatalf("no rows read %q", got)
+	}
+}
+
+func TestTheWindowLeavesTheLinesOfAWrappedErrorOut(t *testing.T) {
+	t.Parallel()
+
+	var l List
+	state := stateOf(&l, 12, 12) // eight content lines, four of them the error
+	state.Columns[0].Error = strings.Repeat("the store is not readable ", 20)
+	l.Move(11, state)
+	if l.SelectedRow != 11 || l.ScrollOffset != 10 {
+		t.Errorf("row %d at offset %d, want row 11 at offset 10", l.SelectedRow, l.ScrollOffset)
+	}
+	if got := pageRows(state); got != 2 {
+		t.Errorf("a page is %d rows, want the 2 that are drawn", got)
 	}
 }

@@ -32,7 +32,7 @@ func TestRenderColumnRowsStylesMetadataAndSelectionIndicator(t *testing.T) {
 			Priority: 0,
 		}},
 		SelectedRow: 0,
-	}, 72, 0, 0, time.Time{}, -1, "", false).rows
+	}, nil, 72, 0, 0, time.Time{}, -1, "", false).rows
 
 	if len(lines) != issuerow.Height {
 		t.Fatalf("expected the %d lines of one issue, got %d: %q", issuerow.Height, len(lines), lines)
@@ -63,7 +63,7 @@ func TestRenderColumnRowsUsesSharedIssueRowRenderer(t *testing.T) {
 	t.Parallel()
 
 	issue := domain.IssueSummary{ID: "task-manager-ui-u5s", Title: "Shared renderer", Status: "open", Type: "task", Priority: 1}
-	rows := renderColumnRows(Column{Rows: []domain.IssueSummary{issue}, SelectedRow: 0}, 60, 0, 0, time.Time{}, -1, "", false).rows
+	rows := renderColumnRows(Column{Rows: []domain.IssueSummary{issue}, SelectedRow: 0}, nil, 60, 0, 0, time.Time{}, -1, "", false).rows
 	want := issuerow.RenderCompact(issuerow.RenderConfig{Issue: issue, Selected: true, Width: 60, Styled: true})
 	if !slices.Equal(rows, want) {
 		t.Fatalf("expected board row to use shared renderer\nwant: %q\ngot:  %q", want, rows)
@@ -213,9 +213,9 @@ func TestRefreshBoardKeepsTheStaleRowsAsTheyAre(t *testing.T) {
 		},
 		SelectedRow: -1,
 	}
-	atRest := renderColumnRows(col, 80, 1, 0, time.Time{}, -1, "", false).rows
+	atRest := renderColumnRows(col, nil, 80, 1, 0, time.Time{}, -1, "", false).rows
 	col.Loading = true
-	refreshing := renderColumnRows(col, 80, 1, 0, time.Time{}, -1, "", false).rows
+	refreshing := renderColumnRows(col, nil, 80, 1, 0, time.Time{}, -1, "", false).rows
 
 	if strings.Join(refreshing, "\n") != strings.Join(atRest, "\n") {
 		t.Fatalf("a refreshing column draws its rows differently:\nrefreshing: %q\nat rest:    %q", refreshing, atRest)
