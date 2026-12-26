@@ -64,7 +64,7 @@ mise run quality     # the merge gate; see What the tools enforce
      gone. `Host.Wait` and `Host.Read` then run on the store's context (`Model.awaitAnswer`,
      `Server.awaitAnswer`), so a store switch ends the wait and drops the answer. The parts of this
      flow are in `internal/core/agentflow.go`.
-   - What follows a delivery and an answer is a list of `core.FollowUp`
+   - What follows a poll, a delivery and an answer is a list of `core.FollowUp`
      (`internal/core/followups.go`): the function that records the result returns it, and each interface
      only runs it, as commands (`Model.follow`) or as goroutines (`Server.beginFollowUps`). Add a step to
      that list, never to a handler of one interface. The interface decides whether the store that the

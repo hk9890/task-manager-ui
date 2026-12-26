@@ -91,7 +91,7 @@ func TestTheWindowShowsTheLastAnswerOfAnAgentItDidNotDrive(t *testing.T) {
 // window could start no agent.
 func TestAskIsOffWhileTheAgentHostFails(t *testing.T) {
 	m, _, _, _ := agentShell(t)
-	m.agentState.EndPoll(m.logger(), "", nil, errors.New("revier is not installed"))
+	m.services.ApplyPoll(m.logger(), &m.agentState, nil, errors.New("revier is not installed"))
 	for _, action := range m.selectionActions("some text") {
 		if action.entry.Label == "Ask the agent about it" && !action.entry.Disabled {
 			t.Error("Ask is on while the agent host fails")

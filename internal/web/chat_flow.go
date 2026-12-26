@@ -261,14 +261,14 @@ func (s *Server) awaitAnswer(store openStore, work func(context.Context) core.An
 	}
 	s.run("agent wait", func() {
 		answer := work(store.ctx)
-		var followUps func()
-		if s.whileOpen(store, func() {
-			work := store.services.ApplyAnswer(s.log, &s.agentState, &s.conversations, answer)
+		s.apply(store, func(open bool) []core.FollowUp {
+			if !open {
+				return nil
+			}
+			followUps := store.services.ApplyAnswer(s.log, &s.agentState, &s.conversations, answer)
 			s.feed.publish(topicChat, "")
-			followUps = s.beginFollowUps(store, work)
-		}) {
-			followUps()
-		}
+			return followUps
+		})
 	})
 }
 
@@ -285,22 +285,6 @@ func (s *Server) awaitJoined(store openStore, read func(context.Context) core.Jo
 			s.feed.publish(topicChat, "")
 		})
 	})
-}
-
-// catchUpChats gets the answers that the open chats missed. The agents can be
-// unknown when a chat opens, so it runs after each poll.
-func (s *Server) catchUpChats(store openStore) {
-	var missed []func(context.Context) core.Answer
-	s.whileOpen(store, func() {
-		for _, open := range s.chats {
-			if work := core.CatchUp(&s.agentState, store.services.Agents, open.Conv); work != nil {
-				missed = append(missed, work)
-			}
-		}
-	})
-	for _, work := range missed {
-		s.awaitAnswer(store, work)
-	}
 }
 
 // report shows a core.FollowUpReport as a notice. One about a conversation makes it

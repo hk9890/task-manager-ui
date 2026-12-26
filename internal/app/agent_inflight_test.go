@@ -81,7 +81,7 @@ func TestAPollInFlightAtACloseDoesNotPutTheAgentBack(t *testing.T) {
 // with no auto refresh and while a lookup that found no project waits.
 func TestTheReloadKeyOfTheAgentsTabPollsTheHost(t *testing.T) {
 	m, client := agentsTab(t)
-	m.agentState.EndPoll(m.logger(), "", nil, errNoProject)
+	m.services.ApplyPoll(m.logger(), &m.agentState, nil, errNoProject)
 	before := len(hostCalls(client, "List"))
 
 	m = pressKey(t, m, "alt+r")

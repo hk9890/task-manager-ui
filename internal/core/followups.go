@@ -13,6 +13,7 @@ type FollowUpKind int
 
 const (
 	// FollowUpShowAgents draws the live agents again, with their marks.
+	// Unchanged says that a poll listed what the one before it did.
 	FollowUpShowAgents FollowUpKind = iota
 	// FollowUpPoll lists the live agents again (AgentState.BeginPoll).
 	FollowUpPoll
@@ -38,12 +39,13 @@ const (
 // the order in which they begin. The interface runs each one by its Kind and adds
 // none of its own, so both interfaces do the same after the same change.
 type FollowUp struct {
-	Kind     FollowUpKind
-	Agent    agent.Agent
-	IssueIDs []string
-	Save     func()
-	Wait     func(context.Context) Answer
-	Conv     *Conversation
+	Kind      FollowUpKind
+	Unchanged bool
+	Agent     agent.Agent
+	IssueIDs  []string
+	Save      func()
+	Wait      func(context.Context) Answer
+	Conv      *Conversation
 	// Report is one drawable line, and Outcome what it says of the work.
 	Report  string
 	Outcome Outcome
@@ -64,6 +66,25 @@ const (
 // reportOn is the report about conv, nil for none.
 func reportOn(conv *Conversation, outcome Outcome, text string) FollowUp {
 	return FollowUp{Kind: FollowUpReport, Conv: conv, Outcome: outcome, Report: displaytext.OneLine(text)}
+}
+
+// ApplyPoll takes the agents that a poll listed, or its error, as the live ones.
+// The result of a poll that a start or a close outdated changes nothing, and
+// another poll follows. shown is the chats on screen: the agents can be unknown
+// when a chat opens, so each poll gets the answer that its conversation missed
+// (CatchUp).
+func (s Services) ApplyPoll(logger *slog.Logger, agents *AgentState, listed []agent.Agent, err error, shown ...*Chat) []FollowUp {
+	before := *agents
+	if !agents.endPoll(logger, s.ProjectRoot, listed, err) {
+		return []FollowUp{{Kind: FollowUpPoll}}
+	}
+	work := []FollowUp{{Kind: FollowUpShowAgents, Unchanged: agents.showsAs(before)}}
+	for _, chat := range shown {
+		if wait := CatchUp(agents, s.Agents, chat.Conv); wait != nil {
+			work = append(work, FollowUp{Kind: FollowUpWait, Wait: wait})
+		}
+	}
+	return work
 }
 
 // pollAgain lists the agents after a change that the poll in flight does not

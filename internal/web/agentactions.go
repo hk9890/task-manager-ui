@@ -23,6 +23,18 @@ func (s *Server) whileOpen(store openStore, step func()) bool {
 	return true
 }
 
+// apply records the result of work on an agent under the lock, and then runs what
+// follows. open is false after a switch to another store, and after the stop.
+func (s *Server) apply(store openStore, record func(open bool) []core.FollowUp) {
+	var followUps func()
+	func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		followUps = s.beginFollowUps(store, record(store.ctx.Err() == nil))
+	}()
+	followUps()
+}
+
 // beginFollowUps does the part of work that changes the state or tells a page, and
 // returns the part that blocks, for after the unlock. The caller holds s.mu.
 func (s *Server) beginFollowUps(store openStore, work []core.FollowUp) func() {
@@ -30,7 +42,12 @@ func (s *Server) beginFollowUps(store openStore, work []core.FollowUp) func() {
 	for _, next := range work {
 		switch next.Kind {
 		case core.FollowUpShowAgents:
-			s.feed.publish(topicAgents, "")
+			// A page reads the agents at each draw, so it needs no event for the
+			// same ones, unless it waits for this poll.
+			if retry := s.lastMessages.Retry(); !next.Unchanged || retry || s.agentsWithheld {
+				s.agentsWithheld = false
+				s.feed.publish(topicAgents, "")
+			}
 		case core.FollowUpReload:
 			s.publishIssues()
 		case core.FollowUpReport:
@@ -102,37 +119,14 @@ func (s *Server) pollAgents() {
 		return
 	}
 	s.run("agent poll", func() {
-		for again := true; again; {
-			agents, err := store.services.Agents.List(store.ctx, store.services.ProjectRoot)
-			again = false
-			s.whileOpen(store, func() { again = s.applyPoll(store, agents, err) })
-		}
-		s.catchUpChats(store)
+		listed, err := store.services.Agents.List(store.ctx, store.services.ProjectRoot)
+		s.apply(store, func(open bool) []core.FollowUp {
+			if !open {
+				return nil
+			}
+			return store.services.ApplyPoll(s.log, &s.agentState, listed, err, s.openChats()...)
+		})
 	})
-}
-
-// applyPoll takes the result of a poll, and publishes it when a page must show
-// something else. It reports whether an action outdated the poll, and another
-// one began. The caller holds s.mu.
-func (s *Server) applyPoll(store openStore, agents []agent.Agent, err error) (again bool) {
-	before, known, failure := s.agentState.Live(), s.agentState.Known(), s.agentState.PollErr()
-	if !s.agentState.EndPoll(s.log, store.services.ProjectRoot, agents, err) {
-		return s.agentState.BeginPoll(time.Now())
-	}
-	changed := known != s.agentState.Known() || !slices.Equal(before, s.agentState.Live()) || errorText(failure) != errorText(err)
-	retry := s.lastMessages.Retry()
-	if changed || retry || s.agentsWithheld {
-		s.agentsWithheld = false
-		s.feed.publish(topicAgents, "")
-	}
-	return false
-}
-
-func errorText(err error) string {
-	if err == nil {
-		return ""
-	}
-	return err.Error()
 }
 
 // awaitPollAfter makes the first poll after the one of polledAt a change, also

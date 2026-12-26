@@ -78,6 +78,31 @@ func (f *flow) answer() []FollowUp {
 	return f.recordAnswer(WaitForAnswer(context.Background(), f.host, f.conv, f.conv.Agent))
 }
 
+// run runs work and what follows it to the end, as an interface does, and returns
+// the reports.
+func (f *flow) run(work []FollowUp) []string {
+	ctx := context.Background()
+	var reports []string
+	for ; len(work) > 0; work = work[1:] {
+		switch next := work[0]; next.Kind {
+		case FollowUpPoll:
+			if f.agents.BeginPoll(time.Now()) {
+				listed, err := f.host.List(ctx, f.services.ProjectRoot)
+				work = append(work, f.services.ApplyPoll(quiet, f.agents, listed, err, f.chat)...)
+			}
+		case FollowUpSave:
+			next.Save()
+		case FollowUpFocus:
+			_ = f.host.Focus(ctx, next.Agent)
+		case FollowUpWait:
+			work = append(work, f.recordAnswer(next.Wait(ctx))...)
+		case FollowUpReport:
+			reports = append(reports, next.Report)
+		}
+	}
+	return reports
+}
+
 // steps names each follow-up, in order.
 func steps(work []FollowUp) []string {
 	var names []string
@@ -281,6 +306,84 @@ func TestAFirstPromptStartsAnAgentThatAnswers(t *testing.T) {
 	}
 }
 
+// An interface that only runs the follow-ups takes a prompt to its answer.
+func TestTheFollowUpsLeadFromAPromptToItsAnswer(t *testing.T) {
+	t.Parallel()
+	f := newFlow(t)
+	f.host.Started.Status = agent.Running
+	f.host.Said = "Yes."
+
+	reports := f.run(f.deliver(t, "is this true?"))
+
+	if !slices.Equal(reports, []string{"Tab 4 answered"}) || !slices.Equal(f.texts(), []string{"is this true?", "Yes."}) {
+		t.Errorf("reports %q, transcript %q; want the answer in both", reports, f.texts())
+	}
+	if got, want := f.calls(), []string{"Start", "List", "Wait", "Read", "List"}; !slices.Equal(got, want) {
+		t.Errorf("host calls = %v, want %v", got, want)
+	}
+	kept, err := agentsession.Load(f.services.AgentSessions, f.services.ActiveStorePath, time.Now())
+	if err != nil || len(kept) != 1 || len(kept[0].Turns) != 2 || kept[0].Session != idleAgent.Session {
+		t.Errorf("kept = %+v, %v; want the agent and both turns", kept, err)
+	}
+}
+
+// The agents can be unknown when a chat opens. The first poll that answers brings
+// the missed answer, once, also to two chats on one conversation.
+func TestAPollBringsTheAnswerThatAShownConversationMissed(t *testing.T) {
+	t.Parallel()
+	f := newFlow(t)
+	f.agents.LeaveStore()
+	f.conv.Kept.Session = idleAgent.Session
+	f.conv.Kept.Turns = []agentsession.Turn{{Role: agentsession.RoleYou, Text: "go on", Sent: true}}
+	poll := func(listed []agent.Agent, err error, shown ...*Chat) []FollowUp {
+		f.agents.BeginPoll(time.Now())
+		return f.services.ApplyPoll(quiet, f.agents, listed, err, shown...)
+	}
+
+	assertSteps(t, "failed poll", poll(nil, errors.New("revier list: exit status 1"), f.chat), "show agents")
+	assertSteps(t, "no chat shown", poll([]agent.Agent{idleAgent}, nil), "show agents")
+	missed := poll([]agent.Agent{idleAgent}, nil, f.chat, &Chat{Conv: f.conv})
+	assertSteps(t, "chat shown", missed, "show agents", "wait")
+	assertSteps(t, "a wait runs", poll([]agent.Agent{idleAgent}, nil, f.chat), "show agents")
+
+	f.host.Said = "Done at last."
+	f.run(missed[1:])
+	if f.lastTurn().Text != "Done at last." {
+		t.Errorf("last turn = %+v, want the missed answer", f.lastTurn())
+	}
+	assertSteps(t, "answered", poll([]agent.Agent{idleAgent}, nil, f.chat), "show agents")
+}
+
+// An interface need not draw the agents again after a poll that changed nothing a
+// screen shows.
+func TestAPollSaysWhetherItListedTheSame(t *testing.T) {
+	t.Parallel()
+	f := newFlow(t)
+	f.agents = &AgentState{}
+	down := errors.New("revier list: exit status 1")
+	for _, tc := range []struct {
+		name      string
+		listed    []agent.Agent
+		err       error
+		unchanged bool
+	}{
+		{name: "first answer, no agent"},
+		{name: "no agent again", unchanged: true},
+		{name: "an agent", listed: []agent.Agent{idleAgent}},
+		{name: "the agent again", listed: []agent.Agent{idleAgent}, unchanged: true},
+		{name: "failure", err: down},
+		{name: "the failure again", err: errors.New(down.Error()), unchanged: true},
+		{name: "another failure", err: agent.ErrNoProject},
+	} {
+		f.agents.BeginPoll(time.Now())
+		work := f.services.ApplyPoll(quiet, f.agents, tc.listed, tc.err)
+		assertSteps(t, tc.name, work, "show agents")
+		if work[0].Unchanged != tc.unchanged {
+			t.Errorf("%s: unchanged = %v, want %v", tc.name, work[0].Unchanged, tc.unchanged)
+		}
+	}
+}
+
 // The agent that Terminal starts comes to the front, and only once it took the
 // prompt.
 func TestAnAgentStartedForItsTabComesToTheFront(t *testing.T) {
@@ -308,15 +411,14 @@ func TestADeliveryAndAnAnswerOutdateThePollInFlight(t *testing.T) {
 	f.agents.BeginPoll(time.Now())
 
 	assertSteps(t, "delivery", f.deliver(t, "go"), "show agents", "reload demo-1", "save", "wait")
-	if f.agents.EndPoll(quiet, "/project", nil, nil) || len(f.agents.Live()) != 1 {
-		t.Errorf("live = %+v, want the started agent kept and the poll dropped", f.agents.Live())
+	assertSteps(t, "poll from before the start", f.services.ApplyPoll(quiet, f.agents, nil, nil), "poll")
+	if len(f.agents.Live()) != 1 {
+		t.Errorf("live = %+v, want the started agent kept", f.agents.Live())
 	}
 
 	f.agents.BeginPoll(time.Now())
 	assertSteps(t, "answer", f.answer(), "show agents", "reload demo-1", "save", "report")
-	if f.agents.EndPoll(quiet, "/project", []agent.Agent{runningAgent}, nil) {
-		t.Error("the poll that began before the end of the turn was taken")
-	}
+	assertSteps(t, "poll from before the end of the turn", f.services.ApplyPoll(quiet, f.agents, []agent.Agent{runningAgent}, nil), "poll")
 }
 
 // A later prompt can carry another issue than the first one, link it and lead the

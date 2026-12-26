@@ -57,19 +57,14 @@ func (m *Model) pollAgentsAgain() tea.Cmd {
 	return m.pollAgentsCmd()
 }
 
-// applyAgentList takes the listed agents as the live ones, or polls again
-// when the list was outdated before it came (core.AgentState.EndPoll). The
-// agents can be unknown when the agent window opens, so each poll gets the
-// answer its conversation missed.
+// applyAgentList takes the listed agents as the live ones. A hidden window gets no
+// missed answer: the next open of it does.
 func (m *Model) applyAgentList(msg agentsListedMsg) tea.Cmd {
-	if !m.agentState.EndPoll(m.logger(), m.services.ProjectRoot, msg.agents, msg.err) {
-		return m.pollAgentsCmd()
+	var shown []*core.Chat
+	if m.agentWin.visible {
+		shown = append(shown, &m.agentWin.chat)
 	}
-	published := m.publishAgents()
-	if !m.agentWin.visible {
-		return published
-	}
-	return batchCmds(published, m.catchUp(m.agentWin.chat.Conv))
+	return m.follow(m.services.ApplyPoll(m.logger(), &m.agentState, msg.agents, msg.err, shown...))
 }
 
 // publishAgents hands the live agents to Detail and the Agents tab, and their

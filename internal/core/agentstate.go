@@ -22,7 +22,7 @@ const (
 // AgentState is what an interface knows of the agents of the project, and
 // the work on them it has in flight. The zero value is ready to use. The
 // interface owns the poll timer and runs the listing between BeginPoll and
-// EndPoll.
+// Services.ApplyPoll.
 type AgentState struct {
 	// live is the agents of the last poll that answered, with each agent the
 	// interface started since put in and each it closed taken out. known is
@@ -104,11 +104,11 @@ func (s *AgentState) OutdatePoll() bool {
 	return s.polling
 }
 
-// EndPoll takes the agents a poll listed as the live ones. A failed poll
+// endPoll takes the agents a poll listed as the live ones. A failed poll
 // clears them, and is logged once until a poll succeeds again: the poll runs
 // every few seconds. The result of a poll OutdatePoll dropped changes
-// nothing: EndPoll then returns false, and the caller polls again.
-func (s *AgentState) EndPoll(logger *slog.Logger, root string, agents []agent.Agent, err error) bool {
+// nothing: endPoll then returns false, and the caller polls again.
+func (s *AgentState) endPoll(logger *slog.Logger, root string, agents []agent.Agent, err error) bool {
 	s.polling = false
 	if s.stale {
 		s.stale = false
@@ -129,6 +129,18 @@ func (s *AgentState) EndPoll(logger *slog.Logger, root string, agents []agent.Ag
 	s.live, s.known, s.pollErr = agents, true, nil
 	s.polledAt = s.pollStartedAt
 	return true
+}
+
+// showsAs reports whether a screen shows the same agents for s as for before.
+func (s *AgentState) showsAs(before AgentState) bool {
+	return s.known == before.known && slices.Equal(s.live, before.live) && errorText(s.pollErr) == errorText(before.pollErr)
+}
+
+func errorText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
 }
 
 func logAgentPollFailure(logger *slog.Logger, root string, err error) {
