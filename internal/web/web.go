@@ -211,16 +211,18 @@ func (s *Server) Serve() {
 // Failed gives the error of a server that ended before Shutdown.
 func (s *Server) Failed() <-chan error { return s.failed }
 
-// URL is the current address: it logs a browser in once. It opens the issue
-// of the link that the app was started with, else the board.
+// URL is the current address: it logs a browser in once. It opens the issue or
+// the search of the link that the app was started with, else the board.
 func (s *Server) URL() string {
-	start := "/"
+	start, separator := "/", "?"
 	if id := s.opts.Startup.OpenIssue; id != "" {
 		start = issueURL(id)
+	} else if query := s.opts.Startup.OpenQuery; query != nil {
+		start, separator = searchURL("", query.IncludeClosed, linkParameters(*query)), "&"
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.origin() + start + "?token=" + s.token
+	return s.origin() + start + separator + "token=" + s.token
 }
 
 func (s *Server) origin() string { return "http://" + s.host }

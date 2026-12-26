@@ -1,0 +1,20 @@
+{{define "page"}}<h1 class="hidden" data-list>Search</h1>
+<div class="scope">
+<label><input type="checkbox" role="switch" name="all" value="1" form="search"{{if .IncludeClosed}} checked{{end}} hx-get="/search" hx-include="#search, [form='search']" hx-target="main" hx-select="main" hx-swap="outerMorph" hx-sync="#search:replace"> Include closed issues</label>
+{{if .Linked}}<p>{{if .Expression}}Filter of the link: <code>{{.Expression}}</code>{{else}}The order and the limit of the link apply.{{end}} <a href="{{.UnlinkedURL}}">Remove</a></p>
+{{end}}{{range .Kept}}<input type="hidden" name="{{.Name}}" value="{{.Value}}" form="search">
+{{end}}</div>
+{{template "region" .}}
+{{end}}
+
+{{define "region"}}<section id="region" aria-labelledby="results-title" data-topics="issues">
+<h2 id="results-title" aria-live="polite">Results <span class="count">{{.Count}}</span></h2>
+{{if .Cards}}<ul>
+{{range .Cards}}<li class="card" id="card-{{.ID}}" data-type="{{.Type}}">
+<p class="title"><a href="{{.URL}}">{{template "runs" .Title}}</a></p>
+{{template "meta" .}}
+</li>
+{{end}}</ul>
+{{else}}<p class="empty">{{.Empty}}</p>
+{{end}}</section>
+{{end}}

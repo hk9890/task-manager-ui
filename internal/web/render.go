@@ -19,14 +19,20 @@ var templateFiles embed.FS
 // live part, "region" of its own file.
 var (
 	boardTemplate   = pageTemplate("board.html")
+	docsTemplate    = pageTemplate("docs.html", "rows.html")
+	searchTemplate  = pageTemplate("search.html", "rows.html")
 	issueTemplate   = pageTemplate("issue.html")
 	problemTemplate = pageTemplate("problem.html")
 	noticesTemplate = template.Must(template.ParseFS(templateFiles, "templates/notices.html"))
 	refusedTemplate = template.Must(template.ParseFS(templateFiles, "templates/refused.html"))
 )
 
-func pageTemplate(file string) *template.Template {
-	return template.Must(template.ParseFS(templateFiles, "templates/layout.html", "templates/notices.html", "templates/"+file))
+func pageTemplate(files ...string) *template.Template {
+	paths := []string{"templates/layout.html", "templates/notices.html"}
+	for _, file := range files {
+		paths = append(paths, "templates/"+file)
+	}
+	return template.Must(template.ParseFS(templateFiles, paths...))
 }
 
 // page is what the layout shows around the content of one page.
@@ -40,8 +46,10 @@ type page struct {
 	Notices []notice
 	Version string
 	// Tab is the path of the tab the page belongs to.
-	Tab     string
-	Content any
+	Tab string
+	// SearchText is the text of the search field in the head.
+	SearchText string
+	Content    any
 }
 
 // writePage answers with the whole page, or with its region alone when htmx
@@ -49,6 +57,7 @@ type page struct {
 func (s *Server) writePage(w http.ResponseWriter, r *http.Request, status int, tmpl *template.Template, title, tab string, content any) {
 	store := storeOf(r.Context())
 	name := "layout"
+	searched, _ := content.(searchView)
 	data := any(page{
 		Title:       title,
 		Theme:       store.services.Config.UI.Theme,
@@ -58,6 +67,7 @@ func (s *Server) writePage(w http.ResponseWriter, r *http.Request, status int, t
 		Notices:     s.currentNotices(),
 		Version:     displaytext.OneLine(version.Version),
 		Tab:         tab,
+		SearchText:  searched.Query,
 		Content:     content,
 	})
 	if isRegionRequest(r) {
@@ -66,7 +76,13 @@ func (s *Server) writePage(w http.ResponseWriter, r *http.Request, status int, t
 	s.write(w, status, tmpl, name, data, true)
 }
 
-func isRegionRequest(r *http.Request) bool { return r.Header.Get("HX-Request") == "true" }
+func isHtmxRequest(r *http.Request) bool { return r.Header.Get("HX-Request") == "true" }
+
+// isRegionRequest reports a request of htmx for the region. For an element
+// with hx-select, htmx asks for the whole page and takes its part itself.
+func isRegionRequest(r *http.Request) bool {
+	return isHtmxRequest(r) && r.Header.Get("HX-Request-Type") != "full"
+}
 
 // isHistoryRestore reports a request of htmx for Back or Forward. It asks for
 // the whole page and has no HX-Request.

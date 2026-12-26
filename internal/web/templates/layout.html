@@ -14,9 +14,13 @@
 <body hx-headers:inherited='{"X-Store": "{{.StoreNumber}}"}'>
 <header class="bar">
 <span class="store">{{or .StoreName "taskmgr-ui"}}</span>
-<nav aria-label="Pages">
+<nav id="pages" aria-label="Pages">
 <a href="/board"{{if eq .Tab "/board"}} aria-current="page"{{end}}>Board</a>
+<a href="/docs"{{if eq .Tab "/docs"}} aria-current="page"{{end}}>Docs</a>
 </nav>
+<form class="filter" id="search" role="search" action="/search" method="get" hx-get="/search" hx-trigger="input delay:300ms, submit" hx-target="main" hx-select="main" hx-select-oob="#pages" hx-swap="outerMorph" hx-sync="this:replace">
+<input type="search" name="q" value="{{.SearchText}}" placeholder="Search the store" aria-label="Search the store" autocomplete="off" spellcheck="false">
+</form>
 <button class="reload" type="button" hx-post="/reload" hx-swap="none">Reload</button>
 <span class="version">{{.Version}}</span>
 </header>

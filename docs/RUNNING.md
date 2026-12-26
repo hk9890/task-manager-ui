@@ -55,7 +55,8 @@ scratch directory web-drive names.
 - **State:** `XDG_STATE_HOME` holds the login file (`taskmgr-ui/web/login.json`) and the log. Set it on
   every start: without it the run uses the login and the address of the operator.
 - **Ready line:** the first line of stdout, `http://<name>.localhost:<port>/?token=…`. It is the URL.
-  A start with a `taskmgr://<store>/issue/<id>` link prints `/issues/<id>?token=…` in its place.
+  A start with a `taskmgr://<store>/issue/<id>` link prints `/issues/<id>?token=…` in its place, and one
+  with a `taskmgr://<store>/query?q=<expression>` link `/search?…&token=…`.
 - **Sign-in:** open the ready line. Its token works once and gives the browser a cookie; the address
   then has no token. For a second browser, open the line the app printed last. A browser that has
   the cookie opens `http://<name>.localhost:<port>/board` itself, also after a restart on the same
@@ -201,6 +202,8 @@ must report `changed: false`.
   comes into view. A stopped app shows a bar after about 3 s, and a start on the same
   `--port` and `XDG_STATE_HOME` takes it away. `chmod 000` on the `.tasks` directory and then Reload
   shows a notice over the old rows.
+  On Docs a click on a row shows the preview and puts `doc=` in the address. A word typed in the field in
+  the head finds an issue by its description, from every page; Back leads to that page.
 
 ## Behaviours that need a large store
 

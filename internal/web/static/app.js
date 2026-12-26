@@ -50,24 +50,33 @@
   // The tab keeps the address and the scroll position of the list it showed
   // last. The back link of an issue leads there, also after a chain of issues.
   const kept = JSON.parse(sessionStorage.getItem("list"));
-  const back = document.querySelector("[data-back]");
-  if (back && kept) {
+  const linkBack = () => {
+    const back = document.querySelector("[data-back]");
+    if (!back || !kept) {
+      return;
+    }
     back.href = kept.address;
-    back.addEventListener("click", (event) => {
+    back.onclick = (event) => {
       if (!event.ctrlKey && !event.metaKey && !event.shiftKey) {
         sessionStorage.setItem("back", kept.address);
       }
-    });
-  }
+    };
+  };
+  linkBack();
+  // Back from a search in the head draws the issue page again.
+  document.addEventListener("htmx:after:swap", linkBack);
   if (document.querySelector("[data-list]")) {
     if (sessionStorage.getItem("back") === location.pathname + location.search) {
       scrollTo(0, kept.scroll);
     }
     sessionStorage.removeItem("back");
-    addEventListener("pagehide", () => {
-      sessionStorage.setItem("list", JSON.stringify({ address: location.pathname + location.search, scroll: scrollY }));
-    });
   }
+  // A search in the head makes any page a list.
+  addEventListener("pagehide", () => {
+    if (document.querySelector("[data-list]")) {
+      sessionStorage.setItem("list", JSON.stringify({ address: location.pathname + location.search, scroll: scrollY }));
+    }
+  });
 
   const page = document.documentElement.dataset;
   let since = page.since;

@@ -19,6 +19,8 @@ func (s *Server) routeTable() []route {
 	return []route{
 		{method: http.MethodGet, pattern: "/{$}", handler: s.serveRoot},
 		{method: http.MethodGet, pattern: "/board", actions: []string{"nav.tab-board", "board.filter", "board.load-more-done"}, handler: s.serveBoard},
+		{method: http.MethodGet, pattern: "/docs", actions: []string{"nav.tab-docs", "docs.filter", "docs.preview", "docs.open-issue"}, handler: s.serveDocs},
+		{method: http.MethodGet, pattern: "/search", actions: []string{"nav.open-search", "search.query", "search.scope", "search.open-issue", "search.start-link"}, handler: s.serveSearch},
 		{method: http.MethodGet, pattern: "/events", handler: s.serveEvents},
 		{method: http.MethodPost, pattern: "/reload", actions: []string{"view.reload"}, handler: s.serveReload},
 		{method: http.MethodGet, pattern: "/notices", handler: s.serveNotices},

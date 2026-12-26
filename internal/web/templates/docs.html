@@ -1,0 +1,32 @@
+{{define "page"}}<h1 class="hidden" data-list>Docs</h1>
+<form class="filter" id="docs-filter" role="search" action="/docs" method="get" hx-get="/docs" hx-trigger="input delay:150ms, submit" hx-target="#region" hx-swap="outerMorph" hx-replace-url="true" hx-sync="this:replace">
+<input type="search" name="q" value="{{.Query}}" placeholder="Filter docs" aria-label="Filter docs by title or ID" autocomplete="off" spellcheck="false">
+</form>
+{{template "region" .}}
+{{end}}
+
+{{define "region"}}<div id="region" class="docs" data-topics="issues">
+{{if .Selected}}<input type="hidden" name="doc" value="{{.Selected}}" form="docs-filter">
+{{end}}<section aria-labelledby="docs-title">
+<h2 id="docs-title">Docs <span class="count">{{.Count}}</span></h2>
+{{if .Cards}}<ul hx-target:inherited="#region" hx-swap:inherited="outerMorph" hx-push-url:inherited="true" hx-sync:inherited="#docs-filter:replace" hx-include:inherited="#docs-filter">
+{{range .Cards}}<li class="card" id="card-{{.ID}}" data-type="{{.Type}}">
+<p class="title"><a href="{{.PreviewURL}}" hx-get="{{.SelectURL}}"{{if .Selected}} aria-current="true"{{end}}>{{template "runs" .Title}}</a></p>
+{{template "meta" .}}
+</li>
+{{end}}</ul>
+{{else}}<p class="empty">{{if .Query}}No doc matches{{else}}No docs{{end}}</p>
+{{end}}</section>
+{{with .Preview}}<article class="preview" id="preview-{{.ID}}" aria-labelledby="preview-title" tabindex="0">
+<header>
+<p class="meta"><span class="id">{{.ID}}</span> <span class="priority" data-priority="{{.Priority}}">P{{.Priority}}</span> <span class="status">{{.Status}}</span> <a href="{{.URL}}">Open the issue</a></p>
+<h2 id="preview-title">{{.Title}}</h2>
+</header>
+{{if .Description}}<div class="markdown">{{.Description}}</div>
+{{else}}<p class="empty">No description</p>
+{{end}}{{if .Notes}}<h3>Notes</h3>
+<div class="markdown">{{.Notes}}</div>
+{{end}}</article>
+{{else}}<p class="empty">{{if .Selected}}The store has no doc {{.Selected}}.{{else}}Select a doc to read it here.{{end}}</p>
+{{end}}</div>
+{{end}}
