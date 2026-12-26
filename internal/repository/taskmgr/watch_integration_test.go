@@ -4,6 +4,7 @@ package taskmgr
 
 import (
 	"context"
+	"errors"
 	"os"
 	"testing"
 	"time"
@@ -95,7 +96,8 @@ func TestWatchChangesOnAStoreThatIsGoneReturnsARepositoryError(t *testing.T) {
 	}
 
 	_, err := repo.WatchChanges(context.Background())
-	if _, ok := err.(domain.RepositoryError); !ok {
-		t.Fatalf("WatchChanges on a removed store returned %T (%v), want domain.RepositoryError", err, err)
+	var re domain.RepositoryError
+	if want := "watch: store was moved or deleted; open it again"; !errors.As(err, &re) || re.Error() != want {
+		t.Fatalf("WatchChanges on a removed store returned %T (%v), want domain.RepositoryError %q", err, err, want)
 	}
 }
