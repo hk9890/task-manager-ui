@@ -78,10 +78,8 @@ func TestMarkdownDrawsTheGitHubFlavour(t *testing.T) {
 }
 
 // Without a limit the parser takes from seconds to minutes for each of these,
-// and nothing can stop it.
+// and nothing can stop it. The test is not parallel, because it measures time.
 func TestMarkdownOfManyMarkersIsShownAsPlainTextAtOnce(t *testing.T) {
-	t.Parallel()
-
 	for name, tc := range map[string]struct {
 		source, reason string
 	}{
