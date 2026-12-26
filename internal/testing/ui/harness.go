@@ -176,13 +176,6 @@ func AssertMatchesGoldenStripANSI(tb testing.TB, output []byte, name string) {
 	}
 }
 
-// AssertModelViewMatchesGolden compares a model View() output to golden text.
-func AssertModelViewMatchesGolden(tb testing.TB, model tea.Model, name string) {
-	tb.Helper()
-
-	AssertMatchesGolden(tb, []byte(model.View().Content), name)
-}
-
 // WaitForOutputContainsAll waits until output includes all snippets and returns matched render.
 func WaitForOutputContainsAll(tb testing.TB, output io.Reader, snippets ...string) string {
 	tb.Helper()

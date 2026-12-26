@@ -141,9 +141,6 @@ Shared helpers live under `internal/testing/ui`:
 - `AssertMatchesGoldenNormalized`: **the default.** Compares with trailing-space normalization, colour codes kept.
 - `AssertMatchesGoldenStripANSI`: same, with colour escapes removed. Use only where the golden pins column geometry and colour would be noise.
 - `AssertMatchesGolden`: byte-for-byte comparison. Trailing spaces are invisible in a diff and this helper fails on them, so prefer the normalized variant for rendered layout.
-- `AssertModelViewMatchesGolden`: the `Content` of `tea.Model.View()` through the byte-for-byte
-  comparator — for rendered layout call
-  `AssertMatchesGoldenNormalized(tb, []byte(testui.View(m)), name)` instead.
 - `WaitForOutputContainsAll`: waits for real runtime output containing required UI snippets before assertions.
 
 Flow helpers (`internal/testing/ui/scenarios.go`): `ApplyKeySequence` with `OpenDetailKeys` /
