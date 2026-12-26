@@ -6,10 +6,10 @@
 
 html { background: var(--base); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
 
-/* The focus never goes behind the parts that stay in view: --head and --foot
-   are their heights, and 1rem keeps more than an edge of the control in view.
-   In such a part itself, typing must not scroll the page. */
-html { scroll-padding-block: calc(var(--head, 0px) + 1rem) calc(var(--foot, 0px) + 1rem); }
+/* The focus never goes behind the parts that stay in view: --head, --foot and
+   --notices are their heights, and 1rem keeps more than an edge of the control
+   in view. In such a part itself, typing must not scroll the page. */
+html { scroll-padding-block: calc(var(--head, 0px) + 1rem) calc(var(--foot, 0px) + var(--notices, 0px) + 1rem); }
 html:has(.board) { --head: 2.8rem; }
 html:has(:is([data-head], .preview, .pane):focus-within) { scroll-padding-top: 0; }
 html:has([data-foot]:focus-within) { scroll-padding-bottom: 0; }
@@ -34,6 +34,8 @@ button:hover, .button:hover, .more:hover { border-color: var(--text); }
 .lost { position: sticky; top: 0; z-index: 3; padding: .6rem 1rem; font-weight: 700; background: var(--surface0); border-bottom: 2px solid var(--red); }
 
 main { padding: 1rem; }
+/* Room to scroll the end of a page from under the notices. */
+main:not(:has([data-foot])) { padding-bottom: calc(var(--notices, 0px) + 1rem); }
 
 .filter input { width: 100%; max-width: 32rem; padding: .45rem .7rem; font: inherit; color: var(--text); background: var(--mantle); border: 1px solid var(--overlay1); border-radius: .4rem; }
 .filter input::placeholder { color: var(--subtext1); opacity: 1; }
@@ -106,7 +108,7 @@ body:has(.board.dragging) .notices { pointer-events: none; }
 .docs { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1.5rem; align-items: start; margin-top: 1rem; }
 .docs h2, .docs h3, #results-title { font-size: 1rem; }
 .docs .card:has([aria-current]) { background: var(--surface0); outline: 2px solid var(--mauve); }
-.preview { position: sticky; top: 0; max-height: calc(100vh - 1rem); overflow-y: auto; padding: .6rem .8rem; background: var(--base); border: 1px solid var(--surface1); border-radius: .4rem; }
+.preview { position: sticky; top: 0; max-height: calc(100vh - var(--notices, 0px) - 1rem); overflow-y: auto; padding: .6rem .8rem; background: var(--base); border: 1px solid var(--surface1); border-radius: .4rem; }
 .preview .meta { display: flex; flex-wrap: wrap; gap: .2rem .7rem; font-size: .85rem; color: var(--subtext1); }
 .preview .id { font-family: ui-monospace, monospace; }
 .preview .meta a { margin-left: auto; color: var(--text); }
@@ -148,9 +150,10 @@ main:has([data-foot]), #issue-form { flex: 1; }
 /* The browser does not stretch what is in a fieldset. */
 #issue-form > fieldset { display: contents; }
 main:has(#issue-form) { padding-bottom: 0; }
+.fields { margin-bottom: var(--notices, 0px); }
 .form .actions { position: sticky; bottom: 0; margin: auto -1rem 0; padding: .6rem 1rem; background: var(--base); }
 .comment-add { position: sticky; bottom: 0; z-index: 1; margin: auto -1rem -1rem; padding: .6rem 1rem; background: var(--mantle); border-top: 1px solid var(--surface2); }
-.issue:has(~ .comment-add) { margin-bottom: 1.5rem; }
+.issue:has(~ .comment-add) { margin-bottom: calc(var(--notices, 0px) + 1.5rem); }
 .comment-add fieldset { display: flex; align-items: end; gap: .8rem; }
 .comment-add textarea { max-height: 40vh; margin-top: 0; background: var(--base); field-sizing: content; min-height: 3.6rem; }
 .comment-add .refusal { margin: 0 0 .6rem; }
@@ -168,7 +171,7 @@ dialog .actions { margin-top: .8rem; }
 .agents section + section { margin-top: 1.2rem; }
 .agents h2, .agents h3 { font-size: 1rem; }
 .agents .card:has([aria-current]) { background: var(--surface0); outline: 2px solid var(--mauve); }
-.pane { position: sticky; top: 0; max-height: calc(100vh - 1rem); overflow-y: auto; padding: .6rem .8rem; border: 1px solid var(--surface1); border-radius: .4rem; }
+.pane { position: sticky; top: 0; max-height: calc(100vh - var(--notices, 0px) - 1rem); overflow-y: auto; padding: .6rem .8rem; border: 1px solid var(--surface1); border-radius: .4rem; }
 .pane .meta { font-size: .85rem; color: var(--subtext1); }
 .pane h2 { font-size: 1.2rem; overflow-wrap: anywhere; }
 .pane h3 { margin: 1.2rem 0 0; }
@@ -244,8 +247,6 @@ main > h1 + .problem { margin-top: .7rem; }
 .stores .state { white-space: pre-line; }
 .stores thead, .stores strong { white-space: nowrap; }
 .create { display: grid; gap: .7rem; justify-items: start; max-width: 32rem; margin-top: 1.2rem; padding: .8rem 1rem; background: var(--mantle); border: 1px solid var(--surface1); border-radius: .4rem; overflow-wrap: anywhere; }
-/* Room to scroll the last form from under the notices. */
-.create:last-child { margin-bottom: 6rem; }
 .create h2, .settings h2, .problem h2 { font-size: 1rem; }
 .create label { display: grid; gap: .2rem; width: 100%; }
 .create input { width: 100%; padding: .45rem .7rem; font: inherit; color: var(--text); background: var(--base); border: 1px solid var(--overlay1); border-radius: .4rem; }
@@ -284,6 +285,8 @@ main > h1 + .problem { margin-top: .7rem; }
   .preview { order: -1; z-index: 1; max-height: 50vh; }
   .agents { display: flex; flex-direction: column; align-items: stretch; }
   .pane { order: -1; z-index: 1; max-height: 50vh; background: var(--base); }
+  /* The page keeps a part of the window between the preview and the notices. */
+  .notices { max-height: 35vh; }
 }
 
 @media (max-width: 699px) {

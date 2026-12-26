@@ -77,7 +77,7 @@ func TestThePageHeadConfiguresHtmx(t *testing.T) {
 
 	h := newHarness(t, t.TempDir())
 	assertHas(t, h.get("/board").Body.String(),
-		`<meta name="htmx-config" content='{"noSwap":[204,304,"40x","41x",421,423,424,425,426,428,429,431,451,"5xx"],"morphIgnore":["data-htmx-powered","open","aria-busy"]}'>`,
+		`<meta name="htmx-config" content='{"noSwap":[204,304,"40x","41x",421,423,424,425,426,428,429,431,451,"5xx"],"morphIgnore":["data-htmx-powered","open"]}'>`,
 		`<body hx-headers:inherited='{"X-Store": "`+h.currentStore().number+`"}'>`)
 }
 

@@ -175,18 +175,21 @@
     letGo();
   });
 
-  // A busy store can hold a move for some seconds. The card says so until the
-  // answer, also over a refresh (morphIgnore in layout.html).
-  const movedCards = new Map();
+  // A busy store can hold a move for some seconds. The card of the issue says so
+  // until the last answer, also when a filter took it away and brings a new one.
+  const moves = new Map();
+  const markMovedCards = () => {
+    const moved = new Set(moves.values());
+    for (const card of document.querySelectorAll(".board .card")) card.ariaBusy = moved.has(card.dataset.id) ? "true" : null;
+  };
   document.addEventListener("htmx:before:request", ({ detail: { ctx } }) => {
     if (!ctx.sourceElement.matches("[data-column]")) return;
-    const card = ctx.sourceElement.closest(".card");
-    card.ariaBusy = "true";
-    movedCards.set(ctx, card);
+    moves.set(ctx, ctx.sourceElement.closest(".card").dataset.id);
+    markMovedCards();
   });
+  document.addEventListener("htmx:after:swap", markMovedCards);
   document.addEventListener("htmx:finally:request", ({ detail: { ctx } }) => {
-    movedCards.get(ctx)?.removeAttribute("aria-busy");
-    movedCards.delete(ctx);
+    if (moves.delete(ctx)) markMovedCards();
   });
 
   // The menu closes when the focus leaves it, so it cannot hold the region
@@ -351,15 +354,17 @@
 
   // The head and the foot of a page are the parts that stay at the two ends of
   // the window. The notices stand over the foot, and the focus stays between
-  // the two, whatever their heights.
+  // the head and the notices, whatever their heights.
+  const edgeNames = ["head", "foot", "notices"];
   const edges = new ResizeObserver((entries) => {
     for (const { target } of entries) {
-      if (target.isConnected) document.documentElement.style.setProperty("head" in target.dataset ? "--head" : "--foot", `${target.offsetHeight}px`);
+      const name = edgeNames.find((edge) => edge in target.dataset);
+      if (target.isConnected) document.documentElement.style.setProperty(`--${name}`, `${target.offsetHeight}px`);
     }
   });
   const followEdges = () => {
     edges.disconnect();
-    for (const name of ["head", "foot"]) {
+    for (const name of edgeNames) {
       const edge = document.querySelector(`[data-${name}]`);
       if (edge) edges.observe(edge);
       else document.documentElement.style.removeProperty(`--${name}`);

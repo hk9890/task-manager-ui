@@ -200,7 +200,7 @@ And for the code around them:
   `internal/web/static/app.js`): a refresh waits, and so does an answer on its way.
 - Mark the part of a page that stays at the end of the window with `data-foot`, so the notices stand
   over it, and one of variable height that stays at the top with `data-head`. The focus then never goes
-  behind them (`scroll-padding-block`, `internal/web/static/app.css`).
+  behind them, nor behind the notices (`scroll-padding-block`, `internal/web/static/app.css`).
 - Every timer of the agent poll is in `Server.followAgents` (`internal/web/agentactions.go`): it polls
   while a page is visible. After an action that starts or closes an agent, make its change to
   `Server.agentState` through `Server.pollAgentsAgain`.

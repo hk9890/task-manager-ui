@@ -476,7 +476,7 @@ func TestPagesMarkThePartsThatStayInView(t *testing.T) {
 
 	h := newHarness(t, t.TempDir())
 	h.seedForm()
-	assertHas(t, h.get("/issues/demo-1").Body.String(), "<header data-head>", " data-foot>")
+	assertHas(t, h.get("/issues/demo-1").Body.String(), "<header data-head>", " data-foot>", " data-notices>")
 	for _, target := range []string{"/issues/new", "/issues/demo-1/edit"} {
 		assertHas(t, h.get(target).Body.String(), `<div class="actions" data-foot>`)
 	}
