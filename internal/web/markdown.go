@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"html/template"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/yuin/goldmark"
@@ -35,11 +36,39 @@ var issueMarkdown = goldmark.New(
 	goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(visibleSource{}, 100))),
 )
 
+// maxMarkdownBytes is the longest text that is drawn as Markdown. The time of
+// goldmark grows with the square of a run of markers such as "*a_ ", and
+// nothing can stop it once it runs.
+const maxMarkdownBytes = 64 << 10
+
+// deepNesting is a line that opens 100 quotes and lists in each other. These
+// take the longest for their size, so a text below maxMarkdownBytes needs this
+// limit too.
+var deepNesting = regexp.MustCompile(`(?m)^(?:[ \t]*(?:>|(?:[-+*]|\d{1,9}[.)])[ \t])){100}`)
+
+// plainReason is why source is drawn as plain text, or "" for Markdown.
+func plainReason(source string) string {
+	switch {
+	case len(source) > maxMarkdownBytes:
+		return "Shown as plain text, because it is longer than 64 KB."
+	case deepNesting.MatchString(source):
+		return "Shown as plain text, because a line has 100 or more quotes or lists in each other."
+	}
+	return ""
+}
+
 // renderMarkdown is source as HTML. Nothing in it is HTML of its author.
 func renderMarkdown(source string) template.HTML {
+	source = strings.ReplaceAll(source, "\r\n", "\n")
 	var out bytes.Buffer
-	// Only the writer can fail, and a buffer does not.
-	_ = issueMarkdown.Convert([]byte(strings.ReplaceAll(source, "\r\n", "\n")), &out)
+	if reason := plainReason(source); reason != "" {
+		out.WriteString(`<p class="code-info">` + reason + "</p>\n" + `<pre class="source">`)
+		out.Write(util.EscapeHTML([]byte(source)))
+		out.WriteString("</pre>\n")
+	} else {
+		// Only the writer can fail, and a buffer does not.
+		_ = issueMarkdown.Convert([]byte(source), &out)
+	}
 	// The output is cleaned and not the source, because a character reference
 	// such as &#x202e; becomes its character on the way. A tab stays: it
 	// indents code.
