@@ -21,7 +21,7 @@ Accepted risk: while the app does not run, a local program on its port can recei
 the bookmark or an open page, and use it later. It can also leave a service worker at the address. A
 delete of the login file ends both at the next start.
 
-The pages are Go templates with htmx and one script of our own. Every asset is embedded in the
+The pages are Go templates with htmx and two scripts of our own. Every asset is embedded in the
 binary; the build needs no Node and a page loads nothing from the network.
 
 Decisions 0005 and 0006 are about the terminal interface only. Of 0002 and 0003, the web interface

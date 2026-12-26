@@ -38,6 +38,7 @@ The repository uses a two-tier model.
 |---|---|---|
 | App behavior given any repository state (model logic, view rendering, key handling) | Tier 1 — unit | hand-rolled stub `repository.Repository` or `memory.New()` seeded via `Seed` / `SeedComments` / `SeedClosed` / `SeedCatalogs` |
 | `taskmgr` backend semantics (reads, mutations, write-path error mapping) | `internal/repository/taskmgr/repository_test.go` | a real `tasks.Store` via `tasks.Init(t.TempDir(), ...)` wrapped by `taskmgr.New` |
+| A state rule of the web pages (`internal/web/static/rules.js`) | Tier 1 — unit, `internal/web/rules_test.go` | the steps of `ruleCases`, which runs the script in goja, with no browser. What `app.js` does is checked in a browser ([RUNNING.md](RUNNING.md#web-launch-contract)) |
 | Files the code reads or writes | Tier 1 — unit | real files under `t.TempDir()` |
 | A real OS seam: a subprocess or a listener on a network port, loopback too | Tier 2 — a `//go:build integration` test | the real process or port, run under `mise run test:integration` |
 

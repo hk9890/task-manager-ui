@@ -375,7 +375,7 @@ type turnView struct {
 	Refused bool
 }
 
-// promptMark tells app.js one prompt from another, by the time of its turn.
+// promptMark tells rules.js one prompt from another, by the time of its turn.
 func promptMark(asked time.Time) string { return strconv.FormatInt(asked.UnixNano(), 10) }
 
 type sessionView struct {
