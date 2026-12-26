@@ -1,4 +1,4 @@
-{{define "panel"}}<section class="chat" data-chat="{{.Number}}" aria-labelledby="chat-title">
+{{define "panel"}}<section class="chat" data-chat="{{.Number}}" data-since="{{.Since}}" aria-labelledby="chat-title">
 <div class="chat-bar">{{template "chat-head" .}}<button type="button" data-does="conversation.hide">Hide</button></div>
 {{if .Number}}<form id="chat-form" method="post" hx-post="{{.URL}}/send" hx-swap="none" hx-sync="this:drop" hx-disable="find .primary" autocomplete="off">
 <p class="actions"><button type="button" hx-post="{{.URL}}/new" hx-target="#agent" hx-swap="innerHTML">New</button> <button type="button" hx-get="{{.URL}}?part=update&amp;sessions=1" hx-target="#transcript" hx-swap="outerMorph">Sessions</button> <button type="button" hx-post="{{.URL}}/terminal" hx-swap="none" hx-disable="this">Terminal</button> <button type="button" hx-post="{{.URL}}/close" hx-target="#dialog" hx-swap="innerHTML" hx-disable="this">Close agent</button></p>
@@ -39,7 +39,7 @@
 <button type="button" hx-get="{{.URL}}?part=update" hx-target="#transcript" hx-swap="outerMorph">Back to the conversation</button>
 </section>
 {{else if .Number}}<div class="turns" role="log" aria-label="Conversation" tabindex="0">
-{{range $i, $turn := .Turns}}<div class="turn" id="turn-{{$i}}" data-role="{{.Role}}"{{if eq .Role "you"}} data-text="{{.Text}}"{{end}}>{{if .Label}}<p class="by">{{.Label}}{{if eq .Role "you"}} <button type="button" data-does="conversation.recall-prompt">Use again</button>{{end}}</p>
+{{range $i, $turn := .Turns}}<div class="turn" id="turn-{{$i}}" data-role="{{.Role}}"{{if eq .Role "you"}} data-text="{{.Text}}" data-prompt="{{.Prompt}}"{{if .Refused}} data-refused{{end}}{{end}}>{{if .Label}}<p class="by">{{.Label}}{{if eq .Role "you"}} <button type="button" data-does="conversation.recall-prompt">Use again</button>{{end}}</p>
 {{end}}{{if .Body}}<div class="markdown">{{.Body}}</div>{{else}}<p>{{.Text}}</p>{{end}}</div>
 {{else}}<p class="empty">Ask anything. The agent gets the context above. It answers only, unless you let it change the issues.</p>
 {{end}}</div>

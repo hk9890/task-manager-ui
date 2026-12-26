@@ -45,6 +45,8 @@ type PromptWork struct {
 	Save func()
 	// Run sends the prompt and links the agent to its issues.
 	Run func(context.Context) PromptDelivery
+	// Asked is the time of the prompt's turn.
+	Asked time.Time
 }
 
 // PromptDelivery is how a prompt ended: what ApplyDelivery or
@@ -116,7 +118,7 @@ func (s Services) PreparePrompt(logger *slog.Logger, agents *AgentState, convers
 	}
 	conv.Busy, conv.sendingIn = true, s.ActiveStorePath
 	agents.BeginPrompt()
-	work := PromptWork{Save: conversations.Save(logger, s.AgentSessions, s.ActiveStorePath)}
+	work := PromptWork{Save: conversations.Save(logger, s.AgentSessions, s.ActiveStorePath), Asked: now}
 
 	host, repo, root, links := s.Agents, s.Repo, s.ProjectRoot, LinkTargets(req.Chips, req.MayChange)
 	session := conv.Kept.Session
@@ -168,7 +170,8 @@ const (
 	PromptTaken DeliveryOutcome = iota
 	// NoAgentStarted is a first prompt with no agent, or none with a session.
 	NoAgentStarted
-	// FirstPromptFailed is an agent that started and did not get the prompt.
+	// FirstPromptFailed is an agent that started and did not get the prompt, or
+	// did not start on it.
 	FirstPromptFailed
 	// PromptNotStartedOn is a follow-up the agent took and did not start on:
 	// it has no turn to wait for.
@@ -206,6 +209,7 @@ func ApplyDelivery(agents *AgentState, d PromptDelivery, chats ...*Chat) Deliver
 			conv.Agent = d.Agent
 		}
 		conv.failDelivery(fmt.Sprintf("Could not start an agent: %v", err))
+		conv.Refused = d.asked
 		return DeliveryResult{Outcome: NoAgentStarted, Err: err}
 	}
 	result := DeliveryResult{Err: d.Err}
@@ -223,12 +227,16 @@ func ApplyDelivery(agents *AgentState, d PromptDelivery, chats ...*Chat) Deliver
 	switch {
 	case d.Started && d.Err != nil:
 		conv.failDelivery(fmt.Sprintf("Started %s, but the prompt failed: %v", displaytext.OneLine(d.Agent.Title()), d.Err))
+		if !errors.Is(d.Err, agent.ErrStillIdle) {
+			conv.Refused = d.asked
+		}
 		result.Outcome = FirstPromptFailed
 	case d.stillIdle:
 		conv.failDelivery("The agent took the text but did not start on it: check its tab (Terminal).")
 		result.Outcome = PromptNotStartedOn
 	case d.Err != nil:
 		conv.failDelivery(fmt.Sprintf("Not sent: %v", d.Err))
+		conv.Refused = d.asked
 		result.Outcome = PromptNotSent
 	default:
 		markSent(&conv.Kept, d)

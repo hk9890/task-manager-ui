@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"html"
 	"net/http"
@@ -21,6 +22,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/repository"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
+	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 )
 
 // panelPage is what a page knows of its panel.
@@ -68,7 +70,7 @@ func (h *harness) press(control string, p panelPage, text string, more ...string
 // send sends a prompt that the server must take, and waits until all is quiet.
 func (h *harness) send(t *testing.T, p panelPage, text string, more ...string) {
 	t.Helper()
-	if w := h.press("send", p, text, more...); w.Code != http.StatusNoContent || w.Header().Get("HX-Trigger") != eventTextTaken {
+	if w := h.press("send", p, text, more...); w.Code != http.StatusNoContent || !strings.Contains(w.Header().Get("HX-Trigger"), eventTextTaken) {
 		t.Fatalf("%q was not taken: %d, notices %q", text, w.Code, h.noticeTexts())
 	}
 	synctest.Wait()
@@ -240,6 +242,70 @@ func TestAPromptCarriesWhatThePageShows(t *testing.T) {
 			}
 		}
 	})
+}
+
+// The stream can tell of an answer while the panel is read, when no transcript
+// is on the page. The panel says what it is from before, so the page reads it
+// again.
+func TestAChangeWhileThePanelIsReadIsAfterItsValue(t *testing.T) {
+	t.Parallel()
+
+	inChat(t, func(t *testing.T, h *harness) {
+		p := h.openChat(t, "issue", "demo-2")
+		slow := slowIssues{h.repo, make(chan struct{})}
+		h.store.services.Repo = slow
+		answers := make(chan string, 1)
+		go func() { answers <- h.get("/chats/" + p.number + "?page=/issues/demo-2").Body.String() }()
+		synctest.Wait()
+		h.publish(topicChat, "")
+		close(slow.step)
+		since := regexp.MustCompile(`data-since="([^"]+)"`).FindStringSubmatch(<-answers)
+		if since == nil {
+			t.Fatal("the panel has no value of the stream")
+		}
+		page := h.open(since[1], nil)
+		defer page.leave()
+		page.want(t, "a change during the read", "chat")
+	})
+}
+
+// app.js puts the text of a prompt that the agent did not get back into the
+// field. It knows the prompt by the mark that the answer to the send gave.
+func TestThePanelMarksAPromptThatTheAgentDidNotGet(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		issue   string
+		fail    func(*fakes.FakeAgentHost)
+		refused bool
+	}{
+		"the host refuses a prompt":     {"demo-1", func(f *fakes.FakeAgentHost) { f.PromptErr = errors.New("refused") }, true},
+		"no agent starts":               {"demo-2", func(f *fakes.FakeAgentHost) { f.Started, f.StartErr = agent.Agent{}, errors.New("no tab") }, true},
+		"an agent starts without it":    {"demo-2", func(f *fakes.FakeAgentHost) { f.StartErr = errors.New("refused") }, true},
+		"the agent has the text":        {"demo-1", func(f *fakes.FakeAgentHost) { f.PromptErr = agent.ErrStillIdle }, false},
+		"a new agent has the text":      {"demo-2", func(f *fakes.FakeAgentHost) { f.StartErr = agent.ErrStillIdle }, false},
+		"the agent answers":             {"demo-1", func(*fakes.FakeAgentHost) {}, false},
+		"the agent does not say a word": {"demo-1", func(f *fakes.FakeAgentHost) { f.WaitErr = errors.New("gone") }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			inChat(t, func(t *testing.T, h *harness) {
+				p := h.openChat(t, "issue", tc.issue)
+				h.agents.Change(func() { tc.fail(h.agents) })
+				w := h.press("send", p, "Why does\r\nit fail?")
+				synctest.Wait()
+				mark := regexp.MustCompile(`^{"chat-taken":{"prompt":"(\d+)"}}$`).FindStringSubmatch(w.Header().Get("HX-Trigger"))
+				if mark == nil {
+					t.Fatalf("the prompt has no mark: %d with %q", w.Code, w.Header().Get("HX-Trigger"))
+				}
+				body := h.get("/chats/" + p.number + "?part=update").Body.String()
+				assertHas(t, body, `data-text="Why does it fail?" data-prompt="`+mark[1]+`"`)
+				if got := strings.Contains(body, `data-prompt="`+mark[1]+`" data-refused>`); got != tc.refused {
+					t.Errorf("refused is %v, want %v:\n%s", got, tc.refused, body)
+				}
+			})
+		})
+	}
 }
 
 // A tab keeps the number of its chat over a restart of the app.
@@ -625,7 +691,7 @@ func TestTheControlsOfThePanelCallTheHost(t *testing.T) {
 					got = append(got, call.Method+" "+call.Arg)
 				}
 			}
-			if w.Code != http.StatusNoContent || w.Header().Get("HX-Trigger") != trigger || !slices.Equal(got, want) {
+			if w.Code != http.StatusNoContent || !strings.Contains(w.Header().Get("HX-Trigger"), trigger) || (trigger == "") != (w.Header().Get("HX-Trigger") == "") || !slices.Equal(got, want) {
 				t.Errorf("%s: %d, %q, calls %q; want the calls %q", what, w.Code, w.Header().Get("HX-Trigger"), got, want)
 			}
 		}

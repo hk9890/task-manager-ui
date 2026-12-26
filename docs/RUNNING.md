@@ -248,6 +248,9 @@ must report `changed: false`.
     stays with its text.
   - `Hide` during a turn: the answer leaves a notice, and its `Open` shows the conversation. With the panel
     open on it there is no notice.
+  - With an `agent prompt` that exits 1, a question to an idle agent is in the field again, beside its `Not
+    sent` note. With an `agent read` that answers at once, `Conversation` on an agent that the app did not
+    prompt shows its last message with no reload.
   - Stop the app during a turn and start it again on the same `--port` and `XDG_STATE_HOME`. The issue then
     opens with the answer, and with no "No answer" line.
   - A text selected with the mouse in a description, a comment, a preview or an answer opens a menu. `Ask
