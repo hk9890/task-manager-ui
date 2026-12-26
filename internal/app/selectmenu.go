@@ -84,11 +84,11 @@ func (m *Model) selectionActions(text string) []selectionAction {
 			return m.openAgentWindow(text)
 		}},
 		{entry: selectmenu.Entry{Icon: styles.Glyphs.MenuSearch, Label: "Search the store", Disabled: !canAct}, run: func(m *Model) tea.Cmd {
-			m.agentWin.visible = false
+			m.agentWin.Hide()
 			return m.searchSelection(text)
 		}},
 		{entry: selectmenu.Entry{Icon: styles.Glyphs.MenuQuote, Label: quote, Disabled: !canQuote}, run: func(m *Model) tea.Cmd {
-			m.agentWin.visible = false
+			m.agentWin.Hide()
 			m.quoteInComment(issue, text)
 			return nil
 		}},

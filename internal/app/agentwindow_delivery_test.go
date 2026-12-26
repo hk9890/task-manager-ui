@@ -40,8 +40,8 @@ func TestAFailedStartBehindTheWindowIsReported(t *testing.T) {
 	client.StartErr = errors.New("revier is not installed")
 	m = pressKey(t, m, "alt+i")
 	m = typeInto(t, m, "hello")
-	cmd := m.submitAgentInput()
-	m.agentWin.visible = false
+	m, cmd := submitPrompt(t, m)
+	m.agentWin.Hide()
 	m = applyMessages(t, m, runBatch(cmd))
 
 	if view := m.toast.View(); !strings.Contains(view, "alt+i to read") || !strings.Contains(view, "revier is not installed") {
@@ -57,7 +57,7 @@ func TestAStartOfAStoreLeftIsKeptInItsFile(t *testing.T) {
 	m = pressKey(t, withKept(t, m), "alt+i")
 	left := m
 	m = typeInto(t, m, "hello")
-	start := m.submitAgentInput()
+	m, start := submitPrompt(t, m)
 
 	switchToOtherStore(t, &m)
 	applyMessages(t, m, runBatch(start))
@@ -74,7 +74,7 @@ func secondInstance(t *testing.T, first Model, agents ...agent.Agent) Model {
 	second, _, _, _ := agentShell(t, agents...)
 	second.services.AgentSessions, second.services.ActiveStorePath = first.services.AgentSessions, first.services.ActiveStorePath
 	second.agentConvs.Take(second.logger(), second.services.ReadConversations())
-	if entries := second.sessionEntries(); len(entries) != 1 || entries[0].Conv == nil {
+	if entries := sessionEntries(second); len(entries) != 1 || entries[0].Conv == nil {
 		t.Fatalf("fixture: the second instance holds %+v, want one conversation", entries)
 	}
 	return second
@@ -105,7 +105,8 @@ func TestAnotherInstanceKeepsTheSessionOfAStartedAgent(t *testing.T) {
 			client.Started = startedOnTab9()
 			first = pressKey(t, withKept(t, first), "alt+i")
 			first = typeInto(t, first, "hello")
-			started := runBatch(first.submitAgentInput())
+			first, start := submitPrompt(t, first)
+			started := runBatch(start)
 			second := pressKey(t, secondInstance(t, first), "alt+i")
 
 			// The start is recorded, and its answer is still to come.
@@ -133,7 +134,8 @@ func TestANoteOnAnOlderCopyKeepsTheAnswerOfAnotherInstance(t *testing.T) {
 	client.Started, client.Said = startedOnTab9(), "the answer"
 	first = pressKey(t, withKept(t, first), "alt+i")
 	first = typeInto(t, first, "hello")
-	started := runBatch(first.submitAgentInput())
+	first, start := submitPrompt(t, first)
+	started := runBatch(start)
 	second := pressKey(t, secondInstance(t, first), "alt+i")
 	first = applyMessages(t, first, started)
 
@@ -157,10 +159,10 @@ func TestOpeningAnOlderCopyKeepsTheSentMarkOfAnotherInstance(t *testing.T) {
 	first.agentConvs.Take(first.logger(), first.services.ReadConversations())
 	second := secondInstance(t, first, runningOnTab3())
 	runBatch(first.follow(first.services.ApplyDelivery(first.logger(), &first.agentState, &first.agentConvs,
-		core.PromptDelivery{Conv: first.sessionEntries()[0].Conv, Agent: runningOnTab3()})))
+		core.PromptDelivery{Conv: sessionEntries(first)[0].Conv, Agent: runningOnTab3()})))
 
 	second = pressKey(t, second, "alt+i")
-	if ids := second.sessionEntries()[0].Conv.Kept.IssueIDs; len(ids) != 1 || ids[0] != "tm-1" {
+	if ids := sessionEntries(second)[0].Conv.Kept.IssueIDs; len(ids) != 1 || ids[0] != "tm-1" {
 		t.Fatalf("fixture: IssueIDs = %v, want the issue filled in", ids)
 	}
 	saveCopy(second)
@@ -177,7 +179,8 @@ func TestAnotherInstanceKeepsTheNoteOfAFailedStart(t *testing.T) {
 	client.StartErr = errors.New("revier is not installed")
 	first = pressKey(t, withKept(t, first), "alt+i")
 	first = typeInto(t, first, "hello")
-	started := runBatch(first.submitAgentInput())
+	first, start := submitPrompt(t, first)
+	started := runBatch(start)
 	second := secondInstance(t, first)
 	first = applyMessages(t, first, started)
 
@@ -197,7 +200,8 @@ func TestAStartEndsInTheStoreThatIsOpenAgain(t *testing.T) {
 	m = pressKey(t, withKept(t, m), "alt+i")
 	demo := m.services
 	m = typeInto(t, m, "hello")
-	start := runBatch(m.submitAgentInput())
+	m, prompt := submitPrompt(t, m)
+	start := runBatch(prompt)
 
 	switchToOtherStore(t, &m)
 	m.bindStore(demo)
@@ -206,7 +210,7 @@ func TestAStartEndsInTheStoreThatIsOpenAgain(t *testing.T) {
 	if kept := keptConversation(t, m); kept.Session != "s-9" || len(kept.Turns) != 2 || kept.Turns[1].Text != "the answer" {
 		t.Fatalf("kept = %+v, want the session, the prompt and its answer", kept)
 	}
-	if entries := m.sessionEntries(); len(entries) != 1 || entries[0].Conv == nil || entries[0].Conv.Agent.Session != "s-9" {
+	if entries := sessionEntries(m); len(entries) != 1 || entries[0].Conv == nil || entries[0].Conv.Agent.Session != "s-9" {
 		t.Errorf("sessions = %+v, want the one conversation on its agent", entries)
 	}
 }
@@ -254,23 +258,8 @@ func TestAnIntentLeavesTheSwitchAsItWas(t *testing.T) {
 	m = pressKey(t, m, "alt+i")
 	m = command(t, m, "/implement")
 
-	if m.agentWin.chat.Conv.Kept.MayChange {
+	if m.agentWin.Chat().Conv.Kept.MayChange {
 		t.Error("the conversation keeps may change after an intent, want answers only")
-	}
-}
-
-// Up and down walk the history past a recalled slash command.
-func TestHistoryWalksPastASlashCommand(t *testing.T) {
-	m, _, _, _ := agentShell(t)
-	m = pressKey(t, m, "alt+i")
-	m.agentWin.history = []string{"why?", "/sessions"}
-	m.agentWin.histPos = 2
-
-	m = pressKey(t, m, "up")
-	m = pressKey(t, m, "up")
-
-	if m.agentWin.input != "why?" {
-		t.Errorf("input = %q, want %q", m.agentWin.input, "why?")
 	}
 }
 
@@ -282,8 +271,8 @@ func TestALongAnswerReportIsHeldWithItsKey(t *testing.T) {
 	client.Said = "Done.\n" + `{"status":"done","summary":"` + strings.Repeat("a long summary of the answer ", 20) + `"}`
 	m = pressKey(t, m, "alt+i")
 	m = typeInto(t, m, "long?")
-	cmd := m.submitAgentInput()
-	m.agentWin.visible = false
+	m, cmd := submitPrompt(t, m)
+	m.agentWin.Hide()
 	m = applyMessages(t, m, runBatch(cmd))
 
 	if !m.toast.Held() || !strings.Contains(m.toast.View(), "alt+i to read") {

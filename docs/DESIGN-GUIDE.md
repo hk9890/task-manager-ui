@@ -984,10 +984,10 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   order — help or a dialog, surface above the shell, header, active surface — and hands the
   surface a `mode.MouseMsg` in that surface's own coordinates. A mode never sees the raw event.
 - The agent window takes every event while it is up and no action modal stands over it, before
-  `Model.handleMouse` (`Model.update`): the wheel scrolls its transcript three rows a notch
-  (`Model.agentWindowMouse`), as `pgup` and `pgdown` scroll it, and a drag selects text as it does
+  `Model.handleMouse` (`Model.update`, `Model.agentWindowMouse`): the wheel scrolls its transcript
+  three rows a notch, as `pgup` and `pgdown` scroll it, and a drag selects text as it does
   anywhere (`mouseHeld`). A click runs the button under it as its key does, and the button under
-  the pointer is lit as a button in a pane is (`Model.agentWindowPointer`).
+  the pointer is lit as a button in a pane is (`HandleMouse`, `internal/mode/agentwindow`).
 - Help or an open dialog takes the event and the surface below gets a `mode.MouseLeave`. Help
   scrolls three lines a wheel notch (`helpWheelLines`) and no more than `helpscreen.PageRows`, so a
   body of a few rows skips no line, as it scrolls on the detail scroll keys (`Model.scrollHelp`);
@@ -1100,8 +1100,8 @@ The selection menu is the one exception: no key selects text, so no key reaches 
 
 ## The agent window
 
-The agent window (`internal/app/agentwindow.go`, drawn by `internal/ui/agentwindow`) is a
-conversation with one coding agent, over the live screen
+The agent window (`internal/mode/agentwindow`, drawn by `internal/ui/agentwindow`; the shell opens it
+in `internal/app/agentwindow.go`) is a conversation with one coding agent, over the live screen
 ([decision 0009](decisions/0009-the-agent-window-holds-a-conversation-through-the-agent-host.md)).
 
 - `launch_agent` opens it on Board, Docs, the Agents tab, the store search and Detail; it does
@@ -1114,7 +1114,7 @@ conversation with one coding agent, over the live screen
   (`agentwindow.Size`), under the action modal and the toast (`Model.withAgentWindow`). It is not
   counted in `Model.overlayOpen`, so the auto refresh and the store watch go on under it. While it
   is up it takes every key and paste; quit still quits, and `toggle_help` opens help while the
-  window stays.
+  window stays (`Model.agentWindowKey`).
 - Its top border is `Agent · new conversation`, or `Agent · ` and the agent's title, or, with no
   agent title, the conversation's first prompt. Its first row
   is the context: `context`, muted, then one chip per part, in `TextSecondaryColor` on
@@ -1159,7 +1159,7 @@ conversation with one coding agent, over the live screen
   issue, one that may change them links every open issue of the context (`core.LinkTargets`). A
   closed issue gets no link, because the store refuses the label.
 - A line that starts with `/` and holds no space shows the command list over the bottom of the
-  transcript (`Model.matchingCommands`): a `styles.ListDivider` head, then a row per command
+  transcript (`matchingCommands`, `internal/mode/agentwindow/model.go`): a `styles.ListDivider` head, then a row per command
   that starts with the line, the name and its help in `TextMutedColor`, the cursor's row on the
   selection band. `up` and `down` move the cursor, `tab` completes the name, and `enter` runs
   the command under the cursor once a letter of it is typed; a lone `/` runs nothing, and with no
@@ -1187,7 +1187,7 @@ conversation with one coding agent, over the live screen
   session once. It starts the Agents tab's first read when the tab has not had one, and the list
   fills in when the read lands. A row is the status word (`no agent` for a kept conversation
   with no session), then the title and the issues; an empty list says `none`. `enter` puts the window on that session, `alt+t` continues it in its tab as `Terminal`
-  does, the `close_agent` key closes its live agent or unlinks a gone one (`Model.closeSession`), and
+  does, the `close_agent` key closes its live agent or unlinks a gone one (`closeSession`, `internal/mode/agentwindow/model.go`), and
   Escape goes back.
 - On a session the window did not drive, such as an agent started in its tab, one `Host.Read`
   fills in the agent's last answer, and a muted note says that the earlier history is in its
@@ -1223,7 +1223,7 @@ conversation with one coding agent, over the live screen
   so). It is a success toast when the agent is done, an error toast when it failed or did not
   answer, and a warning toast when it asks a question or waits for you. `Model.showReport` draws
   it: it wraps over up to three lines, and one cut to fit them stays until Escape or the next
-  toast. The next `launch_agent` opens that conversation (`agentWindow.unread`).
+  toast. The next `launch_agent` opens that conversation (`Model.unreadAnswer`).
 - The conversations of a store are kept on this machine (`internal/agentsession`,
   [decision 0010](decisions/0010-taskmgr-ui-keeps-the-agent-conversations-of-a-store-on-this-machine.md)).
   A store switch empties the window (`Model.bindStore`). Each open of the window or of `Sessions`

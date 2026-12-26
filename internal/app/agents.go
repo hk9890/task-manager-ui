@@ -50,8 +50,8 @@ func (m *Model) pollAgentsNow() tea.Cmd {
 // missed answer: the next open of it does.
 func (m *Model) applyAgentList(msg agentsListedMsg) tea.Cmd {
 	var shown []*core.Chat
-	if m.agentWin.visible {
-		shown = append(shown, &m.agentWin.chat)
+	if m.agentWin.Visible() {
+		shown = append(shown, m.agentWin.Chat())
 	}
 	return m.follow(m.services.ApplyPoll(m.logger(), &m.agentState, msg.agents, msg.err, shown...))
 }

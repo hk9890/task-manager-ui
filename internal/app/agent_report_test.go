@@ -26,8 +26,8 @@ func TestTheWindowAndTheAnswerToastNameTheAgentByItsTitle(t *testing.T) {
 	m = pressKey(t, m, "alt+i")
 	m = typeInto(t, m, "make the title shorter")
 	testui.AssertContainsAll(t, plainShell(m), "Agent · new conversation")
-	cmd := m.submitAgentInput()
-	m.agentWin.visible = false
+	m, cmd := submitPrompt(t, m)
+	m.agentWin.Hide()
 	m = applyMessages(t, m, runBatch(cmd))
 
 	if view := m.toast.View(); !strings.Contains(view, "task-manager-ui-9 answered: Shortened the title.") {

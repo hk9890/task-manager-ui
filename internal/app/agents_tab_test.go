@@ -383,8 +383,8 @@ func TestAgentsAreOffWithoutAnAccessibleProjectPath(t *testing.T) {
 			m, client, _, _ := agentShellAt(t, tc.root, runningOnTab3())
 
 			m = pressKey(t, m, "alt+i")
-			if m.agentWin.visible || !strings.Contains(m.toast.View(), tc.toast) {
-				t.Errorf("alt+i opened the window %v, toast %q; want the toast %q", m.agentWin.visible, m.toast.View(), tc.toast)
+			if m.agentWin.Visible() || !strings.Contains(m.toast.View(), tc.toast) {
+				t.Errorf("alt+i opened the window %v, toast %q; want the toast %q", m.agentWin.Visible(), m.toast.View(), tc.toast)
 			}
 
 			m = pressKey(t, m, "esc")

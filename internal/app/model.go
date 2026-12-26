@@ -17,6 +17,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/logging"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	agentsmode "github.com/hk9890/task-manager-ui/internal/mode/agents"
+	agentwindowmode "github.com/hk9890/task-manager-ui/internal/mode/agentwindow"
 	boardmode "github.com/hk9890/task-manager-ui/internal/mode/board"
 	configscreenmode "github.com/hk9890/task-manager-ui/internal/mode/configscreen"
 	"github.com/hk9890/task-manager-ui/internal/mode/detail"
@@ -168,9 +169,11 @@ type Model struct {
 	agentClose      *agent.Agent
 
 	// agentWin is the agent window, and agentConvs the agent conversations
-	// of the store.
-	agentWin   agentWindow
-	agentConvs core.Conversations
+	// of the store. unreadAnswer is the conversation whose answer a toast
+	// announced: the next launch_agent opens the window on it.
+	agentWin     *agentwindowmode.Model
+	agentConvs   core.Conversations
+	unreadAnswer *core.Conversation
 	// agentButtonHover is true while the pointer is on the agent button of
 	// the tab line.
 	agentButtonHover bool
@@ -326,8 +329,10 @@ func (m *Model) bindStore(services core.Services) {
 	// starts after the bind resolves the new one.
 	m.agentState.LeaveStore()
 	m.agentPollOwed = false
-	m.agentWin = agentWindow{}
+	m.agentWin = agentwindowmode.NewModel(m.keys)
+	m.agentWin.SetSize(m.width, m.height)
 	m.agentConvs.LeaveStore()
+	m.unreadAnswer = nil
 	m.agents.SetAgents(nil, false, time.Time{}, m.services.AgentsAbsent(m.projectRootMissing, nil), nil)
 	m.applyWorkspaceSizeToBrowseModes()
 
@@ -683,13 +688,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// The window takes the mouse: the wheel scrolls its transcript, a
 		// click runs a button, and a drag selects text, in it as anywhere
 		// (decision 0006).
-		if m.agentWin.visible && !m.overlayOpen() {
-			if event.act == pointerWheel {
-				return m.agentWindowMouse(mouse), nil
+		if m.agentWin.Visible() && !m.overlayOpen() {
+			var held tea.Cmd
+			if event.act != pointerWheel {
+				m, held, _ = m.mouseHeld(event)
 			}
-			next, cmd, _ := m.mouseHeld(event)
-			press := next.agentWindowPointer(event)
-			return next, batchCmds(cmd, press)
+			cmd := m.agentWindowMouse(event)
+			return m, batchCmds(held, cmd)
 		}
 		next, cmd, handled := m.mouseHeld(event)
 		if handled {
@@ -721,12 +726,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	// The agent window takes every key and paste, under a question of the
 	// action modal it opened (the close of its agent).
-	if m.agentWin.visible && !m.overlayOpen() {
+	if m.agentWin.Visible() && !m.overlayOpen() {
 		switch msg := msg.(type) {
 		case tea.KeyPressMsg:
-			return m.agentWindowKey(msg)
+			cmd := m.agentWindowKey(msg)
+			return m, cmd
 		case tea.PasteMsg:
-			m.agentWindowPaste(msg)
+			m.agentWin.HandlePaste(msg)
 			return m, nil
 		}
 	}
@@ -772,6 +778,12 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, batchCmds(modeCmd, m.scheduleAgentPoll(), m.pollAgentsCmd())
 	case agentsListedMsg:
 		return m, batchCmds(modeCmd, m.applyAgentList(msg))
+	case agentwindowmode.StepMsg:
+		return m, batchCmds(modeCmd, m.runChatStep(msg))
+	case agentwindowmode.SessionsOpenedMsg:
+		return m, batchCmds(modeCmd, m.readSessionRows())
+	case agentwindowmode.SessionShownMsg:
+		return m, batchCmds(modeCmd, m.fillShownSession(msg))
 	case promptDeliveredMsg:
 		return m, batchCmds(modeCmd, m.handlePromptDelivered(msg))
 	case savedIssuesMsg:
@@ -820,6 +832,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		for _, screen := range m.fullScreens() {
 			screen.SetSize(m.width, m.height)
 		}
+		m.agentWin.SetSize(m.width, m.height)
 		m.detail.ClampScroll(m.detailViewportWidth(), m.detailViewportHeight())
 		return m, modeCmd
 	case configscreenmode.ChangeMsg:

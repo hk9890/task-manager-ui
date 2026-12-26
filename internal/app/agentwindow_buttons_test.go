@@ -15,7 +15,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
-	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
@@ -50,9 +49,7 @@ func TestAClickOnAButtonRunsIt(t *testing.T) {
 	m = pressKey(t, m, "alt+i")
 	x, y := testui.FindCell(t, testui.View(m), "Sessions alt+s")
 	m = send(t, m, testui.Click(x+1, y, tea.MouseLeft))
-	if !m.agentWin.sessions {
-		t.Fatalf("a click on Sessions did not open the list:\n%s", plainShell(m))
-	}
+	testui.AssertContainsAll(t, plainShell(m), "sessions of this project")
 }
 
 // On the Board, the window opens on the live agent linked to the selected
@@ -68,7 +65,7 @@ func TestTheBoardOpensTheWindowOnTheLiveLinkedAgent(t *testing.T) {
 	m = send(t, m, agentPollTickMsg{})
 
 	m = pressKey(t, m, "alt+i")
-	if got := m.agentWin.chat.Conv.Kept.Session; got != "s-1" {
+	if got := m.agentWin.Chat().Conv.Kept.Session; got != "s-1" {
 		t.Errorf("the window opened on session %q, want the live linked agent s-1", got)
 	}
 }
@@ -113,7 +110,7 @@ func TestSessionsShowsALinkedAgentWithNoKeptConversation(t *testing.T) {
 	before := len(callsOf(client, "Read"))
 	m = pressKey(t, m, "enter")
 
-	if got := m.agentWin.chat.Conv.Kept.Session; got != "s-1" {
+	if got := m.agentWin.Chat().Conv.Kept.Session; got != "s-1" {
 		t.Errorf("the window is on session %q, want s-1", got)
 	}
 	if got := callsOf(client, "Read")[before:]; !reflect.DeepEqual(got, []string{"demo:home:3"}) {
@@ -169,26 +166,8 @@ func TestCloseAgentUnlinksAGoneConversation(t *testing.T) {
 	if labels := labelsIn(t, m.services.Repo, "tm-1"); len(labels) != 0 {
 		t.Errorf("labels = %v, want the link label gone", labels)
 	}
-	if m.agentWin.visible {
+	if m.agentWin.Visible() {
 		t.Error("the window is still up")
-	}
-}
-
-// Enter on an intent typed in full runs it, though a longer intent starts
-// with its name and comes first in the config.
-func TestEnterRunsTheIntentTypedInFull(t *testing.T) {
-	m, client, _, _ := agentShell(t)
-	client.Started = startedOnTab9()
-	m.services.Config.Agent.Intents = []config.Intent{
-		{Name: "review-all", Prompt: "Review every issue."},
-		{Name: "review", Prompt: "Review {{issue.id}} only."},
-	}
-	m = pressKey(t, m, "alt+i")
-	m = typeInto(t, m, "/review")
-	pressKey(t, m, "enter")
-	specs := startCalls(client)
-	if len(specs) != 1 || !strings.Contains(specs[0].Prompt, "Review tm-1 only.") {
-		t.Fatalf("starts = %+v, want the review intent", specs)
 	}
 }
 
@@ -319,7 +298,7 @@ func TestTheWindowReadsTheBoardsCopyAfterDetailIsLeft(t *testing.T) {
 	}
 
 	m = pressKey(t, m, "alt+i")
-	if got := m.agentWin.chat.Conv.Kept.Session; got != "s-5" {
+	if got := m.agentWin.Chat().Conv.Kept.Session; got != "s-5" {
 		t.Errorf("the window opened on session %q, want the live linked agent s-5", got)
 	}
 }
@@ -333,19 +312,19 @@ func TestTheSessionsCursorFollowsItsSessionAcrossAPoll(t *testing.T) {
 	m = pressKey(t, m, "alt+i")
 	m = pressKey(t, m, "alt+s")
 	m = pressKey(t, m, "down")
-	if entry, _ := m.selectedSession(); entry.Session() != "s-4" {
-		t.Fatalf("fixture: the cursor is on %q, want s-4", entry.Session())
+	if entries := sessionEntries(m); len(entries) != 2 || entries[1].Session() != "s-4" {
+		t.Fatalf("fixture: the cursor is not on s-4, in the second row of %+v", entries)
 	}
 
 	idleZed, runningScratch := zed, idleOnTab4()
 	idleZed.Status, runningScratch.Status = agent.Idle, agent.Running
 	m = updateOnly(m, agentsListedMsg{agents: []agent.Agent{idleZed, runningScratch}})
-	if entries := m.sessionEntries(); len(entries) < 2 || entries[0].Session() != "s-4" {
+	if entries := sessionEntries(m); len(entries) < 2 || entries[0].Session() != "s-4" {
 		t.Fatalf("fixture: the poll did not move s-4 to the first row: %+v", entries)
 	}
 
 	m = pressKey(t, m, "enter")
-	if got := m.agentWin.chat.Conv.Kept.Session; got != "s-4" {
+	if got := m.agentWin.Chat().Conv.Kept.Session; got != "s-4" {
 		t.Errorf("Enter opened session %q, want s-4, the one the cursor was on", got)
 	}
 }

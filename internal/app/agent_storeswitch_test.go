@@ -62,8 +62,7 @@ func TestAnAgentStartIsReportedAndNotWaitedOnAfterAStoreSwitch(t *testing.T) {
 	first := m.services.Repo
 	m = pressKey(t, m, "alt+i")
 	m = typeInto(t, m, "make the title shorter")
-	next, start := m.Update(testui.Press("enter"))
-	m = next.(Model)
+	m, start := submitPrompt(t, m)
 
 	other := switchToOtherStore(t, &m)
 	mark := other.CallCount()
@@ -88,6 +87,23 @@ func TestAnAgentStartIsReportedAndNotWaitedOnAfterAStoreSwitch(t *testing.T) {
 	}
 }
 
+// A prompt the window asked for just before a store switch is dropped: the shell
+// would start its agent in the project of the new store.
+func TestAPromptAskedForBeforeAStoreSwitchStartsNoAgent(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	m = pressKey(t, m, "alt+i")
+	m = typeInto(t, m, "make the title shorter")
+	next, request := m.Update(testui.Press("enter"))
+	m = next.(Model)
+
+	switchToOtherStore(t, &m)
+	applyMessages(t, m, runBatch(request))
+
+	if got := startCalls(client); len(got) != 0 {
+		t.Errorf("Start calls = %+v, want none after the switch", got)
+	}
+}
+
 // The wait for an answer ends with its store: the host call stops, and the
 // answer reaches neither the transcript nor a toast.
 func TestTheWaitForAnAnswerEndsWithItsStore(t *testing.T) {
@@ -96,9 +112,10 @@ func TestTheWaitForAnAnswerEndsWithItsStore(t *testing.T) {
 	m.services.Agents = contextHost{client}
 	m = pressKey(t, m, "alt+i")
 	m = typeInto(t, m, "hello")
-	conv := m.agentWin.chat.Conv
+	conv := m.agentWin.Chat().Conv
+	m, start := submitPrompt(t, m)
 	var waits []tea.Cmd
-	for _, msg := range runBatch(m.submitAgentInput()) {
+	for _, msg := range runBatch(start) {
 		next, wait := m.Update(msg)
 		m = next.(Model)
 		waits = append(waits, wait)

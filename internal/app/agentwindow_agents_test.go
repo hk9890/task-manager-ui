@@ -63,6 +63,25 @@ func command(t *testing.T, m Model, line string) Model {
 	return pressKey(t, m, "enter")
 }
 
+// submitPrompt presses Enter in the agent window and hands the shell the request
+// the window sends for it. The work of the prompt, which it returns, has not run.
+func submitPrompt(t *testing.T, m Model) (Model, tea.Cmd) {
+	t.Helper()
+	next, request := m.Update(testui.Press("enter"))
+	var work []tea.Cmd
+	for _, msg := range runBatch(request) {
+		var cmd tea.Cmd
+		next, cmd = next.Update(msg)
+		work = append(work, cmd)
+	}
+	return next.(Model), tea.Batch(work...)
+}
+
+// sessionEntries is the Sessions list of the agent window.
+func sessionEntries(m Model) []core.SessionEntry {
+	return m.agentConvs.SessionEntries(m.agents.AllRows())
+}
+
 func hostCalls(client *fakes.FakeAgentHost, methods ...string) []fakes.AgentHostCall {
 	var calls []fakes.AgentHostCall
 	for _, call := range client.Calls() {
@@ -107,7 +126,7 @@ func TestTheDetailAgentButtonOpensTheAgentWindow(t *testing.T) {
 		t.Fatalf("fixture: the agent button found on %q, want the ID line of tm-1", line)
 	}
 	m = send(t, m, testui.Click(x, y, tea.MouseLeft))
-	if !m.agentWin.visible {
+	if !m.agentWin.Visible() {
 		t.Fatalf("the agent button opened no agent window:\n%s", plainShell(m))
 	}
 	// tm-1 has the agent on Tab 3 linked: the window opens its conversation.
@@ -203,8 +222,8 @@ func TestSessionsAsksBeforeItClosesARunningAgent(t *testing.T) {
 	m = pressKey(t, m, "alt+i")
 	m = pressKey(t, m, "alt+s")
 	m = pressKey(t, m, "alt+x")
-	if !m.showActionModal || m.agentWin.visible {
-		t.Fatalf("alt+x on a running agent: question %v, window %v; want the question alone", m.showActionModal, m.agentWin.visible)
+	if !m.showActionModal || m.agentWin.Visible() {
+		t.Fatalf("alt+x on a running agent: question %v, window %v; want the question alone", m.showActionModal, m.agentWin.Visible())
 	}
 	testui.AssertContainsAll(t, plainShell(m), "Close agent", "Tab 3 is running. Close it anyway?")
 	m = pressKey(t, m, "n")
@@ -230,8 +249,8 @@ func TestCloseClosesAnIdleAgentAtOnce(t *testing.T) {
 	m = pressKey(t, m, "alt+i")
 	m = pressKey(t, m, "alt+x")
 
-	if m.showActionModal || m.agentWin.visible {
-		t.Fatalf("closing an idle agent: question %v, window %v; want neither", m.showActionModal, m.agentWin.visible)
+	if m.showActionModal || m.agentWin.Visible() {
+		t.Fatalf("closing an idle agent: question %v, window %v; want neither", m.showActionModal, m.agentWin.Visible())
 	}
 	want := []fakes.AgentHostCall{{Method: "Close", Arg: "demo:home:3"}}
 	if got := hostCalls(client, "Close"); !reflect.DeepEqual(got, want) {
@@ -309,11 +328,11 @@ func TestCloseAgentDropsANewConversation(t *testing.T) {
 	if calls := hostCalls(client, "Close", "Start"); len(calls) != 0 {
 		t.Errorf("calls = %+v, want none", calls)
 	}
-	if m.agentWin.visible {
+	if m.agentWin.Visible() {
 		t.Error("the window is still up")
 	}
 	m = pressKey(t, m, "alt+i")
-	if turns := m.agentWin.chat.Conv.Kept.Turns; len(turns) != 0 {
+	if turns := m.agentWin.Chat().Conv.Kept.Turns; len(turns) != 0 {
 		t.Errorf("the next window holds %+v, want a new conversation", turns)
 	}
 }
@@ -575,7 +594,7 @@ func TestTheAgentWindowNeedsAnAgentHost(t *testing.T) {
 	m.services.Agents = nil
 
 	m = pressKey(t, m, "alt+i")
-	if m.agentWin.visible {
+	if m.agentWin.Visible() {
 		t.Fatal("the agent window opened with no agent host")
 	}
 	if view := m.toast.View(); !strings.Contains(view, "agents are off") {
@@ -729,7 +748,7 @@ func TestHelpOpensOverTheAgentWindow(t *testing.T) {
 		t.Fatalf("help %v, window drawn over help:\n%s", m.showHelp, plainShell(m))
 	}
 	m = pressKey(t, m, "esc")
-	if m.showHelp || !m.agentWin.visible {
-		t.Errorf("after esc: help %v, window %v; want the window back", m.showHelp, m.agentWin.visible)
+	if m.showHelp || !m.agentWin.Visible() {
+		t.Errorf("after esc: help %v, window %v; want the window back", m.showHelp, m.agentWin.Visible())
 	}
 }

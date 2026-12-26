@@ -17,5 +17,5 @@
 // with a return value or a flag that the shell polls. Shared messages are in
 // contracts.go; a message that only one mode emits stays in the package of
 // that mode (storepicker.OpenMsg, storepicker.CreateMsg,
-// detail.OpenRelatedIssueMsg).
+// detail.OpenRelatedIssueMsg, agentwindow.StepMsg).
 package mode

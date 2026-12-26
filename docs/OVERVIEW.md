@@ -13,15 +13,17 @@ cmd/taskmgr-ui/           entrypoint: flag parsing, config resolution, logging s
 internal/
   app/                    the root shell: mode lifecycle, routing, selection and detail
                           coordination, the screen margin, the shell half of the issue editor
-                          (issue_editor.go) and the content of the help screen (help.go)
-  mode/                   board, docs, agents, search, detail, storepicker, configscreen and issueedit
-                          feature models, plus the shell message contracts and Query, the keys
-                          that type the filter text (query.go).
+                          (issue_editor.go) and of the agent window (agentwindow.go), and the
+                          content of the help screen (help.go)
+  mode/                   board, docs, agents, search, detail, storepicker, configscreen, issueedit
+                          and agentwindow feature models, plus the shell message contracts and
+                          Query, the keys that type the filter text (query.go).
                           Type.IsWork() is false for doc, so doc issues reach no board column —
                           docs/ is the tab that browses them. search/ is the store search: a
                           browse surface that is not a tab. rowlist/ is the list code those
                           two share. agents/ is the tab of the project's agents, linked to
-                          an issue or not
+                          an issue or not. agentwindow/ is the window over the screen for the
+                          conversation with one agent
   core/                   what the app does, apart from any interface: the services an interface runs
                           on (services.go), what startup found (startup.go), and the rules to open
                           and create a store (stores.go), to open a form on an issue
