@@ -12,7 +12,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.12.2
 	github.com/charmbracelet/x/exp/teatest/v2 v2.0.0-20261012121918-43427fdbad12
 	github.com/dop251/goja v0.0.0-20261224144934-61795315d335
-	github.com/hk9890/task-manager/sdk v0.19.0
+	github.com/hk9890/task-manager/sdk v0.20.0
 	github.com/yuin/goldmark v1.8.8
 	go.yaml.in/yaml/v3 v3.0.6
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1

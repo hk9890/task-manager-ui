@@ -25,6 +25,7 @@ func TestMapReadErr(t *testing.T) {
 		want domain.ErrorCode
 	}{
 		{"no store", tasks.ErrNoStore, domain.ErrorCodeNoDatabaseFound},
+		{"store moved", fmt.Errorf("%w: /p/.tasks", tasks.ErrStoreMoved), domain.ErrorCodeUnknown},
 		{"validation", &tasks.ValidationError{Field: "title", Message: "must not be empty"}, domain.ErrorCodeValidationFailed},
 		{"parse", &tasks.ParseError{Pos: 3, Message: "bad filter expression"}, domain.ErrorCodeValidationFailed},
 		{"unknown", errors.New("boom"), domain.ErrorCodeUnknown},
@@ -81,7 +82,7 @@ func TestMapWriteErrStoreBusySaysTryAgain(t *testing.T) {
 func TestMapWriteErrStoreMovedSaysOpenAgain(t *testing.T) {
 	t.Parallel()
 	moved := fmt.Errorf("%w while this write waited for its lock: /p/.tasks; run the command again", tasks.ErrStoreMoved)
-	want := "update issue: store was moved; open it again"
+	want := "update issue: store was moved or deleted; open it again"
 	if got := mapWriteErr("update issue", moved).Error(); got != want {
 		t.Errorf("error = %q, want %q", got, want)
 	}
