@@ -2,9 +2,11 @@ package web
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
@@ -13,12 +15,18 @@ import (
 // What the controls of the agent panel do, and the way of a prompt from the
 // post to its answer (core.Services.PreparePrompt).
 
-// The events that an answer sends to app.js: the server took the typed text, and
-// the panel goes away.
+// The events that an answer sends to app.js: the server took the typed text
+// (textTaken), and the panel goes away.
 const (
 	eventTextTaken   = "chat-taken"
 	eventPanelHidden = "chat-hidden"
 )
+
+// textTaken is the event for the prompt asked then. It names the prompt, so that
+// app.js finds it in the transcript when the agent did not get it.
+func textTaken(asked time.Time) string {
+	return fmt.Sprintf(`{"%s":{"prompt":"%s"}}`, eventTextTaken, promptMark(asked))
+}
 
 // chatControl is one control of the panel: what it does to the chat, and to an
 // entry of the Sessions list. The caller holds s.mu.
@@ -169,7 +177,7 @@ func (s *Server) beginStep(w http.ResponseWriter, r *http.Request, conv *core.Co
 		if !ok {
 			return func() { w.WriteHeader(http.StatusUnprocessableEntity) }
 		}
-		event, run = eventTextTaken, func() { s.runPrompt(store, work, progress, focus) }
+		event, run = textTaken(work.Asked), func() { s.runPrompt(store, work, progress, focus) }
 	case core.ChatFocuses:
 		run = func() { s.focusAgent(store, step.Agent) }
 	case core.ChatResumes:

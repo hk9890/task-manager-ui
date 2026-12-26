@@ -386,9 +386,10 @@
   const panel = () => document.getElementById("agent");
   const chatForm = () => document.getElementById("chat-form");
   const chatKey = `chat ${page.storeName}`;
-  const chat = { number: "", open: false, dropped: [], mayChange: false, text: "", sent: "", ...JSON.parse(sessionStorage.getItem(chatKey)) };
+  const chat = { number: "", open: false, dropped: [], mayChange: false, text: "", sent: "", taken: null, ...JSON.parse(sessionStorage.getItem(chatKey)) };
   const keepChat = () => sessionStorage.setItem(chatKey, JSON.stringify(chat));
-  const prompts = () => [...panel().querySelectorAll("[data-role=you]")].map(({ dataset }) => dataset.text);
+  const promptTurns = () => [...panel().querySelectorAll("[data-role=you]")].map(({ dataset }) => dataset);
+  const prompts = () => promptTurns().map(({ text }) => text);
 
   const setPrompt = (text) => {
     const field = chatForm().elements.prompt;
@@ -407,22 +408,44 @@
     log.scrollTop = log.scrollHeight;
   };
 
+  // The server took the sent text as the prompt with this mark. The text comes
+  // back into an empty field when the transcript says that the agent did not get
+  // that prompt.
+  const takeText = (prompt) => {
+    if (!chat.sent) return;
+    if (chat.text === chat.sent) chat.text = "";
+    chat.taken = { prompt, text: chat.sent };
+    chat.sent = "";
+  };
+  const returnRefused = () => {
+    if (!promptTurns().some((turn) => "refused" in turn && turn.prompt === chat.taken?.prompt)) return;
+    chat.text ||= chat.taken.text;
+    chat.taken = null;
+    keepChat();
+    chatForm().elements.prompt.value = chat.text;
+  };
+
   const drawChat = () => {
-    const { chat: number } = panel().querySelector("[data-chat]").dataset;
+    const { chat: number, since: read } = panel().querySelector("[data-chat]").dataset;
     const form = chatForm();
     if (number !== chat.number) Object.assign(chat, { number, dropped: [], mayChange: form?.elements["may-change"].value === "1" });
     chat.open = true;
     // A page left before the answer does not know that the server took the text.
-    if (chat.sent && prompts().at(-1) === chat.sent.trim().split(/\s*\n\s*/).join(" ") && chat.text === chat.sent) chat.text = "";
+    const last = promptTurns().at(-1);
+    if (last?.text === chat.sent.trim().split(/\s*\n\s*/).join(" ")) takeText(last.prompt);
     chat.sent = "";
     keepChat();
     if (form) {
       form.elements["may-change"].value = chat.mayChange ? "1" : "";
       form.elements.prompt.value = chat.text;
     }
+    returnRefused();
     turns = 0;
     showLastTurn();
     followChat();
+    // The stream told of a change while the panel was read, and no transcript
+    // was there to read it.
+    if (read !== since) refresh("transcript");
   };
   const loadChat = () => {
     if (chat.open) htmx.ajax("GET", `/chats/${chat.number || "none"}`, { source: panel(), target: panel(), swap: "innerHTML" });
@@ -459,15 +482,18 @@
       drawChat();
       if (request.method === "POST") chatForm()?.elements.prompt.focus();
     }
-    if (target.id === "transcript") showLastTurn();
+    if (target.id === "transcript") {
+      returnRefused();
+      showLastTurn();
+    }
     if (target === document.body) loadChat();
   });
-  document.addEventListener("chat-taken", () => {
+  document.addEventListener("chat-taken", ({ detail }) => {
     const field = chatForm()?.elements.prompt;
-    if (chat.text === chat.sent) chat.text = "";
-    chat.sent = "";
+    takeText(detail.prompt);
     keepChat();
     if (field) field.value = chat.text;
+    returnRefused();
   });
   document.addEventListener("chat-hidden", hideChat);
   // The panel offers the issue of the page.

@@ -221,6 +221,12 @@ And for the code around them:
   `Server.postedChat` takes these alone. Each request under `/chats` names the chips that the operator
   removed on the page, and `shownChat` is the chat without them. Never take the text of an issue from
   the page.
+- The panel carries the value of the event stream from before its read (`data-since`), as a page does. `app.js`
+  reads the transcript again when the stream is at another value by the time the panel is drawn: an event
+  that came before that found no transcript.
+- Set `core.Conversation.Refused` where a prompt did not reach the agent. The panel marks that prompt, and
+  `app.js` puts its text back into an empty field. Leave it unset when the agent has the text and did not
+  start on it: a second send would give it twice.
 - Apply an answer in `Server.awaitAnswer` only: it drops one that ends with the context of the store. A
   note in its place would keep `core.CatchUp` from the real answer after the next start.
 - Report the end of a turn with `Server.reportUnseen`: it leaves a notice only when no visible page shows

@@ -18,6 +18,9 @@ type Conversation struct {
 	Kept  agentsession.Session
 	Agent agent.Agent
 	Busy  bool
+	// Refused is the time of the turn of the last prompt that did not reach the
+	// agent, zero for none.
+	Refused time.Time
 
 	// sendingIn is the store a prompt is on its way in, from PreparePrompt to
 	// its delivery, else "".
