@@ -420,6 +420,14 @@ func (m *Model) sectionItemCapacity() int {
 	return uiboard.ContentRows(m.height)
 }
 
+// issueRows is what sectionItemCapacity leaves column colIdx under its error.
+func (m *Model) issueRows(colIdx int) int {
+	if m.columns[colIdx].err == nil {
+		return m.sectionItemCapacity()
+	}
+	return m.sectionItemCapacity() - uiboard.ErrorRows(m.viewState(0), m.uiColumn(colIdx, -1))
+}
+
 // IsLoading reports whether any column is still in its loading state.
 // This reflects the visual loading state of columns (true during cold-start and
 // while a refresh is in flight, false once composition completes).
@@ -459,9 +467,13 @@ func (m *Model) startReload(rm mode.RefreshMode) tea.Cmd {
 	m.inflight = true
 
 	// Mark all columns as loading, preserve existing issues for stale rendering.
+	// An auto refresh keeps the error too until its result lands: while the store
+	// stays unreadable, the rows would jump up over the error and back each time.
 	for i := range m.columns {
 		m.columns[i].loading = true
-		m.columns[i].err = nil
+		if rm != mode.RefreshAuto {
+			m.columns[i].err = nil
+		}
 	}
 
 	m.refreshMode = rm
@@ -737,7 +749,6 @@ func (m *Model) settleAfterRefreshLoad(anchor *refreshAnchor) {
 // moves the selection. Docs mode calls EnsureVisible from its own clamp for the same
 // reason.
 func (m *Model) clampScrollOffsets() {
-	capacity := m.sectionItemCapacity()
 	for i := range m.columns {
 		if len(m.columns[i].shown) == 0 {
 			m.scrollOffset[i] = 0
@@ -755,6 +766,7 @@ func (m *Model) clampScrollOffsets() {
 		// unreachable until the operator pressed k. MaxOffset counts the lines
 		// the renderer draws: a bound counted in issues against a capacity in
 		// lines pulls back a window that is still full.
+		capacity := m.issueRows(i)
 		m.scrollOffset[i] = min(m.scrollOffset[i], uiboard.MaxOffset(m.uiColumn(i, row), capacity, m.now()))
 		m.scrollOffset[i] = uiboard.EnsureVisible(m.uiColumn(i, row), capacity, m.now())
 	}
@@ -927,7 +939,7 @@ func (m *Model) moveRow(delta int) {
 	m.selectedRow[m.focusedColumn] = idx
 	m.scrollOffset[m.focusedColumn] = uiboard.EnsureVisible(
 		m.uiColumn(m.focusedColumn, idx),
-		m.sectionItemCapacity(),
+		m.issueRows(m.focusedColumn),
 		m.now(),
 	)
 }
@@ -944,9 +956,9 @@ func (m *Model) moveRowCmd(delta int) tea.Cmd {
 }
 
 // pageRows is the number of issues a page key moves the selection by: the
-// issues a column shows at the current height.
+// issues the focused column shows at the current height.
 func (m *Model) pageRows() int {
-	return max(1, m.sectionItemCapacity()/issuerow.Height)
+	return max(1, m.issueRows(m.focusedColumn)/issuerow.Height)
 }
 
 func (m *Model) selectionChangedCmd() tea.Cmd {

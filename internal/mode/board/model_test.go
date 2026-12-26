@@ -1845,6 +1845,65 @@ func TestMoveRow_ErrorColumnReservesPrefixRowInScrollWindow(t *testing.T) {
 	}
 }
 
+// An error that wraps over several lines takes them all from the scroll window.
+func TestMoveRowUnderAWrappedErrorKeepsTheSelectionDrawn(t *testing.T) {
+	m := newBoardModel(memoryrepo.New(fakes.FrozenClock()), resolvedBoardKeys(t))
+	m.SetSize(40, 14)
+
+	const n = 12
+	issues := make([]domain.IssueSummary, n)
+	for i := range issues {
+		issues[i] = domain.IssueSummary{ID: fmt.Sprintf("c%d", i), Title: fmt.Sprintf("closed %d", i), Status: "closed"}
+	}
+	m.columns[doneColumnIndex] = columnData{title: sectionTitleDone, status: domain.StatusClosed, issues: issues, total: n, exact: true, err: errors.New(strings.Repeat("the store is not readable ", 10))}
+	m.filterColumns()
+	m.focusedColumn = doneColumnIndex
+	m.keepFocusedColumnDrawn()
+
+	for range n - 1 {
+		m.moveRow(1)
+		assertSelectionDrawn(t, m)
+	}
+	// Five of the ten lines are left: two whole issues.
+	if got := m.scrollOffset[doneColumnIndex]; got != n-2 {
+		t.Errorf("scroll offset at the last issue = %d, want %d", got, n-2)
+	}
+	if got := m.pageRows(); got != 2 {
+		t.Errorf("a page is %d issues, want the 2 that are drawn", got)
+	}
+}
+
+// While the store stays unreadable, an auto refresh leaves the error and the rows
+// under it where they are; the reload key clears the error.
+func TestAnAutoRefreshKeepsTheErrorUntilItsResult(t *testing.T) {
+	m := newBoardModel(memoryrepo.New(fakes.FrozenClock()), resolvedBoardKeys(t))
+	m.SetSize(80, 20)
+	feedDashboardErr(m, errors.New(strings.Repeat("the store is not readable ", 6)))
+	body := func() string {
+		// The header spinner may change; the lines in the columns may not.
+		return strings.Join(strings.Split(testui.Plain(m.View(0)), "\n")[3:], "\n")
+	}
+	failed := body()
+
+	if m.AutoRefresh() == nil {
+		t.Fatal("the auto refresh read nothing")
+	}
+	if got := body(); got != failed {
+		t.Errorf("the columns moved while the refresh ran:\n%s\nwant:\n%s", got, failed)
+	}
+
+	feedDashboardData(m, repository.DashboardData{})
+	if got := body(); strings.Contains(got, "load failed") {
+		t.Errorf("the error stayed after a good read:\n%s", got)
+	}
+
+	feedDashboardErr(m, errors.New("boom"))
+	m.Reload()
+	if got := body(); strings.Contains(got, "load failed") {
+		t.Errorf("the error stayed after the reload key:\n%s", got)
+	}
+}
+
 // TestClampScrollOffsetsKeepsTheSelectedRowInsideTheWindow pins the offset
 // clampScrollOffsets writes. It runs on every compose, but only its side effect
 // matters and nothing read it, so the anchor it scrolls to — and the argument

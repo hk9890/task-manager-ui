@@ -222,6 +222,13 @@ func TestDocsModeShowsTheRepositoryErrorAndKeepsStaleRows(t *testing.T) {
 	// Stale rows stay on screen so the surface does not blank out on a failed
 	// background refresh.
 	testui.AssertContainsAll(t, view, "tm-1", "Auth redesign")
+
+	// The next auto refresh keeps the error until its result lands.
+	next := m.AutoRefresh()
+	testui.AssertContainsAll(t, m.View(0), "search boom")
+	gw.SetError(fakes.MethodSearch, nil)
+	resolve(t, m, next)
+	testui.AssertNotContainsAny(t, m.View(0), "search boom")
 }
 
 func TestDocsModeEmptyStateHasNoSelection(t *testing.T) {

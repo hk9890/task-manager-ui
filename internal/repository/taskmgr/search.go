@@ -35,7 +35,7 @@ func (r *Repository) Search(ctx context.Context, query domain.SearchIssuesQuery)
 	// Criteria field that Build validates surfaces as a search error.
 	expr, err := criteria.Build()
 	if err != nil {
-		return domain.SearchResultPage{}, mapReadErr("search", err)
+		return domain.SearchResultPage{}, r.readErr("search", err)
 	}
 	if query.LabelContains != "" {
 		// Criteria has no field for it; the query language's label ~ is the
@@ -49,7 +49,7 @@ func (r *Repository) Search(ctx context.Context, query domain.SearchIssuesQuery)
 
 	page, err := r.store.ListPage(filter)
 	if err != nil {
-		return domain.SearchResultPage{}, mapReadErr("search", err)
+		return domain.SearchResultPage{}, r.readErr("search", err)
 	}
 
 	results := make([]domain.SearchResult, 0, len(page.Issues))

@@ -241,7 +241,7 @@ func TestEmptyColumnSaysWhetherTheQueryEmptiedIt(t *testing.T) {
 		{name: "filter that emptied a column that names its miss", col: Column{Loaded: 3, Loading: true, Empty: "No open issue matches"}, query: "login", want: "  No open issue matches"},
 	}
 	for _, tc := range cases {
-		rows := renderColumnRows(tc.col, 40, 0, 0, time.Time{}, -1, tc.query, tc.search).rows
+		rows := renderColumnRows(tc.col, nil, 40, 0, 0, time.Time{}, -1, tc.query, tc.search).rows
 		if len(rows) != 1 || testui.Plain(rows[0]) != tc.want {
 			t.Errorf("%s: rows %q, want [%q]", tc.name, rows, tc.want)
 		}

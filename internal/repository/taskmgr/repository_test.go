@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -840,5 +841,59 @@ func TestSearchRunsTheExpressionAndOrderOfAQueryLink(t *testing.T) {
 	}
 	if ids := searchIDs(page.Results); len(ids) != 2 || ids[0] != slow || ids[1] != crash {
 		t.Errorf("sort priority reversed: got %v, want [%s %s]", ids, slow, crash)
+	}
+}
+
+// A store that was moved or deleted while the app has it open says so on every
+// call, a retried write included.
+func TestEveryCallOnAGoneStoreSaysToOpenItAgain(t *testing.T) {
+	r, store := newTestRepo(t)
+	ctx := context.Background()
+	id := mustCreate(t, r, domain.CreateIssueInput{Title: "First task"})
+	if err := os.Rename(store.Dir(), store.Dir()+"-moved"); err != nil {
+		t.Fatal(err)
+	}
+
+	const want = "store was moved or deleted; open it again"
+	calls := map[string]struct {
+		call func() error
+		code domain.ErrorCode
+	}{
+		"create issue":   {func() error { _, err := r.CreateIssue(ctx, domain.CreateIssueInput{Title: "x"}); return err }, domain.ErrorCodeNoDatabaseFound},
+		"update issue":   {func() error { return r.UpdateIssue(ctx, id, domain.UpdateIssueInput{Title: ptr("x")}) }, domain.ErrorCodeNoDatabaseFound},
+		"close issue":    {func() error { return r.CloseIssue(ctx, id, domain.CloseIssueInput{}) }, domain.ErrorCodeNoDatabaseFound},
+		"add comment":    {func() error { return r.AddComment(ctx, id, domain.AddCommentInput{Body: "x"}) }, domain.ErrorCodeNoDatabaseFound},
+		"edit comment":   {func() error { return r.EditComment(ctx, id, "c", domain.EditCommentInput{Body: "x"}) }, domain.ErrorCodeNoDatabaseFound},
+		"delete comment": {func() error { return r.DeleteComment(ctx, id, "c") }, domain.ErrorCodeNoDatabaseFound},
+		"dashboard":      {func() error { _, err := r.Dashboard(ctx, repository.DashboardOptions{}); return err }, domain.ErrorCodeUnknown},
+		"search":         {func() error { _, err := r.Search(ctx, domain.SearchIssuesQuery{Text: "x"}); return err }, domain.ErrorCodeUnknown},
+		"issue":          {func() error { _, err := r.Issue(ctx, id); return err }, domain.ErrorCodeUnknown},
+		"catalogs":       {func() error { _, err := r.Catalogs(ctx); return err }, domain.ErrorCodeUnknown},
+		"health check":   {func() error { return r.HealthCheck(ctx) }, domain.ErrorCodeUnknown},
+	}
+	for op, c := range calls {
+		var re domain.RepositoryError
+		if err := c.call(); !errors.As(err, &re) || re.Error() != op+": "+want || re.Code != c.code || re.Cause == nil {
+			t.Errorf("%s = %v (code %q), want %q with code %q and the cause", op, err, re.Code, op+": "+want, c.code)
+		}
+	}
+}
+
+// A copied issue file fails the read of the whole store, so the error must open
+// with what to repair.
+func TestAFileUnderAnotherNameIsNamedInTheReadError(t *testing.T) {
+	r, store := newTestRepo(t)
+	id := mustCreate(t, r, domain.CreateIssueInput{Title: "First task"})
+	data, err := os.ReadFile(filepath.Join(store.Dir(), id+".md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(store.Dir(), id+" (copy).md"), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = r.Dashboard(context.Background(), repository.DashboardOptions{})
+	if err == nil || !strings.HasPrefix(err.Error(), "dashboard: parse "+id+" (copy).md: ") {
+		t.Errorf("Dashboard = %v, want the error to open with the file", err)
 	}
 }

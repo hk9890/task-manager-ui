@@ -245,12 +245,10 @@ func TestEnsureVisibleCountsOnlyTheDividersInsideTheWindow(t *testing.T) {
 		t.Fatalf("expected offset unchanged inside the window, got %d", got)
 	}
 
-	// The pinned error row is reserved too: seventeen lines are left, and from
-	// the second issue the two dividers and eight issues need eighteen.
-	withErr := column(0, 8)
-	withErr.Error = "boom"
-	if got := EnsureVisible(withErr, capacity, markerNow); got != 2 {
-		t.Fatalf("expected offset 2 with an error row and the dividers in the window, got %d", got)
+	// An error of one line leaves seventeen, and from the second issue the two
+	// dividers and eight issues need eighteen.
+	if got := EnsureVisible(column(0, 8), capacity-1, markerNow); got != 2 {
+		t.Fatalf("expected offset 2 with one line less and the dividers in the window, got %d", got)
 	}
 }
 
@@ -274,6 +272,7 @@ func TestEnsureVisibleKeepsBothLinesOfTheSelectedIssueDrawn(t *testing.T) {
 		{name: "age dividers", markers: true},
 		{name: "pinned error row", err: "boom"},
 		{name: "age dividers and pinned error row", markers: true, err: "boom"},
+		{name: "age dividers and wrapped error", markers: true, err: strings.Repeat("the store is not readable ", 12)},
 	}
 	walk := make([]int, 0, 2*len(rows))
 	for sel := range rows {
@@ -297,7 +296,7 @@ func TestEnsureVisibleKeepsBothLinesOfTheSelectedIssueDrawn(t *testing.T) {
 				col := &state.Columns[0]
 				for _, sel := range walk {
 					col.SelectedRow = sel
-					col.ScrollOffset = EnsureVisible(*col, capacity, markerNow)
+					col.ScrollOffset = EnsureVisible(*col, capacity-ErrorRows(state, *col), markerNow)
 					view := Render(state)
 
 					for _, line := range selectedLines(sel) {
@@ -410,7 +409,8 @@ func TestMaxOffsetIsTheFirstIssueTheRestOfTheListFitsFrom(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := MaxOffset(tc.col, tc.capacity, markerNow)
+			state := State{Columns: []Column{tc.col}, Width: 60, Height: tc.capacity + headLines + 2, Now: markerNow}
+			got := MaxOffset(tc.col, tc.capacity-ErrorRows(state, tc.col), markerNow)
 			if got != tc.want {
 				t.Fatalf("MaxOffset = %d, want %d", got, tc.want)
 			}
@@ -424,7 +424,8 @@ func TestMaxOffsetIsTheFirstIssueTheRestOfTheListFitsFrom(t *testing.T) {
 			draws := func(offset int) bool {
 				col := tc.col
 				col.ScrollOffset, col.SelectedRow, col.TotalIsExact = offset, -1, true
-				view := Render(State{Columns: []Column{col}, Width: 60, Height: tc.capacity + headLines + 2, Now: markerNow})
+				state.Columns = []Column{col}
+				view := Render(state)
 				return strings.Contains(testui.Plain(view), lastID)
 			}
 			if tc.capacity >= 2 && !draws(got) {
