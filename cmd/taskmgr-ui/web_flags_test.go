@@ -79,10 +79,10 @@ func TestAWrongInterfaceFlagIsAUsageError(t *testing.T) {
 	}
 }
 
-func TestHelpSaysThatTheWebInterfaceIsNotComplete(t *testing.T) {
+func TestHelpNamesTheInterfacesAndThePort(t *testing.T) {
 	var out bytes.Buffer
 	printUsage(&out)
-	for _, want := range []string{"--ui <interface>", "tui|web|both", "--port <port>", "8275", "not complete"} {
+	for _, want := range []string{"--ui <interface>", "tui|web|both", "--port <port>", "8275"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("the help does not say %q:\n%s", want, out.String())
 		}

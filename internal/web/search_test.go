@@ -152,7 +152,7 @@ func TestTheFieldInTheHeadSearchesFromEveryPage(t *testing.T) {
 	}
 	for from, history := range map[string]string{"/board?q=x": "HX-Push-Url", "/search?q=pars": "HX-Replace-Url"} {
 		w := search(from)
-		assertHas(t, w.Body.String(), "<html", "<main>", `id="pages"`, `id="stores-link"`, `id="settings-link"`)
+		assertHas(t, w.Body.String(), "<html", "<main>", `id="pages"`, `id="stores-link"`, `id="settings-link"`, `id="help-link"`)
 		for _, name := range []string{"HX-Push-Url", "HX-Replace-Url"} {
 			if got := w.Header().Get(name) == "true"; got != (name == history) {
 				t.Errorf("from %s: %s is %q", from, name, w.Header().Get(name))

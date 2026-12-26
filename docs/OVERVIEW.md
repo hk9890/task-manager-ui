@@ -49,7 +49,7 @@ internal/
                           the notices (notices.go), the templates and the colours (render.go), the
                           Markdown of an issue as HTML (markdown.go) and the pages (board.go,
                           docs.go, search.go, issue.go, agents.go, stores.go with the store switch,
-                          settings.go),
+                          settings.go, help.go),
                           the move of a card (board_move.go), the issue form and its saves (issue_form.go), and the comments and launchers of
                           the issue page (issue_actions.go). The poll of the agents and what a page
                           does to one are in agentactions.go. The agent panel is in chat.go, and the way

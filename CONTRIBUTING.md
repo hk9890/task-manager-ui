@@ -62,7 +62,8 @@ what. Read the one that matches what you are about to do:
 | cutting a release (maintainers) | [docs/RELEASING.md](docs/RELEASING.md) |
 
 [docs/user-guide/](docs/user-guide/) is for someone who runs `taskmgr-ui` and never opens this
-repository.
+repository: the [key bindings](docs/user-guide/key-bindings.md) of the terminal interface, and the
+[web interface](docs/user-guide/web-interface.md).
 
 ## Reporting bugs and security issues
 

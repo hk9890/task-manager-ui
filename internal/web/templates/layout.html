@@ -19,13 +19,14 @@
 <a href="/docs"{{if eq .Tab "/docs"}} aria-current="page"{{end}}>Docs</a>
 <a href="/agents"{{if eq .Tab "/agents"}} aria-current="page"{{end}}>Agents</a>
 </nav>
-<form class="filter" id="search" role="search" action="/search" method="get" hx-get="/search" hx-trigger="input delay:300ms, submit" hx-target="main" hx-select="main" hx-select-oob="#pages,#stores-link,#settings-link" hx-swap="outerMorph" hx-sync="#region:replace">
+<form class="filter" id="search" role="search" action="/search" method="get" hx-get="/search" hx-trigger="input delay:300ms, submit" hx-target="main" hx-select="main" hx-select-oob="#pages,#stores-link,#settings-link,#help-link" hx-swap="outerMorph" hx-sync="#region:replace">
 <input type="search" name="q" value="{{.SearchText}}" placeholder="Search the store" aria-label="Search the store" autocomplete="off" spellcheck="false">
 </form>
 <a class="button" href="/issues/new">New issue</a>
 <button class="ask-agent" id="agent-button" type="button" name="unread" value="1" hx-post="/chats" hx-target="#agent" hx-swap="innerHTML">Agent</button>
 <button class="reload" type="button" hx-post="/reload" hx-swap="none">Reload</button>
 <a class="settings-link" id="settings-link" href="/settings"{{if eq .Tab "/settings"}} aria-current="page"{{end}}>Settings</a>
+<a class="help-link" id="help-link" href="/help"{{if eq .Tab "/help"}} aria-current="page"{{end}}>Help</a>
 <span class="version">{{.Version}}</span>
 </header>
 <p id="lost" class="lost" role="alert" hidden>No connection to taskmgr-ui. This page goes on when the app runs again.</p>

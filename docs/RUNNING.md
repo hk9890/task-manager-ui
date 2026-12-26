@@ -213,7 +213,7 @@ must report `changed: false`.
   and the browser asks before it leaves the form.
   The store name in the head leads to `/stores`: Open on another store shows its board in a second tab
   too, and with `--ui=both` the TUI keeps its store. A start in a directory with no store leads every
-  page to `/stores`, and its form creates one. On `/settings` a theme changes the colours of a second
+  page but `/help` to `/stores`, and its form creates one. On `/settings` a theme changes the colours of a second
   tab, and the config file holds it and keeps its comments.
   Each write shows in `taskmgr show <id> --json`: New issue, Edit, Close with its reason, and a comment
   added, edited and deleted. An empty title comes back as the form with the typed text and the reason. A
