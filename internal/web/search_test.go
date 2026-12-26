@@ -30,16 +30,14 @@ func cardIDs(body string) []string {
 	return ids
 }
 
-// orderedRepository answers each search with results, and keeps the queries.
+// orderedRepository answers each search with results.
 type orderedRepository struct {
 	repository.Repository
 	results []domain.IssueSummary
 	total   int
-	queries []domain.SearchIssuesQuery
 }
 
-func (o *orderedRepository) Search(_ context.Context, query domain.SearchIssuesQuery) (domain.SearchResultPage, error) {
-	o.queries = append(o.queries, query)
+func (o *orderedRepository) Search(context.Context, domain.SearchIssuesQuery) (domain.SearchResultPage, error) {
 	page := domain.SearchResultPage{Metadata: domain.SearchResultMetadata{Total: o.total}}
 	for _, issue := range o.results {
 		page.Results = append(page.Results, domain.SearchResult{Issue: issue})
@@ -47,12 +45,13 @@ func (o *orderedRepository) Search(_ context.Context, query domain.SearchIssuesQ
 	return page, nil
 }
 
+// newOrderedHarness is a harness whose recorder, h.repo, stands over repo.
 func newOrderedHarness(t *testing.T, repo *orderedRepository, edit ...func(*Options)) *harness {
 	t.Helper()
-	return newHarness(t, t.TempDir(), append(edit, func(o *Options) {
-		repo.Repository = o.Services.Repo
-		o.Services.Repo = repo
-	})...)
+	h := newHarness(t, t.TempDir(), edit...)
+	repo.Repository = h.repo.Memory
+	h.repo.ErrorInjectingRepository = fakes.NewErrorInjecting(repo)
+	return h
 }
 
 func TestTheSearchFindsAWordOfADescription(t *testing.T) {
@@ -214,8 +213,8 @@ func TestTheAddressOfAQueryLinkSearchesWithItsFilter(t *testing.T) {
 	body := h.get(target).Body.String()
 	want := link
 	want.Text = ""
-	if len(repo.queries) != 1 || !reflect.DeepEqual(repo.queries[0], want) {
-		t.Errorf("searched for %+v, want %+v", repo.queries, want)
+	if calls := h.repo.CallsFor(fakes.MethodSearch); len(calls) != 1 || !reflect.DeepEqual(calls[0].Args, want) {
+		t.Errorf("searched for %+v, want %+v", calls, want)
 	}
 	assertHas(t, body, "A bug", "<code>"+html.EscapeString(expression)+"</code>", " checked ")
 	next := url.Values{}
