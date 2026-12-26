@@ -50,8 +50,7 @@ func TestAClickOnTheAgentButtonSendsItsRequest(t *testing.T) {
 
 	m := commentsBySessions(t, "s-1")
 	m.SetLiveAgents(map[string]agent.Agent{"s-1": {Label: "Tab 3", Status: agent.Running, Session: "s-1"}}, polledLater)
-	x, y := testui.FindCell(t, m.View(commentsWidth, commentsHeight, false, 0), "agent alt+i")
-	request := m.HandleMouse(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y, At: mouseStart}, commentsWidth, commentsHeight)()
+	request := m.HandleMouse(testui.MouseAt(t, m.View(commentsWidth, commentsHeight, false, 0), mode.MouseClick, "agent alt+i", 0), commentsWidth, commentsHeight)()
 	testui.AssertActionRequest(t, request, mode.Detail, mode.ActionLaunchAgent)
 	if view := testui.Downsample(m.View(commentsWidth, commentsHeight, false, 0)); !strings.Contains(view, "running  Tab 3") {
 		t.Errorf("the Details pane does not list the linked agent:\n%s", view)
@@ -69,16 +68,14 @@ func TestAClickOnAnAgentRowAsksForThatAgent(t *testing.T) {
 		"s-1": {Label: "Tab 3", Status: agent.Running, Session: "s-1"},
 		"s-2": {Label: "Tab 4", Status: agent.Idle, Session: "s-2"},
 	}, polledLater)
-	x, y := testui.FindCell(t, m.View(commentsWidth, commentsHeight, false, 0), "idle     Tab 4")
-
-	m.HandleMouse(mode.MouseMsg{Kind: mode.MouseMove, X: x, Y: y, At: mouseStart}, commentsWidth, commentsHeight)
+	m.HandleMouse(testui.MouseAt(t, m.View(commentsWidth, commentsHeight, false, 0), mode.MouseMove, "idle     Tab 4", 0), commentsWidth, commentsHeight)
 	view := m.View(commentsWidth, commentsHeight, false, 0)
 	if testui.RowBand(t, view, "idle     Tab 4") == "" || testui.RowBand(t, view, "running  Tab 3") != "" {
 		t.Errorf("the pointer on Tab 4 does not light that row alone:\n%s", view)
 	}
 
 	focus := m.FocusPane
-	cmd := m.HandleMouse(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y, At: mouseStart}, commentsWidth, commentsHeight)
+	cmd := m.HandleMouse(testui.MouseAt(t, view, mode.MouseClick, "idle     Tab 4", 0), commentsWidth, commentsHeight)
 	if cmd == nil {
 		t.Fatal("a click on an agent row asks for nothing")
 	}
@@ -90,7 +87,7 @@ func TestAClickOnAnAgentRowAsksForThatAgent(t *testing.T) {
 		t.Errorf("a click on an agent row moved the focus to %d", m.FocusPane)
 	}
 
-	if cmd := m.HandleMouse(mode.MouseMsg{Kind: mode.MouseWheelDown, X: x, Y: y, At: mouseStart}, commentsWidth, commentsHeight); cmd != nil || m.ContentScrollOffset != 0 {
+	if cmd := m.HandleMouse(testui.MouseAt(t, view, mode.MouseWheelDown, "idle     Tab 4", 0), commentsWidth, commentsHeight); cmd != nil || m.ContentScrollOffset != 0 {
 		t.Errorf("the wheel on an agent row: cmd %v, content offset %d", cmd != nil, m.ContentScrollOffset)
 	}
 }

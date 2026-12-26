@@ -22,7 +22,7 @@ const (
 // AgentState is what an interface knows of the agents of the project, and
 // the work on them it has in flight. The zero value is ready to use. The
 // interface owns the poll timer and runs the listing between BeginPoll and
-// EndPoll.
+// Services.ApplyPoll.
 type AgentState struct {
 	// live is the agents of the last poll that answered, with each agent the
 	// interface started since put in and each it closed taken out. known is
@@ -94,21 +94,21 @@ func (s *AgentState) LookupWaits() bool { return s.lookupWait > 0 }
 // EndLookupWait lets the next poll run at once: the operator asked for it.
 func (s *AgentState) EndLookupWait() { s.lookupWait = 0 }
 
-// OutdatePoll drops the result of the poll in flight, because an agent was
+// outdatePoll drops the result of the poll in flight, because an agent was
 // started or closed since it began: it would put a closed agent back or leave
 // a started one out. It reports whether a poll was in flight.
-func (s *AgentState) OutdatePoll() bool {
+func (s *AgentState) outdatePoll() bool {
 	if s.polling {
 		s.stale = true
 	}
 	return s.polling
 }
 
-// EndPoll takes the agents a poll listed as the live ones. A failed poll
+// endPoll takes the agents a poll listed as the live ones. A failed poll
 // clears them, and is logged once until a poll succeeds again: the poll runs
-// every few seconds. The result of a poll OutdatePoll dropped changes
-// nothing: EndPoll then returns false, and the caller polls again.
-func (s *AgentState) EndPoll(logger *slog.Logger, root string, agents []agent.Agent, err error) bool {
+// every few seconds. The result of a poll outdatePoll dropped changes
+// nothing: endPoll then returns false, and the caller polls again.
+func (s *AgentState) endPoll(logger *slog.Logger, root string, agents []agent.Agent, err error) bool {
 	s.polling = false
 	if s.stale {
 		s.stale = false
@@ -129,6 +129,18 @@ func (s *AgentState) EndPoll(logger *slog.Logger, root string, agents []agent.Ag
 	s.live, s.known, s.pollErr = agents, true, nil
 	s.polledAt = s.pollStartedAt
 	return true
+}
+
+// showsAs reports whether a screen shows the same agents for s as for before.
+func (s *AgentState) showsAs(before AgentState) bool {
+	return s.known == before.known && slices.Equal(s.live, before.live) && errorText(s.pollErr) == errorText(before.pollErr)
+}
+
+func errorText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
 }
 
 func logAgentPollFailure(logger *slog.Logger, root string, err error) {
@@ -232,11 +244,11 @@ func (s *AgentState) StatusOfEntry(e SessionEntry) agent.Status {
 	return agent.Gone
 }
 
-// Add puts an agent the interface started among the live agents, and reports
+// add puts an agent the interface started among the live agents, and reports
 // whether it did: until a poll holds it, its link label would draw it gone.
 // While the live agents are not known nothing is drawn gone, so it waits for
 // the poll.
-func (s *AgentState) Add(started agent.Agent) bool {
+func (s *AgentState) add(started agent.Agent) bool {
 	isStarted := func(a agent.Agent) bool { return a.Key() == started.Key() }
 	if !s.known || started.Session == "" || slices.ContainsFunc(s.live, isStarted) {
 		return false
@@ -245,11 +257,11 @@ func (s *AgentState) Add(started agent.Agent) bool {
 	return true
 }
 
-// Drop takes an agent the interface closed off the live agents. A poll in
+// drop takes an agent the interface closed off the live agents. A poll in
 // flight began before the close, so its result is dropped.
-func (s *AgentState) Drop(a agent.Agent) {
+func (s *AgentState) drop(a agent.Agent) {
 	s.live = slices.DeleteFunc(slices.Clone(s.live), func(live agent.Agent) bool { return live.Key() == a.Key() })
-	s.OutdatePoll()
+	s.outdatePoll()
 }
 
 // EndTurn records the status the turn of session ended on: the last poll, or
@@ -276,8 +288,8 @@ func (s *AgentState) BeginResume(session string) bool {
 	return true
 }
 
-// EndResume records that the resume of session ended.
-func (s *AgentState) EndResume(session string) { delete(s.resumes, session) }
+// endResume records that the resume of session ended.
+func (s *AgentState) endResume(session string) { delete(s.resumes, session) }
 
 // Resuming reports whether a resume of session is in flight.
 func (s *AgentState) Resuming(session string) bool { return s.resumes[session] }

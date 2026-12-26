@@ -255,9 +255,12 @@ func (s *Server) runWrite(name string, write func(context.Context) error) error 
 // publishWrite tells the pages about a write of this server to store. The watch
 // of a store does it by itself, and the pages of another store do not show it.
 func (s *Server) publishWrite(store openStore) {
-	s.withStore(store.number, func() {
-		if !s.watched {
-			s.feed.publish(topicIssues, "")
-		}
-	})
+	s.withStore(store.number, s.publishIssues)
+}
+
+// publishIssues is publishWrite for a caller that holds s.mu, with its store open.
+func (s *Server) publishIssues() {
+	if !s.watched {
+		s.feed.publish(topicIssues, "")
+	}
 }

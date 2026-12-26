@@ -170,8 +170,8 @@ func TestTheRowDetailsAreReadableOnTheSelectionBand(t *testing.T) {
 	testui.ForceTrueColor(t)
 	selected := Render(sampleState())
 	for _, want := range []string{
-		drawnIn(styles.TextSecondaryColor, "tm-2  Write the docs"),
-		drawnIn(styles.TextSecondaryColor, " · Editing model.go"),
+		testui.DrawnIn(styles.TextSecondaryColor, "tm-2  Write the docs"),
+		testui.DrawnIn(styles.TextSecondaryColor, " · Editing model.go"),
 	} {
 		if !strings.Contains(selected, want) {
 			t.Errorf("the selected row does not draw %q:\n%q", want, selected)
@@ -179,7 +179,7 @@ func TestTheRowDetailsAreReadableOnTheSelectionBand(t *testing.T) {
 	}
 	state := sampleState()
 	state.SelectedRow = 0
-	if want := drawnIn(styles.TextMutedColor, " · Editing model.go"); !strings.Contains(Render(state), want) {
+	if want := testui.DrawnIn(styles.TextMutedColor, " · Editing model.go"); !strings.Contains(Render(state), want) {
 		t.Errorf("the activity of a row that is not selected is not muted")
 	}
 }
@@ -188,7 +188,7 @@ func TestTheRowDetailsAreReadableOnTheSelectionBand(t *testing.T) {
 func TestAnEmptyListIsAQuietRow(t *testing.T) {
 	testui.ForceTrueColor(t)
 	view := Render(State{Width: 60, Height: 10, Hover: -1})
-	if want := drawnIn(styles.TextMutedColor, "  No agents"); !strings.Contains(view, want) {
+	if want := testui.DrawnIn(styles.TextMutedColor, "  No agents"); !strings.Contains(view, want) {
 		t.Errorf("the empty list does not draw %q:\n%q", want, view)
 	}
 }

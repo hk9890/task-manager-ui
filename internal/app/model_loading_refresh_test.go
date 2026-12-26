@@ -87,7 +87,7 @@ func TestSkeletonPhasePulse(t *testing.T) {
 	m.spinnerFrame = 0
 	viewPhase0 := testui.View(m)
 	// Strip ANSI codes and spinner glyphs before comparing structure.
-	plainPhase0 := stripSpinnerGlyphs(testui.AnsiEscapePattern.ReplaceAllString(viewPhase0, ""))
+	plainPhase0 := stripSpinnerGlyphs(testui.Plain(viewPhase0))
 
 	// Advance spinner by 4 ticks to move from phase 0 to phase 1.
 	// Each loading.TickMsg increments spinnerFrame by 1; phase boundary is frame/4.
@@ -102,7 +102,7 @@ func TestSkeletonPhasePulse(t *testing.T) {
 	}
 
 	viewPhase1 := testui.View(m)
-	plainPhase1 := stripSpinnerGlyphs(testui.AnsiEscapePattern.ReplaceAllString(viewPhase1, ""))
+	plainPhase1 := stripSpinnerGlyphs(testui.Plain(viewPhase1))
 
 	// Plain text (minus spinner glyph and ANSI codes) must be identical —
 	// skeleton ▓ shape does not change between phases.

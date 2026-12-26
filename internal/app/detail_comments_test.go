@@ -76,7 +76,7 @@ func TestEnterOnACommentEditsItAndTheDetailIsReadAgain(t *testing.T) {
 	if m.editorTarget != (editorTarget{kind: issueeditmode.KindCommentEdit, issueID: "tm-1", commentID: "c-old"}) {
 		t.Fatalf("the editor writes to %+v", m.editorTarget)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "Edit comment on tm-1", "the older comment")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Edit comment on tm-1", "the older comment")
 
 	m = typeInto(t, m, "edited: ")
 	mark := gw.CallCount()
@@ -93,7 +93,7 @@ func TestEnterOnACommentEditsItAndTheDetailIsReadAgain(t *testing.T) {
 	if comment.Body != "edited: the older comment" || m.detail.FocusPane != uidetail.FocusPaneComments {
 		t.Errorf("the cursor is on %q with focus %d, want the edited comment", comment.Body, m.detail.FocusPane)
 	}
-	testui.AssertContainsAll(t, plainShell(m), "[1/2] memory-user", "edited: the older comment", "Edited comment on tm-1")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "[1/2] memory-user", "edited: the older comment", "Edited comment on tm-1")
 }
 
 // The delete question names the comment as Detail draws it, also a comment
@@ -104,7 +104,7 @@ func TestDeleteQuestionWritesTheTimeAsDetailDoes(t *testing.T) {
 	m.detail.SelectComment(0)
 
 	m = pressKey(t, m, "alt+d")
-	testui.AssertContainsAll(t, plainShell(m), "Delete comment", "carol · unknown time")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Delete comment", "carol · unknown time")
 }
 
 // The delete key asks first. Yes deletes the selected comment and reads the
@@ -116,7 +116,7 @@ func TestDeleteKeyAsksAndYesDeletesTheSelectedComment(t *testing.T) {
 	if !m.showActionModal || len(writeCalls(gw)) != 0 {
 		t.Fatalf("the delete key: question up %v, writes %v; want the question and no write", m.showActionModal, writeCalls(gw))
 	}
-	testui.AssertContainsAll(t, plainShell(m), "Delete comment", "bob · 2026-05-01 12:01", "Delete", "Cancel")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Delete comment", "bob · 2026-05-01 12:01", "Delete", "Cancel")
 
 	mark := gw.CallCount()
 	m = pressKey(t, m, "y")
@@ -246,7 +246,7 @@ func TestCommentDeleteReloadsOnceOnAWatchedAndAnUnwatchedStore(t *testing.T) {
 func TestClicksOnTheDetailButtonsDoWhatTheirKeysDo(t *testing.T) {
 	click := func(t *testing.T, m Model, text string) Model {
 		t.Helper()
-		x, y := testui.FindCell(t, plainShell(m), text)
+		x, y := testui.FindCell(t, testui.Plain(testui.View(m)), text)
 		return send(t, m, testui.Click(x, y, tea.MouseLeft))
 	}
 

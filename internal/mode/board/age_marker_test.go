@@ -50,7 +50,7 @@ func TestBoardModeScrollKeepsTheChevronVisibleAcrossAgeMarkers(t *testing.T) {
 
 	for step := 1; step < rowCount; step++ {
 		_ = m.Update(testui.Press("down"))
-		plain := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+		plain := testui.Plain(m.View(0))
 		for _, want := range selectedReadyLines(step) {
 			if !strings.Contains(plain, want) {
 				t.Fatalf("after %d presses expected %q on screen:\n%s", step, want, plain)
@@ -61,7 +61,7 @@ func TestBoardModeScrollKeepsTheChevronVisibleAcrossAgeMarkers(t *testing.T) {
 	// At the end both dividers sit above the window: every content row is an
 	// issue, the header counts them all and the bottom border the eleven
 	// above the window.
-	plain := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	plain := testui.Plain(m.View(0))
 	testui.AssertContainsAll(t, plain, "─ 20 ─╮", "─ 11 earlier ─╯")
 	testui.AssertNotContainsAny(t, plain, "older than")
 }
@@ -108,11 +108,11 @@ func TestBoardModeChevronSurvivesADividerAppearingWhileIdle(t *testing.T) {
 	for range 8 {
 		_ = m.Update(testui.Press("down"))
 	}
-	plain := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	plain := testui.Plain(m.View(0))
 	testui.AssertContainsAll(t, plain, append(selectedReadyLines(8), "─ 12 ─╮", "─ 3 more ─╯")...)
 
 	now = now.Add(25 * time.Minute)
-	plain = testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	plain = testui.Plain(m.View(0))
 	testui.AssertContainsAll(t, plain, append(selectedReadyLines(8), "older than 1 day", "─ 12 ─╮", "─ 1 earlier · 3 more ─╯")...)
 }
 
@@ -141,12 +141,12 @@ func TestBoardModeTinySectionStillDrawsTheSelectedRow(t *testing.T) {
 	if m.focusedColumn != 1 {
 		_ = m.Update(testui.Press("right"))
 	}
-	plain := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	plain := testui.Plain(m.View(0))
 	testui.AssertContainsAll(t, plain, append(selectedReadyLines(0), "older than 1 week", "─ 3 ─╮", "─ 2 more ─╯")...)
 	testui.AssertNotContainsAny(t, plain, "older than 1 day")
 	for step := 1; step < 3; step++ {
 		_ = m.Update(testui.Press("down"))
-		plain = testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+		plain = testui.Plain(m.View(0))
 		testui.AssertContainsAll(t, plain, selectedReadyLines(step)...)
 	}
 }

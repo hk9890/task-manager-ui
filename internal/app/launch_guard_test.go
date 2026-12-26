@@ -15,6 +15,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/storecatalog"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
+	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
 
 // goneDir is a project path that existed and then was removed, the way a
@@ -83,8 +84,8 @@ func TestTheFooterFlagsLaunchersOff(t *testing.T) {
 	gone := goneDir(t)
 	m, _ := launcherModel(t, config.Default(), gone, nil)
 
-	if !strings.Contains(pickerView(m), "launchers off") {
-		t.Errorf("the Detail footer does not flag the launchers as off:\n%s", pickerView(m))
+	if !strings.Contains(testui.Plain(testui.View(m)), "launchers off") {
+		t.Errorf("the Detail footer does not flag the launchers as off:\n%s", testui.Plain(testui.View(m)))
 	}
 }
 
@@ -96,7 +97,7 @@ func TestLaunchersRunWhenTheProjectPathExists(t *testing.T) {
 	if calls := runner.Calls(); len(calls) != 1 {
 		t.Errorf("launcher ran %d processes, want 1", len(calls))
 	}
-	if strings.Contains(pickerView(m), "launchers off") {
+	if strings.Contains(testui.Plain(testui.View(m)), "launchers off") {
 		t.Error("the footer flags launchers off for a project path that exists")
 	}
 }
@@ -142,7 +143,7 @@ func TestSwitchingToAStoreWithAProjectReEnablesLaunchers(t *testing.T) {
 	if m.active != mode.Detail {
 		t.Fatalf("expected Detail on the switched-to store, got %q", m.active)
 	}
-	if strings.Contains(pickerView(m), "launchers off") {
+	if strings.Contains(testui.Plain(testui.View(m)), "launchers off") {
 		t.Error("launchers are still flagged off after switching to a store whose project exists")
 	}
 
@@ -172,7 +173,7 @@ func TestRestoringTheProjectPathReEnablesLaunchers(t *testing.T) {
 	if calls := runner.Calls(); len(calls) != 1 || calls[0].Dir != gone {
 		t.Errorf("calls: got %+v, want one run in the restored project %q", calls, gone)
 	}
-	if strings.Contains(pickerView(m), "launchers off") {
+	if strings.Contains(testui.Plain(testui.View(m)), "launchers off") {
 		t.Error("the footer still flags launchers off after the project came back")
 	}
 }

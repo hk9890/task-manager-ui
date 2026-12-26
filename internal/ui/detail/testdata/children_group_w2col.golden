@@ -1,5 +1,5 @@
 ╭─ Dependencies ───── 3 ─╮  ╭─ Content ─────────────────────── 0 comments ─╮  ╭─ Details ────────────────────╮
-│  Blocked by · 1 ────── │  │  E P1 IP tm-epic          agent i  ·  edit e │  │  Core ────────────────────── │
+│  Blocked by · 1 ────── │  │  E P1 IP tm-epic  agent alt+i  ·  edit alt+u │  │  Core ────────────────────── │
 │  ? P0 - …locker Upstre…│  │  Epic with children                          │  │  Type      epic              │
 │  Children · 2 ──────── │  │──────────────────────────────────────────────│  │  Status    in_progress       │
 │  T P2 O …child1 First …│  │  Description                                 │  │  Priority  P1                │
@@ -20,5 +20,5 @@
 │                        │  │                                              │  │                              │
 │                        │  │                                              │  │                              │
 │                        │  │                                              │  │                              │
-│                        │  │  Comments (0)                          add a │  │                              │
+│                        │  │  Comments (0)                      add alt+a │  │                              │
 ╰────────────────────────╯  ╰──────────────────────────────────────────────╯  ╰──────────────────────────────╯

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -27,20 +28,8 @@ func seqIDs() func() string {
 		mu.Lock()
 		defer mu.Unlock()
 		n++
-		return "gen-" + itoa(n)
+		return "gen-" + strconv.Itoa(n)
 	}
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	b := make([]byte, 0, 8)
-	for n > 0 {
-		b = append([]byte{byte('0' + n%10)}, b...)
-		n /= 10
-	}
-	return string(b)
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -909,7 +898,7 @@ func TestDashboard_InProgress(t *testing.T) {
 func TestDashboard_ClosedTotal(t *testing.T) {
 	r := memory.New()
 	for i := 0; i < 5; i++ {
-		id := "c" + itoa(i)
+		id := "c" + strconv.Itoa(i)
 		r.Seed(memory.Issue{ID: id, Status: "closed"})
 	}
 	r.Seed(memory.Issue{ID: "open-x", Status: "open"})
@@ -940,7 +929,7 @@ func TestDashboard_ClosedOffset_Pages(t *testing.T) {
 	// Seed 100 closed issues. Issue i gets ClosedAt = base + i*hour so that
 	// issue 99 is newest (highest ClosedAt) and issue 0 is oldest.
 	for i := 0; i < total; i++ {
-		id := "cl-" + itoa(i)
+		id := "cl-" + strconv.Itoa(i)
 		r.Seed(memory.Issue{ID: id, Status: "closed"})
 		r.SeedClosed(id, base.Add(time.Duration(i)*time.Hour), "done")
 	}
@@ -1009,7 +998,7 @@ func TestDashboard_ClosedOffset_BeyondEnd(t *testing.T) {
 	r := memory.New()
 	const total = 100
 	for i := 0; i < total; i++ {
-		id := "cl-" + itoa(i)
+		id := "cl-" + strconv.Itoa(i)
 		r.Seed(memory.Issue{ID: id, Status: "closed"})
 		r.SeedClosed(id, base.Add(time.Duration(i)*time.Hour), "done")
 	}
@@ -1336,7 +1325,7 @@ func TestSearch_WorkStateBlocked(t *testing.T) {
 func TestSearch_LimitOffset(t *testing.T) {
 	r := memory.New()
 	for i := 1; i <= 5; i++ {
-		r.Seed(memory.Issue{ID: "x" + itoa(i), Status: "open"})
+		r.Seed(memory.Issue{ID: "x" + strconv.Itoa(i), Status: "open"})
 	}
 
 	// Get all.

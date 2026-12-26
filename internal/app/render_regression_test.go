@@ -345,7 +345,7 @@ func TestModelBoardShellUsesThreeLineHeaderAndSingleLineFooterHelpAt120Cols(t *t
 	if strings.Contains(headerLines[0], " Board ") || !strings.Contains(headerLines[0], "stores") {
 		t.Fatalf("expected the buttons and no tab on the menu bar, got:\n%s", headerLines[0])
 	}
-	tabs := strings.TrimSuffix(strings.TrimSpace(testui.AnsiEscapePattern.ReplaceAllString(headerLines[2], "")), "agent alt+i")
+	tabs := strings.TrimSuffix(strings.TrimSpace(testui.Plain(headerLines[2])), "agent alt+i")
 	if got := strings.TrimSpace(tabs); got != "Board   Docs   Agents" {
 		t.Fatalf("expected the tabs alone on the tab line, got %q", got)
 	}

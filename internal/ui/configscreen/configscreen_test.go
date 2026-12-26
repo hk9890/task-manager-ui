@@ -210,7 +210,7 @@ func TestSelectedRowCarriesTheBand(t *testing.T) {
 func TestRenderDrawsTheScreenChrome(t *testing.T) {
 	t.Parallel()
 
-	lines := strings.Split(testui.AnsiEscapePattern.ReplaceAllString(Render(sampleState(80, 12)), ""), "\n")
+	lines := strings.Split(testui.Plain(Render(sampleState(80, 12))), "\n")
 
 	want := []string{
 		" Configuration" + strings.Repeat(" ", 80-len(" Configuration")-len("v1.2.3")) + "v1.2.3",

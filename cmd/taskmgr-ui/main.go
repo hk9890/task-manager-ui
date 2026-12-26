@@ -283,9 +283,10 @@ func startServices(cfg config.Model, opts startupOptions) (core.Services, core.S
 }
 
 // newTUI builds the terminal interface. webURL gives the address of the web
-// interface that runs beside it, nil for none. stop abandons the repository
-// reads still in flight; call it once the program ended.
-func newTUI(services core.Services, start core.Startup, opts startupOptions, webURL func() string) (program *tea.Program, stop context.CancelFunc, err error) {
+// interface that runs beside it, nil for none. stop ends the saves of the agent
+// conversations and abandons the repository reads still in flight; call it once
+// the program ended.
+func newTUI(services core.Services, start core.Startup, opts startupOptions, webURL func() string) (program *tea.Program, stop func(), err error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	model, err := app.NewModelWithOptions(services, app.RuntimeOptions{
 		Startup:            start,
@@ -298,7 +299,10 @@ func newTUI(services core.Services, start core.Startup, opts startupOptions, web
 		cancel()
 		return nil, nil, fmt.Errorf("failed to initialize app model: %w", err)
 	}
-	return tea.NewProgram(model), cancel, nil
+	return tea.NewProgram(model), func() {
+		model.FinishSaves()
+		cancel()
+	}, nil
 }
 
 // runTUI runs the terminal interface until the operator quits.

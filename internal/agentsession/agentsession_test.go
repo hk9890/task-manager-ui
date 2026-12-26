@@ -143,7 +143,7 @@ func TestAnOlderCopyDoesNotWriteOverTheSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Amend(dir, "/stores/a", created, func(s *Session) {
+	if err := Amend(dir, "/stores/a", older[0], func(s *Session) {
 		s.Session = "abc"
 		s.Turns[0].Sent = true
 	}); err != nil {

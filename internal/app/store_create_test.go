@@ -91,7 +91,7 @@ func submit(t *testing.T, m Model, values map[string]string) Model {
 func TestStorelessStartOffersToCreateAStoreThere(t *testing.T) {
 	s := newStorelessStart(t)
 
-	view := pickerView(s.m)
+	view := testui.Plain(testui.View(s.m))
 	for _, want := range []string{"Create a local store", "Create a central store", storelessDir, "bravo"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("expected %q on the picker:\n%s", want, view)
@@ -121,8 +121,8 @@ func TestCreationIsNotOfferedWithoutAStorelessDirectory(t *testing.T) {
 				m = press(t, m, "alt+s")
 			}
 
-			if strings.Contains(pickerView(m), "Create a") {
-				t.Errorf("creation offered where it must not be:\n%s", pickerView(m))
+			if strings.Contains(testui.Plain(testui.View(m)), "Create a") {
+				t.Errorf("creation offered where it must not be:\n%s", testui.Plain(testui.View(m)))
 			}
 		})
 	}
@@ -135,7 +135,7 @@ func TestCreatingALocalStoreOpensIt(t *testing.T) {
 	if !m.showActionModal {
 		t.Fatal("Enter on the create row did not open the form")
 	}
-	form := pickerView(m)
+	form := testui.Plain(testui.View(m))
 	if !strings.Contains(form, "Create Local Store") || !strings.Contains(form, "pfx") {
 		t.Errorf("expected the local-store form with the derived prefix prefilled:\n%s", form)
 	}
@@ -152,14 +152,14 @@ func TestCreatingALocalStoreOpensIt(t *testing.T) {
 	if m.active != mode.Board {
 		t.Fatalf("active mode after creating: got %q, want the new store's board", m.active)
 	}
-	if !strings.Contains(pickerView(m), "Widget store issue") {
-		t.Errorf("the board does not show the created store:\n%s", pickerView(m))
+	if !strings.Contains(testui.Plain(testui.View(m)), "Widget store issue") {
+		t.Errorf("the board does not show the created store:\n%s", testui.Plain(testui.View(m)))
 	}
 
 	// The directory has a store now; the picker stops offering to create one.
 	m = press(t, m, "alt+s")
-	if strings.Contains(pickerView(m), "Create a") {
-		t.Errorf("creation is still offered after the store was created:\n%s", pickerView(m))
+	if strings.Contains(testui.Plain(testui.View(m)), "Create a") {
+		t.Errorf("creation is still offered after the store was created:\n%s", testui.Plain(testui.View(m)))
 	}
 }
 
@@ -183,7 +183,7 @@ func TestCreatingACentralStoreSendsItsName(t *testing.T) {
 	s := newStorelessStart(t)
 
 	m := openForm(t, s.m, 1) // the second row: create a central store
-	form := pickerView(m)
+	form := testui.Plain(testui.View(m))
 	if !strings.Contains(form, "Create Central Store") || !strings.Contains(form, "widget") || !strings.Contains(form, "pfx") {
 		t.Errorf("expected the central-store form with the directory name and derived prefix prefilled:\n%s", form)
 	}
@@ -211,14 +211,14 @@ func TestAFailedCreateKeepsTheFormOpen(t *testing.T) {
 	if m.storeForm.submit != 0 {
 		t.Error("the form is stuck in its creating state after the failure arrived")
 	}
-	if !strings.Contains(pickerView(m), "already exists") {
-		t.Errorf("expected the form to name the collision:\n%s", pickerView(m))
+	if !strings.Contains(testui.Plain(testui.View(m)), "already exists") {
+		t.Errorf("expected the form to name the collision:\n%s", testui.Plain(testui.View(m)))
 	}
 	if m.active != mode.StorePicker {
 		t.Errorf("active mode: got %q, want the picker", m.active)
 	}
 	// The same form, with what it held, not a fresh one.
-	if form := pickerView(m); !strings.Contains(form, "Create Central Store") || !strings.Contains(form, "widget") {
+	if form := testui.Plain(testui.View(m)); !strings.Contains(form, "Create Central Store") || !strings.Contains(form, "widget") {
 		t.Errorf("the form lost its inputs after the failure:\n%s", form)
 	}
 }
@@ -280,7 +280,7 @@ func TestARefusedCreateShowsTheWholeReasonInTheForm(t *testing.T) {
 	if m.toast.Visible() {
 		t.Errorf("the refusal raised a toast, which cuts it at the box: %q", m.toast.View())
 	}
-	view := pickerView(m)
+	view := testui.Plain(testui.View(m))
 	for _, want := range []string{`invalid prefix "BAD PREFIX!!":`, "^[a-z][a-z0-9]*$"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("expected %q in the form:\n%s", want, view)
@@ -334,7 +334,7 @@ func TestARefusalLeavesTheButtonsDrawn(t *testing.T) {
 			m.toast = m.toast.Hide() // the start's "no store" toast, not the form under test
 			m = submit(t, m, tc.values)
 
-			view := pickerView(m)
+			view := testui.Plain(testui.View(m))
 			refused := len(regexp.MustCompile(`(?m)^.*refused.*$`).FindAllString(view, -1))
 			if height < tc.minInForm {
 				if !m.toast.Visible() || refused == 0 {
@@ -380,12 +380,12 @@ func TestASubmitClearsTheLastRefusal(t *testing.T) {
 
 	m := openForm(t, s.m, 0)
 	m = submit(t, m, map[string]string{"prefix": "BAD PREFIX!!"})
-	if !strings.Contains(pickerView(m), "invalid prefix") {
-		t.Fatalf("fixture: the refusal is not drawn:\n%s", pickerView(m))
+	if !strings.Contains(testui.Plain(testui.View(m)), "invalid prefix") {
+		t.Fatalf("fixture: the refusal is not drawn:\n%s", testui.Plain(testui.View(m)))
 	}
 
 	m = submit(t, m, map[string]string{"prefix": ""})
-	view := pickerView(m)
+	view := testui.Plain(testui.View(m))
 	if strings.Contains(view, "invalid prefix") {
 		t.Errorf("the refusal of the last submit is still drawn:\n%s", view)
 	}
@@ -412,8 +412,8 @@ func TestAnEmptyPrefixIsRejectedBeforeCreating(t *testing.T) {
 	if m.toast.Visible() {
 		t.Errorf("the refusal raised a toast: %q", m.toast.View())
 	}
-	if !strings.Contains(pickerView(m), "Enter an ID prefix for the new store") {
-		t.Errorf("expected the form to ask for a prefix:\n%s", pickerView(m))
+	if !strings.Contains(testui.Plain(testui.View(m)), "Enter an ID prefix for the new store") {
+		t.Errorf("expected the form to ask for a prefix:\n%s", testui.Plain(testui.View(m)))
 	}
 }
 
@@ -454,8 +454,8 @@ func TestAnEmptyCentralNameIsRejectedBeforeCreating(t *testing.T) {
 	if m.toast.Visible() {
 		t.Errorf("the refusal raised a toast: %q", m.toast.View())
 	}
-	if !strings.Contains(pickerView(m), "Enter a name for the central store") {
-		t.Errorf("expected the form to ask for a name:\n%s", pickerView(m))
+	if !strings.Contains(testui.Plain(testui.View(m)), "Enter a name for the central store") {
+		t.Errorf("expected the form to ask for a name:\n%s", testui.Plain(testui.View(m)))
 	}
 }
 

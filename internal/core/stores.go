@@ -26,6 +26,14 @@ func StoreRefusal(entry storecatalog.Entry) string {
 	return refusal
 }
 
+// ListStores is the central stores of this machine.
+func ListStores(ctx context.Context, catalog storecatalog.Catalog) ([]storecatalog.Entry, error) {
+	if catalog == nil {
+		return nil, errNoStoreCatalog
+	}
+	return catalog.Stores(ctx)
+}
+
 // OpenStore opens a central store by registry name.
 func OpenStore(ctx context.Context, catalog storecatalog.Catalog, name string) (storecatalog.Opened, error) {
 	if catalog == nil {

@@ -38,7 +38,8 @@ The repository uses a two-tier model.
 |---|---|---|
 | App behavior given any repository state (model logic, view rendering, key handling) | Tier 1 — unit | hand-rolled stub `repository.Repository` or `memory.New()` seeded via `Seed` / `SeedComments` / `SeedClosed` / `SeedCatalogs` |
 | `taskmgr` backend semantics (reads, mutations, write-path error mapping) | `internal/repository/taskmgr/repository_test.go` | a real `tasks.Store` via `tasks.Init(t.TempDir(), ...)` wrapped by `taskmgr.New` |
-| A real OS seam (subprocess execution, filesystem) | Tier 2 — a `//go:build integration` test | real process/filesystem, run under `mise run test:integration` |
+| Files the code reads or writes | Tier 1 — unit | real files under `t.TempDir()` |
+| A real OS seam, such as a subprocess | Tier 2 — a `//go:build integration` test | the real process, run under `mise run test:integration` |
 
 - Build a `memory.Repository` with `memory.New(...)`; use `WithClock` / `WithIDGenerator` for
   deterministic timestamps and IDs.
@@ -47,7 +48,7 @@ The repository uses a two-tier model.
   conversion fails.
 - Keep seeded data small and focused so each test states one intent clearly.
 
-Decision rule: if the test does not touch a real OS seam (subprocess, filesystem) and costs <100ms, it is a unit test; otherwise tag it `integration`. The in-process task-manager SDK store built via `tasks.Init(t.TempDir(), ...)` counts as a unit seam (in-process, <100ms), not an OS seam — so the backend behavior and conformance tests that use it stay untagged.
+Decision rule: if the test does not touch a real OS seam, such as a subprocess, and costs <100ms, it is a unit test; otherwise tag it `integration`. Files under `t.TempDir()` are a unit seam, not an OS seam, and so is the in-process task-manager SDK store built there via `tasks.Init(t.TempDir(), ...)` — so the backend behavior and conformance tests that use it stay untagged.
 
 ## Commands
 
@@ -142,23 +143,23 @@ Shared helpers live under `internal/testing/ui`:
   arrive after the sent one and win.
 - `AssertMatchesGoldenNormalized`: **the default.** Compares with trailing-space normalization, colour codes kept.
 - `AssertMatchesGoldenStripANSI`: same, with colour escapes removed. Use only where the golden pins column geometry and colour would be noise.
-- `AssertMatchesGolden`: byte-for-byte comparison. Trailing spaces are invisible in a diff and this helper fails on them, so prefer the normalized variant for rendered layout.
-- `AssertModelViewMatchesGolden`: the `Content` of `tea.Model.View()` through the byte-for-byte
-  comparator — for rendered layout call
-  `AssertMatchesGoldenNormalized(tb, []byte(testui.View(m)), name)` instead.
+- `Plain`: removes the colour escapes from a string, for an assertion on the text alone. Use `ansi.Strip`
+  only where a test must remove other escape sequences too.
 - `WaitForOutputContainsAll`: waits for real runtime output containing required UI snippets before assertions.
 
 Flow helpers (`internal/testing/ui/scenarios.go`): `ApplyKeySequence` with `OpenDetailKeys` /
 `DetailBackKeys` / `DetailScrollKeys`, and
 `DrainCmd` to run a `tea.Cmd` to completion with nested `tea.BatchMsg` values flattened. Draining is
 not always what you want: an open modal schedules a repeating tick, so step those flows by hand.
+`OpenedIssueID` reads the issue whose Detail a command asks the shell to open.
 
 Build a key in a test with `Press`, `Runes` or `Paste` (`internal/testing/ui/keys.go`),
 never a `tea.KeyPressMsg{...}` literal. `Press` takes the key's name as a keybinding writes it —
 `"enter"`, `"shift+tab"`, `"alt+x"`, `"space"` — and panics on an unknown one. Pass the result on;
 do not read its fields. The key type changes shape between Bubble Tea majors, and then only
 `keys.go` changes. Build a mouse event the same way, with `Click`, `Release`, `Move`, `Drag` or
-`Wheel` (`internal/testing/ui/mouse.go`); `Offset` moves one by a number of cells.
+`Wheel` (`internal/testing/ui/mouse.go`); `Offset` moves one by a number of cells. A test of a mode
+takes the `mode.MouseMsg` on a drawn text from `MouseAt`, in the same file.
 
 Screen assertions (`internal/testing/ui/assertions.go`): `AssertContainsAll`,
 `AssertStartupBoardLayoutSanity`, `AssertNoObviousRuntimeErrorPanels`, `AssertActionRequest`.
@@ -177,7 +178,8 @@ Size, cells and colour in an `internal/app` test:
   cell. Pass a cell counted on `m.screen()` or on one header line through `onScreen`
   (`internal/app/mouse_test.go`), which adds the margin.
 - Assert a foreground, a background or bold on the escape codes, under `testui.ForceTrueColor`.
-  A stripped golden passes with the wrong colour.
+  A stripped golden passes with the wrong colour. `testui.DrawnIn` gives a text as it is drawn in a
+  foreground.
 - Set the render profile with `testui.ForceTrueColor` or `testui.UseColorProfile`. Without one the
   suite renders for `colorprofile.NoTTY`, which strips every SGR sequence, bold and reverse too.
   `colorprofile.ASCII` is a terminal without colour: it keeps bold, underline and reverse and
@@ -238,9 +240,10 @@ result, the empty result, the failed result. An outcome with no case has a guard
 
 The store search waits a pause after an edit. Tests run with a pause of zero: `newModel` in the
 search package sets the `pause` field, and `mustNewModel` and `mustNewModelWithOptions` in
-`internal/app` call `Model.SetEditPause`. A shell test
-that types into the search after a store switch sets it again, because `bindStore` builds a new
-search.
+`internal/app` call `Model.SetEditPause`. The Agents tab waits a pause before it reads the last
+message of an agent, and the same two call its `Model.SetReadPause`; `newPaneTab` in the agents
+package sets the `pause` field. A shell test that needs a pause of zero after a store switch sets it
+again, because `bindStore` builds a new search and a new Agents tab.
 
 The ordinary harness cannot see these races: `ApplyControllerKeySequence` drains
 every Cmd before the next key arrives, so `m.loading` is always `false` by the time

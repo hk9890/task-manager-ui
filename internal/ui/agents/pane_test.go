@@ -1,15 +1,11 @@
 package agents
 
 import (
-	"image/color"
 	"slices"
 	"strings"
 	"testing"
 
-	"charm.land/lipgloss/v2"
-
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
-	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
@@ -170,7 +166,7 @@ func TestThePaneDrawsItsTextAfterTheGutter(t *testing.T) {
 	lines := paneLines(state.Pane, selectedRow(state), 50)
 	var starts []string
 	for _, line := range lines {
-		plain := textutil.StripANSI(line)
+		plain := testui.Plain(line)
 		if plain == "" || strings.HasPrefix(plain, "──") {
 			continue
 		}
@@ -180,25 +176,19 @@ func TestThePaneDrawsItsTextAfterTheGutter(t *testing.T) {
 		starts = append(starts, strings.Fields(plain)[0])
 	}
 	for _, want := range []string{"  Tab 4", "  Editing", "  Issue", "  Session", "  Last message", "  ## Done", "  I moved", "  • the list"} {
-		if !slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(textutil.StripANSI(line), want) }) {
+		if !slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(testui.Plain(line), want) }) {
 			t.Errorf("no line starts with %q: %q", want, starts)
 		}
 	}
 
 	failed := paneLines(Pane{Error: "revier timed out"}, selectedRow(state), 50)
 	last := failed[len(failed)-1]
-	if want := "  " + drawnIn(styles.ErrorTextColor, "read failed: revier timed out"); !strings.HasPrefix(last, want) {
+	if want := "  " + testui.DrawnIn(styles.ErrorTextColor, "read failed: revier timed out"); !strings.HasPrefix(last, want) {
 		t.Errorf("the failed read is %q, want it to open with %q", last, want)
 	}
 	if strings.Contains(strings.Join(failed, "\n"), styles.Glyphs.ToastWarn) {
 		t.Errorf("the failed read holds the toast glyph: %q", failed)
 	}
-}
-
-// drawnIn is text drawn in the foreground c, as Lip Gloss opens such a run.
-func drawnIn(c color.Color, text string) string {
-	on, _, _ := strings.Cut(lipgloss.NewStyle().Foreground(c).Render("x"), "x")
-	return on + text
 }
 
 // Under a filter the header counts the matches of the loaded agents.

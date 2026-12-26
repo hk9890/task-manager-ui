@@ -435,8 +435,11 @@ func TestAFailedListKeepsTheReasonAndTheForms(t *testing.T) {
 	if strings.Contains(w.Body.String(), "No central task-manager stores are registered") {
 		t.Error("the page says that there are no stores, and it could not read them")
 	}
-	if got := len(h.logged.records(t, "failed to list central task-manager stores")); got != 1 {
-		t.Errorf("%d records, want 1", got)
+	if got := h.logged.records(t, "failed to list central task-manager stores"); len(got) != 1 || got[0]["level"] != "WARN" {
+		t.Errorf("records %v, want one WARN", got)
+	}
+	if got := h.catalog.SyncCalls(); got != 0 {
+		t.Errorf("sync state read %d times after a failed list, want 0", got)
 	}
 }
 

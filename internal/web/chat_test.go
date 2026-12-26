@@ -8,11 +8,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -328,6 +330,39 @@ func TestAChatNumberOfAnEarlierProcessShowsTheEmptyPanel(t *testing.T) {
 		}
 		if w := h.press("send", earlier, "hello"); w.Code != http.StatusUnprocessableEntity || len(h.asked()) != 0 {
 			t.Errorf("a prompt to the old number: %d, asked %q", w.Code, h.asked())
+		}
+	})
+}
+
+// An answer that came before the stop is in the file after it, also when another
+// process holds the lock of the file meanwhile.
+func TestAStopWaitsForTheSaveOfAnAnswer(t *testing.T) {
+	t.Parallel()
+
+	inChat(t, func(t *testing.T, h *harness) {
+		stepped := &steppedHost{FakeAgentHost: h.agents, method: "Wait", step: make(chan struct{})}
+		h.store.services.Agents = stepped
+		h.send(t, h.openChat(t, "issue", "demo-2"), "why?")
+
+		locks, err := filepath.Glob(filepath.Join(h.opts.Services.AgentSessions, "*.lock"))
+		if err != nil || len(locks) != 1 {
+			t.Fatalf("fixture: the lock files are %q, %v", locks, err)
+		}
+		lock, err := os.Open(locks[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+			t.Fatal(err)
+		}
+		close(stepped.step)
+		time.Sleep(100 * time.Millisecond)
+
+		time.AfterFunc(time.Second, func() { _ = lock.Close() })
+		h.Shutdown(func(string) {})
+
+		if kept := h.keptIn(t, "/stores/demo"); len(kept) != 1 || len(kept[0].Turns) != 2 || kept[0].Turns[1].Role != agentsession.RoleAgent {
+			t.Errorf("after the stop the file keeps %+v, want the prompt and its answer", kept)
 		}
 	})
 }
@@ -716,7 +751,7 @@ func TestTheControlsOfThePanelCallTheHost(t *testing.T) {
 		done("Close agent", h.press("close", started, ""), eventPanelHidden, calls...)
 		// The agent is gone now, and a second close would unlink it.
 		h.agents.Change(func() { h.agents.Agents = h.agents.Agents[:2] })
-		h.pollAgentsAgain(h.currentStore(), func() {})
+		h.pollAgents()
 		synctest.Wait()
 		done("Close agent on a gone one", h.press("close", started, ""), eventPanelHidden, calls...)
 		done("Unlink of a session", h.press("close", live, "", "session", "s-gone"), "", calls...)
@@ -1030,7 +1065,7 @@ func TestThePanelShowsTheTurnsOfAnotherInterface(t *testing.T) {
 		h.send(t, p, "web asks")
 		kept := h.keptIn(t, "/stores/demo")[0]
 		time.Sleep(time.Second)
-		if err := agentsession.Amend(h.opts.Services.AgentSessions, "/stores/demo", kept.Created, func(s *agentsession.Session) {
+		if err := agentsession.Amend(h.opts.Services.AgentSessions, "/stores/demo", kept, func(s *agentsession.Session) {
 			s.Updated = time.Now()
 			s.Turns = append(s.Turns, agentsession.Turn{Role: agentsession.RoleYou, Text: "tui asks", At: s.Updated, Sent: true},
 				agentsession.Turn{Role: agentsession.RoleAgent, Text: "To the terminal.", At: s.Updated})

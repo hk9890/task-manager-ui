@@ -8,8 +8,6 @@ package storepicker
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"log/slog"
 	"strconv"
 	"time"
@@ -22,6 +20,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/storecatalog"
 	"github.com/hk9890/task-manager-ui/internal/ui/scroll"
 	uistorepicker "github.com/hk9890/task-manager-ui/internal/ui/storepicker"
+	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
 // StoresLoadedMsg carries the result of a catalog listing and of the sync
@@ -30,8 +29,8 @@ import (
 type StoresLoadedMsg struct {
 	Entries []storecatalog.Entry
 	Err     error
-	// Sync is this machine's sync state. SyncErr is why it could not be read;
-	// it fails no listing.
+	// Sync is this machine's sync state, which a failed listing does not read.
+	// SyncErr is why it could not be read; it fails no listing.
 	Sync    storecatalog.SyncStatus
 	SyncErr error
 	// Generation is the listing this result belongs to. A Bubble Tea command
@@ -99,21 +98,10 @@ type Model struct {
 	clicks  mode.ClickTracker
 }
 
-// NewModel builds the store-picker controller. Keybindings default to the
-// resolved defaults when no resolved set is supplied.
-func NewModel(ctx context.Context, catalog storecatalog.Catalog, logger *slog.Logger, resolved ...config.ResolvedKeyBindings) *Model {
+// NewModel builds the store-picker controller.
+func NewModel(ctx context.Context, catalog storecatalog.Catalog, logger *slog.Logger, keys config.ResolvedKeyBindings) *Model {
 	if logger == nil {
 		logger = slog.Default()
-	}
-	var keys config.ResolvedKeyBindings
-	if len(resolved) > 0 {
-		keys = resolved[0]
-	} else {
-		var err error
-		keys, err = config.ResolveKeyBindings(config.DefaultKeyBindings())
-		if err != nil {
-			panic(fmt.Sprintf("invalid default store-picker keybindings: %v", err))
-		}
 	}
 
 	return &Model{
@@ -134,15 +122,13 @@ func (m *Model) Init() tea.Cmd {
 	return m.startListing()
 }
 
-// Update processes picker messages other than keys.
+// Update processes picker messages other than keys and the mouse.
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.SetSize(msg.Width, msg.Height)
 	case StoresLoadedMsg:
 		m.apply(msg)
-	case mode.MouseMsg:
-		return m.handleMouse(msg)
 	}
 	return nil
 }
@@ -182,6 +168,12 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 	return false, nil
 }
 
+// TabKeysLeave is true: the tab keys leave the picker for a tab.
+func (m *Model) TabKeysLeave() bool { return true }
+
+// HandlePaste drops the paste: the picker has no text field.
+func (m *Model) HandlePaste(tea.PasteMsg) {}
+
 // openSelected asks the shell to act on the selected row: create a store for an
 // action row, open the store for an entry.
 func (m *Model) openSelected() tea.Cmd {
@@ -196,10 +188,10 @@ func (m *Model) openSelected() tea.Cmd {
 	return func() tea.Msg { return OpenMsg{Entry: entry} }
 }
 
-// handleMouse is the wheel, the pointer and the left button. The wheel moves
+// HandleMouse is the wheel, the pointer and the left button. The wheel moves
 // the selection; one click selects a row and a second acts on it, as Enter
 // does.
-func (m *Model) handleMouse(msg mode.MouseMsg) tea.Cmd {
+func (m *Model) HandleMouse(msg mode.MouseMsg) tea.Cmd {
 	m.pointer = msg.Pointer()
 	if m.pointer == nil {
 		return nil
@@ -226,9 +218,27 @@ func (m *Model) handleMouse(msg mode.MouseMsg) tea.Cmd {
 	return nil
 }
 
+// hints is the key legend. With no store open, Escape quits rather than going
+// back, so the quit key is not named a second time.
+func (m *Model) hints(storeOpen bool) []styles.KeyHint {
+	primary := m.keys.DisplayPrimary
+	hints := []styles.KeyHint{
+		{Key: styles.LegendPair(primary(config.BoardContext, config.BoardActionMoveUp), primary(config.BoardContext, config.BoardActionMoveDown)), Desc: "move"},
+		{Key: primary(config.BoardContext, config.BoardActionOpenDetail), Desc: "open"},
+		{Key: primary(config.BoardContext, config.BoardActionReload), Desc: "reload"},
+	}
+	if !storeOpen {
+		return append(hints, styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "quit"})
+	}
+	return append(hints,
+		styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "back"},
+		styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionQuit), Desc: "quit"},
+	)
+}
+
 // View renders the picker full screen.
-func (m *Model) View(spinnerFrame int, help string) string {
-	state := m.viewState(spinnerFrame, help)
+func (m *Model) View(shell mode.ShellState) string {
+	state := m.viewState(shell.SpinnerFrame, styles.KeyLegend(m.hints(shell.StoreOpen), styles.ScreenTextWidth(m.width)))
 	if m.pointer != nil {
 		if row, ok := uistorepicker.HitTest(state, m.pointer.X, m.pointer.Y); ok {
 			state.Hover = &row
@@ -367,7 +377,7 @@ func (m *Model) apply(msg StoresLoadedMsg) {
 	m.applySync(msg.Sync, msg.SyncErr)
 
 	if msg.Err != nil {
-		m.logger.Error("failed to list central task-manager stores", "error", msg.Err)
+		m.logger.Warn("failed to list central task-manager stores", "error", msg.Err)
 		// Keep the stale rows on screen; the inline error row says why they may
 		// be out of date. The clamp below still runs: the error row costs one
 		// store row, so the scroll window narrows even though the rows did not
@@ -432,13 +442,11 @@ func (m *Model) itemCapacity() int {
 
 func loadStoresCmd(ctx context.Context, catalog storecatalog.Catalog, generation int) tea.Cmd {
 	return func() tea.Msg {
-		// A programmatic embed can build the shell without a catalog. Report
-		// that on the picker rather than panicking on the first listing.
-		if catalog == nil {
-			return StoresLoadedMsg{Err: errors.New("no store catalog is configured for this session"), Generation: generation}
+		entries, err := core.ListStores(ctx, catalog)
+		if err != nil {
+			return StoresLoadedMsg{Err: err, Generation: generation}
 		}
-		entries, err := catalog.Stores(ctx)
 		sync, syncErr := catalog.SyncStatus(ctx)
-		return StoresLoadedMsg{Entries: entries, Err: err, Sync: sync, SyncErr: syncErr, Generation: generation}
+		return StoresLoadedMsg{Entries: entries, Sync: sync, SyncErr: syncErr, Generation: generation}
 	}
 }

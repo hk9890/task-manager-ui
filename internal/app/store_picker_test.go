@@ -41,10 +41,6 @@ func registryEntries() []storecatalog.Entry {
 	}
 }
 
-func pickerView(m Model) string {
-	return testui.AnsiEscapePattern.ReplaceAllString(testui.View(m), "")
-}
-
 func openPicker(t *testing.T, m Model) Model {
 	t.Helper()
 
@@ -62,7 +58,7 @@ func TestStorePickerOpensOnItsKeyAndListsTheRegistry(t *testing.T) {
 	m = applyMessages(t, m, runBatch(m.Init()))
 	m = openPicker(t, m)
 
-	view := pickerView(m)
+	view := testui.Plain(testui.View(m))
 	for _, want := range []string{"Task Stores", "task-manager-ui", "task-manager", "moved-away"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("expected %q on the picker:\n%s", want, view)
@@ -83,10 +79,10 @@ func TestStorePickerReplacesTheShellChrome(t *testing.T) {
 	m := mustNewModel(t, pickerServices(t, &fakes.FakeStoreCatalog{Entries: registryEntries()}, ""))
 	m = applyMessages(t, m, runBatch(m.Init()))
 
-	before := testui.AnsiEscapePattern.ReplaceAllString(testui.View(m), "")
+	before := testui.Plain(testui.View(m))
 	// The header, as the shell draws it, each line on its own.
-	chrome := strings.Split(testui.AnsiEscapePattern.ReplaceAllString(m.renderHeader(), ""), "\n")
-	footer := testui.AnsiEscapePattern.ReplaceAllString(m.renderFooter(), "")
+	chrome := strings.Split(testui.Plain(m.renderHeader()), "\n")
+	footer := testui.Plain(m.renderFooter())
 	for _, line := range append(chrome, footer) {
 		if strings.TrimSpace(line) == "" {
 			t.Fatalf("fixture: the shell draws an empty chrome line: %q", chrome)
@@ -97,7 +93,7 @@ func TestStorePickerReplacesTheShellChrome(t *testing.T) {
 	}
 
 	m = openPicker(t, m)
-	view := testui.AnsiEscapePattern.ReplaceAllString(testui.View(m), "")
+	view := testui.Plain(testui.View(m))
 	for _, gone := range append(chrome, footer, " Board ", " Docs ", "stores s") {
 		if strings.Contains(view, gone) {
 			t.Errorf("the shell chrome %q is still rendered under the picker:\n%s", gone, view)
@@ -166,7 +162,7 @@ func TestStorePickerRelistsOnEveryOpen(t *testing.T) {
 	m = applyMessages(t, m, runBatch(m.Init()))
 
 	m = openPicker(t, m)
-	if strings.Contains(pickerView(m), "registered-elsewhere") {
+	if strings.Contains(testui.Plain(testui.View(m)), "registered-elsewhere") {
 		t.Fatal("the fixture already lists the store the reopen is supposed to discover")
 	}
 
@@ -184,8 +180,8 @@ func TestStorePickerRelistsOnEveryOpen(t *testing.T) {
 	if got := catalog.Calls(); got != 2 {
 		t.Errorf("catalog read %d times across two opens, want 2", got)
 	}
-	if !strings.Contains(pickerView(m), "registered-elsewhere") {
-		t.Errorf("the reopened picker does not show the newly registered store:\n%s", pickerView(m))
+	if !strings.Contains(testui.Plain(testui.View(m)), "registered-elsewhere") {
+		t.Errorf("the reopened picker does not show the newly registered store:\n%s", testui.Plain(testui.View(m)))
 	}
 }
 
@@ -216,8 +212,8 @@ func TestOverlaysRenderOverThePicker(t *testing.T) {
 	if !m.showHelp {
 		t.Fatal("expected the help overlay to open over the picker")
 	}
-	if !strings.Contains(pickerView(m), "Keyboard Help") {
-		t.Errorf("the help overlay is open but not drawn over the picker:\n%s", pickerView(m))
+	if !strings.Contains(testui.Plain(testui.View(m)), "Keyboard Help") {
+		t.Errorf("the help overlay is open but not drawn over the picker:\n%s", testui.Plain(testui.View(m)))
 	}
 
 }
@@ -236,7 +232,7 @@ func TestActionModalRendersOverThePicker(t *testing.T) {
 	m.actionModal = modal.New(modal.Config{Title: "A dialog of the shell", Message: "Drawn over the picker?", MinWidth: 40})
 	m.actionModal.SetSize(m.width, m.height)
 
-	view := pickerView(m)
+	view := testui.Plain(testui.View(m))
 	if m.showHelp {
 		t.Fatal("the help overlay is open; this test would pass on its output instead")
 	}

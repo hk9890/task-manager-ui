@@ -20,6 +20,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
+	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/issuerow"
 )
 
@@ -64,12 +65,12 @@ func TestAPollInFlightAtACloseDoesNotPutTheAgentBack(t *testing.T) {
 
 	client.Agents = []agent.Agent{idleOnTab4()}
 	dropLinkLabel(t, m, "s-1")
-	m = updateOnly(m, agentClosedMsg{epoch: m.storeEpoch, agent: runningOnTab3(), unlinked: []string{"tm-1"}})
+	m = updateOnly(m, agentClosedMsg{epoch: m.storeEpoch, closed: core.AgentClosed{Agent: runningOnTab3(), Unlinked: []string{"tm-1"}}})
 	for _, msg := range stale {
 		m = updateOnly(m, msg)
 	}
 
-	if view := plainShell(m); strings.Contains(view, "Tab 3  running") {
+	if view := testui.Plain(testui.View(m)); strings.Contains(view, "Tab 3  running") {
 		t.Errorf("the Agents tab draws the closed agent again:\n%s", view)
 	}
 	if m.agentState.BeginPoll(modelNow()) {
@@ -81,7 +82,7 @@ func TestAPollInFlightAtACloseDoesNotPutTheAgentBack(t *testing.T) {
 // with no auto refresh and while a lookup that found no project waits.
 func TestTheReloadKeyOfTheAgentsTabPollsTheHost(t *testing.T) {
 	m, client := agentsTab(t)
-	m.agentState.EndPoll(m.logger(), "", nil, errNoProject)
+	m.services.ApplyPoll(m.logger(), &m.agentState, nil, errNoProject)
 	before := len(hostCalls(client, "List"))
 
 	m = pressKey(t, m, "alt+r")
@@ -108,7 +109,7 @@ func TestTheAgentsArePolledAtStartupWithNoAutoRefresh(t *testing.T) {
 	m = send(t, m, tea.WindowSizeMsg{Width: 100, Height: 30})
 	m = pressKey(t, m, "shift+tab")
 
-	if view := plainShell(m); strings.Contains(view, issuerow.SkeletonGlyph) || !strings.Contains(view, "scratch  idle") {
+	if view := testui.Plain(testui.View(m)); strings.Contains(view, issuerow.SkeletonGlyph) || !strings.Contains(view, "scratch  idle") {
 		t.Errorf("the Agents tab with no auto refresh:\n%s", view)
 	}
 }
@@ -179,6 +180,19 @@ func (h contextHost) Close(ctx context.Context, a agent.Agent, force bool) error
 		return err
 	}
 	return h.FakeAgentHost.Close(ctx, a, force)
+}
+
+// The end of a resume lists the agents once: each poll runs the host.
+func TestTheEndOfAResumePollsOnce(t *testing.T) {
+	m, client := withGoneRow(t)
+	client.Resumed = agent.Agent{Ref: "demo:home:5", Session: "s-gone-0123", Label: "Tab 5", Status: agent.Idle}
+	before := len(callsOf(client, "List"))
+
+	pressKey(t, m, "enter")
+
+	if got := len(callsOf(client, "List")) - before; got != 1 {
+		t.Errorf("the resume polled %d times, want 1", got)
+	}
 }
 
 // A resume outlives a store switch: it runs to its end and is reported.

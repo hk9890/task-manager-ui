@@ -101,16 +101,16 @@ func callsOf(client *fakes.FakeAgentHost, method string) []string {
 // Details pane.
 func TestAPollTickShowsTheAgentThatCommentedOnTheIssue(t *testing.T) {
 	m, client, _, _ := agentShell(t)
-	if view := plainShell(m); strings.Contains(view, "Agents") {
+	if view := testui.Plain(testui.View(m)); strings.Contains(view, "Agents") {
 		t.Fatalf("Detail draws an agent while the host lists none:\n%s", view)
 	}
 
 	client.Agents = []agent.Agent{runningOnTab3(), {Ref: "demo:home:4", Label: "Tab 4", Status: agent.Idle, Session: "s-other"}}
 	m = send(t, m, agentPollTickMsg{})
 
-	testui.AssertContainsAll(t, plainShell(m), "agent alt+i", "edit alt+u", "Agents", "running  Tab 3")
-	if strings.Contains(plainShell(m), "Tab 4") {
-		t.Errorf("an agent that wrote no comment on the issue is listed:\n%s", plainShell(m))
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "agent alt+i", "edit alt+u", "Agents", "running  Tab 3")
+	if strings.Contains(testui.Plain(testui.View(m)), "Tab 4") {
+		t.Errorf("an agent that wrote no comment on the issue is listed:\n%s", testui.Plain(testui.View(m)))
 	}
 	root := m.services.ProjectRoot
 	if got := callsOf(client, "List"); !reflect.DeepEqual(got, []string{root, root}) {
@@ -317,8 +317,8 @@ func TestAFailingPollClearsTheAgents(t *testing.T) {
 
 	client.ListErr = errors.New("revier list: exit status 1")
 	m = send(t, m, agentPollTickMsg{})
-	if len(m.detail.LinkedAgents()) != 0 || strings.Contains(plainShell(m), "running  Tab 3") {
-		t.Errorf("a failed poll left the agents on screen:\n%s", plainShell(m))
+	if len(m.detail.LinkedAgents()) != 0 || strings.Contains(testui.Plain(testui.View(m)), "running  Tab 3") {
+		t.Errorf("a failed poll left the agents on screen:\n%s", testui.Plain(testui.View(m)))
 	}
 	if m.toast.Visible() {
 		t.Errorf("a failed poll raised the toast %q", m.toast.View())
@@ -357,11 +357,11 @@ func TestAPollMarksTheInProgressCardOfTheLinkedAgent(t *testing.T) {
 	m = send(t, m, tea.WindowSizeMsg{Width: 160, Height: 30})
 
 	marked := "P1 " + styles.Glyphs.Agent + " tm-2"
-	testui.AssertContainsAll(t, plainShell(m), marked)
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), marked)
 
 	client.ListErr = errors.New("revier list: exit status 1")
 	m = send(t, m, agentPollTickMsg{})
-	if strings.Contains(plainShell(m), marked) {
-		t.Errorf("a failed poll left the agent mark on the board:\n%s", plainShell(m))
+	if strings.Contains(testui.Plain(testui.View(m)), marked) {
+		t.Errorf("a failed poll left the agent mark on the board:\n%s", testui.Plain(testui.View(m)))
 	}
 }

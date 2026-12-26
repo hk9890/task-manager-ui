@@ -50,22 +50,18 @@ func typeInto(t *testing.T, m Model, text string) Model {
 	return applyMessages(t, m, []tea.Msg{testui.Runes(text)})
 }
 
-func plainShell(m Model) string {
-	return testui.AnsiEscapePattern.ReplaceAllString(testui.View(m), "")
-}
-
 // TestEscapeClearsTheBoardQueryBeforeItDoesAnythingElse: the first Escape goes
 // to the query and is consumed; the second is the Escape there was before.
 func TestEscapeClearsTheBoardQueryBeforeItDoesAnythingElse(t *testing.T) {
 	m, _ := filterShell(t)
 	m = typeInto(t, m, "login")
-	if view := plainShell(m); !strings.Contains(view, "❯ login") || strings.Contains(view, "Triage inbox") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "❯ login") || strings.Contains(view, "Triage inbox") {
 		t.Fatalf("setup: the board is not filtered:\n%s", view)
 	}
 
 	_ = m.showToast("still here", toaster.StyleInfo)
 	m = applyMessages(t, m, []tea.Msg{testui.Press("esc")})
-	view := plainShell(m)
+	view := testui.Plain(testui.View(m))
 	if !strings.Contains(view, "❯ filter issues") || !strings.Contains(view, "Triage inbox") {
 		t.Fatalf("esc did not clear the query:\n%s", view)
 	}
@@ -85,7 +81,7 @@ func TestEscapeClearsTheDocsQueryThenReturnsToBoard(t *testing.T) {
 	m, _ := filterShell(t)
 	m = applyMessages(t, m, []tea.Msg{testui.Press("tab")})
 	m = typeInto(t, m, "notes")
-	if view := plainShell(m); !strings.Contains(view, "❯ notes") || strings.Contains(view, "Auth redesign") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "❯ notes") || strings.Contains(view, "Auth redesign") {
 		t.Fatalf("setup: docs is not filtered:\n%s", view)
 	}
 	if got := firstSelectionID(m, mode.Docs); got != "tm-9" {
@@ -96,7 +92,7 @@ func TestEscapeClearsTheDocsQueryThenReturnsToBoard(t *testing.T) {
 	if m.active != mode.Docs {
 		t.Fatalf("the esc that cleared the query left docs for %q", m.active)
 	}
-	if view := plainShell(m); !strings.Contains(view, "❯ filter docs") || !strings.Contains(view, "Auth redesign") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "❯ filter docs") || !strings.Contains(view, "Auth redesign") {
 		t.Fatalf("esc did not clear the docs query:\n%s", view)
 	}
 
@@ -117,12 +113,12 @@ func TestQueriesSurviveTabSwitchDetailRoundTripAndAutoRefresh(t *testing.T) {
 
 	// To Docs, a query there, and back.
 	m = applyMessages(t, m, []tea.Msg{testui.Press("tab")})
-	if view := plainShell(m); !strings.Contains(view, "❯ filter docs") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "❯ filter docs") {
 		t.Fatalf("the board query leaked into docs:\n%s", view)
 	}
 	m = typeInto(t, m, "auth")
 	m = applyMessages(t, m, []tea.Msg{testui.Press("shift+tab")})
-	if view := plainShell(m); m.active != mode.Board || !strings.Contains(view, "❯ login") || strings.Contains(view, "Triage inbox") {
+	if view := testui.Plain(testui.View(m)); m.active != mode.Board || !strings.Contains(view, "❯ login") || strings.Contains(view, "Triage inbox") {
 		t.Fatalf("the board lost its query over a tab switch (active %q):\n%s", m.active, view)
 	}
 
@@ -133,18 +129,18 @@ func TestQueriesSurviveTabSwitchDetailRoundTripAndAutoRefresh(t *testing.T) {
 		t.Fatalf("enter opened %q on %q, want detail on tm-1", m.active, m.detail.SelectionID())
 	}
 	m = applyMessages(t, m, []tea.Msg{testui.Press("esc")})
-	if view := plainShell(m); m.active != mode.Board || !strings.Contains(view, "❯ login") || strings.Contains(view, "Triage inbox") {
+	if view := testui.Plain(testui.View(m)); m.active != mode.Board || !strings.Contains(view, "❯ login") || strings.Contains(view, "Triage inbox") {
 		t.Fatalf("the board lost its query over a detail round trip (active %q):\n%s", m.active, view)
 	}
 
 	// An auto refresh reloads the rows under the query.
 	m = applyMessages(t, m, []tea.Msg{refreshTickMsg{}})
-	if view := plainShell(m); !strings.Contains(view, "❯ login") || strings.Contains(view, "Triage inbox") || !strings.Contains(view, "Fix login prompt") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "❯ login") || strings.Contains(view, "Triage inbox") || !strings.Contains(view, "Fix login prompt") {
 		t.Fatalf("the board lost its query over an auto refresh:\n%s", view)
 	}
 
 	m = applyMessages(t, m, []tea.Msg{testui.Press("tab")})
-	if view := plainShell(m); !strings.Contains(view, "❯ auth") || strings.Contains(view, "Session notes") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "❯ auth") || strings.Contains(view, "Session notes") {
 		t.Fatalf("docs lost its query over a tab switch:\n%s", view)
 	}
 }
@@ -164,7 +160,7 @@ func TestAQueryKeyRunsNoShellAction(t *testing.T) {
 	if m.showHelp {
 		t.Fatal("a query key on the board opened help")
 	}
-	if view := plainShell(m); !strings.Contains(view, "❯ loginab") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "❯ loginab") {
 		t.Fatalf("the query did not take the key:\n%s", view)
 	}
 
@@ -195,7 +191,7 @@ func TestAnOverlayKeepsTypedKeysFromTheQuery(t *testing.T) {
 	if m.showHelp {
 		t.Fatal("fixture: the help key did not close help")
 	}
-	if view := plainShell(m); !strings.Contains(view, "❯ filter issues") {
+	if view := testui.Plain(testui.View(m)); !strings.Contains(view, "❯ filter issues") {
 		t.Fatalf("keys typed under the help overlay reached the board query:\n%s", view)
 	}
 }

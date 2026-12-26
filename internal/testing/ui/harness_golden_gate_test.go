@@ -32,7 +32,7 @@ func (s *stubTB) Errorf(format string, args ...any) {
 // exercised against the same plain-ASCII bytes, for which all three write the
 // identical byte stream — the equality the updateGolden doc comment promises.
 var goldenAsserters = map[string]func(testing.TB, []byte, string){
-	"AssertMatchesGolden":           AssertMatchesGolden,
+	"assertMatchesGolden":           assertMatchesGolden,
 	"AssertMatchesGoldenNormalized": AssertMatchesGoldenNormalized,
 	"AssertMatchesGoldenStripANSI":  AssertMatchesGoldenStripANSI,
 }

@@ -2,7 +2,6 @@ package docs
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 
 	tea "charm.land/bubbletea/v2"
@@ -77,21 +76,10 @@ type Model struct {
 	anchorIssueID string
 }
 
-// NewModel builds the docs mode controller. Keybindings default to the
-// resolved defaults when no resolved set is supplied.
-func NewModel(ctx context.Context, repo repository.Repository, logger *slog.Logger, resolved ...config.ResolvedKeyBindings) *Model {
+// NewModel builds the docs mode controller.
+func NewModel(ctx context.Context, repo repository.Repository, logger *slog.Logger, keys config.ResolvedKeyBindings) *Model {
 	if logger == nil {
 		logger = slog.Default()
-	}
-	var keys config.ResolvedKeyBindings
-	if len(resolved) > 0 {
-		keys = resolved[0]
-	} else {
-		var err error
-		keys, err = config.ResolveKeyBindings(config.DefaultKeyBindings())
-		if err != nil {
-			panic(fmt.Sprintf("invalid default docs keybindings: %v", err))
-		}
 	}
 
 	return &Model{

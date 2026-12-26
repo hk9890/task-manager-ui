@@ -2,9 +2,24 @@ package ui
 
 import (
 	"fmt"
+	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/hk9890/task-manager-ui/internal/mode"
 )
+
+// MouseStart is the time MouseAt counts from.
+var MouseStart = time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)
+
+// MouseAt is the mouse event the shell hands a mode, on the cell where text is
+// drawn in view, ms after MouseStart. The text must appear exactly once.
+func MouseAt(tb testing.TB, view string, kind mode.MouseKind, text string, ms int) mode.MouseMsg {
+	tb.Helper()
+	x, y := FindCell(tb, view, text)
+	return mode.MouseMsg{Kind: kind, X: x, Y: y, At: MouseStart.Add(time.Duration(ms) * time.Millisecond)}
+}
 
 // A test builds every mouse message through these helpers, for the reason
 // keys.go gives for keys. The cell is a terminal cell, (0, 0) the first.

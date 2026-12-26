@@ -39,7 +39,7 @@ func TestDocsFilterNarrowsTheColumnAndCountsMatchesOfLoaded(t *testing.T) {
 	if got := shownIDs(m); got != "tm-1,tm-2,tm-3" {
 		t.Fatalf("setup: the column shows %q", got)
 	}
-	view := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	view := testui.Plain(m.View(0))
 	if lines := strings.Split(view, "\n"); !strings.HasPrefix(lines[1], "   ❯ filter docs") {
 		t.Fatalf("the docs tab does not open on its query line:\n%s", view)
 	}
@@ -48,7 +48,7 @@ func TestDocsFilterNarrowsTheColumnAndCountsMatchesOfLoaded(t *testing.T) {
 	if got := shownIDs(m); got != "tm-2,tm-3" {
 		t.Fatalf("the filtered column shows %q, want tm-2,tm-3", got)
 	}
-	view = testui.AnsiEscapePattern.ReplaceAllString(m.View(0), "")
+	view = testui.Plain(m.View(0))
 	for _, want := range []string{"❯ notes", " 2 of 3 ─", "Session notes", "Release NOTES"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the filtered column does not draw %q:\n%s", want, view)
@@ -117,7 +117,7 @@ func TestDocsFilterKeepsTheSelectionOnItsDoc(t *testing.T) {
 	if m.currentSelection() != nil {
 		t.Fatalf("a query nothing matches left the selection %#v", m.currentSelection())
 	}
-	if view := testui.AnsiEscapePattern.ReplaceAllString(m.View(0), ""); !strings.Contains(view, "│  No matches ") || !strings.Contains(view, " 0 of 3 ─") {
+	if view := testui.Plain(m.View(0)); !strings.Contains(view, "│  No matches ") || !strings.Contains(view, " 0 of 3 ─") {
 		t.Errorf("an emptied column must say so:\n%s", view)
 	}
 }
@@ -172,8 +172,7 @@ func TestDocsClickLandsOnTheFilteredRowDrawnUnderIt(t *testing.T) {
 	m, _ := filterDocs(t)
 	typeText(m, "notes")
 
-	x, y := testui.FindCell(t, m.View(0), "Release NOTES")
-	cmd := m.Update(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y, At: mouseStart})
+	cmd := m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, "Release NOTES", 0))
 	if m.selectedIssueID() != "tm-3" || cmd == nil {
 		t.Fatalf("the click selected %q (reported %v), want tm-3", m.selectedIssueID(), cmd != nil)
 	}

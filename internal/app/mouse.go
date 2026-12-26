@@ -103,22 +103,10 @@ func (m Model) handleMouse(msg pointer) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 
-	if m.active == mode.StorePicker {
+	// The header is not drawn while a full screen is up.
+	if screen := m.openScreen(); screen != nil {
 		m.clearHeaderHover()
-		return m, m.storePicker.Update(event)
-	}
-	// The configuration screen does nothing on the mouse, and the header is
-	// not drawn while it is up.
-	if m.active == mode.Config {
-		m.clearHeaderHover()
-		return m, nil
-	}
-
-	// The issue editor draws no header either. A click and the wheel do there
-	// what a key does.
-	if m.active == mode.IssueEdit {
-		m.clearHeaderHover()
-		return m, m.editor.HandleMouse(event)
+		return m, screen.HandleMouse(event)
 	}
 
 	headerHeight := lipgloss.Height(m.renderHeader())
@@ -142,8 +130,10 @@ func (m Model) handleMouse(msg pointer) (tea.Model, tea.Cmd) {
 // shell to another one, and would mark a row under a cell the pointer is long
 // gone from when it is drawn again.
 func (m *Model) leaveHiddenSurfaces(leave mode.MouseMsg) {
-	if m.active != mode.StorePicker {
-		m.storePicker.Update(leave)
+	for id, screen := range m.fullScreens() {
+		if id != m.active {
+			screen.HandleMouse(leave)
+		}
 	}
 	if m.active != mode.Detail {
 		m.detail.HandleMouse(leave, 0, 0)
@@ -157,13 +147,10 @@ func (m *Model) leaveHiddenSurfaces(leave mode.MouseMsg) {
 
 // mouseToSurface hands event to the surface the shell is drawing.
 func (m *Model) mouseToSurface(event mode.MouseMsg) tea.Cmd {
-	switch m.active {
-	case mode.StorePicker:
-		return m.storePicker.Update(event)
-	case mode.Config, mode.IssueEdit:
-		// Neither keeps a pointer cell, so a leave is nothing to them.
-		return nil
-	case mode.Detail:
+	if screen := m.openScreen(); screen != nil {
+		return screen.HandleMouse(event)
+	}
+	if m.active == mode.Detail {
 		// One measure for both: each viewport getter renders the header and
 		// the footer to take theirs, and the pointer asks on every cell.
 		width, height := m.workspaceSize()
