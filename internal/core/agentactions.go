@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/domain"
@@ -46,26 +47,78 @@ func (s Services) AgentsOff(rootMissing bool) string {
 	return ""
 }
 
-// ResumeAgent reopens the conversation session in the project at root and
-// brings its agent to the front. It returns the agent it opened also when
-// only the focus failed.
-func ResumeAgent(ctx context.Context, host agent.Host, root, session string) (agent.Agent, error) {
-	resumed, err := host.Resume(ctx, root, session)
+// AgentResumed is how a resume ended: what ApplyResume records.
+type AgentResumed struct {
+	// Gone is the agent that the operator resumed, and Agent the one that the
+	// host opened on its session, zero when it opened none.
+	Gone, Agent agent.Agent
+	Err         error
+}
+
+// ResumeAgent reopens the conversation of gone in the project at root and
+// brings its agent to the front.
+func ResumeAgent(ctx context.Context, host agent.Host, root string, gone agent.Agent) AgentResumed {
+	resumed, err := host.Resume(ctx, root, gone.Session)
 	if err == nil {
 		err = host.Focus(ctx, resumed)
 	}
-	return resumed, err
+	return AgentResumed{Gone: gone, Agent: resumed, Err: err}
+}
+
+// ApplyResume ends the resume that AgentState.BeginResume recorded. An agent that
+// the host opened is live, also when only the focus failed. open says that the
+// interface still shows the store the resume began in.
+func ApplyResume(agents *AgentState, r AgentResumed, open bool) []FollowUp {
+	agents.endResume(r.Gone.Session)
+	var work []FollowUp
+	if open && (r.Err == nil || r.Agent.Ref != "") {
+		work = agents.opened(r.Agent)
+	}
+	if r.Err != nil {
+		return append(work, reportOn(nil, OutcomeFailed, fmt.Sprintf("Could not resume %s: %v", r.Gone.Title(), r.Err)))
+	}
+	return append(work, reportOn(nil, OutcomeDone, "Resumed "+r.Gone.Title()))
+}
+
+// AgentClosed is how a close ended: what ApplyClose records.
+type AgentClosed struct {
+	Agent agent.Agent
+	// Err is set when the close failed, and nothing is unlinked then. UnlinkErr
+	// is set when an unlink after the close failed.
+	Err, UnlinkErr error
+	// Unlinked is the issues that lost the link label of the agent.
+	Unlinked []string
 }
 
 // CloseAgent closes a, and then unlinks it from the issues in repo
-// (UnlinkAgent). closeErr is set when the close failed, and nothing is
-// unlinked then; unlinkErr when an unlink after the close failed.
-func CloseAgent(ctx context.Context, host agent.Host, repo repository.Repository, a agent.Agent, force bool) (unlinked []string, closeErr, unlinkErr error) {
+// (UnlinkAgent).
+func CloseAgent(ctx context.Context, host agent.Host, repo repository.Repository, a agent.Agent, force bool) AgentClosed {
 	if err := host.Close(ctx, a, force); err != nil {
-		return nil, err, nil
+		return AgentClosed{Agent: a, Err: err}
 	}
-	unlinked, unlinkErr = UnlinkAgent(ctx, repo, a.Session)
-	return unlinked, nil, unlinkErr
+	unlink := UnlinkAgent(ctx, repo, a)
+	return AgentClosed{Agent: a, Unlinked: unlink.Unlinked, UnlinkErr: unlink.Err}
+}
+
+// ApplyClose takes a closed agent off the live ones. One that is closed and still
+// linked is reported as a failure: its issue shows it gone. open says that the
+// interface still shows the store the close began in.
+func ApplyClose(logger *slog.Logger, agents *AgentState, c AgentClosed, open bool) []FollowUp {
+	if c.Err != nil {
+		return []FollowUp{reportOn(nil, OutcomeFailed, fmt.Sprintf("Could not close %s: %v", c.Agent.Title(), c.Err))}
+	}
+	var work []FollowUp
+	if open {
+		work = showUnlink(c.Agent, c.Unlinked, c.UnlinkErr)
+		agents.drop(c.Agent)
+		work = append(work, FollowUp{Kind: FollowUpShowAgents})
+		work = append(work, agents.pollAgain()...)
+	}
+	if c.UnlinkErr != nil {
+		LogWriteFailure(logger, "", c.UnlinkErr)
+		return append(work, reportOn(nil, OutcomeFailed, fmt.Sprintf("Closed %s, but could not unlink it from %v", c.Agent.Title(), c.UnlinkErr)))
+	}
+	return append(work, reportOn(nil, OutcomeDone, "Closed "+c.Agent.Title()))
 }
 
 // LinkAgent puts the link label of session on the issues ids. An issue that
@@ -84,10 +137,53 @@ func LinkAgent(ctx context.Context, repo repository.Repository, session string, 
 	return errors.Join(errs...)
 }
 
-// UnlinkAgent removes the link label of session from the open issues that
-// carry it, and returns the IDs of the issues it was removed from. The store
-// refuses every change to a closed issue, so a closed one keeps its label.
-func UnlinkAgent(ctx context.Context, repo repository.Repository, session string) ([]string, error) {
+// AgentUnlinked is how an unlink ended: what ApplyUnlink records.
+type AgentUnlinked struct {
+	Agent agent.Agent
+	// Unlinked is the issues that lost the link label of the agent, and Err why
+	// not each one did.
+	Unlinked []string
+	Err      error
+}
+
+// UnlinkAgent removes the link label of a from the open issues that carry it.
+// The store refuses every change to a closed issue, so a closed one keeps its
+// label.
+func UnlinkAgent(ctx context.Context, repo repository.Repository, a agent.Agent) AgentUnlinked {
+	unlinked, err := removeLinks(ctx, repo, a.Session)
+	return AgentUnlinked{Agent: a, Unlinked: unlinked, Err: err}
+}
+
+// ApplyUnlink reports the unlink of a gone agent, which changes no live one. open
+// says that the interface still shows the store the unlink began in.
+func ApplyUnlink(logger *slog.Logger, u AgentUnlinked, open bool) []FollowUp {
+	var work []FollowUp
+	if open {
+		work = showUnlink(u.Agent, u.Unlinked, u.Err)
+	}
+	if u.Err != nil {
+		LogWriteFailure(logger, "", u.Err)
+		return append(work, reportOn(nil, OutcomeFailed, fmt.Sprintf("Could not unlink %s: %v", u.Agent.Title(), u.Err)))
+	}
+	return append(work, reportOn(nil, OutcomeDone, "Unlinked "+u.Agent.Title()))
+}
+
+// showUnlink brings on screen that the issues ids lost the link label of a. With
+// err, another issue still carries it.
+func showUnlink(a agent.Agent, ids []string, err error) []FollowUp {
+	var work []FollowUp
+	if len(ids) > 0 {
+		work = append(work, FollowUp{Kind: FollowUpReload, IssueIDs: ids})
+	}
+	if err == nil {
+		work = append(work, FollowUp{Kind: FollowUpDropLinks, Agent: a})
+	}
+	return work
+}
+
+// removeLinks removes the link label of session from the open issues, and
+// returns the ones it was removed from.
+func removeLinks(ctx context.Context, repo repository.Repository, session string) ([]string, error) {
 	label, err := agent.LinkLabel(session)
 	if err != nil {
 		// No issue carries a label the store refuses: the agent was never linked.

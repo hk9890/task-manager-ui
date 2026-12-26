@@ -141,7 +141,7 @@ These, all expected:
 - the Done-column load-more trace (DEBUG, `internal/mode/board/model.go`) — only when the
   column actually pages, and only under `--debug`.
 - `project is not a revier project; agent status not shown` (DEBUG, with `project_root` and
-  `error`) — the agent poll (`AgentState.EndPoll`, `internal/core/agentstate.go`) found no revier project at the project
+  `error`) — the agent poll (`core.Services.ApplyPoll`, `internal/core/followups.go`) found no revier project at the project
   root: `revier status` ran and named another project or none. Detail, the board and the Agents tab show no agent; the tab
   names the cause (`Services.AgentsAbsent`, `internal/core/agentactions.go`). Logged once until a
   poll succeeds, and only under `--debug`. The poll then asks again about once a minute while
@@ -219,7 +219,7 @@ and errors reach stderr too.
 - `revier agent listing failed; agent status not shown` (WARN, with `project_root` and
   `error`) — `revier list` failed for a resolved project, or `revier status` did not run: no
   `revier` on the `PATH` (`revier is not installed`), a timeout, or a failed exit
-  (`AgentState.EndPoll`, `internal/core/agentstate.go`). The agents leave Detail, the board and the Agents tab; the tab names
+  (`core.Services.ApplyPoll`, `internal/core/followups.go`). The agents leave Detail, the board and the Agents tab; the tab names
   the cause (`Services.AgentsAbsent`, `internal/core/agentactions.go`). No toast. Logged once per
   failure: the next record comes after a poll succeeds and another one fails. In `--ui=both` each
   interface polls for itself, so each writes its own; the one with `component=web` is of the pages.

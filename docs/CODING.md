@@ -64,11 +64,11 @@ mise run quality     # the merge gate; see What the tools enforce
      gone. `Host.Wait` and `Host.Read` then run on the store's context (`Model.awaitAnswer`,
      `Server.awaitAnswer`), so a store switch ends the wait and drops the answer. The parts of this
      flow are in `internal/core/agentflow.go`.
-   - What follows a poll, a delivery and an answer is a list of `core.FollowUp`
-     (`internal/core/followups.go`): the function that records the result returns it, and each interface
-     only runs it, as commands (`Model.follow`) or as goroutines (`Server.beginFollowUps`). Add a step to
-     that list, never to a handler of one interface. The interface decides whether the store that the
-     work began on is still open.
+   - What follows a poll, a delivery, an answer, a close, an unlink and a resume is a list of
+     `core.FollowUp` (`internal/core/followups.go`): the function that records the result returns it, and
+     each interface only runs it, as commands (`Model.follow`) or as goroutines (`Server.beginFollowUps`).
+     Add a step to that list, never to a handler of one interface. The interface decides whether the store
+     that the work began on is still open.
    - The app closes an agent only on an operator's close: `Close agent` in the window or the panel, a
      close in the Sessions list, or on the Agents tab.
    - No prompt goes while the agent runs or needs you, while its last prompt has no
@@ -105,7 +105,7 @@ mise run quality     # the merge gate; see What the tools enforce
      agent, as `RemoveLabels`, in one unscoped command (`Model.closeAgent`,
      `internal/app/agents.go`). An unlink of a gone agent is the same removal without the host
      call (`Model.unlinkGoneAgent`). Either, on success, takes the agent off Detail and the Agents
-     tab before the reload lands (`Model.dropAgent`).
+     tab before the reload lands (`core.FollowUpDropLinks`).
    - A link label stays in the store and off the screen: draw labels through
      `agent.VisibleLabels`. The `{{issue.labels}}` placeholder leaves them out too
      (`contextFor`, `internal/launcher/service.go`).
@@ -209,14 +209,14 @@ And for the code around them:
   over it, and one of variable height that stays at the top with `data-head`. The focus then never goes
   behind them, nor behind the notices (`scroll-padding-block`, `internal/web/static/app.css`).
 - Every timer of the agent poll is in `Server.followAgents` (`internal/web/agentactions.go`): it polls
-  while a page is visible. After an action that starts or closes an agent, make its change to
-  `Server.agentState` through `Server.pollAgentsAgain`.
+  while a page is visible. Record the result of work on an agent with `Server.apply`, which runs its
+  follow-ups too.
   A draw never calls the agent host: ask for a last message through `Server.lastMessage`.
 - Work on an agent answers its POST at once and reports with a notice. A start, a prompt, a resume, a
   close and an unlink run on `context.Background()`, for the reason in [Switching stores](#switching-stores).
   They write the link labels there, not through `Server.runWrite`, for which the POST would wait. Every other
-  call to the host runs on the context of the open store. Apply its result through `Server.whileOpen`:
-  one that comes after a store switch or the stop is dropped. The delivery of a prompt is the exception:
+  call to the host runs on the context of the open store. Drop its result when it comes after a store
+  switch or the stop. The delivery of a prompt is the exception:
   `Server.promptDelivered` records it after both.
 - An action that must ask first answers 200 with a `<dialog>` into `#dialog`, which stands in the layout,
   outside the region. `app.js` opens it, and closes it when the server took the form in it with a 204. A

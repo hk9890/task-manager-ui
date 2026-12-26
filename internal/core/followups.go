@@ -22,6 +22,10 @@ const (
 	FollowUpReload
 	// FollowUpSave runs Save, which blocks and needs no context.
 	FollowUpSave
+	// FollowUpDropLinks takes the link label of Agent off the copies of issues that
+	// the interface holds: the store has it on no open issue any more, and until
+	// the reload it would draw the agent gone.
+	FollowUpDropLinks
 	// FollowUpFocus brings Agent to the front, on the context of the store.
 	FollowUpFocus
 	// FollowUpWait runs Wait on the context of the store and records the answer
@@ -88,18 +92,20 @@ func (s Services) ApplyPoll(logger *slog.Logger, agents *AgentState, listed []ag
 }
 
 // pollAgain lists the agents after a change that the poll in flight does not
-// show: now, or after that poll, whose result is dropped (OutdatePoll).
+// show: now, or after that poll, whose result is dropped (outdatePoll).
 func (s *AgentState) pollAgain() []FollowUp {
-	if s.OutdatePoll() {
+	if s.outdatePoll() {
 		return nil
 	}
 	return []FollowUp{{Kind: FollowUpPoll}}
 }
 
 // opened puts a, an agent that a start or a resume opened, among the live ones.
+// Until a poll lists it, a second resume would open a second tab on its session,
+// and a close would unlink it only.
 func (s *AgentState) opened(a agent.Agent) []FollowUp {
 	var work []FollowUp
-	if s.Add(a) {
+	if s.add(a) {
 		work = append(work, FollowUp{Kind: FollowUpShowAgents})
 	}
 	return append(work, s.pollAgain()...)

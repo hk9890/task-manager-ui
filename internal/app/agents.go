@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"fmt"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -47,16 +46,6 @@ func (m *Model) pollAgentsNow() tea.Cmd {
 	return m.pollAgentsCmd()
 }
 
-// pollAgentsAgain lists the agents after the app started or closed one: at
-// once, or after the poll in flight, whose result is dropped
-// (core.AgentState.OutdatePoll).
-func (m *Model) pollAgentsAgain() tea.Cmd {
-	if m.agentState.OutdatePoll() {
-		return nil
-	}
-	return m.pollAgentsCmd()
-}
-
 // applyAgentList takes the listed agents as the live ones. A hidden window gets no
 // missed answer: the next open of it does.
 func (m *Model) applyAgentList(msg agentsListedMsg) tea.Cmd {
@@ -75,16 +64,6 @@ func (m *Model) publishAgents() tea.Cmd {
 	m.board.SetLiveAgents(m.agentState.StatusBySession())
 	return m.scoped(m.agents.SetAgents(m.agentState.Live(), m.agentState.Known(), m.agentState.PolledAt(),
 		m.services.AgentsAbsent(m.projectRootMissing, m.agentState.PollErr()), m.board.CommentLinks()))
-}
-
-// addStartedAgent puts an agent the app started among the live agents at
-// once, and lists them again (core.AgentState.Add).
-func (m *Model) addStartedAgent(started agent.Agent) tea.Cmd {
-	var publish tea.Cmd
-	if m.agentState.Add(started) {
-		publish = m.publishAgents()
-	}
-	return batchCmds(publish, m.pollAgentsAgain())
 }
 
 // follow runs the work that follows a change of the agents or of a conversation.
@@ -109,6 +88,9 @@ func (m *Model) followUp(next core.FollowUp) tea.Cmd {
 			next.Save()
 			return nil
 		}
+	case core.FollowUpDropLinks:
+		m.detail.DropAgent(next.Agent)
+		return m.scoped(m.agents.DropAgent(next.Agent))
 	case core.FollowUpFocus:
 		return m.focusOneAgent(next.Agent)
 	case core.FollowUpWait:
@@ -166,8 +148,7 @@ func (m *Model) resumeAgent(gone agent.Agent) tea.Cmd {
 	}
 	host, root, epoch := m.services.Agents, m.services.ProjectRoot, m.storeEpoch
 	resume := func() tea.Msg {
-		resumed, err := core.ResumeAgent(context.Background(), host, root, gone.Session)
-		return agentResumedMsg{epoch: epoch, agent: gone, resumed: resumed, err: err}
+		return agentResumedMsg{epoch: epoch, resumed: core.ResumeAgent(context.Background(), host, root, gone)}
 	}
 	return batchCmds(m.showToast("Resuming "+label+"…", toaster.StyleInfo), resume)
 }
@@ -220,8 +201,7 @@ func (m *Model) confirmAgentClose() tea.Cmd {
 func (m *Model) closeAgent(a agent.Agent, force bool) tea.Cmd {
 	host, repo, epoch := m.services.Agents, m.services.Repo, m.storeEpoch
 	return func() tea.Msg {
-		unlinked, err, unlinkErr := core.CloseAgent(context.Background(), host, repo, a, force)
-		return agentClosedMsg{epoch: epoch, agent: a, err: err, unlinked: unlinked, unlinkErr: unlinkErr}
+		return agentClosedMsg{epoch: epoch, closed: core.CloseAgent(context.Background(), host, repo, a, force)}
 	}
 }
 
@@ -232,75 +212,6 @@ func (m *Model) closeAgent(a agent.Agent, force bool) tea.Cmd {
 func (m *Model) unlinkGoneAgent(a agent.Agent) tea.Cmd {
 	repo, epoch := m.services.Repo, m.storeEpoch
 	return func() tea.Msg {
-		unlinked, err := core.UnlinkAgent(context.Background(), repo, a.Session)
-		return agentUnlinkedMsg{epoch: epoch, agent: a, unlinked: unlinked, err: err}
+		return agentUnlinkedMsg{epoch: epoch, unlinked: core.UnlinkAgent(context.Background(), repo, a)}
 	}
-}
-
-// handleAgentUnlinked reports an unlink of a gone agent. After a store switch
-// the surfaces are left alone, as handleAgentClosed leaves them.
-func (m *Model) handleAgentUnlinked(msg agentUnlinkedMsg) tea.Cmd {
-	active := msg.epoch == m.storeEpoch
-	var reload tea.Cmd
-	if active && len(msg.unlinked) > 0 {
-		reload = m.reloadAfterLink(msg.unlinked...)
-	}
-	label := displaytext.OneLine(msg.agent.Title())
-	if msg.err != nil {
-		core.LogWriteFailure(m.logger(), "", msg.err)
-		return batchCmds(reload, m.showToast(fmt.Sprintf("Could not unlink %s: %s", label, displaytext.OneLine(msg.err.Error())), toaster.StyleError))
-	}
-	report := m.showToast("Unlinked "+label, toaster.StyleSuccess)
-	if !active {
-		return report
-	}
-	return batchCmds(reload, m.dropAgent(msg.agent), report)
-}
-
-// dropAgent takes an agent the app closed and unlinked off the Details pane
-// and the Agents tab at once: until the reload lands, its link label would
-// draw it gone, and Enter on that row would resume it.
-func (m *Model) dropAgent(a agent.Agent) tea.Cmd {
-	m.agentState.Drop(a)
-	m.detail.DropAgent(a)
-	return m.scoped(m.agents.DropAgent(a))
-}
-
-// handleAgentClosed reports a close. An agent closed but not unlinked is
-// reported as an error: its issue shows it gone. After a store switch the
-// close is reported and the surfaces are left alone: they show another
-// store.
-func (m *Model) handleAgentClosed(msg agentClosedMsg) tea.Cmd {
-	active := msg.epoch == m.storeEpoch
-	var reload tea.Cmd
-	if active && len(msg.unlinked) > 0 {
-		reload = m.reloadAfterLink(msg.unlinked...)
-	}
-	if msg.unlinkErr != nil {
-		core.LogWriteFailure(m.logger(), "", msg.unlinkErr)
-		var poll tea.Cmd
-		if active {
-			poll = m.pollAgentsAgain()
-		}
-		return batchCmds(reload, poll, m.showToast(fmt.Sprintf("Closed %s, but could not unlink it from %s", displaytext.OneLine(msg.agent.Title()), displaytext.OneLine(msg.unlinkErr.Error())), toaster.StyleError))
-	}
-	if msg.err != nil || !active {
-		return batchCmds(reload, m.reportAgentAction("close", "Closed", msg.agent, msg.epoch, msg.err))
-	}
-	return batchCmds(reload, m.dropAgent(msg.agent), m.reportAgentAction("close", "Closed", msg.agent, msg.epoch, nil))
-}
-
-// reportAgentAction reports a resume or a close of a, begun on the store of
-// epoch. On success it polls at once when that store is the active one, so
-// the Agents group shows the change before the next tick.
-func (m *Model) reportAgentAction(verb, past string, a agent.Agent, epoch int, err error) tea.Cmd {
-	label := displaytext.OneLine(a.Title())
-	if err != nil {
-		return m.showToast(fmt.Sprintf("Could not %s %s: %v", verb, label, err), toaster.StyleError)
-	}
-	report := m.showToast(past+" "+label, toaster.StyleSuccess)
-	if epoch != m.storeEpoch {
-		return report
-	}
-	return batchCmds(report, m.pollAgentsAgain())
 }

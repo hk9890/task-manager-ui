@@ -16,6 +16,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
@@ -291,7 +292,7 @@ func TestAResumedAgentIsLiveBeforeThePoll(t *testing.T) {
 	m = send(t, m, agentPollTickMsg{})
 	m = pressKey(t, m, "alt+i")
 	resumed := agent.Agent{Ref: "demo:home:5", Session: "s-gone-0123", Label: "Tab 5", Status: agent.Idle}
-	m = updateOnly(m, agentResumedMsg{epoch: m.storeEpoch, agent: agent.GoneAgent("s-gone-0123"), resumed: resumed})
+	m = updateOnly(m, agentResumedMsg{epoch: m.storeEpoch, resumed: core.AgentResumed{Gone: agent.GoneAgent("s-gone-0123"), Agent: resumed}})
 
 	pressKey(t, m, "alt+t")
 	if got := hostCalls(client, "Resume"); len(got) != 0 {

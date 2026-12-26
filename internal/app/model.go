@@ -790,19 +790,11 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case conversationAnsweredMsg:
 		return m, batchCmds(modeCmd, m.follow(m.services.ApplyAnswer(m.logger(), &m.agentState, &m.agentConvs, core.Answer(msg))))
 	case agentResumedMsg:
-		m.agentState.EndResume(msg.agent.Session)
-		// Until a poll lists it, the resumed agent is live by the resume: a
-		// second resume would open a second tab on its session, and a close
-		// would unlink it instead.
-		var added tea.Cmd
-		if msg.epoch == m.storeEpoch && msg.resumed.Ref != "" {
-			added = m.addStartedAgent(msg.resumed)
-		}
-		return m, batchCmds(modeCmd, added, m.reportAgentAction("resume", "Resumed", msg.agent, msg.epoch, msg.err))
+		return m, batchCmds(modeCmd, m.follow(core.ApplyResume(&m.agentState, msg.resumed, msg.epoch == m.storeEpoch)))
 	case agentClosedMsg:
-		return m, batchCmds(modeCmd, m.handleAgentClosed(msg))
+		return m, batchCmds(modeCmd, m.follow(core.ApplyClose(m.logger(), &m.agentState, msg.closed, msg.epoch == m.storeEpoch)))
 	case agentUnlinkedMsg:
-		return m, batchCmds(modeCmd, m.handleAgentUnlinked(msg))
+		return m, batchCmds(modeCmd, m.follow(core.ApplyUnlink(m.logger(), msg.unlinked, msg.epoch == m.storeEpoch)))
 	case agentFocusedMsg:
 		if msg.err != nil {
 			return m, batchCmds(modeCmd, m.showToast(fmt.Sprintf("Could not bring the agent to the front: %v", msg.err), toaster.StyleError))

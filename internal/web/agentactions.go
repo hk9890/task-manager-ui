@@ -48,6 +48,8 @@ func (s *Server) beginFollowUps(store openStore, work []core.FollowUp) func() {
 				s.agentsWithheld = false
 				s.feed.publish(topicAgents, "")
 			}
+		case core.FollowUpDropLinks:
+			// A page holds no copy of an issue.
 		case core.FollowUpReload:
 			s.publishIssues()
 		case core.FollowUpReport:
@@ -140,19 +142,6 @@ func (s *Server) awaitPollAfter(store openStore, polledAt time.Time) {
 		}
 		s.feed.publish(topicAgents, "")
 	})
-}
-
-// pollAgentsAgain applies step, the change an action on an agent of store made,
-// and lists the agents again: now, or after the poll in flight. That poll is
-// outdated under the lock of step, or its old list could undo the change.
-func (s *Server) pollAgentsAgain(store openStore, step func()) {
-	inFlight := false
-	if s.whileOpen(store, func() {
-		step()
-		inFlight = s.agentState.OutdatePoll()
-	}) && !inFlight {
-		s.pollAgents()
-	}
 }
 
 // reloadAgents is Reload for the agents: it asks the host at once, and reads
@@ -324,26 +313,9 @@ func (s *Server) focusAgent(store openStore, a agent.Agent) {
 func (s *Server) resumeAgent(store openStore, a agent.Agent) {
 	ended := s.notifyProgress("Resuming " + titleOf(a) + "…")
 	s.run("agent resume", func() {
-		resumed, err := core.ResumeAgent(context.Background(), store.services.Agents, store.services.ProjectRoot, a.Session)
-		// An agent the host opened is live, also when only the focus failed.
-		if err == nil || resumed.Ref != "" {
-			s.pollAgentsAgain(store, func() {
-				if s.agentState.Add(resumed) {
-					s.feed.publish(topicAgents, "")
-				}
-			})
-		}
-		// After the agent is among the live ones, or another resume could begin
-		// in between.
-		s.mu.Lock()
-		s.agentState.EndResume(a.Session)
-		s.mu.Unlock()
+		resumed := core.ResumeAgent(context.Background(), store.services.Agents, store.services.ProjectRoot, a)
 		ended()
-		if err != nil {
-			s.notify("Could not resume "+titleOf(a)+": "+displaytext.OneLine(err.Error()), false)
-			return
-		}
-		s.notify("Resumed "+titleOf(a), true)
+		s.apply(store, func(open bool) []core.FollowUp { return core.ApplyResume(&s.agentState, resumed, open) })
 	})
 }
 
@@ -351,24 +323,8 @@ func (s *Server) resumeAgent(store openStore, a agent.Agent) {
 // close began on.
 func (s *Server) closeAgent(store openStore, a agent.Agent, force bool) {
 	s.run("agent close", func() {
-		unlinked, err, unlinkErr := core.CloseAgent(context.Background(), store.services.Agents, store.services.Repo, a, force)
-		if err != nil {
-			s.notify("Could not close "+titleOf(a)+": "+displaytext.OneLine(err.Error()), false)
-			return
-		}
-		s.pollAgentsAgain(store, func() {
-			s.agentState.Drop(a)
-			s.feed.publish(topicAgents, "")
-		})
-		if len(unlinked) > 0 {
-			s.publishWrite(store)
-		}
-		if unlinkErr != nil {
-			core.LogWriteFailure(s.log, "", unlinkErr)
-			s.notify("Closed "+titleOf(a)+", but could not unlink it from "+displaytext.OneLine(unlinkErr.Error()), false)
-			return
-		}
-		s.notify("Closed "+titleOf(a), true)
+		closed := core.CloseAgent(context.Background(), store.services.Agents, store.services.Repo, a, force)
+		s.apply(store, func(open bool) []core.FollowUp { return core.ApplyClose(s.log, &s.agentState, closed, open) })
 	})
 }
 
@@ -377,15 +333,7 @@ func (s *Server) closeAgent(store openStore, a agent.Agent, force bool) {
 // store switch or the stop must not leave the label on some of them.
 func (s *Server) unlinkAgent(store openStore, a agent.Agent) {
 	s.run("agent unlink", func() {
-		unlinked, err := core.UnlinkAgent(context.Background(), store.services.Repo, a.Session)
-		if len(unlinked) > 0 {
-			s.publishWrite(store)
-		}
-		if err != nil {
-			core.LogWriteFailure(s.log, "", err)
-			s.notify("Could not unlink "+titleOf(a)+": "+displaytext.OneLine(err.Error()), false)
-			return
-		}
-		s.notify("Unlinked "+titleOf(a), true)
+		unlinked := core.UnlinkAgent(context.Background(), store.services.Repo, a)
+		s.apply(store, func(open bool) []core.FollowUp { return core.ApplyUnlink(s.log, unlinked, open) })
 	})
 }

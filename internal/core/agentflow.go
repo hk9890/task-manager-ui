@@ -305,7 +305,7 @@ func endDelivery(logger *slog.Logger, agents *AgentState, d PromptDelivery) {
 	d.Conv.sendingIn = ""
 	agents.EndPrompt()
 	if d.Resumed != "" {
-		agents.EndResume(d.Resumed)
+		agents.endResume(d.Resumed)
 	}
 }
 

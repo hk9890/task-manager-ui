@@ -94,10 +94,10 @@ func (s *AgentState) LookupWaits() bool { return s.lookupWait > 0 }
 // EndLookupWait lets the next poll run at once: the operator asked for it.
 func (s *AgentState) EndLookupWait() { s.lookupWait = 0 }
 
-// OutdatePoll drops the result of the poll in flight, because an agent was
+// outdatePoll drops the result of the poll in flight, because an agent was
 // started or closed since it began: it would put a closed agent back or leave
 // a started one out. It reports whether a poll was in flight.
-func (s *AgentState) OutdatePoll() bool {
+func (s *AgentState) outdatePoll() bool {
 	if s.polling {
 		s.stale = true
 	}
@@ -106,7 +106,7 @@ func (s *AgentState) OutdatePoll() bool {
 
 // endPoll takes the agents a poll listed as the live ones. A failed poll
 // clears them, and is logged once until a poll succeeds again: the poll runs
-// every few seconds. The result of a poll OutdatePoll dropped changes
+// every few seconds. The result of a poll outdatePoll dropped changes
 // nothing: endPoll then returns false, and the caller polls again.
 func (s *AgentState) endPoll(logger *slog.Logger, root string, agents []agent.Agent, err error) bool {
 	s.polling = false
@@ -244,11 +244,11 @@ func (s *AgentState) StatusOfEntry(e SessionEntry) agent.Status {
 	return agent.Gone
 }
 
-// Add puts an agent the interface started among the live agents, and reports
+// add puts an agent the interface started among the live agents, and reports
 // whether it did: until a poll holds it, its link label would draw it gone.
 // While the live agents are not known nothing is drawn gone, so it waits for
 // the poll.
-func (s *AgentState) Add(started agent.Agent) bool {
+func (s *AgentState) add(started agent.Agent) bool {
 	isStarted := func(a agent.Agent) bool { return a.Key() == started.Key() }
 	if !s.known || started.Session == "" || slices.ContainsFunc(s.live, isStarted) {
 		return false
@@ -257,11 +257,11 @@ func (s *AgentState) Add(started agent.Agent) bool {
 	return true
 }
 
-// Drop takes an agent the interface closed off the live agents. A poll in
+// drop takes an agent the interface closed off the live agents. A poll in
 // flight began before the close, so its result is dropped.
-func (s *AgentState) Drop(a agent.Agent) {
+func (s *AgentState) drop(a agent.Agent) {
 	s.live = slices.DeleteFunc(slices.Clone(s.live), func(live agent.Agent) bool { return live.Key() == a.Key() })
-	s.OutdatePoll()
+	s.outdatePoll()
 }
 
 // EndTurn records the status the turn of session ended on: the last poll, or
@@ -288,8 +288,8 @@ func (s *AgentState) BeginResume(session string) bool {
 	return true
 }
 
-// EndResume records that the resume of session ended.
-func (s *AgentState) EndResume(session string) { delete(s.resumes, session) }
+// endResume records that the resume of session ended.
+func (s *AgentState) endResume(session string) { delete(s.resumes, session) }
 
 // Resuming reports whether a resume of session is in flight.
 func (s *AgentState) Resuming(session string) bool { return s.resumes[session] }

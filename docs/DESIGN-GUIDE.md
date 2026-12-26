@@ -544,8 +544,8 @@ store's project. It draws the list head of the board — the rule and the query 
   `Not closed: the agent is being resumed. Try again once it is up.` A close that succeeds unlinks
   the agent: its link label leaves every open issue that carries it (`Model.closeAgent`), so it is no `gone` row afterwards. A closed issue
   keeps the label, because the store refuses the change, and a removal that fails raises an error
-  toast that names the issue. A close or an unlink that succeeds takes the agent off the Details
-  pane and the Agents tab at once (`Model.dropAgent`), before the reload drops its label: until
+  toast that names the issue, where the closed agent then shows as `gone`. A close or an unlink that succeeds takes the agent off the Details
+  pane and the Agents tab at once (`core.FollowUpDropLinks`), before the reload drops its label: until
   then the label would draw it `gone`, and Enter would resume the agent just closed. An agent that
   ends by itself keeps its label, is `gone`, and can be resumed or unlinked. `open_issue` opens the
   linked issue in Detail, and Escape there returns to the tab; on an agent linked to none it raises
@@ -571,10 +571,10 @@ store's project. It draws the list head of the board — the rule and the query 
   `core.AgentLinkedIssues`, on its first entry, its reload and its auto refresh. Its
   reload, the key and the `reload` button, also polls the host at once (`ActionPollAgents`,
   `Model.pollAgentsNow`), with no auto refresh too.
-- An agent the app starts is live at once (`Model.addStartedAgent`), one whose turn ended shows the
-  status it stopped on at once, and one the app closes leaves at once (`Model.dropAgent`). A poll in flight at any of them began before it, so its result is dropped
-  and another poll runs (`Model.pollAgentsAgain`): it would draw the started agent `gone` or put
-  the closed one back.
+- An agent the app starts is live at once, one whose turn ended shows the status it stopped on at
+  once, and one the app closes leaves at once. A poll in flight at any of them began before it, so its
+  result is dropped and another poll runs (`core.Services.ApplyPoll`): it would draw the started agent
+  `gone` or put the closed one back.
 - `Model.selectAgent` switches to the tab with an agent selected. A row that is not there yet, a
   gone agent before the read, is selected when it comes (`agents.Model.Select`). When the live
   agents and the linked issues are both known and the agent has no row, such as a gone agent of a

@@ -29,38 +29,22 @@ type agentsListedMsg struct {
 // agentFocusedMsg carries the result of bringing an agent to the front.
 type agentFocusedMsg struct{ err error }
 
-// agentResumedMsg carries the result of reopening a gone agent's
-// conversation and bringing it to the front: err when either failed. epoch
-// is the store the resume began on: the message is not scoped.
-type agentResumedMsg struct {
-	epoch int
-	agent agent.Agent
-	// resumed is the agent the resume opened, zero when it failed.
-	resumed agent.Agent
-	err     error
-}
-
-// agentClosedMsg carries the result of closing an agent: err when the close
-// failed, and else the issues its link label was removed from, and unlinkErr
-// when a removal failed. epoch is the store the close began on: the message
-// is not scoped.
-type agentClosedMsg struct {
-	epoch     int
-	agent     agent.Agent
-	err       error
-	unlinked  []string
-	unlinkErr error
-}
-
-// agentUnlinkedMsg carries the result of unlinking a gone agent: the issues
-// its link label was removed from, and err when a removal failed. epoch is the
-// store the unlink began on: the message is not scoped.
-type agentUnlinkedMsg struct {
-	epoch    int
-	agent    agent.Agent
-	unlinked []string
-	err      error
-}
+// The results of the work on an agent that runs on no store's context. epoch is
+// the store it began on: the messages are not scoped.
+type (
+	agentResumedMsg struct {
+		epoch   int
+		resumed core.AgentResumed
+	}
+	agentClosedMsg struct {
+		epoch  int
+		closed core.AgentClosed
+	}
+	agentUnlinkedMsg struct {
+		epoch    int
+		unlinked core.AgentUnlinked
+	}
+)
 
 // storeChangedMsg reports that the active store changed on disk.
 type storeChangedMsg struct{}

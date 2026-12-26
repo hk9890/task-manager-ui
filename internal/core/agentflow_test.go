@@ -112,6 +112,7 @@ func steps(work []FollowUp) []string {
 			FollowUpPoll:       "poll",
 			FollowUpReload:     "reload " + strings.Join(slices.Compact(slices.Clone(next.IssueIDs)), " "),
 			FollowUpSave:       "save",
+			FollowUpDropLinks:  "drop links " + next.Agent.Label,
 			FollowUpFocus:      "focus " + next.Agent.Label,
 			FollowUpWait:       "wait",
 			FollowUpReport:     "report",
@@ -555,7 +556,7 @@ func TestTheContextGoesAgainAfterAFailedFirstPrompt(t *testing.T) {
 	f := newFlow(t)
 	f.host.StartErr = errors.New("the prompt timed out")
 	f.deliver(t, "first")
-	f.agents.Add(idleAgent)
+	f.agents.add(idleAgent)
 
 	f.deliver(t, "try again")
 

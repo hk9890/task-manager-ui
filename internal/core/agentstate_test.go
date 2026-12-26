@@ -36,7 +36,7 @@ func TestAPollThatBeganBeforeACloseDoesNotPutTheAgentBack(t *testing.T) {
 	s := polled(t, runningAgent, idleAgent)
 	logger := slog.New(slog.DiscardHandler)
 	s.BeginPoll(time.Now())
-	s.Drop(runningAgent)
+	s.drop(runningAgent)
 
 	if s.endPoll(logger, "/project", []agent.Agent{runningAgent, idleAgent}, nil) {
 		t.Error("the poll that began before the close was taken")
@@ -56,7 +56,7 @@ func TestAPollThatBeganBeforeAStartDoesNotTakeTheAgentAway(t *testing.T) {
 
 	s := polled(t, idleAgent)
 	s.BeginPoll(time.Now())
-	if !s.Add(runningAgent) || !s.OutdatePoll() {
+	if !s.add(runningAgent) || !s.outdatePoll() {
 		t.Fatal("the started agent was not added, or no poll was in flight")
 	}
 
@@ -156,7 +156,7 @@ func TestASessionIsNotResumedTwiceAtOnce(t *testing.T) {
 	if !s.BeginResume("s-2") {
 		t.Error("a resume of another session did not begin")
 	}
-	s.EndResume("s-1")
+	s.endResume("s-1")
 	if !s.BeginResume("s-1") {
 		t.Error("the session cannot be resumed again after its resume ended")
 	}
@@ -179,7 +179,7 @@ func TestAResumeInFlightSurvivesAStoreSwitch(t *testing.T) {
 	if s.BeginResume("s-gone") {
 		t.Error("a second resume of the session began after the store switch")
 	}
-	s.EndResume("s-gone")
+	s.endResume("s-gone")
 	if !s.Working() {
 		t.Error("the prompt in flight was forgotten by the store switch")
 	}
