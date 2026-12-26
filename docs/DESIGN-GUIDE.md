@@ -458,9 +458,9 @@ opens Detail.
   and draws it only while its issue is the selected doc. Do not give the tab a read of its own: a
   move would read the doc twice.
 - A read the shell makes for another surface (the Board, the search, a drill-in) replaces that
-  outcome, so every way back to the tab reads the selection again: a tab switch and Escape from
-  Detail both call `ensureDetailForCurrentSelectionCmd`. A new way back must too, or the pane
-  waits on a read nobody started.
+  outcome, so every way back to the tab reads the selection again: a tab switch, Escape from
+  Detail and the close of a full screen each call `ensureDetailForCurrentSelectionCmd`. A new way
+  back must too, or the pane waits on a read nobody started.
 - Until the read lands the pane draws the row's header over skeleton rows, and skeleton rows alone
   while the first list loads; a failed read draws `load failed: <error>` in `ErrorTextColor` after
   the gutter, wrapped, in place of the body, until the next read lands.
@@ -727,9 +727,8 @@ action is inert: one that acts on the selected issue would take the answer of
 `currentSelection()`, a row that is not on screen, and the others would put a surface over one that
 is itself above the shell.
 
-A selection that lands under a full screen starts no detail load. When the configuration screen or
-the issue editor closes, the shell starts it (`ensureDetailForCurrentSelectionCmd`), so the Detail
-below shows the issue its keys act on. When the picker closes, it does not (`Model.closeScreen`).
+A selection that lands under a full screen starts no detail load. When the screen closes, the shell
+starts it (`Model.closeScreen`), so the Detail below shows the issue its keys act on.
 
 Opening a store from the picker lands on the new store's Board, whatever mode the picker was
 opened from — the previous store's Detail and selection are gone.

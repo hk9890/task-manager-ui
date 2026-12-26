@@ -43,16 +43,15 @@ func TestTheTabKeysLeaveThePickerAndNoOtherFullScreen(t *testing.T) {
 	}
 }
 
-// A selection that lands under a full screen starts no detail load. The
-// configuration screen and the issue editor start it when they close; the
-// store picker does not.
+// A selection that lands under a full screen starts no detail load. Each full
+// screen starts it when it closes.
 func TestASelectionUnderAFullScreenLoadsItsDetailWhenTheScreenCloses(t *testing.T) {
 	for _, tc := range []struct {
 		key    string
 		screen mode.ID
 		want   string
 	}{
-		{"alt+s", mode.StorePicker, "tm-1"},
+		{"alt+s", mode.StorePicker, "tm-2"},
 		{"alt+c", mode.Config, "tm-2"},
 		{"alt+u", mode.IssueEdit, "tm-2"},
 	} {

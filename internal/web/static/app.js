@@ -286,15 +286,19 @@
     field.value = "";
   };
 
-  const sentKey = () => `sent ${draftKey()}`;
+  const sentKey = () => `sent comment ${draftKey()}`;
+  const readSent = () => JSON.parse(sessionStorage.getItem(sentKey()));
+  const sentComments = rules.makeSentComments();
+  const drawnComments = () => [...document.querySelectorAll(".comment")].map(({ id, dataset }) => ({ id, text: dataset.text }));
   const dropSentDraft = () => {
+    sentComments.drawn(drawnComments());
     const field = newComment();
     if (!field) return;
     const { dropSent, dropDraft } = rules.settleComment({
-      sent: sessionStorage.getItem(sentKey()),
+      sent: readSent(),
       typed: field.value,
       sending: field.matches(":disabled"),
-      comments: [...document.querySelectorAll(".comment")].map(({ dataset }) => dataset.text),
+      comments: drawnComments(),
     });
     if (dropSent) sessionStorage.removeItem(sentKey());
     if (dropDraft) emptyDraft();
@@ -302,7 +306,8 @@
   dropSentDraft();
   document.addEventListener("htmx:after:swap", dropSentDraft);
   document.addEventListener("htmx:before:request", (event) => {
-    if (event.detail.ctx.sourceElement.matches("[data-draft]")) sessionStorage.setItem(sentKey(), newComment().value);
+    if (!event.detail.ctx.sourceElement.matches("[data-draft]")) return;
+    sessionStorage.setItem(sentKey(), JSON.stringify(sentComments.send({ typed: newComment().value, comments: drawnComments() })));
   });
 
   // A dialog with changed text asks before it closes, as the browser does for a
@@ -326,7 +331,10 @@
   document.addEventListener("htmx:after:request", (event) => {
     const { sourceElement, response, hx } = event.detail.ctx;
     if (hx.redirect) saved = true;
-    if (sourceElement.matches("[data-draft]")) sessionStorage.removeItem(sentKey());
+    if (sourceElement.matches("[data-draft]")) {
+      if (response.status === 204) sentComments.taken(readSent());
+      sessionStorage.removeItem(sentKey());
+    }
     if (response.status !== 204 || !sourceElement.matches("form")) return;
     if ("draft" in sourceElement.dataset) emptyDraft();
     sourceElement.closest("dialog")?.close();
@@ -455,10 +463,21 @@
     for (const key of dropped) body.append("dropped", key);
     if (open) body.set("open", "1");
   });
-  document.addEventListener("htmx:before:request", (event) => {
-    if (!/^\/chats\/[^/]+\/(send|terminal)$/.test(event.detail.ctx.request.action)) return;
-    chat.send();
+  const sendsPrompt = ({ request }) => /^\/chats\/[^/]+\/(send|terminal)$/.test(request.action);
+  const sends = new Map();
+  document.addEventListener("htmx:before:request", ({ detail: { ctx } }) => {
+    if (!sendsPrompt(ctx)) return;
+    sends.set(ctx, chat.sendBegins());
     keepChat();
+  });
+  document.addEventListener("htmx:finally:request", ({ detail: { ctx } }) => {
+    if (!sends.has(ctx)) return;
+    const { prompt } = JSON.parse(ctx.hx?.trigger ?? "{}")["chat-taken"] ?? {};
+    chat.sendEnds(sends.get(ctx), { answered: ctx.response !== undefined, prompt }, prompts());
+    sends.delete(ctx);
+    keepChat();
+    const field = chatForm()?.elements.prompt;
+    if (prompt && field) field.value = chat.state().text;
   });
   document.addEventListener("htmx:after:swap", (event) => {
     const { target, request, response } = event.detail.ctx;
@@ -475,12 +494,6 @@
       showLastTurn();
     }
     if (target === document.body) loadChat();
-  });
-  document.addEventListener("chat-taken", ({ detail }) => {
-    const field = chatForm()?.elements.prompt;
-    chat.taken(detail.prompt, prompts());
-    keepChat();
-    if (field) field.value = chat.state().text;
   });
   document.addEventListener("chat-hidden", hideChat);
   // The panel offers the issue of the page.

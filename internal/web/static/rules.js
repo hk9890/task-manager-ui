@@ -53,18 +53,28 @@ const rules = (() => {
   // none. A prompt is { text, prompt, refused }: a turn of the operator in the
   // transcript, with its mark.
   const makeChat = (text) => {
-    const chat = { number: "", open: false, dropped: [], mayChange: false, text: "", sent: "", taken: null, ...JSON.parse(text) };
+    const chat = { number: "", open: false, dropped: [], mayChange: false, text: "", sends: [], known: [], taken: null, ...JSON.parse(text) };
     let recalled = 0;
+    // A send is { number, text, before }: the text that a request sent from the chat
+    // with this number, and how many prompts the tab knew then. A prompt that came
+    // later is not among these. chat.sends holds the sends that still run or got no
+    // answer.
+    const running = new Set();
+    // The transcript is not on the page beside the Sessions list, and comes some
+    // time after an answer, so the tab keeps the marks that it saw.
+    const know = (...marks) => {
+      for (const mark of marks) if (!chat.known.includes(mark)) chat.known.push(mark);
+    };
     // The server took the sent text as the prompt with this mark. The text comes
     // back into an empty field when the transcript says that the agent did not
     // get that prompt.
-    const take = (prompt) => {
-      if (!chat.sent) return;
-      if (chat.text === chat.sent) chat.text = "";
-      chat.taken = { prompt, text: chat.sent };
-      chat.sent = "";
+    const take = ({ number, text }, prompt) => {
+      if (!text) return;
+      if (chat.text === text) chat.text = "";
+      if (number === chat.number) chat.taken = { prompt, text };
     };
     const returnRefused = (prompts) => {
+      know(...prompts.map(({ prompt }) => prompt));
       if (!prompts.some(({ refused, prompt }) => refused && prompt === chat.taken?.prompt)) return false;
       chat.text ||= chat.taken.text;
       chat.taken = null;
@@ -85,23 +95,41 @@ const rules = (() => {
       hide() {
         chat.open = false;
       },
-      send() {
-        chat.sent = chat.text;
+      // The caller gives the send back to sendEnds. Send and Terminal can run at
+      // the same time.
+      sendBegins() {
+        const send = { number: chat.number, text: chat.text, before: chat.known.length };
+        running.add(send);
+        chat.sends.push(send);
+        return send;
       },
-      taken(prompt, prompts) {
-        take(prompt);
+      // prompt is the mark of the prompt that the server made of the text, and
+      // answered says that it did answer. Without an answer nobody knows here
+      // whether it took the text, until a later prompt replaces it.
+      sendEnds(send, { answered, prompt }, prompts) {
+        running.delete(send);
+        if (answered) chat.sends = chat.sends.filter((other) => other !== send);
+        if (!prompt) return;
+        chat.sends = chat.sends.filter((other) => running.has(other));
+        know(prompt);
+        take(send, prompt);
         returnRefused(prompts);
       },
       returnRefused,
       // mayChange is the switch as the server drew it, for a chat that is new to
       // the tab.
       drawn({ number, mayChange, prompts }) {
+        // A page left before the answer does not know that the server took the text.
+        // An equal prompt from before the send, or of another chat, is not that text.
+        const last = prompts.at(-1);
+        const at = chat.known.indexOf(last?.prompt);
+        const oneLine = (text) => text.trim().split(/\s*\n\s*/).join(" ");
+        const send = number === chat.number && last
+          && chat.sends.find(({ text, before }) => oneLine(text) === last.text && (at < 0 || at >= before));
         if (number !== chat.number) Object.assign(chat, { number, dropped: [], mayChange });
         chat.open = true;
-        // A page left before the answer does not know that the server took the text.
-        const last = prompts.at(-1);
-        if (last?.text === chat.sent.trim().split(/\s*\n\s*/).join(" ")) take(last.prompt);
-        chat.sent = "";
+        if (send) take(send, last.prompt);
+        chat.sends = [];
         returnRefused(prompts);
       },
       // Up in an empty field recalls the last prompt, and again an earlier one.
@@ -117,13 +145,36 @@ const rules = (() => {
     };
   };
 
-  // The tab keeps the text of a new comment that it sent until the answer comes.
-  // A page left before that does not get the answer, so the next one looks for
-  // the text in the comments. A send that still runs on this page has its answer
-  // to come. sent is null for none, and typed is the text in the field.
+  // The tab keeps the text of a new comment that it sent until the answer comes. A
+  // comment is { id, text }. What is kept is { text, ids, undrawn }: the comments
+  // that had this text before, and the count of the ones that the server took and
+  // the page did not draw yet.
+  const newOnes = ({ text, ids }, comments) =>
+    comments.filter((comment) => comment.text === text.trim() && !ids.includes(comment.id)).length;
+  const makeSentComments = () => {
+    const taken = new Map();
+    return {
+      send({ typed, comments }) {
+        const { ids, undrawn } = taken.get(typed.trim())
+          ?? { ids: comments.filter(({ text }) => text === typed.trim()).map(({ id }) => id), undrawn: 0 };
+        return { text: typed, ids, undrawn };
+      },
+      // sent is null when the page found the comment before the answer came.
+      taken(sent) {
+        if (sent) taken.set(sent.text.trim(), { ...sent, undrawn: sent.undrawn + 1 });
+      },
+      drawn(comments) {
+        for (const [text, sent] of taken) if (newOnes(sent, comments) >= sent.undrawn) taken.delete(text);
+      },
+    };
+  };
+  // A page left before the answer does not get it, so the next one looks for a new
+  // comment with the text. A send that still runs on this page has its answer to
+  // come. sent is what send gave, null for none, and typed is the text in the
+  // field.
   const settleComment = ({ sent, typed, sending, comments }) => {
-    const there = !sending && sent !== null && comments.includes(sent.trim());
-    return { dropSent: there, dropDraft: there && typed === sent };
+    const there = !sending && sent !== null && newOnes(sent, comments) > sent.undrawn;
+    return { dropSent: there, dropDraft: there && typed === sent.text };
   };
 
   // A page of a store that is not open any more. A post of the page can open the
@@ -162,5 +213,5 @@ const rules = (() => {
     };
   };
 
-  return { makeRefreshes, makeChat, settleComment, makeStoreSwitch };
+  return { makeRefreshes, makeChat, makeSentComments, settleComment, makeStoreSwitch };
 })();

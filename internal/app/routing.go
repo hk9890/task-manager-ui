@@ -92,13 +92,9 @@ func (m *Model) showScreen(id mode.ID) {
 
 // closeScreen returns to the surface the open full screen was opened from. A
 // selection that landed under the screen started no detail load, so that
-// surface catches up here. After the store picker it does not.
+// surface catches up here.
 func (m *Model) closeScreen() tea.Cmd {
-	fromPicker := m.active == mode.StorePicker
 	m.active = m.screenReturn
-	if fromPicker {
-		return nil
-	}
 	return m.ensureDetailForCurrentSelectionCmd()
 }
 
