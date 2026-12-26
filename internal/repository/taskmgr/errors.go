@@ -33,6 +33,11 @@ func hookDeniedMessage(denied *tasks.HookDeniedError) string {
 // or says that the issue is not found.
 const storeGoneMessage = "store was moved or deleted; open it again"
 
+// storeGone reports whether the store directory is gone. It is a temporary
+// exception to the rule that a store is reached through the SDK alone
+// (docs/CODING.md, Core Architectural Rules): the SDK reports a moved store only
+// to a write that waited for the lock. Remove it when the SDK reports it on every
+// call, and do not copy it.
 func (r *Repository) storeGone() bool {
 	_, err := os.Stat(r.store.Dir())
 	return errors.Is(err, fs.ErrNotExist)
