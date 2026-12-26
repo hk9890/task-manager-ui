@@ -14,7 +14,7 @@
 <tbody>
 {{range .Stores}}<tr id="store-{{.Name}}">
 <th scope="row">{{.Name}}</th>
-<td>{{.Path}}</td>
+<td class="path">{{.Path}}</td>
 <td class="state">{{if .Refusal}}{{.Refusal}}{{else if .Active}}<strong>active</strong>{{else}}ok{{end}}</td>
 <td>{{if not .Refusal}}<form hx-post="/stores/open" hx-swap="none" hx-disable="find button"><input type="hidden" name="name" value="{{.Key}}"><button aria-label="Open {{.Name}}">Open</button></form>{{end}}</td>
 </tr>

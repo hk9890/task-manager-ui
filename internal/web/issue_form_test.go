@@ -468,3 +468,16 @@ func TestAWriteReachesThePagesOnce(t *testing.T) {
 		})
 	}
 }
+
+// app.js measures the marked parts, so the notices stand over the buttons and
+// the focus never goes behind a part that stays in view.
+func TestPagesMarkThePartsThatStayInView(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, t.TempDir())
+	h.seedForm()
+	assertHas(t, h.get("/issues/demo-1").Body.String(), "<header data-head>", " data-foot>")
+	for _, target := range []string{"/issues/new", "/issues/demo-1/edit"} {
+		assertHas(t, h.get(target).Body.String(), `<div class="actions" data-foot>`)
+	}
+}
