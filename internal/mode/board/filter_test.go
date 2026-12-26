@@ -393,7 +393,7 @@ func TestClickLandsOnTheFilteredRowDrawnUnderIt(t *testing.T) {
 		{"Blocked login migration", 0, 0, "tm-11"},
 	}
 	for i, tc := range cases {
-		cmd := m.Update(mouseAt(t, m, mode.MouseClick, tc.text, i*1000))
+		cmd := m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, tc.text, i*1000))
 		if m.focusedColumn != tc.column || m.selectedRow[tc.column] != tc.row || m.selectedIssueID() != tc.id {
 			t.Fatalf("click on %q: column %d row %d selection %q; want column %d row %d %s",
 				tc.text, m.focusedColumn, m.selectedRow[m.focusedColumn], m.selectedIssueID(), tc.column, tc.row, tc.id)
@@ -404,7 +404,7 @@ func TestClickLandsOnTheFilteredRowDrawnUnderIt(t *testing.T) {
 	}
 
 	// The pointer on a match marks that row, and no row where a hidden one was.
-	_ = m.Update(mouseAt(t, m, mode.MouseMove, "Fix login prompt", 5000))
+	_ = m.Update(testui.MouseAt(t, m.View(0), mode.MouseMove, "Fix login prompt", 5000))
 	if hit := m.hover(m.viewState(0)); hit == nil || hit.Column != 1 || hit.Row != 0 {
 		t.Fatalf("hover = %+v, want column 1 row 0", hit)
 	}

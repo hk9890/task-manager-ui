@@ -1,12 +1,9 @@
 package agents
 
 import (
-	"image/color"
 	"slices"
 	"strings"
 	"testing"
-
-	"charm.land/lipgloss/v2"
 
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
@@ -186,18 +183,12 @@ func TestThePaneDrawsItsTextAfterTheGutter(t *testing.T) {
 
 	failed := paneLines(Pane{Error: "revier timed out"}, selectedRow(state), 50)
 	last := failed[len(failed)-1]
-	if want := "  " + drawnIn(styles.ErrorTextColor, "read failed: revier timed out"); !strings.HasPrefix(last, want) {
+	if want := "  " + testui.DrawnIn(styles.ErrorTextColor, "read failed: revier timed out"); !strings.HasPrefix(last, want) {
 		t.Errorf("the failed read is %q, want it to open with %q", last, want)
 	}
 	if strings.Contains(strings.Join(failed, "\n"), styles.Glyphs.ToastWarn) {
 		t.Errorf("the failed read holds the toast glyph: %q", failed)
 	}
-}
-
-// drawnIn is text drawn in the foreground c, as Lip Gloss opens such a run.
-func drawnIn(c color.Color, text string) string {
-	on, _, _ := strings.Cut(lipgloss.NewStyle().Foreground(c).Render("x"), "x")
-	return on + text
 }
 
 // Under a filter the header counts the matches of the loaded agents.

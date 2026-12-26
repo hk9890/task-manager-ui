@@ -12,12 +12,6 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
-// drawnIn is text drawn in the foreground c, as Lip Gloss opens such a run.
-func drawnIn(c color.Color, text string) string {
-	on, _, _ := strings.Cut(lipgloss.NewStyle().Foreground(c).Render("x"), "x")
-	return on + text
-}
-
 // boldIn is text drawn bold in the foreground c.
 func boldIn(c color.Color, text string) string {
 	on, _, _ := strings.Cut(lipgloss.NewStyle().Bold(true).Foreground(c).Render("x"), "x")
@@ -70,7 +64,7 @@ func TestTheDetailLoadErrorIsAnErrorRowAfterTheGutter(t *testing.T) {
 	testui.ForceTrueColor(t)
 
 	view := Render(State{SelectionID: "demo-x", Error: "timed out", Width: 80, Height: 20})
-	if want := "  " + drawnIn(styles.ErrorTextColor, "load failed: demo-x: timed out"); !strings.HasPrefix(view, want) {
+	if want := "  " + testui.DrawnIn(styles.ErrorTextColor, "load failed: demo-x: timed out"); !strings.HasPrefix(view, want) {
 		t.Errorf("the error is %q, want it to open with %q", view, want)
 	}
 }
@@ -80,7 +74,7 @@ func TestNoDependenciesIsAQuietRow(t *testing.T) {
 	testui.ForceTrueColor(t)
 
 	lines := renderDependenciesPaneLines(domain.IssueDetail{}, "", 40, false, 0)
-	if want := drawnIn(styles.TextMutedColor, "  "+noDependencies); len(lines) != 1 || !strings.HasPrefix(lines[0], want) {
+	if want := testui.DrawnIn(styles.TextMutedColor, "  "+noDependencies); len(lines) != 1 || !strings.HasPrefix(lines[0], want) {
 		t.Errorf("the pane draws %q, want one row that opens with %q", lines, want)
 	}
 }
@@ -97,7 +91,7 @@ func TestADetailsFieldIsAMutedLabelAndAPrimaryValue(t *testing.T) {
 			typeLine = line
 		}
 	}
-	for _, want := range []string{drawnIn(styles.TextMutedColor, "Type    "), drawnIn(styles.TextPrimaryColor, "feature")} {
+	for _, want := range []string{testui.DrawnIn(styles.TextMutedColor, "Type    "), testui.DrawnIn(styles.TextPrimaryColor, "feature")} {
 		if !strings.Contains(typeLine, want) {
 			t.Errorf("the Type field is %q, want it to hold %q", typeLine, want)
 		}

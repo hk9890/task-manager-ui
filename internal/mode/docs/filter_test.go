@@ -173,7 +173,7 @@ func TestDocsClickLandsOnTheFilteredRowDrawnUnderIt(t *testing.T) {
 	typeText(m, "notes")
 
 	x, y := testui.FindCell(t, m.View(0), "Release NOTES")
-	cmd := m.Update(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y, At: mouseStart})
+	cmd := m.Update(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y, At: testui.MouseStart})
 	if m.selectedIssueID() != "tm-3" || cmd == nil {
 		t.Fatalf("the click selected %q (reported %v), want tm-3", m.selectedIssueID(), cmd != nil)
 	}

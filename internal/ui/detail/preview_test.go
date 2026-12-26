@@ -61,7 +61,7 @@ func TestThePreviewDrawsItsTextAfterTheGutter(t *testing.T) {
 
 	state.Error = "the store gave no reason"
 	failed, _ := previewLines(state, 58, 10)
-	if want := "  " + drawnIn(styles.ErrorTextColor, "load failed: the store gave no reason"); !strings.HasPrefix(failed[3], want) {
+	if want := "  " + testui.DrawnIn(styles.ErrorTextColor, "load failed: the store gave no reason"); !strings.HasPrefix(failed[3], want) {
 		t.Errorf("the error is %q, want it to open with %q", failed[3], want)
 	}
 	if strings.Contains(strings.Join(failed, "\n"), styles.Glyphs.ToastWarn) {

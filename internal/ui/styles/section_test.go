@@ -94,10 +94,10 @@ func TestOverlayFrameInlaysTheTitleAndTheNoteInItsRoles(t *testing.T) {
 	if !strings.Contains(lines[0], title) {
 		t.Errorf("the top border has no bold title in OverlayTitleColor: %q", lines[0])
 	}
-	if !strings.HasPrefix(lines[0], drawnIn(OverlayBorderColor, "╭")) {
+	if !strings.HasPrefix(lines[0], testui.DrawnIn(OverlayBorderColor, "╭")) {
 		t.Errorf("the border is not in OverlayBorderColor: %q", lines[0])
 	}
-	if last := lines[len(lines)-1]; !strings.Contains(last, drawnIn(TextMutedColor, "shift+drag")) {
+	if last := lines[len(lines)-1]; !strings.Contains(last, testui.DrawnIn(TextMutedColor, "shift+drag")) {
 		t.Errorf("the bottom border has no muted note: %q", last)
 	}
 	for i, line := range lines {

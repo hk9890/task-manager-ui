@@ -187,7 +187,7 @@ func TestSearchControllerAsyncContracts(t *testing.T) {
 			m, delayed, typed := inFlightSearch(t, "tri")
 
 			m.Update(enter)
-			m.Update(mouseAt(t, m, kind, "Session notes", 0))
+			m.Update(testui.MouseAt(t, m.View(0), kind, "Session notes", 0))
 			if got := settle(t, m, delayed, typed); got != "" {
 				t.Fatalf("%s: a dropped enter still opened the detail of %q", name, got)
 			}
@@ -209,8 +209,8 @@ func TestSearchControllerAsyncContracts(t *testing.T) {
 	t.Run("a second click during a search is held as enter is", func(t *testing.T) {
 		m, delayed, typed := inFlightSearch(t, "tri")
 
-		m.Update(mouseAt(t, m, mode.MouseClick, "Fix login prompt", 0))
-		if cmd := m.Update(mouseAt(t, m, mode.MouseClick, "Fix login prompt", 200)); cmd != nil {
+		m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, "Fix login prompt", 0))
+		if cmd := m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, "Fix login prompt", 200)); cmd != nil {
 			t.Fatalf("the second click opened the detail on the rows of the older query: %#v", cmd())
 		}
 

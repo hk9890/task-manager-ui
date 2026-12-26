@@ -2,9 +2,6 @@ package search
 
 import (
 	"testing"
-	"time"
-
-	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
@@ -12,34 +9,11 @@ import (
 	uiboard "github.com/hk9890/task-manager-ui/internal/ui/board"
 )
 
-var mouseStart = time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)
-
 func mouseSearch(t *testing.T) *Model {
 	t.Helper()
 	gw := fakes.NewTracked()
 	seedStore(gw)
 	return openedModel(t, gw)
-}
-
-func mouseAt(t *testing.T, m *Model, kind mode.MouseKind, text string, ms int) mode.MouseMsg {
-	t.Helper()
-	x, y := testui.FindCell(t, m.View(0), text)
-	return mode.MouseMsg{Kind: kind, X: x, Y: y, At: mouseStart.Add(time.Duration(ms) * time.Millisecond)}
-}
-
-func opensDetail(cmd tea.Cmd) bool {
-	return openedIssueID(cmd) != ""
-}
-
-// openedIssueID is the issue cmd asks the shell to open the detail of, or ""
-// for none.
-func openedIssueID(cmd tea.Cmd) string {
-	for _, msg := range testui.DrainCmd(cmd) {
-		if request, ok := msg.(mode.ActionRequestMsg); ok && request.Mode == mode.Search && request.Action == mode.ActionOpenDetail && request.Selection != nil {
-			return request.Selection.Issue.ID
-		}
-	}
-	return ""
 }
 
 // TestHitTestReportsTheResultTheRendererDrewThere asks the renderer where it
@@ -71,19 +45,19 @@ func TestMouseSelectsOpensAndScrollsTheResults(t *testing.T) {
 
 	m := mouseSearch(t)
 
-	cmd := m.Update(mouseAt(t, m, mode.MouseClick, "Session notes", 0))
-	if m.list.SelectedRow != 2 || cmd == nil || opensDetail(cmd) {
+	cmd := m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, "Session notes", 0))
+	if m.list.SelectedRow != 2 || cmd == nil || testui.OpenedIssueID(cmd, mode.Search) != "" {
 		t.Fatalf("first click: selected row %d, cmd %v; want row 2 selected and Detail not opened", m.list.SelectedRow, cmd != nil)
 	}
-	if got := openedIssueID(m.Update(mouseAt(t, m, mode.MouseClick, "Session notes", 200))); got != "tm-3" {
+	if got := testui.OpenedIssueID(m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, "Session notes", 200)), mode.Search); got != "tm-3" {
 		t.Fatalf("a second click on the same result opened %q, want Detail of tm-3", got)
 	}
 
-	m.Update(mouseAt(t, m, mode.MouseWheelUp, "Session notes", 1000))
+	m.Update(testui.MouseAt(t, m.View(0), mode.MouseWheelUp, "Session notes", 1000))
 	if m.list.SelectedRow != 1 {
 		t.Fatalf("a wheel notch up left row %d selected, want 1", m.list.SelectedRow)
 	}
-	m.Update(mouseAt(t, m, mode.MouseWheelDown, "Session notes", 1100))
+	m.Update(testui.MouseAt(t, m.View(0), mode.MouseWheelDown, "Session notes", 1100))
 	if m.list.SelectedRow != 2 {
 		t.Fatalf("a wheel notch down left row %d selected, want 2", m.list.SelectedRow)
 	}
@@ -93,7 +67,7 @@ func TestPointerMarksTheResultUnderItUntilItLeaves(t *testing.T) {
 	t.Parallel()
 
 	m := mouseSearch(t)
-	m.Update(mouseAt(t, m, mode.MouseMove, "Triage inbox", 0))
+	m.Update(testui.MouseAt(t, m.View(0), mode.MouseMove, "Triage inbox", 0))
 	state := m.viewState(0)
 	if hover := m.list.Hover(state); hover == nil || hover.Row != 1 {
 		t.Fatalf("the pointer on the second result marks %#v", hover)

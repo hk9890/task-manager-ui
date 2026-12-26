@@ -148,13 +148,15 @@ Flow helpers (`internal/testing/ui/scenarios.go`): `ApplyKeySequence` with `Open
 `DetailBackKeys` / `DetailScrollKeys`, and
 `DrainCmd` to run a `tea.Cmd` to completion with nested `tea.BatchMsg` values flattened. Draining is
 not always what you want: an open modal schedules a repeating tick, so step those flows by hand.
+`OpenedIssueID` reads the issue whose Detail a command asks the shell to open.
 
 Build a key in a test with `Press`, `Runes` or `Paste` (`internal/testing/ui/keys.go`),
 never a `tea.KeyPressMsg{...}` literal. `Press` takes the key's name as a keybinding writes it —
 `"enter"`, `"shift+tab"`, `"alt+x"`, `"space"` — and panics on an unknown one. Pass the result on;
 do not read its fields. The key type changes shape between Bubble Tea majors, and then only
 `keys.go` changes. Build a mouse event the same way, with `Click`, `Release`, `Move`, `Drag` or
-`Wheel` (`internal/testing/ui/mouse.go`); `Offset` moves one by a number of cells.
+`Wheel` (`internal/testing/ui/mouse.go`); `Offset` moves one by a number of cells. A test of a mode
+takes the `mode.MouseMsg` on a drawn text from `MouseAt`, in the same file.
 
 Screen assertions (`internal/testing/ui/assertions.go`): `AssertContainsAll`,
 `AssertStartupBoardLayoutSanity`, `AssertNoObviousRuntimeErrorPanels`, `AssertActionRequest`.
@@ -173,7 +175,8 @@ Size, cells and colour in an `internal/app` test:
   cell. Pass a cell counted on `m.screen()` or on one header line through `onScreen`
   (`internal/app/mouse_test.go`), which adds the margin.
 - Assert a foreground, a background or bold on the escape codes, under `testui.ForceTrueColor`.
-  A stripped golden passes with the wrong colour.
+  A stripped golden passes with the wrong colour. `testui.DrawnIn` gives a text as it is drawn in a
+  foreground.
 - Set the render profile with `testui.ForceTrueColor` or `testui.UseColorProfile`. Without one the
   suite renders for `colorprofile.NoTTY`, which strips every SGR sequence, bold and reverse too.
   `colorprofile.ASCII` is a terminal without colour: it keeps bold, underline and reverse and

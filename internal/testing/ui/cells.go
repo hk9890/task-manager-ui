@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"image/color"
 	"regexp"
 	"strings"
 	"testing"
@@ -15,6 +16,12 @@ import (
 // colour and weight do not matter.
 func Plain(s string) string {
 	return textutil.StripANSI(s)
+}
+
+// DrawnIn is text drawn in the foreground c, as Lip Gloss opens such a run.
+func DrawnIn(c color.Color, text string) string {
+	on, _, _ := strings.Cut(lipgloss.NewStyle().Foreground(c).Render("x"), "x")
+	return on + text
 }
 
 // FindCell returns the terminal cell where text starts in a rendered view,
