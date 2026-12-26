@@ -168,7 +168,7 @@ func TestAnIssueClosedSinceTheFormOpenedKeepsItsStatus(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	for status, want := range map[string]string{"blocked": "was closed", domain.StatusClosed: "closed already"} {
+	for status, want := range map[string]string{"blocked": "was closed in the meantime", domain.StatusClosed: "closed already"} {
 		repo := writeStore()
 		before := ValuesOf(stored(t, repo))
 		after := before

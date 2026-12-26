@@ -13,6 +13,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/dashboard"
 	"github.com/hk9890/task-manager-ui/internal/domain"
+	"github.com/hk9890/task-manager-ui/internal/repository"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 )
@@ -88,6 +89,39 @@ func TestARefusedMoveWritesNothingAndSaysWhy(t *testing.T) {
 	assertHas(t, strings.Join(h.noticeTexts(), "\n"), "demo-1 was not moved: ", "the store is busy")
 	if got := len(h.logged.records(t, "issue write failed")); got != 1 {
 		t.Errorf("%d records of the refusal, want 1", got)
+	}
+}
+
+// closedAfterRead is a store where another program closes each issue right
+// after it is read.
+type closedAfterRead struct {
+	repository.Repository
+}
+
+func (r closedAfterRead) Issue(ctx context.Context, id string) (domain.IssueDetail, error) {
+	issue, err := r.Repository.Issue(ctx, id)
+	if err != nil || issue.Summary.Status == domain.StatusClosed {
+		return issue, err
+	}
+	return issue, r.CloseIssue(ctx, id, domain.CloseIssueInput{Reason: "Theirs."})
+}
+
+func TestAMoveKeepsACloseThatCameAfterItsRead(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, t.TempDir(), func(opts *Options) {
+		opts.Services.Repo = closedAfterRead{opts.Services.Repo}
+	})
+	h.seed("demo-1", "Fix the parser", "open")
+	if w := h.post("/issues/demo-1/move", between("Ready", "In Progress")); w.Code != http.StatusUnprocessableEntity {
+		t.Errorf("status %d, want 422", w.Code)
+	}
+	want := "demo-1 was not moved: the issue was closed in the meantime, so its status is not changed"
+	if !slices.Contains(h.noticeTexts(), want) {
+		t.Errorf("no notice %q in %q", want, h.noticeTexts())
+	}
+	if issue := h.stored(t, "demo-1"); issue.Summary.Status != domain.StatusClosed || issue.CloseReason != "Theirs." {
+		t.Errorf("the store holds %q with the reason %q", issue.Summary.Status, issue.CloseReason)
 	}
 }
 

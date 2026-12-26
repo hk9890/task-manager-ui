@@ -428,8 +428,6 @@ func TestSaveOfACommentEditReplacesTheCommentAndNoChangeWritesNothing(t *testing
 	}
 }
 
-// A refused write leaves the editor open with what was typed and shows the
-// refusal on it, for each kind of write.
 // An issue closed elsewhere while the editor is open keeps that close and its
 // reason, on a real store: neither another status nor a second close is saved.
 func TestSaveAfterACloseElsewhereIsRefusedOnTheEditor(t *testing.T) {
@@ -452,7 +450,7 @@ func TestSaveAfterACloseElsewhereIsRefusedOnTheEditor(t *testing.T) {
 				return pressKey(t, m, "right")
 			},
 			typed:   "in_progress",
-			refusal: "the issue was closed after this form opened, so its status is not changed",
+			refusal: "the issue was closed in the meantime, so its status is not changed",
 		},
 	}
 	for name, tt := range tests {
@@ -498,6 +496,8 @@ func TestSaveAfterACloseElsewhereIsRefusedOnTheEditor(t *testing.T) {
 	}
 }
 
+// A refused write leaves the editor open with what was typed and shows the
+// refusal on it, for each kind of write.
 func TestRefusedWriteKeepsTheEditorAndTheTypedValues(t *testing.T) {
 	refusal := domain.RepositoryError{Code: domain.ErrorCodeHookDenied, Operation: "write", Message: "the body has no Context section"}
 

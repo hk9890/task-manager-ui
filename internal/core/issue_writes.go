@@ -100,9 +100,9 @@ func SaveIssue(ctx context.Context, repo repository.Repository, issueID string, 
 }
 
 // checkNotClosedSince refuses a change of the status when the issue was closed
-// after the form opened with before. Another status would reopen it and delete
-// a reason that the operator has not seen, and the store ignores a second
-// close and its reason without an error.
+// after before was read. Another status would reopen it and delete a reason
+// that the operator has not seen, and the store ignores a second close and its
+// reason without an error.
 func checkNotClosedSince(ctx context.Context, repo repository.Repository, issueID string, before, after IssueValues) error {
 	if before.Status == domain.StatusClosed || after.Status == before.Status {
 		return nil
@@ -116,7 +116,7 @@ func checkNotClosedSince(ctx context.Context, repo repository.Repository, issueI
 	case after.Status == domain.StatusClosed:
 		return errors.New("the issue is closed already, so the reason is not saved")
 	}
-	return errors.New("the issue was closed after this form opened, so its status is not changed")
+	return errors.New("the issue was closed in the meantime, so its status is not changed")
 }
 
 // LogWriteFailure records a write the store refused or could not take. An
