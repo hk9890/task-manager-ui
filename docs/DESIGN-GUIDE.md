@@ -74,11 +74,13 @@ they carry Bubble Tea state of their own. `loading` is stateless but owns a mess
 - The 16 colours have no entry between the background and the selection, so both hover roles are
   empty there and draw no band. What is left under the pointer is the bold label of a button and
   the text colour of a tab; a row shows nothing.
-- On a palette profile the terminal draws every other colour in the entry nearest to it, and
-  `applyPalette` chooses the entry itself where that one loses the role. Red is the nearest entry
+- On a palette profile the terminal draws every other colour in the entry nearest to it, which can
+  change with an update of the colour conversion library. `applyPalette` chooses the entry itself
+  where a role must not depend on it. Red is the nearest entry
   of the 256-colour cube (`colourCube`), and on 16 colours bright red, or red on latte, so P0 and
-  every error keep a hue. On 16 colours the selection surface is the grey next to the background:
-  bright black, or white on latte, where the muted text is then bright black. Every pair the
+  every error keep a hue. On 16 colours the selection surface is the grey next to the background,
+  bright black, or white on latte, and the muted text is the other one of these two greys. The
+  roles of Overlay1, such as a closed issue, are blue there. Every pair the
   chrome draws one on the other stays two entries, and the red roles stay red, in every theme
   (`TestEveryPairTheChromeDrawsStaysTwoColoursOnEveryTerminal`,
   `TestTheRedRolesStayRedOnEveryTerminal`, `internal/ui/styles/theme_test.go`).
