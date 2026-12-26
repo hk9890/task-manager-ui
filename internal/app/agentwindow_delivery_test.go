@@ -221,7 +221,7 @@ func TestTheWindowOpenedAgainShowsTheTurnsOfAnotherInterface(t *testing.T) {
 	m = pressKey(t, withKept(t, m, keptOn("s-1", "tm-1")), "alt+i")
 	m = pressKey(t, m, "esc")
 	kept := keptConversation(t, m)
-	if err := agentsession.Amend(m.services.AgentSessions, m.services.ActiveStorePath, kept.Created, func(s *agentsession.Session) {
+	if err := agentsession.Amend(m.services.AgentSessions, m.services.ActiveStorePath, kept, func(s *agentsession.Session) {
 		s.Updated = time.Now()
 		s.Turns = append(s.Turns, agentsession.Turn{Role: agentsession.RoleYou, Text: "web asks", At: s.Updated, Sent: true},
 			agentsession.Turn{Role: agentsession.RoleAgent, Text: "to the web", At: s.Updated})

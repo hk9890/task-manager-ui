@@ -1206,7 +1206,8 @@ in `internal/app/agentwindow.go`) is a conversation with one coding agent, over 
   are not known yet, and while its resume is in flight (`core.Services.PreparePrompt`). The wait
   for the answer and its read are scoped to the store (`Model.awaitAnswer`): a store switch drops
   them, and a start or a prompt of the store left raises a toast instead (`Model.report`),
-  and writes the agent's session into that store's file (`core.ApplyLeftDelivery`). When that store
+  and writes the conversation, with the agent's session, into that store's file
+  (`core.ApplyLeftDelivery`). When that store
   is open again by then, the prompt goes on as if the app had never left it. Only what the
   agent took counts: a prompt is marked sent, and the context delivered, when the start or the prompt succeeds; a prompt that
   did not arrive leaves the context to go with the next one.

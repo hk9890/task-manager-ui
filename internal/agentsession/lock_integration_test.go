@@ -98,10 +98,11 @@ func saveAsProcess(t *testing.T, dir, name string) {
 	var saver Saver
 	for i := range savesPerProcess {
 		title, now := fmt.Sprintf("%s %d", name, i), time.Now()
-		if err := saver.SaveNewest(dir, "/stores/a", i+1, []Session{{Title: title, Created: now, Updated: now}}); err != nil {
+		saved := Session{Title: title, Created: now, Updated: now}
+		if err := saver.SaveNewest(dir, "/stores/a", i+1, []Session{saved}); err != nil {
 			t.Fatal(err)
 		}
-		if err := Amend(dir, "/stores/a", now, func(s *Session) { s.Session = "session of " + title }); err != nil {
+		if err := Amend(dir, "/stores/a", saved, func(s *Session) { s.Session = "session of " + title }); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -117,11 +118,10 @@ func TestAChangeGivesUpOnALockThatStaysHeld(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	saved := Session{Session: "s-1", Created: now, Updated: now}
 	var saver Saver
-	save := func() error {
-		return saver.SaveNewest(dir, "/stores/a", 1, []Session{{Session: "s-1", Created: now, Updated: now}})
-	}
-	amend := func() error { return Amend(dir, "/stores/a", now, func(s *Session) { s.Session = "s-2" }) }
+	save := func() error { return saver.SaveNewest(dir, "/stores/a", 1, []Session{saved}) }
+	amend := func() error { return Amend(dir, "/stores/a", saved, func(s *Session) { s.Session = "s-2" }) }
 
 	for name, change := range map[string]func() error{"SaveNewest": save, "Amend": amend} {
 		began := time.Now()

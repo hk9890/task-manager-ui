@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -221,8 +222,7 @@ func (h startingHost) Start(ctx context.Context, spec agent.Spec) (agent.Agent, 
 	return h.FakeAgentHost.Start(ctx, spec)
 }
 
-// A delivery after a store switch marks the prompt in the file, so the file holds
-// it before the agent starts.
+// The program can end while the agent starts, so the file holds the prompt before.
 func TestTheFileHoldsAPromptBeforeItIsSent(t *testing.T) {
 	t.Parallel()
 	f := newFlow(t)
@@ -639,6 +639,56 @@ func TestADeliveryAfterAStoreSwitchGoesToTheFileOfItsStore(t *testing.T) {
 		if entries := f.conversations.SessionEntries(nil); len(entries) != 0 {
 			t.Errorf("%s: entries of the store on screen = %+v, want none", name, entries)
 		}
+	}
+}
+
+// The write before the prompt can fail, on a lock that another process holds. The
+// delivery to a store left then brings the conversation and the prompt with it.
+func TestADeliveryOfAStoreLeftKeepsWhatTheFirstSaveLost(t *testing.T) {
+	t.Parallel()
+	for name, kept := range map[string]bool{"start": false, "follow-up": true} {
+		f := newFlow(t, idleAgent)
+		dir := f.services.AgentSessions
+		if kept {
+			f.run(f.deliver(t, "first"))
+		}
+		work := f.prepare(t, "hello")
+		breakDir(t, dir)
+		d := work.Run(context.Background())
+
+		log := &bytes.Buffer{}
+		save := ApplyLeftDelivery(slog.New(slog.NewTextHandler(log, nil)), f.agents, d)[0].Save
+		save()
+		if got := strings.Count(log.String(), "agent sessions not saved"); got != 1 {
+			t.Errorf("%s: %d records of the failed write, want 1:\n%s", name, got, log)
+		}
+
+		mendDir(t, dir)
+		save()
+		sessions, err := agentsession.Load(dir, "/stores/a", time.Now())
+		if err != nil || len(sessions) != 1 || sessions[0].Session != "s-4" {
+			t.Errorf("%s: the file holds %+v, %v; want one conversation with the session s-4", name, sessions, err)
+			continue
+		}
+		prompts := slices.DeleteFunc(sessions[0].Turns, func(turn agentsession.Turn) bool { return turn.Role != agentsession.RoleYou })
+		if last := prompts[len(prompts)-1]; last.Text != "hello" || !last.Sent || !sessions[0].ContextSent {
+			t.Errorf("%s: the file holds %+v, want the prompt marked sent", name, sessions[0])
+		}
+	}
+}
+
+// breakDir puts a file in the place of dir, so that nothing is written to it.
+func breakDir(t *testing.T, dir string) {
+	t.Helper()
+	if err := errors.Join(os.Rename(dir, dir+".away"), os.WriteFile(dir, nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func mendDir(t *testing.T, dir string) {
+	t.Helper()
+	if err := errors.Join(os.Remove(dir), os.Rename(dir+".away", dir)); err != nil {
+		t.Fatal(err)
 	}
 }
 

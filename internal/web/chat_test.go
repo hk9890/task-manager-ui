@@ -1030,7 +1030,7 @@ func TestThePanelShowsTheTurnsOfAnotherInterface(t *testing.T) {
 		h.send(t, p, "web asks")
 		kept := h.keptIn(t, "/stores/demo")[0]
 		time.Sleep(time.Second)
-		if err := agentsession.Amend(h.opts.Services.AgentSessions, "/stores/demo", kept.Created, func(s *agentsession.Session) {
+		if err := agentsession.Amend(h.opts.Services.AgentSessions, "/stores/demo", kept, func(s *agentsession.Session) {
 			s.Updated = time.Now()
 			s.Turns = append(s.Turns, agentsession.Turn{Role: agentsession.RoleYou, Text: "tui asks", At: s.Updated, Sent: true},
 				agentsession.Turn{Role: agentsession.RoleAgent, Text: "To the terminal.", At: s.Updated})

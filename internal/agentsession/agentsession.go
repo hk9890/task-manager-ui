@@ -304,28 +304,25 @@ func (v *Saver) recordWritten(target string, gen int) {
 	v.written[target] = gen
 }
 
-// Amend applies change to the kept conversation created at created, in the
-// file of the store at storeDir, one save at a time with SaveNewest. A
-// conversation of a store the app left meanwhile is amended so.
-func Amend(dir, storeDir string, created time.Time, change func(*Session)) error {
+// Amend joins held, a copy of one conversation, to the file of the store at
+// storeDir, as SaveNewest does, and applies change to the result, one save at a
+// time with SaveNewest. A conversation of a store the app left meanwhile is
+// amended so: the file can lack it, or its last prompt, after a save that failed.
+func Amend(dir, storeDir string, held Session, change func(*Session)) error {
 	lock, err := lockStore(dir, storeDir)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = lock.Close() }()
-	sessions, err := Load(dir, storeDir, time.Now())
+	onDisk, err := Load(dir, storeDir, time.Now())
 	if err != nil {
 		return err
 	}
-	want := key(Session{Created: created})
-	for i := range sessions {
-		if key(sessions[i]) == want {
-			change(&sessions[i])
-			sessions[i].Revise()
-			return Save(dir, storeDir, sessions)
-		}
-	}
-	return nil
+	sessions := merge(onDisk, []Session{held})
+	amended := &sessions[slices.IndexFunc(sessions, held.Same)]
+	change(amended)
+	amended.Revise()
+	return Save(dir, storeDir, sessions)
 }
 
 // merge is ours with each conversation of theirs that ours does not hold,

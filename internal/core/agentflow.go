@@ -44,8 +44,8 @@ type PromptRequest struct {
 // PromptWork is the blocking part of a prepared prompt.
 type PromptWork struct {
 	// Run writes the conversations to the session file, sends the prompt and
-	// links the agent to its issues. The file holds the prompt first, so that
-	// ApplyLeftDelivery finds it there.
+	// links the agent to its issues. The write comes first, so that the end of the
+	// program during the send does not lose the prompt.
 	Run func(context.Context) PromptDelivery
 	// Asked is the time of the prompt's turn.
 	Asked time.Time
@@ -70,11 +70,13 @@ type PromptDelivery struct {
 	// texts and issueIDs are the selected texts and the issues the prompt
 	// carried.
 	texts, issueIDs []string
-	// dir and store name the session file the conversation is kept in, created
-	// the conversation there, and asked the time of the prompt's turn.
-	dir, store     string
-	created, asked time.Time
-	focus          bool
+	// dir and store name the session file the conversation is kept in, kept is
+	// the conversation with the prompt, before it was sent, and asked the time of
+	// the prompt's turn.
+	dir, store string
+	kept       agentsession.Session
+	asked      time.Time
+	focus      bool
 }
 
 // PreparePrompt puts req in the transcript of conv, marks conv busy and
@@ -113,7 +115,9 @@ func (s Services) PreparePrompt(logger *slog.Logger, agents *AgentState, convers
 	conv.Kept.Revise()
 	conversations.Add(conv)
 	full := ConversationPrompt(req.Chips, req.Text, req.MayChange, !conv.Kept.ContextSent, req.WholeBoard)
-	sent := PromptDelivery{Conv: conv, issueIDs: ChipIssueIDs(req.Chips), dir: s.AgentSessions, store: s.ActiveStorePath, created: conv.Kept.Created, asked: now, focus: req.Focus}
+	kept := conv.Kept
+	kept.Turns, kept.NamedIssues = slices.Clone(kept.Turns), slices.Clone(kept.NamedIssues)
+	sent := PromptDelivery{Conv: conv, issueIDs: ChipIssueIDs(req.Chips), dir: s.AgentSessions, store: s.ActiveStorePath, kept: kept, asked: now, focus: req.Focus}
 	for _, chip := range req.Chips {
 		if chip.Text != "" && !chip.Sent {
 			sent.texts = append(sent.texts, chip.Text)
@@ -248,9 +252,9 @@ func (s Services) ApplyDelivery(logger *slog.Logger, agents *AgentState, convers
 
 // ApplyLeftDelivery is ApplyDelivery for a prompt of a store the interface
 // left: it changes neither the conversation nor the live agents, and nothing
-// waits for the answer. Its follow-ups are the write of the agent's session, and
-// of the sent marks when the agent took the prompt, into the file of that store,
-// and the report. Back in that store, the conversation goes on with this agent,
+// waits for the answer. Its follow-ups are the write of the conversation, with the
+// agent's session and, when the agent took the prompt, the sent marks, into the
+// file of that store, and the report. Back in that store, the conversation goes on with this agent,
 // and CatchUp reads the answer it missed.
 func ApplyLeftDelivery(logger *slog.Logger, agents *AgentState, d PromptDelivery) []FollowUp {
 	endDelivery(logger, agents, d)
@@ -260,7 +264,7 @@ func ApplyLeftDelivery(logger *slog.Logger, agents *AgentState, d PromptDelivery
 	}
 	took := d.Err == nil && (!d.Started || d.Agent.Session != "")
 	keep := func() {
-		err := agentsession.Amend(d.dir, d.store, d.created, func(s *agentsession.Session) {
+		err := agentsession.Amend(d.dir, d.store, d.kept, func(s *agentsession.Session) {
 			if d.Started && d.Agent.Session != "" {
 				s.Session = d.Agent.Session
 			}
