@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
+	"github.com/hk9890/task-manager-ui/internal/logging"
 )
 
 func TestTheInterfaceFlagsReachTheStart(t *testing.T) {
@@ -29,6 +30,31 @@ func TestTheInterfaceFlagsReachTheStart(t *testing.T) {
 			func(_ config.Model, opts startupOptions) error { got = opts; return nil }, nil)
 		if code != 0 || got.ui != tc.ui || got.port != tc.port || got.stdout != &stdout {
 			t.Errorf("%q: exit %d, ui %q, port %d, want %q and %d (%s)", tc.args, code, got.ui, got.port, tc.ui, tc.port, stderr.String())
+		}
+	}
+}
+
+// Only an interface that draws on the terminal keeps the log off stderr.
+func TestTheLogReachesStderrOnlyWithoutATerminalInterface(t *testing.T) {
+	restoreStyles(t)
+
+	for ui, want := range map[string]bool{"tui": false, "both": false, "web": true} {
+		var stderr bytes.Buffer
+		runWithLogger([]string{"--ui=" + ui, "--debug"}, &bytes.Buffer{}, &stderr,
+			func(config.LoadOptions) (config.Result, error) { return config.Result{Config: config.Default()}, nil },
+			func(_ config.Model, opts startupOptions) error {
+				opts.logManager.Logger().Error("a failure of the run")
+				opts.logManager.Logger().Info("a step of the run")
+				return nil
+			},
+			func(opts logging.Options) *logging.Manager {
+				opts.StateDir = t.TempDir()
+				return logging.New(opts)
+			})
+		for _, line := range []string{"error: a failure of the run", "[taskmgr-ui-debug] a step of the run"} {
+			if got := strings.Contains(stderr.String(), line); got != want {
+				t.Errorf("--ui=%s: stderr has %q: %v, want %v", ui, line, got, want)
+			}
 		}
 	}
 }

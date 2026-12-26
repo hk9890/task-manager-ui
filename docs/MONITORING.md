@@ -99,8 +99,9 @@ store name when `--store-name` was given.
 A start with a `taskmgr://` link resolves the store the link names. It writes the same
 `resolved task-manager store` record when the store opens. A link that does not parse or does
 not resolve writes the `startup` ERROR `cannot open the link`, with `link` and `error`, and the
-app shows the same error on its startup-error screen. It writes no `interactive startup failed`
-and nothing to stderr: a link handler's window closes with the process.
+app shows the same error on its startup-error screen, or on its page. It writes no
+`interactive startup failed`. With `--ui=tui` and `--ui=both` it writes nothing to stderr: a link
+handler's window closes with the process. With `--ui=web` the ERROR reaches stderr too.
 
 A `WARN` follows the record when `project_path` is not accessible. Resolution
 checks the store directory, never the project path recorded for it, so a
@@ -141,9 +142,9 @@ Anything else after startup means something went wrong.
 ### Runtime failure records
 
 These are what a session that went wrong leaves behind, and the first thing to read
-when a run misbehaved. All reach the persistent log only, because stderr is
-suppressed for the interactive session. `--ui=web` draws no screen, so there the warnings and errors
-reach stderr too.
+when a run misbehaved. With `--ui=tui` and `--ui=both` all reach the persistent log only, because
+stderr is suppressed for the interactive session. `--ui=web` draws no screen, so there the warnings
+and errors reach stderr too.
 
 - `task-manager health check failed` — emitted for every failure code. Only
   `no_database_found` also draws the fatal-error screen; an unreadable or corrupt
@@ -260,9 +261,12 @@ machine-visible startup diagnostics to `stderr` with the compatibility prefix
   structured log records — for interactive startup and for startup-only commands such
   as `--check-config` and `--print-config`
 
-The store-resolution record described above is not part of the `stderr` mirror:
-it is emitted after stderr suppression is raised for the interactive session, so
+With `--ui=tui` and `--ui=both` the mirror ends there. The store-resolution record described above
+is not part of it: it is emitted after stderr suppression is raised for the interactive session, so
 it reaches the persistent log only.
+
+`--ui=web` never suppresses stderr, so `--debug` mirrors every record of the run, the
+store-resolution record and the DEBUG records included.
 
 The repository backend is in-process, so there is no per-command argv/exit-code/duration
 execution trace, and the backend emits no diagnostic records of its own.
@@ -276,8 +280,9 @@ taskmgr-ui --cwd /path/to/project --debug --check-config 2> /tmp/taskmgr-ui-debu
 ```
 
 Launching the product itself is [RUNNING.md](RUNNING.md)'s subject — a stderr redirect
-around an interactive run captures almost nothing, because stderr is suppressed once the
-TUI starts.
+around a run with `--ui=tui` or `--ui=both` captures almost nothing, because stderr is suppressed
+once the TUI starts. Around `--ui=web` it captures the warnings and errors, and every record with
+`--debug`.
 
 Use the persistent JSON Lines log when you need durable machine-readable
 diagnostics. Each process writes to its own file named after its `session_id`

@@ -83,10 +83,11 @@ func (s *Server) serveBoard(w http.ResponseWriter, r *http.Request) {
 	s.writePage(w, r, http.StatusOK, boardTemplate, "Board", "/board", view)
 }
 
-// writeProblem answers with the reason alone when htmx asked: the page then
-// keeps its old rows, and app.js shows the reason.
+// writeProblem answers with the reason alone when htmx keeps the old rows of
+// the page and app.js shows the reason: for a region, and for a failed page of
+// Back or Forward.
 func (s *Server) writeProblem(w http.ResponseWriter, r *http.Request, status int, title, text string) {
-	if isRegionRequest(r) {
+	if isRegionRequest(r) || (isHistoryRestore(r) && status >= http.StatusInternalServerError) {
 		http.Error(w, title+". "+text, http.StatusInternalServerError)
 		return
 	}

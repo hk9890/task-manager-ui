@@ -160,6 +160,17 @@ func TestAFailedReadSaysWhy(t *testing.T) {
 	}
 	assertHas(t, w.Body.String(), "the disk is gone")
 
+	// Back in the browser asks for the whole page and keeps the old rows too.
+	restore := h.request(http.MethodGet, "/board?q=parser")
+	restore.Header.Set("HX-History-Restore-Request", "true")
+	w = h.do(restore)
+	if w.Code != http.StatusInternalServerError || w.Header().Get("Content-Type") != "text/plain; charset=utf-8" {
+		t.Errorf("a history restore: %d, %s", w.Code, w.Header().Get("Content-Type"))
+	}
+	assertHas(t, w.Body.String(), "the disk is gone")
+	h.repo.SetError(fakes.MethodDashboard, nil)
+	assertHas(t, h.do(restore).Body.String(), "<html", `value="parser"`)
+
 	h.repo.SetError(fakes.MethodDashboard, nostore.New().HealthCheck(t.Context()))
 	assertHas(t, h.get("/board").Body.String(), "No task-manager store here")
 }

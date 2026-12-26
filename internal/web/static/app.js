@@ -15,14 +15,14 @@
     document.getElementById("notices").replaceChildren(line);
   };
 
-  // htmx swaps none of these answers, so the page keeps its rows and its typed
+  // htmx swaps no error but a 422, so the page keeps its rows and its typed
   // text (the htmx-config of layout.html).
   document.addEventListener("htmx:response:error", (event) => {
     const { response, text } = event.detail.ctx;
-    if (response.status in answers) {
-      show(answers[response.status]);
-    } else if (response.status >= 500) {
+    if (response.status >= 500) {
       show(text);
+    } else if (response.status !== 422) {
+      show(answers[response.status] ?? `taskmgr-ui did not accept the request (${response.status}).`);
     }
   });
 

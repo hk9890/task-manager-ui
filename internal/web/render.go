@@ -61,6 +61,12 @@ func (s *Server) writePage(w http.ResponseWriter, r *http.Request, status int, t
 
 func isRegionRequest(r *http.Request) bool { return r.Header.Get("HX-Request") == "true" }
 
+// isHistoryRestore reports a request of htmx for Back or Forward. It asks for
+// the whole page and has no HX-Request.
+func isHistoryRestore(r *http.Request) bool {
+	return r.Header.Get("HX-History-Restore-Request") == "true"
+}
+
 // write draws tmpl to a buffer first, so that an error in it is a 500 and not
 // half a page.
 func (s *Server) write(w http.ResponseWriter, status int, tmpl *template.Template, name string, data any, loggedIn bool) {

@@ -3,6 +3,8 @@ package web
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
+	"fmt"
 	"io/fs"
 	"math"
 	"net/http"
@@ -74,8 +76,37 @@ func TestThePageHeadConfiguresHtmx(t *testing.T) {
 
 	h := newHarness(t, t.TempDir())
 	assertHas(t, h.get("/board").Body.String(),
-		`<meta name="htmx-config" content='{"noSwap":[204,304,401,403,404,409,"5xx"],"morphIgnore":["data-htmx-powered","open"]}'>`,
+		`<meta name="htmx-config" content='{"noSwap":[204,304,"40x","41x",421,423,424,425,426,428,429,431,451,"5xx"],"morphIgnore":["data-htmx-powered","open"]}'>`,
 		`<body hx-headers:inherited='{"X-Store": "`+h.currentStore().number+`"}'>`)
+}
+
+func TestHtmxSwapsNoErrorButA422(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, t.TempDir())
+	meta := regexp.MustCompile(`"noSwap":(\[[^\]]*\])`).FindStringSubmatch(h.get("/board").Body.String())
+	if meta == nil {
+		t.Fatal("the page head has no noSwap list")
+	}
+	var listed []any
+	if err := json.Unmarshal([]byte(meta[1]), &listed); err != nil {
+		t.Fatal(err)
+	}
+	noSwap := map[string]bool{}
+	for _, entry := range listed {
+		noSwap[fmt.Sprint(entry)] = true
+	}
+	for status := 400; status < 600; status++ {
+		if http.StatusText(status) == "" {
+			continue
+		}
+		// htmx looks for the status, then for 40x, then for 4xx.
+		code := strconv.Itoa(status)
+		kept := noSwap[code] || noSwap[code[:2]+"x"] || noSwap[code[:1]+"xx"]
+		if want := status != http.StatusUnprocessableEntity; kept != want {
+			t.Errorf("%d: the page keeps its rows: %v, want %v", status, kept, want)
+		}
+	}
 }
 
 func TestOnlyTheFilesOfAPageAreServed(t *testing.T) {
