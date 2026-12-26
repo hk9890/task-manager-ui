@@ -13,6 +13,7 @@
 {{range .Cards}}<li class="card" id="card-{{.ID}}" data-type="{{.Type}}">
 <p class="title"><a href="{{.URL}}">{{template "runs" .Title}}</a></p>
 {{template "meta" .}}
+{{template "row-menu" .}}
 </li>
 {{end}}</ul>
 {{else}}<p class="empty">{{.Empty}}</p>

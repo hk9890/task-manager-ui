@@ -53,17 +53,20 @@ mise run quality     # the merge gate; see What the tools enforce
    Its poll is a timer under the [Switching stores](#switching-stores) rules: the tick is
    unscoped, the listing it starts is scoped.
 
-   - The agent window holds a conversation through the host
+   - The agent window, and the agent panel of the web interface, hold a conversation through the host
      ([decision 0009](decisions/0009-the-agent-window-holds-a-conversation-through-the-agent-host.md)).
-     Each prompt is one unscoped command, tagged with the store epoch (`Model.sendPrompt`): the
-     first prompt is `Host.Start` without the focus, then `Host.Focus` when the `Terminal` button
-     started it; a later one is `Host.Prompt`, after `Host.Resume` when the session is gone
-     (`promptDeliveredMsg`). `Host.Wait` and `Host.Read` then run in one scoped command on the
-     store's context (`Model.awaitAnswer`), so a store switch ends the wait and drops the answer. The
+     `core.Chat` is one conversation on screen: which one opens, its context chips, and what New,
+     Terminal, Close agent and Sessions lead to. The chips belong to the chat and never to the
+     `core.Conversation`, which two chats can share.
+     Each prompt runs on no store's context and is tagged with the store it began on (`Model.sendPrompt`,
+     `Server.runPrompt`): the first prompt is `Host.Start` without the focus, then `Host.Focus` when the
+     `Terminal` button started it; a later one is `Host.Prompt`, after `Host.Resume` when the session is
+     gone. `Host.Wait` and `Host.Read` then run on the store's context (`Model.awaitAnswer`,
+     `Server.awaitAnswer`), so a store switch ends the wait and drops the answer. The
      parts of this flow, their order and what each one records are in `internal/core/agentflow.go`.
-     The app closes an agent only on an operator's close: the window's `Close agent` button, the
-     `close_agent` key in its Sessions list, or on the Agents tab.
-   - The window sends no prompt while the agent runs or needs you, while its last prompt has no
+     The app closes an agent only on an operator's close: `Close agent` in the window or the panel, a
+     close in the Sessions list, or on the Agents tab.
+   - No prompt goes while the agent runs or needs you, while its last prompt has no
      answer yet, or, for a session the last poll did not show, before the first poll answers
      (`core.Services.PreparePrompt`). The check reads the last poll, so it can race: revier then
      queues the prompt.
@@ -193,7 +196,7 @@ And for the code around them:
 - Move a card through `POST /issues/{id}/move` (`Server.serveMove`, `internal/web/board_move.go`) only.
   `core.DropStatus` holds what each column writes and each refusal. `app.js` clicks the button of the
   column in the menu of the card for a drop, and moves no card: the refresh does.
-- The region of a page does not change while a card is dragged or its menu is open (`isHeld`,
+- The region of a page does not change while a card is dragged, or while its menu or the menu of a selected text is open (`isHeld`,
   `internal/web/static/app.js`): a refresh waits, and so does an answer on its way.
 - Mark the part of a page that stays at the end of the window with `data-foot`, so the notices stand
   over it.
@@ -208,6 +211,16 @@ And for the code around them:
 - An action that must ask first answers 200 with a `<dialog>` into `#dialog`, which stands in the layout,
   outside the region. `app.js` opens it, and closes it when the server took the form in it with a 204. A
   closed dialog leaves the page.
+- Show an agent conversation through a `chat` (`internal/web/chat.go`): a `core.Chat` under a number that
+  the tab keeps. Send and Terminal post the keys of the chips and the switch that the page shows, and
+  `Server.postedChat` takes these alone. Never take the text of an issue from the page.
+- Apply an answer in `Server.awaitAnswer` only: it drops one that ends with the context of the store. A
+  note in its place would keep `core.CatchUp` from the real answer after the next start.
+  `Server.promptDelivered` applies a delivery during the stop too.
+- Report the end of a turn with `Server.reportUnseen`: it leaves a notice only when no visible page shows
+  the conversation. The event stream names the chat of each visible page.
+- htmx leaves the value of a button out when the button stands in a form that it does not send. For the
+  addresses under `/chats`, `app.js` adds it, with the page and the chat of the tab.
 - Report an outcome with `Server.notify`, or `Server.addNotice` under the lock. A request for a region that fails answers with no text and
   leaves a notice.
 - Start every goroutine through `Server.run`: it counts the work a stop waits for, and a panic
@@ -221,8 +234,8 @@ And for the code around them:
   goldmark leaves out of the page, such as a comment, must show as escaped text.
 - Take a colour as `var(--name)` from the names `makeThemeCSS` writes. Never call `styles.Apply` or
   read `internal/ui/styles` for a page: the terminal interface writes those variables while it runs.
-- A new operator action is an ID in `core.Actions`. Name it in its route, and take it off
-  `core.WebPending`.
+- A new operator action is an ID in `core.Actions`. Name it in its route, or, when `app.js` does it alone,
+  in `data-does` on its control, and take it off `core.WebPending`.
 - To update htmx, replace `htmx.min.js` and `htmx.LICENSE` in `internal/web/static/`, and the version
   and checksum in `VENDOR` there and in `internal/web/assets_test.go`.
 

@@ -62,8 +62,9 @@ type PromptDelivery struct {
 
 	// stillIdle marks a follow-up the agent took and did not start on.
 	stillIdle bool
-	// texts is the selected texts the prompt carried.
-	texts []string
+	// texts and issueIDs are the selected texts and the issues the prompt
+	// carried.
+	texts, issueIDs []string
 	// dir and store name the session file the conversation is kept in, and
 	// created the conversation there.
 	dir, store string
@@ -106,7 +107,7 @@ func (s Services) PreparePrompt(logger *slog.Logger, agents *AgentState, convers
 	conv.Kept.Revise()
 	conversations.Add(conv)
 	full := ConversationPrompt(req.Chips, req.Text, req.MayChange, !conv.Kept.ContextSent, req.WholeBoard)
-	sent := PromptDelivery{Conv: conv, dir: s.AgentSessions, store: s.ActiveStorePath, created: conv.Kept.Created}
+	sent := PromptDelivery{Conv: conv, issueIDs: ChipIssueIDs(req.Chips), dir: s.AgentSessions, store: s.ActiveStorePath, created: conv.Kept.Created}
 	for _, chip := range req.Chips {
 		if chip.Text != "" && !chip.Sent {
 			sent.texts = append(sent.texts, chip.Text)
@@ -189,8 +190,8 @@ type DeliveryResult struct {
 // what the agent took, and a note of each failure. A conversation whose
 // prompt was taken stays busy until ApplyAnswer. It is for a prompt of the
 // store the interface shows; ApplyLeftDelivery is for one of a store it left.
-// chats is every chat of the interface: a selected text the agent took is
-// marked on each that shows the conversation.
+// chats is every chat of the interface: the context the agent took is marked on
+// each that shows the conversation.
 func ApplyDelivery(agents *AgentState, d PromptDelivery, chats ...*Chat) DeliveryResult {
 	endDelivery(agents, d)
 	conv := d.Conv

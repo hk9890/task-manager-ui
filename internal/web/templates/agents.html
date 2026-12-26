@@ -20,12 +20,14 @@
 </section>
 {{else}}<p class="empty">{{.Empty}}</p>
 {{end}}</div>
-{{with .Pane}}<article class="pane" aria-labelledby="pane-title" tabindex="0">
+{{with .Pane}}<article class="pane"{{with .Issue}} data-comments="{{.URL}}/comments"{{end}} aria-labelledby="pane-title" tabindex="0">
 <header>
 <p class="meta"><span class="agent" data-status="{{.Mark.Status}}">{{.Mark.Words}}</span></p>
 <h2 id="pane-title">{{.Title}}</h2>
 <p class="actions">{{if .Gone}}<button type="button" id="agent-resume" name="agent" value="{{.Key}}" hx-post="/agents/resume" hx-swap="none">Resume</button>
+<button type="button" id="agent-ask" name="agent" value="{{.Key}}" hx-post="/chats" hx-target="#agent" hx-swap="innerHTML">Conversation</button>
 <button type="button" id="agent-unlink" name="agent" value="{{.Key}}" hx-post="/agents/unlink" hx-swap="none">Unlink</button>{{else}}<button type="button" id="agent-focus" name="agent" value="{{.Key}}" hx-post="/agents/focus" hx-swap="none">Bring to front</button>
+<button type="button" id="agent-ask" name="agent" value="{{.Key}}" hx-post="/chats" hx-target="#agent" hx-swap="innerHTML">Conversation</button>
 <button type="button" id="agent-close" name="agent" value="{{.Key}}" hx-post="/agents/close" hx-target="#dialog" hx-swap="innerHTML">Close</button>{{end}}</p>
 </header>
 <dl>

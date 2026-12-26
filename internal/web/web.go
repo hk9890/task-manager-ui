@@ -101,6 +101,16 @@ type Server struct {
 	agentState     core.AgentState
 	lastMessages   core.LastMessages
 	agentsWithheld bool
+	// conversations is the agent conversations of the open store, chats the open
+	// views of them, the one used last at the end, and openedChats how many there
+	// were. unread is the conversation whose answer no page showed yet, nil for
+	// none.
+	conversations core.Conversations
+	chats         []*chat
+	openedChats   int
+	unread        *core.Conversation
+	// shownChats is how many connected pages show each chat, by its number.
+	shownChats map[string]int
 	// notices is the outcomes the pages show, the oldest first.
 	notices    []notice
 	lastNotice int
@@ -143,6 +153,8 @@ func newServer(opts Options, kept login, port int) *Server {
 		token:   rand.Text(),
 		process: rand.Text(),
 		refused: map[string]*refusal{},
+
+		shownChats: map[string]int{},
 	}
 	storeCtx, leave := context.WithCancel(ctx)
 	s.setStore(storeCtx, leave, opts.Services, opts.Startup)

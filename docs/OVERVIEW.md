@@ -52,7 +52,8 @@ internal/
                           settings.go),
                           the move of a card (board_move.go), the issue form and its saves (issue_form.go), and the comments and launchers of
                           the issue page (issue_actions.go). The poll of the agents and what a page
-                          does to one are in agentactions.go. templates/ is the HTML; static/ the style,
+                          does to one are in agentactions.go. The agent panel is in chat.go, and the way
+                          of its prompts in chat_flow.go. templates/ is the HTML; static/ the style,
                           the script and the vendored htmx
   theme/                  the theme names, the colours of each as hex values, and the glyph set names
   ui/                     rendering: a state struct in, a string out (DESIGN-GUIDE.md)

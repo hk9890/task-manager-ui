@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
@@ -28,13 +29,66 @@ type Chat struct {
 	// says that the context is the Board with no filter.
 	issue      *domain.IssueDetail
 	wholeBoard bool
+	// keys counts the chips that got a key.
+	keys int
+}
+
+// add puts chips in the context, each under a key of its own. An issue that a
+// prompt of the conversation named already is marked sent: its agent knows it.
+func (c *Chat) add(chips []ContextChip) {
+	for _, chip := range chips {
+		c.keys++
+		chip.Key = strconv.Itoa(c.keys)
+		if c.Conv.Kept.ContextSent && len(chip.IssueIDs) > 0 {
+			chip.Sent = containsAll(c.Conv.Kept.IssueIDs, chip.IssueIDs)
+		}
+		c.Chips = append(c.Chips, chip)
+	}
+}
+
+func containsAll(ids, wanted []string) bool {
+	return !slices.ContainsFunc(wanted, func(id string) bool { return !slices.Contains(ids, id) })
+}
+
+// Only is the chat with the chips of keys alone and under the switch mayChange:
+// what the page that shows it sends. It returns false for a key the chat does
+// not have.
+func (c *Chat) Only(keys []string, mayChange bool) (Chat, bool) {
+	only := *c
+	only.MayChange = mayChange
+	only.Chips = nil
+	for _, key := range keys {
+		at := slices.IndexFunc(c.Chips, func(chip ContextChip) bool { return chip.Key == key })
+		if at < 0 {
+			return Chat{}, false
+		}
+		only.Chips = append(only.Chips, c.Chips[at])
+	}
+	return only, true
+}
+
+// WholeBoard reports whether the context is the Board with no filter.
+func (c *Chat) WholeBoard() bool { return c.wholeBoard }
+
+// IssueID is the one issue the conversation is about, "" for none or several:
+// before the first prompt, the one of its context.
+func (c *Chat) IssueID() string {
+	ids := c.Conv.Kept.IssueIDs
+	if len(ids) == 0 {
+		ids = ChipIssueIDs(c.Chips)
+	}
+	if len(ids) != 1 {
+		return ""
+	}
+	return ids[0]
 }
 
 // Open puts the conversation of the context x on the chat (Conversations.For).
 // CatchUp and Join then fill in what it missed.
 func (c *Chat) Open(conversations *Conversations, x AgentContext) {
 	conv := conversations.For(x)
-	*c = Chat{Conv: conv, Chips: x.Chips(), MayChange: conv.Kept.MayChange, issue: x.Issue, wholeBoard: x.WholeBoard}
+	*c = Chat{Conv: conv, MayChange: conv.Kept.MayChange, issue: x.Issue, wholeBoard: x.WholeBoard}
+	c.add(x.Chips())
 }
 
 // Shows reports whether the chat is open on the context x.
@@ -46,7 +100,7 @@ func (c *Chat) Shows(x AgentContext) bool {
 
 // AddText adds a selected text to the context.
 func (c *Chat) AddText(text string) {
-	c.Chips = append(c.Chips, AgentContext{SelectedText: text}.Chips()...)
+	c.add(AgentContext{SelectedText: text}.Chips())
 }
 
 // ShowKept puts the conversation conv on the chat with the context it was kept
@@ -56,10 +110,9 @@ func (c *Chat) AddText(text string) {
 func (c *Chat) ShowKept(conv *Conversation) {
 	*c = Chat{Conv: conv, MayChange: conv.Kept.MayChange}
 	for _, id := range conv.Kept.IssueIDs {
-		c.Chips = append(c.Chips, ContextChip{Label: "saved · issue " + displaytext.OneLine(id), IssueIDs: []string{id}})
+		c.add([]ContextChip{{Label: "saved · issue " + displaytext.OneLine(id), IssueIDs: []string{id}, Issue: len(conv.Kept.IssueIDs) == 1}})
 	}
 	if len(conv.Kept.IssueIDs) == 1 {
-		c.Chips[0].Issue = true
 		c.issue = &domain.IssueDetail{Summary: domain.IssueSummary{ID: conv.Kept.IssueIDs[0]}}
 	}
 }
@@ -109,8 +162,8 @@ func (c *Chat) ShowSession(conversations *Conversations, entry SessionEntry) {
 	*c = Chat{Conv: conversations.OfAgent(entry.Agent)}
 	if entry.Issue != nil {
 		c.issue = &domain.IssueDetail{Summary: *entry.Issue}
-		c.Chips = AgentContext{Issue: c.issue}.Chips()
 		c.Conv.Kept.IssueIDs = []string{entry.Issue.ID}
+		c.add(AgentContext{Issue: c.issue}.Chips())
 	}
 }
 
@@ -304,15 +357,16 @@ func (c *Chat) unlink(agents *AgentState, session string) ChatStep {
 	return ChatStep{Kind: ChatUnlinks, Agent: agent.GoneAgent(session)}
 }
 
-// delivered marks the selected texts that d carried to the agent of the
-// conversation on the chat.
+// delivered marks the issues and the selected texts that d carried to the agent
+// of the conversation on the chat.
 func (c *Chat) delivered(d PromptDelivery) {
 	if c.Conv != d.Conv {
 		return
 	}
 	for i := range c.Chips {
-		if slices.Contains(d.texts, c.Chips[i].Text) {
-			c.Chips[i].Sent = true
+		chip := &c.Chips[i]
+		if slices.Contains(d.texts, chip.Text) || len(chip.IssueIDs) > 0 && containsAll(d.issueIDs, chip.IssueIDs) {
+			chip.Sent = true
 		}
 	}
 }

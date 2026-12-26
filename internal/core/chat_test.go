@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
@@ -104,6 +105,70 @@ func TestTerminalStartsAnAgentOnTheLineTyped(t *testing.T) {
 		if got.Kind != ChatPrompts || got.Prompt.Shown != tc.shown || got.Prompt.Text != tc.request || got.Prompt.MayChange != tc.mayChange || got.Prompt.KeptMayChange {
 			t.Errorf("%q: step %+v, want the request %q shown as %q", tc.text, got, tc.request, tc.shown)
 		}
+	}
+}
+
+// Two chats show one conversation, from the pages of two issues. Each prompt
+// carries the issue of its own chat, and links it when it may change issues.
+func TestTwoChatsOnOneConversationKeepTheirContexts(t *testing.T) {
+	t.Parallel()
+	f := newFlow(t, idleAgent)
+	f.repo.Memory.Seed(memory.Issue{ID: "demo-2", Title: "Other"})
+	open := func(id string) *Chat {
+		chat := &Chat{}
+		chat.Open(f.conversations, AgentContext{Issue: selectedIssue(id, "open"), LinkedAgents: []agent.Agent{idleAgent}})
+		return chat
+	}
+	first := open("demo-1")
+	f.conversations.Add(first.Conv)
+	second := open("demo-2")
+	if first.Conv != second.Conv {
+		t.Fatal("fixture: the chats show two conversations")
+	}
+	send := func(chat *Chat, text string) string {
+		t.Helper()
+		request, ok := chat.Prompt(f.services, text)
+		work, taken := f.services.PreparePrompt(quiet, f.agents, f.conversations, chat.Conv, request)
+		if !ok || !taken {
+			t.Fatalf("%q was refused: %+v", text, chat.Conv.Kept.Turns)
+		}
+		ApplyDelivery(f.agents, work.Run(context.Background()), first, second)
+		ApplyAnswer(f.agents, WaitForAnswer(context.Background(), f.host, chat.Conv, idleAgent))
+		return f.lastPrompt()
+	}
+	only := func(prompt, id, other string) {
+		t.Helper()
+		if !strings.Contains(prompt, id) || strings.Contains(prompt, other) {
+			t.Errorf("the prompt is %q, want it about %s alone", prompt, id)
+		}
+	}
+	first.MayChange = true
+	only(send(first, "one"), "demo-1", "demo-2")
+	if labels := storedLabels(t, f.repo, "demo-2"); len(labels) != 0 {
+		t.Errorf("the first prompt linked the issue of the other chat: %q", labels)
+	}
+	second.MayChange = true
+	only(send(second, "two"), "demo-2", "demo-1")
+	if labels := storedLabels(t, f.repo, "demo-2"); len(labels) != 1 {
+		t.Errorf("the second prompt linked %q", labels)
+	}
+	if prompt := send(second, "three"); strings.Contains(prompt, "demo-") {
+		t.Errorf("the prompt %q names an issue the agent knows", prompt)
+	}
+}
+
+func TestOnlyTakesTheChipsOfItsKeys(t *testing.T) {
+	t.Parallel()
+	var chat Chat
+	chat.Open(&Conversations{}, AgentContext{Issue: selectedIssue("tm-1", "open"), SelectedText: "a claim"})
+	chat.AddText("another")
+	last := chat.Chips[2].Key
+	only, ok := chat.Only([]string{last}, true)
+	if !ok || len(only.Chips) != 1 || only.Chips[0].Text != "another" || !only.MayChange || chat.MayChange || len(chat.Chips) != 3 {
+		t.Errorf("Only = %+v, %v; want the last chip alone and the chat as it was", only, ok)
+	}
+	if _, ok := chat.Only([]string{last, "issue tm-1"}, false); ok {
+		t.Error("a key the chat does not have was taken")
 	}
 }
 

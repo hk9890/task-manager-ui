@@ -48,8 +48,10 @@ type ContextChip struct {
 	// closed: the store takes no link label on it.
 	Issue  bool
 	Closed bool
-	// Sent marks a selected text a prompt carried already.
+	// Sent marks a chip a prompt carried to the agent already.
 	Sent bool
+	// Key tells the chip from the others of its Chat.
+	Key string
 	// Agent is the key of the agent of an agent chip: two agents may share
 	// a title.
 	Agent string

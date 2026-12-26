@@ -46,6 +46,11 @@ func (s *Server) setStore(ctx context.Context, leave context.CancelFunc, service
 	s.agentState.LeaveStore()
 	s.lastMessages = core.LastMessages{}
 	s.agentsWithheld = false
+	s.conversations.LeaveStore()
+	s.chats, s.unread = nil, nil
+	for i := range s.notices {
+		s.notices[i].conv = nil
+	}
 }
 
 func (s *Server) currentStore() openStore {

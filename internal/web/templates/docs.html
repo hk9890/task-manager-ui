@@ -13,11 +13,12 @@
 {{range .Cards}}<li class="card" id="card-{{.ID}}" data-type="{{.Type}}">
 <p class="title"><a href="{{.PreviewURL}}" hx-get="{{.SelectURL}}"{{if .Selected}} aria-current="true"{{end}}>{{template "runs" .Title}}</a></p>
 {{template "meta" .}}
+{{template "row-menu" .}}
 </li>
 {{end}}</ul>
 {{else}}<p class="empty">{{if .Query}}No doc matches{{else}}No docs{{end}}</p>
 {{end}}</section>
-{{with .Preview}}<article class="preview" id="preview-{{.ID}}" aria-labelledby="preview-title" tabindex="0">
+{{with .Preview}}<article class="preview" id="preview-{{.ID}}" data-comments="{{.URL}}/comments" aria-labelledby="preview-title" tabindex="0">
 <header>
 <p class="meta"><span class="id">{{.ID}}</span> <span class="priority" data-priority="{{.Priority}}">P{{.Priority}}</span> <span class="status">{{.Status}}</span> <a href="{{.URL}}">Open the issue</a></p>
 <h2 id="preview-title">{{.Title}}</h2>

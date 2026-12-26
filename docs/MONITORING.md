@@ -167,8 +167,8 @@ and errors reach stderr too.
   a damaged publish state, or no machine ID. No toast and no sync line; the store list does not
   change. Each open or reload of the picker reads it again and logs again.
 - `agent sessions not loaded` (WARN, with `error`) — the session file of the store could not be
-  read or parsed when the agent window opened (`internal/core/conversations.go`). The window opens
-  with no stored conversation; the Sessions list shows no stored conversation.
+  read or parsed when the agent window or the agent panel of the web interface opened
+  (`internal/core/conversations.go`). It opens with no stored conversation; the Sessions list shows no stored conversation.
 - `agent sessions not saved` (WARN, with `error`) — a conversation could not be written to the
   session file (`internal/core/conversations.go`, and `internal/core/agentflow.go` for the store
   the operator left). The window still shows it; it is gone after a restart.

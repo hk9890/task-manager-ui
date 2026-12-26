@@ -47,6 +47,13 @@ func (s *Server) routeTable() []route {
 		{method: http.MethodPost, pattern: "/agents/resume", actions: []string{"agent.resume"}, handler: s.serveAgentResume},
 		{method: http.MethodPost, pattern: "/agents/close", actions: []string{"agent.close"}, handler: s.serveAgentClose},
 		{method: http.MethodPost, pattern: "/agents/unlink", actions: []string{"agent.unlink"}, handler: s.serveAgentUnlink},
+		{method: http.MethodPost, pattern: "/chats", actions: []string{"conversation.open", "conversation.open-unread", "conversation.open-session", "selection.ask-agent"}, handler: s.serveOpenChat},
+		{method: http.MethodGet, pattern: "/chats/{n}", actions: []string{"conversation.sessions"}, handler: s.serveChat},
+		{method: http.MethodPost, pattern: "/chats/{n}/send", actions: []string{"conversation.send", "conversation.intent", "conversation.may-change"}, handler: s.serveChatControl(s.sendControl())},
+		{method: http.MethodPost, pattern: "/chats/{n}/new", actions: []string{"conversation.new"}, handler: s.serveNewChat},
+		{method: http.MethodPost, pattern: "/chats/{n}/terminal", actions: []string{"conversation.terminal"}, handler: s.serveChatControl(s.terminalControl())},
+		{method: http.MethodPost, pattern: "/chats/{n}/close", actions: []string{"conversation.close-agent"}, handler: s.serveChatControl(s.closeControl())},
+		{method: http.MethodPost, pattern: "/issues/{id}/comments/quote", actions: []string{"selection.quote"}, handler: s.serveQuote},
 		{method: http.MethodGet, pattern: "/static/theme.css", handler: s.serveThemeCSS},
 		{method: http.MethodGet, pattern: "/static/{file}", handler: s.serveStatic},
 	}

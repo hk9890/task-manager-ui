@@ -1,3 +1,12 @@
 {{define "runs"}}{{range .}}{{if .Matched}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}{{end}}
 
 {{define "meta"}}<p class="meta"><span class="type">{{.Type}}</span> <span class="priority" data-priority="{{.Priority}}">P{{.Priority}}</span>{{if .ShowStatus}} <span class="status">{{.Status}}</span>{{end}}{{with .Agent}} <span class="agent" data-status="{{.Status}}">agent {{.Words}}</span>{{end}} <span class="id">{{template "runs" .IDRuns}}</span></p>{{end}}
+
+{{define "ask"}}<button type="button" name="issue" value="{{.ID}}" popovertarget="menu-{{.ID}}" popovertargetaction="hide" hx-post="/chats" hx-target="#agent" hx-swap="innerHTML" hx-push-url="false" hx-include="this" hx-sync="this:drop">Ask the agent</button>{{end}}
+
+{{define "row-menu"}}<button type="button" class="menu-button" popovertarget="menu-{{.ID}}" aria-label="Menu of {{.ID}}">⋯</button>
+<div id="menu-{{.ID}}" class="menu" popover>
+<a href="{{.URL}}">Open</a>
+{{template "ask" .}}
+<button type="button" data-copy="{{.ID}}" popovertarget="menu-{{.ID}}" popovertargetaction="hide">Copy ID</button>
+</div>{{end}}

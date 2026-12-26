@@ -232,6 +232,24 @@ must report `changed: false`.
   `Close` of a running agent asks first, with the focus on `Cancel`. After `Cancel`, a `Close` of an
   idle agent closes that one and shows no question. The store switch of the web page
   shows the agents of the other project only.
+- **Agent panel in the web interface** — with the same fake, whose `agent prompt`, `agent wait` and
+  `agent read` answer as under Agent window. Let its `agent wait` take a few seconds, or the states
+  between are gone too soon.
+  - `Agent` in the head opens the panel on every page of the store, with the context of that page; `Ask the
+    agent` in the menu of a card or a row, and `Conversation` on Agents, open it on that issue and that agent.
+  - A question and `Enter` start an agent: the answer shows as Markdown with no reload and no JSON line. A
+    second question calls `revier agent prompt`, and not `agent new`.
+  - `New`, `Sessions`, `Terminal` and `Close agent` make the `revier` calls that the agent window makes. A
+    click on `/review` only fills the field.
+  - The unsent text, a removed chip and the switch are still there after a change of page. The page of
+    another issue shows `This page: <id> <title>` with `Ask about it`.
+  - `Hide` during a turn: the answer leaves a notice, and its `Open` shows the conversation. With the panel
+    open on it there is no notice.
+  - Stop the app during a turn and start it again on the same `--port` and `XDG_STATE_HOME`. The issue then
+    opens with the answer, and with no "No answer" line.
+  - A text selected with the mouse in a description, a comment, a preview or an answer opens a menu. `Ask
+    the agent` adds a `selection` chip, `Search the store` opens the results, and `Quote in a comment` fills
+    the comment field of the issue page, or a dialog elsewhere.
 
 ## Behaviours that need a large store
 

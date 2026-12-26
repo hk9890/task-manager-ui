@@ -12,27 +12,31 @@ import (
 )
 
 // ConversationPrompt is the one line the agent gets: the context on the first
-// prompt, a selected text no prompt carried yet, what it may do, the request,
-// and the status line to end with. The context names the selected issue apart
+// prompt, and after that the issues and the selected texts no prompt carried
+// yet; what it may do, the request, and the status line to end with. The context names the selected issue apart
 // from the other issues of the context; wholeBoard says the Board shows every
 // open issue, with no filter to list them by.
 func ConversationPrompt(chips []ContextChip, request string, mayChange, first, wholeBoard bool) string {
 	var b strings.Builder
+	unknown := chips
 	if first {
 		b.WriteString("You are asked from taskmgr-ui, a UI of the taskmgr tracker of this project.")
-		selected, others := contextIssues(chips)
-		if len(selected) > 0 {
-			fmt.Fprintf(&b, " The selected issue is taskmgr issue %s.", strings.Join(selected, ", "))
-		}
-		if len(others) > 0 {
-			fmt.Fprintf(&b, " The other issues of the context are %s.", strings.Join(others, ", "))
-		}
-		if wholeBoard {
-			b.WriteString(" The board shows every open issue of the store: taskmgr ready and taskmgr list list them.")
-		}
-		if len(selected)+len(others) > 0 || wholeBoard {
-			b.WriteString(" Read an issue with taskmgr show <id>.")
-		}
+	} else {
+		unknown = slices.DeleteFunc(slices.Clone(chips), func(chip ContextChip) bool { return chip.Sent })
+	}
+	selected, others := contextIssues(unknown)
+	if len(selected) > 0 {
+		fmt.Fprintf(&b, " The selected issue is taskmgr issue %s.", strings.Join(selected, ", "))
+	}
+	if len(others) > 0 {
+		fmt.Fprintf(&b, " The other issues of the context are %s.", strings.Join(others, ", "))
+	}
+	wholeBoard = wholeBoard && first
+	if wholeBoard {
+		b.WriteString(" The board shows every open issue of the store: taskmgr ready and taskmgr list list them.")
+	}
+	if len(selected)+len(others) > 0 || wholeBoard {
+		b.WriteString(" Read an issue with taskmgr show <id>.")
 	}
 	for _, chip := range chips {
 		if chip.Text != "" && !chip.Sent {

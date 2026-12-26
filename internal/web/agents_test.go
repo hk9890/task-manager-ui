@@ -58,6 +58,16 @@ func (h *steppedHost) Read(ctx context.Context, a agent.Agent) (string, error) {
 	return said, errors.Join(err, h.wait(ctx, "Read"))
 }
 
+func (h *steppedHost) Start(ctx context.Context, spec agent.Spec) (agent.Agent, error) {
+	started, err := h.FakeAgentHost.Start(ctx, spec)
+	return started, errors.Join(err, h.wait(ctx, "Start"))
+}
+
+func (h *steppedHost) Wait(ctx context.Context, a agent.Agent) (agent.Status, error) {
+	status, err := h.FakeAgentHost.Wait(ctx, a)
+	return status, errors.Join(err, h.wait(ctx, "Wait"))
+}
+
 func (h *steppedHost) Resume(ctx context.Context, root, session string) (agent.Agent, error) {
 	resumed, err := h.FakeAgentHost.Resume(ctx, root, session)
 	return resumed, errors.Join(err, h.wait(ctx, "Resume"))
