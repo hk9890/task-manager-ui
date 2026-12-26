@@ -49,6 +49,14 @@ func (f *FakeAgentHost) record(call AgentHostCall) {
 	f.calls = append(f.calls, call)
 }
 
+// Change runs change under the lock, for a test that changes a field while the
+// app polls.
+func (f *FakeAgentHost) Change(change func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	change()
+}
+
 // Start records the call and returns Started, with StartErr when it is set.
 func (f *FakeAgentHost) Start(_ context.Context, spec agent.Spec) (agent.Agent, error) {
 	f.record(AgentHostCall{Method: "Start", Arg: spec.Root, Spec: spec})

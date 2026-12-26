@@ -175,8 +175,8 @@ and errors reach stderr too.
 - `issue write failed` (WARN, with `error`, `cause`, and `issue` where one is known) — the
   store refused a write or could not take it (`core.LogWriteFailure`, `internal/core/issue_writes.go`):
   an issue editor save, a comment delete, or the agent link label written or removed. With
-  `component=web`, a write from a page. The screen or the page shows the refusal, on the form or in a
-  toast. `cause` is the SDK's own text, which the
+  `component=web`, a write from a page. The screen or the page shows the refusal, on the form, in a
+  toast or in a notice. `cause` is the SDK's own text, which the
   screen leaves out; for a busy store (`domain.ErrorCodeTimeout`) it names the store directory and
   how long the write waited for the lock.
 - `failed to open task-manager store`, `failed to switch task-manager store` — a store
@@ -199,16 +199,18 @@ and errors reach stderr too.
   `revier` on the `PATH` (`revier is not installed`), a timeout, or a failed exit
   (`AgentState.EndPoll`, `internal/core/agentstate.go`). The agents leave Detail, the board and the Agents tab; the tab names
   the cause (`Services.AgentsAbsent`, `internal/core/agentactions.go`). No toast. Logged once per
-  failure: the next record comes after a poll succeeds and another one fails.
+  failure: the next record comes after a poll succeeds and another one fails. In `--ui=both` each
+  interface polls for itself, so each writes its own; the one with `component=web` is of the pages.
 - `reading the issues linked to agents failed` (WARN, with `error`, `component=agents`) — the Agents tab's search for
   the issues that carry a link label failed (`Model.Update`, `internal/mode/agents/model.go`). No
   toast. The tab keeps the issues of the last read that succeeded. When none did, it shows only
   the live agents and those linked by a comment, with no label-linked and no `gone` agent, until a
   reload or an auto refresh of the tab reads them.
-- `reading the last message of an agent failed` (DEBUG, with `error`, `component=agents`) — the
+- `reading the last message of an agent failed` (DEBUG, with `error`, `component=agents`, or
+  `component=web` for the Agents page) — the
   `Host.Read` of the agent selected on the Agents tab failed (`Model.messageRead`,
-  `internal/mode/agents/model.go`). No toast. The Agent pane shows `read failed:` with the same
-  cause; the next poll, or the tab's reload, reads it again.
+  `internal/mode/agents/model.go`, and `Server.lastMessage`, `internal/web/agents.go`). No toast. The Agent pane shows `read failed:` with the same
+  cause; the next poll, the tab's reload, or the Reload button of the page, reads it again.
   Visible only under `--debug`.
 - `stale load-more page dropped; a reload superseded it` (DEBUG) — a Done-column page
   discarded because a reload landed first; expected, not a fault. Visible only under
@@ -220,7 +222,7 @@ and errors reach stderr too.
   make one record, written at the end of that minute or at the stop, so a refusal of just now is not
   in the log yet. `path` is the first path, cut at 200 characters, without its query.
 - `the board was not read`, `an issue was not read`, `the choices of a form were not read`, `the docs were
-  not read`, `a doc was not read`, `the store was not searched` (WARN, `component=web`, with `error`) —
+  not read`, `a doc was not read`, `the store was not searched`, `the agents were not read` (WARN, `component=web`, with `error`) —
   the page shows the same cause, an open page as a notice over its old rows. An unknown ID makes no record:
   the issue page answers 404, or the same notice, and Docs shows its list and says that the store has no
   such doc.

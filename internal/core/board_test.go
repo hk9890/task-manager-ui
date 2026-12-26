@@ -1,8 +1,10 @@
 package core
 
 import (
+	"reflect"
 	"testing"
 
+	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/dashboard"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 )
@@ -41,6 +43,30 @@ func TestNewBoardHasTheFourColumns(t *testing.T) {
 		}
 		if len(got.Issues) != 1 || got.Issues[0].ID != w.id {
 			t.Errorf("column %s: got the rows %+v, want %s", w.title, got.Issues, w.id)
+		}
+	}
+}
+
+// A link label marks a card in any column, and a comment only one that is In
+// Progress. The agent that needs the operator most gives the status.
+func TestMarkAgentsMarksTheCardsWithALiveAgent(t *testing.T) {
+	t.Parallel()
+
+	board := NewBoard(dashboard.Inputs{
+		Ready: []domain.IssueSummary{
+			{ID: "a-1", Labels: []string{"backend", "agent-session:s-1", "agent-session:s-gone"}},
+			{ID: "a-2"},
+		},
+		InProgress: []domain.IssueSummary{{ID: "a-3", Labels: []string{"agent-session:s-2"}}, {ID: "a-4"}},
+	})
+	board.MarkAgents(
+		map[string]agent.Status{"s-1": agent.Running, "s-2": agent.Idle, "s-3": agent.NeedsYou},
+		map[string][]string{"a-2": {"s-1"}, "a-3": {"s-3", "s-1"}, "a-4": {"s-gone"}})
+
+	want := []map[string]agent.Status{nil, {"a-1": agent.Running}, {"a-3": agent.NeedsYou}, nil}
+	for i, column := range board.Columns {
+		if !reflect.DeepEqual(column.Agents, want[i]) {
+			t.Errorf("%s: marks %v, want %v", column.Title, column.Agents, want[i])
 		}
 	}
 }

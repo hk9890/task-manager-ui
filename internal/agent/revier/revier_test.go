@@ -104,3 +104,12 @@ func TestLabelOfNamesTheTargetOutsideTheHomeWindow(t *testing.T) {
 		}
 	}
 }
+
+// A signal to the process group of the app, such as a ctrl+c in its terminal,
+// must not reach revier: it would stop an agent start half done.
+func TestTheRevierCommandHasAProcessGroupOfItsOwn(t *testing.T) {
+	cmd := newCommand(t.Context(), "/tmp", "status")
+	if cmd.SysProcAttr == nil || !cmd.SysProcAttr.Setpgid || cmd.SysProcAttr.Pgid != 0 {
+		t.Errorf("SysProcAttr is %+v, want a new process group", cmd.SysProcAttr)
+	}
+}

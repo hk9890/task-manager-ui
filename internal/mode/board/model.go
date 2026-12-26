@@ -399,36 +399,9 @@ func (m *Model) markAgents() {
 		return
 	}
 	m.agentMarks = make([]map[string]agent.Status, len(m.columns))
-	for colIdx := range m.columns {
-		m.agentMarks[colIdx] = m.columnAgents(colIdx)
+	for colIdx, col := range m.columns {
+		m.agentMarks[colIdx] = core.AgentMarks(col.status, col.issues, m.liveAgents, m.inProgressSessions)
 	}
-}
-
-// columnAgents gives each card of column colIdx that links a live agent the
-// status of the one that needs the operator most: the agents its link labels
-// name, and in the In Progress column those that commented on it.
-func (m *Model) columnAgents(colIdx int) map[string]agent.Status {
-	var statuses map[string]agent.Status
-	for _, issue := range m.columns[colIdx].issues {
-		sessions := agent.LinkSessions(issue.Labels)
-		if colIdx == inProgressColumnIndex {
-			sessions = append(sessions, m.inProgressSessions[issue.ID]...)
-		}
-		for _, session := range sessions {
-			status, live := m.liveAgents[session]
-			if !live {
-				continue
-			}
-			if current, linked := statuses[issue.ID]; linked && agent.Rank(current) <= agent.Rank(status) {
-				continue
-			}
-			if statuses == nil {
-				statuses = map[string]agent.Status{}
-			}
-			statuses[issue.ID] = status
-		}
-	}
-	return statuses
 }
 
 // SetSize updates render dimensions.

@@ -208,7 +208,7 @@ func (s *Server) switchStore(w http.ResponseWriter, r *http.Request, opened stor
 		s.setStore(ctx, leave, services, core.Startup{StorelessDir: storelessDir})
 		s.refreshDue = time.Time{}
 		s.feed.publish(topicStore, s.store.number)
-		s.addNotice("Opened store "+displaytext.OneLine(opened.Name), true)
+		s.addNotice(notice{Text: "Opened store " + displaytext.OneLine(opened.Name), Success: true})
 		next, switched = s.store, true
 	})
 	if !switched {
@@ -225,6 +225,7 @@ func (s *Server) switchStore(w http.ResponseWriter, r *http.Request, opened stor
 	if switched {
 		s.log.Info("switched task-manager store", "store", opened.Name, "store_path", opened.StorePath, "project_path", opened.ProjectPath)
 		s.followStore(next, changes)
+		s.pollAgents()
 		s.endShownSuccesses()
 	}
 	w.Header().Set("HX-Redirect", "/board")

@@ -1,4 +1,4 @@
 {{define "notices"}}<div id="notices" role="status" data-topics="notices" data-url="/notices" hx-sync="this:abort">
-{{range .}}<div class="notice" id="notice-{{.ID}}"{{if .Success}} data-success{{end}}><p>{{.Text}}</p><button type="button" hx-post="/notices/{{.ID}}/dismiss" hx-swap="none">Dismiss</button></div>
+{{range .}}<div class="notice" id="notice-{{.ID}}"{{if .Success}} data-success{{end}}{{if .Progress}} data-progress{{end}}><p>{{.Text}}</p><button type="button" hx-post="/notices/{{.ID}}/dismiss" hx-swap="none">Dismiss</button></div>
 {{end}}</div>
 {{end}}

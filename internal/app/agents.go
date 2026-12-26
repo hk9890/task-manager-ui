@@ -70,16 +70,8 @@ func (m *Model) applyAgentList(msg agentsListedMsg) tea.Cmd {
 // statuses to the board, keyed by session. The Agents tab takes the board's
 // comment links with them.
 func (m *Model) publishAgents() tea.Cmd {
-	bySession := m.agentState.BySession()
-	var statusBySession map[string]agent.Status
-	if bySession != nil {
-		statusBySession = make(map[string]agent.Status, len(bySession))
-		for session, live := range bySession {
-			statusBySession[session] = live.Status
-		}
-	}
-	m.detail.SetLiveAgents(bySession, m.agentState.PolledAt())
-	m.board.SetLiveAgents(statusBySession)
+	m.detail.SetLiveAgents(m.agentState.BySession(), m.agentState.PolledAt())
+	m.board.SetLiveAgents(m.agentState.StatusBySession())
 	return m.scoped(m.agents.SetAgents(m.agentState.Live(), m.agentState.Known(), m.agentState.PolledAt(),
 		m.services.AgentsAbsent(m.projectRootMissing, m.agentState.PollErr()), m.board.CommentLinks()))
 }
@@ -164,7 +156,7 @@ func (m *Model) requestAgentClose(a agent.Agent) tea.Cmd {
 	m.agentClose = &a
 	return m.openActionModal(modal.Config{
 		Title:          "Close agent",
-		Message:        displaytext.OneLine(fmt.Sprintf("%s is %s. Close it anyway?", a.Title(), agentStatusWord(a.Status))),
+		Message:        displaytext.OneLine(core.CloseAgentQuestion(a)),
 		ConfirmText:    "Close",
 		ConfirmVariant: modal.ButtonDanger,
 	})
@@ -270,12 +262,4 @@ func (m *Model) reportAgentAction(verb, past string, a agent.Agent, epoch int, e
 		return report
 	}
 	return batchCmds(report, m.pollAgentsAgain())
-}
-
-// agentStatusWord is what the close question says for an agent status.
-func agentStatusWord(status agent.Status) string {
-	if status == agent.NeedsYou {
-		return "waiting for you"
-	}
-	return string(status)
 }

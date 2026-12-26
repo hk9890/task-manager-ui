@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
@@ -301,12 +302,7 @@ func run(ctx context.Context, timeout time.Duration, dir string, args ...string)
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, "revier", args...)
-	cmd.Dir = dir
-	// A child of revier that keeps the output pipe open must not hold the
-	// call past its timeout.
-	cmd.WaitDelay = time.Second
-	out, err := cmd.Output()
+	out, err := newCommand(ctx, dir, args...).Output()
 	if err == nil {
 		return out, nil
 	}
@@ -321,6 +317,18 @@ func run(ctx context.Context, timeout time.Duration, dir string, args ...string)
 		}
 	}
 	return nil, fmt.Errorf("revier %s: %w", name, err)
+}
+
+// newCommand is the revier command of run. Its process group is its own, so a
+// ctrl+c in the terminal of the app does not stop an agent start half done.
+func newCommand(ctx context.Context, dir string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "revier", args...)
+	cmd.Dir = dir
+	// A child of revier that keeps the output pipe open must not hold the
+	// call past its timeout.
+	cmd.WaitDelay = time.Second
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	return cmd
 }
 
 // projectFromStatus returns the project of revier status output whose path is

@@ -121,6 +121,8 @@ func TestAReadAcrossASwitchGetsA409(t *testing.T) {
 			{"/board", "true", "the board was not read", fakes.MethodDashboard},
 			{"/docs", "", "the docs were not read", fakes.MethodSearch},
 			{"/docs", "true", "the docs were not read", fakes.MethodSearch},
+			{"/agents", "", "the agents were not read", fakes.MethodSearch},
+			{"/agents", "true", "the agents were not read", fakes.MethodSearch},
 			{"/search?q=a", "", "the store was not searched", fakes.MethodSearch},
 			{"/search?q=a", "true", "the store was not searched", fakes.MethodSearch},
 		} {

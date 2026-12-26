@@ -44,24 +44,12 @@ type readDueMsg struct {
 	generation int
 }
 
-// messageReadMsg carries the last message of the agent of key, read while it
-// did what activity and status say.
+// messageReadMsg carries the last message of agent, as it was when the read
+// began.
 type messageReadMsg struct {
-	key      string
-	activity string
-	status   agent.Status
-	message  string
-	err      error
-}
-
-// lastMessage is the last read message of one agent, and what the agent did
-// when it was read: a poll that reports another activity or status makes it
-// stale.
-type lastMessage struct {
-	activity string
-	status   agent.Status
-	message  string
-	err      error
+	agent   agent.Agent
+	message string
+	err     error
 }
 
 // linkedIssuesMsg carries the issues that carry a link label.
@@ -121,11 +109,9 @@ type Model struct {
 	// paneShown is whether the Agent pane is on screen: the tab is the one
 	// shown, on a screen wide enough to split. Nothing is read while it is not.
 	paneShown bool
-	// messages is the last read message of each agent, by key; reading the
-	// keys of the reads in flight, due the key whose pause runs, and
-	// readGeneration that pause. paneOffset is the scroll of the Agent pane.
-	messages       map[string]lastMessage
-	reading        map[string]bool
+	// messages is the last message of each agent, due the key whose pause runs,
+	// and readGeneration that pause. paneOffset is the scroll of the Agent pane.
+	messages       core.LastMessages
 	due            string
 	readGeneration int
 	paneOffset     int
@@ -137,10 +123,7 @@ func NewModel(ctx context.Context, repo repository.Repository, logger *slog.Logg
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Model{
-		ctx: ctx, repo: repo, read: read, logger: logger, keys: keys,
-		messages: make(map[string]lastMessage), reading: make(map[string]bool),
-	}
+	return &Model{ctx: ctx, repo: repo, read: read, logger: logger, keys: keys}
 }
 
 // Init reads the issues that carry a link label.
@@ -149,7 +132,7 @@ func (m *Model) Init() tea.Cmd { return m.load() }
 // Reload reads them again, nil while a read is in flight, and forgets every
 // last message, so the selected agent's is read again.
 func (m *Model) Reload() tea.Cmd {
-	clear(m.messages)
+	m.messages.Forget()
 	return tea.Batch(m.load(), m.readSoon())
 }
 
@@ -408,15 +391,14 @@ func (m *Model) pane() uiagents.Pane {
 	if !ok {
 		return pane
 	}
-	key := row.Agent.Key()
-	last, known := m.messages[key]
+	last, known := m.messages.Of(row.Agent)
 	switch {
-	case !known && (m.due == key || m.reading[key]):
+	case !known && (m.due == row.Agent.Key() || m.messages.Reading(row.Agent)):
 		pane.Reading = true
-	case known && last.err != nil:
-		pane.Error = last.err.Error()
+	case known && last.Err != nil:
+		pane.Error = last.Err.Error()
 	case known:
-		pane.Message = last.message
+		pane.Message = last.Text
 	}
 	return pane
 }
@@ -436,6 +418,7 @@ func (m *Model) scrollPane(delta int) {
 func (m *Model) readSoon() tea.Cmd {
 	m.readGeneration++
 	m.due = ""
+	m.messages.Retry()
 	row, ok := m.selectedRow()
 	if !ok || !m.wantsRead(row.Agent) {
 		return nil
@@ -446,14 +429,9 @@ func (m *Model) readSoon() tea.Cmd {
 }
 
 // wantsRead reports whether the last message of a is to be read: the pane is
-// on screen, a is live, no read of it is in flight, and its message is not
-// known, failed to read, or was read while a did something else.
+// on screen, and core.LastMessages.Wants it.
 func (m *Model) wantsRead(a agent.Agent) bool {
-	if m.read == nil || !m.paneShown || a.Status == agent.Gone || m.reading[a.Key()] {
-		return false
-	}
-	last, known := m.messages[a.Key()]
-	return !known || last.err != nil || last.activity != a.Activity || last.status != a.Status
+	return m.read != nil && m.paneShown && m.messages.Wants(a)
 }
 
 // readDue reads the selected agent's last message when the selection rested
@@ -468,16 +446,15 @@ func (m *Model) readDue(msg readDueMsg) tea.Cmd {
 		return nil
 	}
 	a, ctx, read := row.Agent, m.ctx, m.read
-	m.reading[a.Key()] = true
+	m.messages.Begin(a)
 	return func() tea.Msg {
 		message, err := read(ctx, a)
-		return messageReadMsg{key: a.Key(), activity: a.Activity, status: a.Status, message: message, err: err}
+		return messageReadMsg{agent: a, message: message, err: err}
 	}
 }
 
 func (m *Model) messageRead(msg messageReadMsg) tea.Cmd {
-	delete(m.reading, msg.key)
-	m.messages[msg.key] = lastMessage{activity: msg.activity, status: msg.status, message: msg.message, err: msg.err}
+	m.messages.End(msg.agent, msg.message, msg.err)
 	m.paneOffset = min(m.paneOffset, uiagents.PaneMaxOffset(m.viewState()))
 	if msg.err != nil {
 		// The next poll or reload tries again: a retry from here would loop

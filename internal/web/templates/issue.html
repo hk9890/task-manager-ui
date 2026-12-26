@@ -1,10 +1,9 @@
 {{define "page"}}<p class="back"><a href="/board" data-back>Back to the list</a></p>
 {{template "region" .}}
 {{template "comment-add" .NewComment}}
-<div id="dialog"></div>
 {{end}}
 
-{{define "region"}}<article id="region" class="issue" data-topics="issues" hx-sync="this:abort">
+{{define "region"}}<article id="region" class="issue" data-topics="issues agents" hx-sync="this:abort">
 <header>
 <p class="meta"><span class="id">{{.ID}}</span> <span class="type">{{.Type}}</span> <span class="priority" data-priority="{{.Priority}}">P{{.Priority}}</span> <span class="status">{{.Status}}</span></p>
 <h1>{{.Title}}</h1>
@@ -37,7 +36,16 @@
 {{end}}{{if .Labels}}<dt>Labels</dt><dd>{{range .Labels}}<span class="label">{{.}}</span> {{end}}</dd>
 {{end}}</dl>
 </section>
-<section aria-labelledby="launchers-title">
+{{if .Agents}}<section aria-labelledby="agents-title">
+<h2 id="agents-title">Agents <span class="count">{{len .Agents}}</span></h2>
+<ul>
+{{range .Agents}}<li class="card" id="agent-{{.Key}}">
+<p class="title"><a href="{{.URL}}">{{.Title}}</a></p>
+<p class="meta"><span class="agent" data-status="{{.Mark.Status}}">{{.Mark.Words}}</span></p>
+</li>
+{{end}}</ul>
+</section>
+{{end}}<section aria-labelledby="launchers-title">
 <h2 id="launchers-title">Launchers</h2>
 <ul class="launchers">
 {{range .Launchers}}<li><button type="button" hx-post="{{.URL}}" hx-swap="none" hx-disable="this"{{if .Off}} disabled{{end}}>{{.Action}}</button>{{if .Off}} <span class="off">{{.Off}}</span>{{end}}</li>

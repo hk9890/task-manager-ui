@@ -587,3 +587,70 @@ func TestWebOutlivesAClosedStdout(t *testing.T) {
 		t.Errorf("the exit: %v, want 0", err)
 	}
 }
+
+// A ctrl+c in the terminal goes to the process group of the app. It ends the
+// app, which waits for the resume, and never reaches the revier that opens the
+// agent.
+func TestAnInterruptOfTheAppDoesNotEndARunningRevier(t *testing.T) {
+	box := newSandbox(t)
+	log := filepath.Join(t.TempDir(), "revier.log")
+	revier := "#!/bin/sh\ncase \"$1 $2\" in\n" +
+		"'status ') printf 'project demo\\npath %s\\n' '" + box.store + "' ;;\n" +
+		"'list '*) echo '[]' ;;\n" +
+		"'agent new') echo demo:home:3 ;;\n" +
+		"'agent wait') echo began >> '" + log + "'; sleep 1; echo ended >> '" + log + "'; echo idle ;;\n" +
+		"esac\n"
+	if err := os.WriteFile(filepath.Join(filepath.Dir(box.store), "bin", "revier"), []byte(revier), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	store, err := tasks.Open(box.store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Create(tasks.CreateInput{Title: "Linked", Labels: []string{"agent-session:s-gone"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	cmd, address, _ := box.startWeb(t, "--port=0")
+	client := browser(t, "127.0.0.1")
+	_, storeNumber := openStream(t, client, address)
+	await := func(what string, reached func() bool) {
+		t.Helper()
+		for deadline := time.Now().Add(webDeadline / 2); !reached(); time.Sleep(20 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("%s never came", what)
+			}
+		}
+	}
+	// A label of the second in which a poll began shows after the next poll.
+	await("the gone agent", func() bool {
+		_, _, body := readPage(t, client, beforeToken(address)+"/agents?agent=s-gone")
+		return strings.Contains(body, "/agents/resume")
+	})
+	resume, err := http.NewRequest(http.MethodPost, beforeToken(address)+"/agents/resume", strings.NewReader("agent=s-gone"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resume.Header.Set("X-Store", storeNumber)
+	resume.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	response, err := client.Do(resume)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	logged := func() string {
+		data, _ := os.ReadFile(log)
+		return string(data)
+	}
+	await("the resume", func() bool { return logged() == "began\n" })
+
+	if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGINT); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Errorf("the exit: %v, want 0", err)
+	}
+	if got := logged(); got != "began\nended\n" {
+		t.Errorf("revier logged %q, want it to end by itself", got)
+	}
+}

@@ -17,6 +17,7 @@
 <nav id="pages" aria-label="Pages">
 <a href="/board"{{if eq .Tab "/board"}} aria-current="page"{{end}}>Board</a>
 <a href="/docs"{{if eq .Tab "/docs"}} aria-current="page"{{end}}>Docs</a>
+<a href="/agents"{{if eq .Tab "/agents"}} aria-current="page"{{end}}>Agents</a>
 </nav>
 <form class="filter" id="search" role="search" action="/search" method="get" hx-get="/search" hx-trigger="input delay:300ms, submit" hx-target="main" hx-select="main" hx-select-oob="#pages,#stores-link,#settings-link" hx-swap="outerMorph" hx-sync="#region:replace">
 <input type="search" name="q" value="{{.SearchText}}" placeholder="Search the store" aria-label="Search the store" autocomplete="off" spellcheck="false">
@@ -30,6 +31,7 @@
 <main>
 {{template "page" .Content}}
 </main>
+<div id="dialog"></div>
 <aside class="notices" aria-label="Notices">
 <div id="line" role="alert"></div>
 {{template "notices" .Notices}}</aside>

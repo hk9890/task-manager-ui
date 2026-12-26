@@ -136,7 +136,7 @@ func TestAValueOfAnotherProcessBringsEveryTopic(t *testing.T) {
 
 	inBubble(t, func(t *testing.T, h *harness) {
 		h.publish(topicIssues, "")
-		every := []string{"notices", "theme " + h.opts.Services.Config.UI.Theme, "store " + h.currentStore().number, "issues"}
+		every := []string{"agents", "notices", "theme " + h.opts.Services.Config.UI.Theme, "store " + h.currentStore().number, "issues"}
 		earlier := newFeed("", "")
 		for _, since := range []string{earlier.at(7), "", "broken", h.feed.process + "-x"} {
 			h.open(since, nil).want(t, "since "+since, every...)

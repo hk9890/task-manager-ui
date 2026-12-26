@@ -43,6 +43,9 @@ func (s *Server) setStore(ctx context.Context, leave context.CancelFunc, service
 		leave:    leave,
 	}
 	s.watched = false
+	s.agentState.LeaveStore()
+	s.lastMessages = core.LastMessages{}
+	s.agentsWithheld = false
 }
 
 func (s *Server) currentStore() openStore {

@@ -52,6 +52,8 @@ type cardView struct {
 	Priority   int
 	ShowStatus bool
 	Status     string
+	// Agent is the agent mark, nil for a card with no live agent.
+	Agent *agentMark
 }
 
 // problemView is why there is nothing to show.
@@ -64,6 +66,7 @@ func (s *Server) serveBoard(w http.ResponseWriter, r *http.Request) {
 	if s.writeNoStore(w, r) {
 		return
 	}
+	live := s.liveAgents()
 	depth := closedDepth(r.URL.Query().Get("closed"))
 	ctx, done := readContext(r)
 	defer done()
@@ -74,7 +77,9 @@ func (s *Server) serveBoard(w http.ResponseWriter, r *http.Request) {
 
 	var query core.Query
 	query.Set(r.URL.Query().Get("q"))
-	view := newBoardView(core.NewBoard(core.DashboardInputs(data, depth)), query, depth, time.Now())
+	board := core.NewBoard(core.DashboardInputs(data, depth))
+	board.MarkAgents(live.statuses, data.InProgressSessions)
+	view := newBoardView(board, query, depth, time.Now())
 	s.writePage(w, r, http.StatusOK, boardTemplate, "Board", "/board", view)
 }
 
@@ -147,7 +152,7 @@ func (s *Server) writeProblem(w http.ResponseWriter, r *http.Request, status int
 		if status == http.StatusOK {
 			status = http.StatusInternalServerError
 		}
-		if s.finish(w, r, func() { s.addNotice(title+". "+text, false) }) {
+		if s.finish(w, r, func() { s.addNotice(notice{Text: title + ". " + text}) }) {
 			w.WriteHeader(status)
 		}
 		return
@@ -173,7 +178,12 @@ func newBoardView(board core.Board, query core.Query, depth int, now time.Time) 
 		anchor := "column-" + strings.ReplaceAll(strings.ToLower(column.Title), " ", "-")
 		cards := make([]cardView, 0, len(shown))
 		for _, issue := range shown {
-			cards = append(cards, newCardView(issue, column.Status, query))
+			card := newCardView(issue, column.Status, query)
+			if status, marked := column.Agents[issue.ID]; marked {
+				mark := markOf(status)
+				card.Agent = &mark
+			}
+			cards = append(cards, card)
 		}
 		if column.AgeMarkers {
 			for i, marker := range core.AgeMarkers(shown, now) {

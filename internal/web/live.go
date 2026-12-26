@@ -18,6 +18,7 @@ import (
 // The store topic carries the store number and the theme topic the theme name.
 const (
 	topicIssues  = "issues"
+	topicAgents  = "agents"
 	topicNotices = "notices"
 	topicStore   = "store"
 	topicTheme   = "theme"
@@ -49,7 +50,7 @@ type feed struct {
 func newFeed(storeNumber, theme string) feed {
 	return feed{
 		process: rand.Text(),
-		topics:  []topic{{name: topicIssues}, {name: topicNotices}, {name: topicTheme, value: theme}, {name: topicStore, value: storeNumber}},
+		topics:  []topic{{name: topicIssues}, {name: topicAgents}, {name: topicNotices}, {name: topicTheme, value: theme}, {name: topicStore, value: storeNumber}},
 		changed: make(chan struct{}),
 	}
 }
@@ -224,8 +225,9 @@ func (s *Server) refreshIfDue() {
 	s.refreshDue = now.Add(refreshInterval)
 }
 
-// serveReload makes every visible page read its issues again.
+// serveReload makes every visible page read its issues and agents again.
 func (s *Server) serveReload(w http.ResponseWriter, _ *http.Request) {
+	s.reloadAgents()
 	s.publish(topicIssues, "")
 	w.WriteHeader(http.StatusNoContent)
 }

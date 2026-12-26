@@ -121,7 +121,7 @@ func (s *Server) writeCommentRefusal(w http.ResponseWriter, name string, view co
 // endInPlace answers for a write that is in the store. The page stays, and
 // reads its region again.
 func (s *Server) endInPlace(w http.ResponseWriter, r *http.Request, outcome string) {
-	s.publishWrite(r)
+	s.publishWrite(storeOf(r.Context()))
 	s.notify(displaytext.OneLine(outcome), true)
 	w.WriteHeader(http.StatusNoContent)
 }
