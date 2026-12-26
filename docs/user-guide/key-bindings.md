@@ -143,7 +143,8 @@ while the window is up; `alt+x` follows the Agents tab's `close_agent`,
 
 taskmgr-ui keeps the conversations of each store on this machine, under
 `$XDG_STATE_HOME/taskmgr-ui/sessions/`, and drops one 30 days after its last
-prompt or answer.
+prompt or answer. The window reads them each time it opens. While it says
+`reading…` you can type: a prompt goes once they are read.
 
 ## Filter
 

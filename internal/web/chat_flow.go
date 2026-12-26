@@ -230,9 +230,8 @@ func (s *Server) promptDelivered(store openStore, d core.PromptDelivery) {
 		followUps = s.beginFollowUps(store, work)
 	}
 	if !s.withStore(store.number, record) {
-		kept := store.services.ReadConversations()
 		s.mu.Lock()
-		if s.store.services.ActiveStorePath == store.services.ActiveStorePath && s.conversations.Rejoin(s.log, kept, d) {
+		if s.conversations.Rejoin(s.store.services.ActiveStorePath, d) {
 			store = s.store
 			record()
 		} else {

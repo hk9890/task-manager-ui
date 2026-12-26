@@ -175,6 +175,8 @@ type Model struct {
 	agentWin     *agentwindowmode.Model
 	agentConvs   core.Conversations
 	unreadAnswer *core.Conversation
+	// conversationReads numbers the reads of the session file for the window.
+	conversationReads int
 	// saves is the writes of the session files in flight.
 	saves *pendingSaves
 	// agentButtonHover is true while the pointer is on the agent button of
@@ -784,6 +786,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, batchCmds(modeCmd, m.applyAgentList(msg))
 	case promptDeliveredMsg:
 		return m, batchCmds(modeCmd, m.handlePromptDelivered(msg))
+	case conversationsReadMsg:
+		return m, batchCmds(modeCmd, m.handleConversationsRead(msg))
 	case savedIssuesMsg:
 		m.handleSavedIssues(msg)
 		return m, modeCmd

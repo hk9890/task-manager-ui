@@ -951,10 +951,10 @@ func TestAStartLandsInTheConversationOfAStoreOpenedAgain(t *testing.T) {
 			t.Errorf("%s: a second prompt went during the start", name)
 		}
 		d := work.Run(context.Background())
-		if f.conversations.Rejoin(quiet, other.ReadConversations(), d) {
+		if f.conversations.Rejoin(other.ActiveStorePath, d) {
 			t.Errorf("%s: the delivery joined the other store", name)
 		}
-		if !f.conversations.Rejoin(quiet, f.services.ReadConversations(), d) {
+		if !f.conversations.Rejoin(f.services.ActiveStorePath, d) {
 			t.Fatalf("%s: the delivery did not find its conversation", name)
 		}
 		followUps := f.services.ApplyDelivery(quiet, f.agents, f.conversations, d, chat)

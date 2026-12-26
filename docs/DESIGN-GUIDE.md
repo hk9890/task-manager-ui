@@ -1237,6 +1237,14 @@ in `internal/app/agentwindow.go`) is a conversation with one coding agent, over 
   [decision 0010](decisions/0010-taskmgr-ui-keeps-the-agent-conversations-of-a-store-on-this-machine.md)).
   A store switch empties the window (`Model.bindStore`). Each open of the window or of `Sessions`
   reads the file again and shows the turns that another interface added (`core.Conversations.Take`).
+- The window and the `Sessions` list are on screen before that read lands. A window on a conversation
+  that the app does not hold yet draws `Agent` as its title, the chips, no status word, and a muted
+  `reading…` as its transcript; the list draws one row, `reading…`. The prompt line takes text at once.
+  A key or a click that acts on the conversation or on the list, `enter` included, waits for the read,
+  and so does all that is typed behind it, in order (`waits`,
+  `internal/mode/agentwindow/model.go`). Escape waits only behind such a key. When one of them hides the
+  window, the ones behind it are dropped (`Model.replayInput`): they were typed at the window, and must
+  not answer the question of a close that came up since.
 
 ## Width and height
 
@@ -1292,9 +1300,10 @@ in `internal/app/agentwindow.go`) is a conversation with one coding agent, over 
   `loading.Glyph`, drive it with `loading.SpinnerTickCmd`.
 - The shell says work is in flight with the spinner cell in front of the tabs
   (`Model.headerSpinnerCell`), drawn while `Model.workInFlight` reports a surface loading, the
-  Agents tab waiting for the first answer of the agent host (`agents.Model.WaitsForHost`), or an
-  agent start, prompt or resume in flight: each waits for the agent's harness, which takes seconds; idle
-  draws nothing.
+  Agents tab waiting for the first answer of the agent host (`agents.Model.WaitsForHost`), the agent
+  window reading the kept conversations (`agentwindow.Model.Reading`), or an agent start, prompt or
+  resume in flight: each of these three waits for the agent's harness, which takes seconds; idle draws
+  nothing.
   In Detail, which has no tab line, the glyph stands in the menu bar's first cell
   ([The shell chrome](#the-shell-chrome)).
 - A cold start draws skeleton rows (`issuerow.RenderCompactSkeleton`) rather than an empty frame.

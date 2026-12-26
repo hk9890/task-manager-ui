@@ -601,9 +601,9 @@ func (m Model) renderFooter() string {
 
 // workInFlight reports whether a browse surface or the detail is loading, on
 // screen or not, the Agents tab waits for the first answer of the agent host,
-// an agent start or resume is in flight, or the full screen that is up is
-// loading: it is what draws the header spinner and arms its tick, which also
-// pulses the skeleton rows.
+// an agent start or resume is in flight, the agent window reads the kept
+// conversations, or the full screen that is up is loading: it is what draws the
+// header spinner and arms its tick, which also pulses the skeleton rows.
 //
 // With no store open the browse surfaces and the detail load nothing: the
 // board starts in its loading state and keeps it until a store is bound, and
@@ -620,7 +620,7 @@ func (m Model) workInFlight() bool {
 			return true
 		}
 	}
-	if m.agentState.Working() {
+	if m.agentState.Working() || m.agentWin.Reading() {
 		return true
 	}
 	// A full screen draws its own spinner, and this is what arms the tick that

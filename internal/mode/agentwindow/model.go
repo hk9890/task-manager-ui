@@ -8,7 +8,6 @@
 package agentwindow
 
 import (
-	"log/slog"
 	"slices"
 	"strings"
 
@@ -29,8 +28,9 @@ type StepMsg struct {
 	Step core.ChatStep
 }
 
-// SessionsOpenedMsg tells the shell that the Sessions list is open. The first
-// rows of the list are the ones of the Agents tab, which can be still unread.
+// SessionsOpenedMsg tells the shell that the Sessions list is open. It lists the
+// rows of the Agents tab, which can be still unread, and then the conversations
+// that the session file holds now.
 type SessionsOpenedMsg struct{}
 
 // SessionShownMsg tells the shell that the operator put the window on a session
@@ -47,7 +47,6 @@ type SessionShownMsg struct {
 // old.
 type ShellState struct {
 	Services      core.Services
-	Logger        *slog.Logger
 	Agents        *core.AgentState
 	Conversations *core.Conversations
 	// Rows is the rows of the Agents tab.
@@ -97,6 +96,14 @@ type Model struct {
 	sessionKey string
 	// hover is the button under the pointer, counted from 1; 0 for none.
 	hover int
+
+	// reading is true while the shell reads the session file for the window
+	// (BeginRead). opening is the context that the window opens on after it, nil
+	// while the window has a conversation. held is the keys, the pastes and the
+	// clicks that wait for it, in order.
+	reading bool
+	opening *core.AgentContext
+	held    []tea.Msg
 }
 
 // NewModel builds the agent-window controller, hidden and on no conversation.
@@ -118,16 +125,41 @@ func (m *Model) Visible() bool { return m.visible }
 func (m *Model) Chat() *core.Chat { return &m.chat }
 
 // Show puts the hidden window back on the conversation it hid.
-func (m *Model) Show() { m.visible, m.sessions = true, false }
+func (m *Model) Show() { m.visible, m.sessions, m.opening = true, false, nil }
 
-// Hide takes the window off the screen. It keeps the conversation.
-func (m *Model) Hide() { m.visible = false }
+// Hide takes the window off the screen. It keeps the conversation, and drops what
+// waits for a read.
+func (m *Model) Hide() {
+	m.visible, m.reading, m.opening, m.held = false, false, nil, nil
+}
 
-// Open puts the window on the conversation of the context x (core.Chat.Open).
-func (m *Model) Open(conversations *core.Conversations, x core.AgentContext) {
+// Open puts the window up on the context x. EndRead gives it the conversation: the
+// session file can hold it.
+func (m *Model) Open(x core.AgentContext) {
 	m.Show()
 	m.scroll, m.input, m.cmdCursor = 0, "", 0
-	m.chat.Open(conversations, x)
+	m.chat = core.Chat{Chips: x.Chips()}
+	m.opening = &x
+}
+
+// BeginRead tells the window that the shell reads the session file for it. Until
+// EndRead the prompt line takes what is typed, and what acts on a conversation
+// waits (waits).
+func (m *Model) BeginRead() { m.reading = true }
+
+// Reading reports whether the window waits for EndRead.
+func (m *Model) Reading() bool { return m.reading }
+
+// EndRead ends the read. A window that opens gets the conversation of its context
+// out of conversations, which hold what the file does (core.Chat.Open). It returns
+// the input that waited, for the shell to hand over again in this order.
+func (m *Model) EndRead(conversations *core.Conversations) []tea.Msg {
+	if m.opening != nil {
+		m.chat.Open(conversations, *m.opening)
+	}
+	held := m.held
+	m.reading, m.opening, m.held = false, nil, nil
+	return held
 }
 
 // OpenKept puts the window on conv with the context it was kept with
@@ -143,6 +175,10 @@ func (m *Model) OpenKept(conv *core.Conversation) {
 // key: that key belongs to the question a close asks, not to the surface under
 // the window. A key the window has no use for does nothing.
 func (m *Model) HandleKey(msg tea.KeyPressMsg, shell ShellState) tea.Msg {
+	if m.waits(msg) {
+		m.held = append(m.held, msg)
+		return nil
+	}
 	switch msg.Keystroke() {
 	case keyNew:
 		return m.press(buttonNew, shell)
@@ -219,7 +255,7 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, shell ShellState) tea.Msg {
 		if m.keys.Match(config.BoardContext, config.BoardActionCloseAgent, msg) {
 			return m.press(buttonCloseAgent, shell)
 		}
-		if msg.Text == "" || msg.Mod.Contains(tea.ModAlt) {
+		if !typesText(msg) {
 			return nil
 		}
 		m.input += msg.Text
@@ -229,8 +265,37 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg, shell ShellState) tea.Msg {
 	return nil
 }
 
-// HandlePaste types a paste into the prompt, on one line.
+// waits reports whether msg waits for the read of the session file: the read can
+// change the conversation or the list entry that it acts on. Escape and the keys
+// that edit the prompt line need no read, but behind a key that waits each key
+// does.
+func (m *Model) waits(msg tea.KeyPressMsg) bool {
+	switch {
+	case !m.reading:
+		return false
+	case len(m.held) > 0:
+		return true
+	}
+	switch msg.Keystroke() {
+	case "esc":
+		return false
+	case "backspace", "ctrl+u", "ctrl+w":
+		return m.sessions
+	}
+	return m.sessions || !typesText(msg)
+}
+
+func typesText(msg tea.KeyPressMsg) bool {
+	return msg.Text != "" && !msg.Mod.Contains(tea.ModAlt)
+}
+
+// HandlePaste types a paste into the prompt, on one line. Behind a key that waits
+// for a read it waits too.
 func (m *Model) HandlePaste(msg tea.PasteMsg) {
+	if len(m.held) > 0 {
+		m.held = append(m.held, msg)
+		return
+	}
 	if !m.sessions {
 		m.input += strings.Join(strings.Fields(msg.Content), " ")
 	}
@@ -252,6 +317,10 @@ func (m *Model) HandleMouse(msg mode.MouseMsg, shell ShellState) tea.Msg {
 	hit := uiagentwindow.HitTest(m.viewState(shell), msg.X, msg.Y)
 	m.hover = hit + 1
 	if hit < 0 || msg.Kind != mode.MouseClick {
+		return nil
+	}
+	if m.reading {
+		m.held = append(m.held, msg)
 		return nil
 	}
 	return m.press(button(hit), shell)
@@ -317,7 +386,7 @@ func (m *Model) press(b button, shell ShellState) tea.Msg {
 		m.chat.New()
 		m.sessions, m.scroll = false, 0
 	case buttonSessions:
-		return m.toggleSessions(shell)
+		return m.toggleSessions()
 	case buttonTerminal:
 		if m.sessions {
 			return m.sessionToTerminal(shell)
@@ -395,15 +464,13 @@ func (m *Model) moveSession(delta int, shell ShellState) {
 	m.sessionKey = entries[min(max(row+delta, 0), len(entries)-1)].Key()
 }
 
-// toggleSessions opens the Sessions list on the conversations kept now, or
-// closes it while it is open.
-func (m *Model) toggleSessions(shell ShellState) tea.Msg {
+// toggleSessions opens the Sessions list, or closes it while it is open.
+func (m *Model) toggleSessions() tea.Msg {
 	m.sessionKey = ""
 	if m.sessions {
 		m.sessions = false
 		return nil
 	}
-	shell.Conversations.Take(shell.Logger, shell.Services.ReadConversations())
 	m.sessions = true
 	return SessionsOpenedMsg{}
 }
@@ -476,6 +543,9 @@ func (m *Model) viewState(shell ShellState) uiagentwindow.State {
 		c = &core.Conversation{}
 	}
 	s.Title = "Agent · new conversation"
+	if m.opening != nil {
+		s.Title, s.Loading = "Agent", true
+	}
 	if c.Started() {
 		s.Title = "Agent · " + displaytext.OneLine(c.Title())
 	}
@@ -487,9 +557,13 @@ func (m *Model) viewState(shell ShellState) uiagentwindow.State {
 		s.Lines = append(s.Lines, uiagentwindow.Line{Role: t.Role, Text: displaytext.Lines(t.Text)})
 	}
 	if m.sessions {
-		entries := sessionEntries(shell)
-		s.Commands = sessionRows(entries, shell.Agents)
-		s.CommandCursor, _ = m.sessionCursor(entries)
+		if m.reading {
+			s.Commands = []uiagentwindow.Command{{Name: uiagentwindow.ReadingText}}
+		} else {
+			entries := sessionEntries(shell)
+			s.Commands = sessionRows(entries, shell.Agents)
+			s.CommandCursor, _ = m.sessionCursor(entries)
+		}
 		s.ListTitle = "sessions of this project · enter open · " + keyTerminal + " terminal · " +
 			m.keys.DisplayPrimary(config.BoardContext, config.BoardActionCloseAgent) + " close or unlink · esc back"
 		return s

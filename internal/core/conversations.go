@@ -80,7 +80,8 @@ type KeptConversations struct {
 }
 
 // ReadConversations reads the conversations kept of the store, for
-// Conversations.Take: none when nothing is kept. It blocks.
+// Conversations.Take: none when nothing is kept. It blocks, and takes no context:
+// nothing cuts the read of one local file short.
 func (s Services) ReadConversations() KeptConversations {
 	kept := KeptConversations{store: s.ActiveStorePath}
 	if s.AgentSessions != "" {
@@ -94,12 +95,7 @@ func (s Services) ReadConversations() KeptConversations {
 // to one that a chat shows. One with a prompt still on its way since the
 // interface left this store is here again.
 func (c *Conversations) Take(logger *slog.Logger, kept KeptConversations) {
-	for _, conv := range c.sending {
-		if conv.sendingIn != "" && conv.sendingIn == kept.store {
-			c.Add(conv)
-		}
-	}
-	c.sending = slices.DeleteFunc(c.sending, func(conv *Conversation) bool { return conv.sendingIn == "" || conv.sendingIn == kept.store })
+	c.returnTo(kept.store)
 	if kept.err != nil {
 		if !c.unreadable {
 			logger.Warn("agent sessions not loaded", "error", kept.err)
@@ -127,14 +123,26 @@ func (c *Conversations) Take(logger *slog.Logger, kept KeptConversations) {
 	}
 }
 
+// returnTo puts the conversations with a prompt still on its way in store, the
+// open one, among the ones of it again.
+func (c *Conversations) returnTo(store string) {
+	for _, conv := range c.sending {
+		if conv.sendingIn != "" && conv.sendingIn == store {
+			c.Add(conv)
+		}
+	}
+	c.sending = slices.DeleteFunc(c.sending, func(conv *Conversation) bool { return conv.sendingIn == "" || conv.sendingIn == store })
+}
+
 // Rejoin reports whether the interface is back in the store that the prompt of
-// d began in, with its conversation among the ones of kept, the open store:
-// ApplyDelivery then records d as if the interface had never left.
-func (c *Conversations) Rejoin(logger *slog.Logger, kept KeptConversations, d PromptDelivery) bool {
-	if d.store == "" || kept.store != d.store {
+// d began in, with store the open one, and has its conversation: ApplyDelivery
+// then records d as if the interface had never left. It needs no read of the
+// session file: a save joins what the file holds.
+func (c *Conversations) Rejoin(store string, d PromptDelivery) bool {
+	if store != d.store {
 		return false
 	}
-	c.Take(logger, kept)
+	c.returnTo(store)
 	return slices.Contains(c.list, d.Conv)
 }
 

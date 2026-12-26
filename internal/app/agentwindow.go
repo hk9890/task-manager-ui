@@ -19,12 +19,21 @@ import (
 
 // openAgentWindow opens the agent window on what the screen shows: the
 // selected issue, the issues the board's query leaves, the selected agent of
-// the Agents tab, and the selected text when one is given.
+// the Agents tab, and the selected text when one is given. The window is up at
+// once, and the read of the session file brings it what the file holds
+// (handleConversationsRead).
 func (m *Model) openAgentWindow(selected string) tea.Cmd {
 	if off := m.agentsOff(); off != "" {
 		return m.showToast(off, toaster.StyleWarn)
 	}
-	m.agentConvs.Take(m.logger(), m.services.ReadConversations())
+	issues := m.putUpAgentWindow(selected)
+	return batchCmds(issues, m.readConversations())
+}
+
+// putUpAgentWindow puts the window up for openAgentWindow, on a conversation that
+// the app holds or on the context of one that the session file can hold. It
+// returns the read of the issues of a kept conversation.
+func (m *Model) putUpAgentWindow(selected string) tea.Cmd {
 	chat := m.agentWin.Chat()
 	// Text selected in the window, in an answer, goes to the conversation
 	// on screen: the next prompt asks about it.
@@ -36,16 +45,74 @@ func (m *Model) openAgentWindow(selected string) tea.Cmd {
 	if unread := m.unreadAnswer; selected == "" && unread != nil {
 		m.unreadAnswer = nil
 		m.agentWin.OpenKept(unread)
-		return batchCmds(m.readSavedIssues(unread), m.catchUp(unread))
+		return m.readSavedIssues(unread)
 	}
 	shown := m.screenContext(selected)
 	// The window hidden on the same context shows the same conversation again.
 	if selected == "" && chat.Shows(shown) {
 		m.agentWin.Show()
-		return m.catchUp(chat.Conv)
+		return nil
 	}
-	m.agentWin.Open(&m.agentConvs, shown)
-	return batchCmds(m.catchUp(chat.Conv), m.join(chat.Conv))
+	m.agentWin.Open(shown)
+	return nil
+}
+
+// conversationsReadMsg carries what the session file of the store holds. read
+// numbers the reads.
+type conversationsReadMsg struct {
+	read int
+	kept core.KeptConversations
+}
+
+// readConversations reads the session file for the window, or for its Sessions
+// list, scoped.
+func (m *Model) readConversations() tea.Cmd {
+	m.agentWin.BeginRead()
+	m.conversationReads++
+	read, services := m.conversationReads, m.services
+	return m.scoped(func() tea.Msg { return conversationsReadMsg{read: read, kept: services.ReadConversations()} })
+}
+
+// handleConversationsRead joins what the session file holds to the
+// conversations. The window that waited for it gets its conversation, the answer
+// that one missed, and then the input that waited. A result with a later read
+// behind it is dropped: that one holds what this one does.
+func (m *Model) handleConversationsRead(msg conversationsReadMsg) tea.Cmd {
+	if msg.read != m.conversationReads {
+		return nil
+	}
+	m.agentConvs.Take(m.logger(), msg.kept)
+	if !m.agentWin.Visible() {
+		return nil
+	}
+	held := m.agentWin.EndRead(&m.agentConvs)
+	conv := m.agentWin.Chat().Conv
+	if m.unreadAnswer == conv {
+		// It answered while the window opened on it.
+		m.unreadAnswer = nil
+	}
+	return batchCmds(m.catchUp(conv), m.join(conv), m.replayInput(held))
+}
+
+// replayInput hands the window the input that waited for a read, until one of it
+// hides the window: the rest was typed at the window, not at the question or the
+// surface that is on screen then.
+func (m *Model) replayInput(held []tea.Msg) tea.Cmd {
+	var cmds []tea.Cmd
+	for _, input := range held {
+		if !m.agentWin.Visible() {
+			break
+		}
+		switch input := input.(type) {
+		case tea.KeyPressMsg:
+			cmds = append(cmds, m.agentWindowKey(input))
+		case tea.PasteMsg:
+			m.agentWin.HandlePaste(input)
+		case mode.MouseMsg:
+			cmds = append(cmds, m.runWindowRequest(m.agentWin.HandleMouse(input, m.agentWindowShell())))
+		}
+	}
+	return batchCmds(cmds...)
 }
 
 // catchUp gets the answer c missed, scoped (core.CatchUp).
@@ -115,7 +182,6 @@ func (m *Model) openAgentWindowFromBar() tea.Cmd {
 func (m *Model) agentWindowShell() agentwindowmode.ShellState {
 	return agentwindowmode.ShellState{
 		Services:      m.services,
-		Logger:        m.logger(),
 		Agents:        &m.agentState,
 		Conversations: &m.agentConvs,
 		Rows:          m.agents.AllRows(),
@@ -124,15 +190,15 @@ func (m *Model) agentWindowShell() agentwindowmode.ShellState {
 
 // agentWindowKey takes every key while the window is up. Quit still quits, help
 // opens over the window and Escape there returns to it, and launch_agent opens
-// the answer a toast announced: the toast names that key. The window takes every
-// other key.
+// the answer a toast announced: the toast names that key. While the window reads,
+// that key waits as each other one does. The window takes every other key.
 func (m *Model) agentWindowKey(msg tea.KeyPressMsg) tea.Cmd {
 	switch {
 	case m.keys.Match(config.ShellContext, config.ShellActionQuit, msg):
 		return m.quit()
 	case m.keys.Match(config.ShellContext, config.ShellActionHelp, msg):
 		return m.openHelp()
-	case m.keys.Match(config.ShellContext, config.ShellActionLaunchAgent, msg) && m.unreadAnswer != nil:
+	case m.keys.Match(config.ShellContext, config.ShellActionLaunchAgent, msg) && m.unreadAnswer != nil && !m.agentWin.Reading():
 		return m.openAgentWindow("")
 	}
 	return m.runWindowRequest(m.agentWin.HandleKey(msg, m.agentWindowShell()))
@@ -155,7 +221,7 @@ func (m *Model) runWindowRequest(request tea.Msg) tea.Cmd {
 	case agentwindowmode.StepMsg:
 		return m.runChatStep(request)
 	case agentwindowmode.SessionsOpenedMsg:
-		return m.readSessionRows()
+		return batchCmds(m.readSessionRows(), m.readConversations())
 	case agentwindowmode.SessionShownMsg:
 		return m.fillShownSession(request)
 	}
@@ -287,7 +353,7 @@ func (m *Model) report(r core.FollowUp) tea.Cmd {
 // wait runs on it. Back in that store, it is.
 func (m *Model) handlePromptDelivered(msg promptDeliveredMsg) tea.Cmd {
 	d := msg.delivery
-	if msg.epoch != m.storeEpoch && !m.agentConvs.Rejoin(m.logger(), m.services.ReadConversations(), d) {
+	if msg.epoch != m.storeEpoch && !m.agentConvs.Rejoin(m.services.ActiveStorePath, d) {
 		return m.follow(core.ApplyLeftDelivery(m.logger(), &m.agentState, d))
 	}
 	return m.follow(m.services.ApplyDelivery(m.logger(), &m.agentState, &m.agentConvs, d, m.agentWin.Chat()))

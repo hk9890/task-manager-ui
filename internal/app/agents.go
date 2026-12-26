@@ -47,10 +47,11 @@ func (m *Model) pollAgentsNow() tea.Cmd {
 }
 
 // applyAgentList takes the listed agents as the live ones. A hidden window gets no
-// missed answer: the next open of it does.
+// missed answer: the next open of it does. One that still reads gets it when the
+// read ends (handleConversationsRead).
 func (m *Model) applyAgentList(msg agentsListedMsg) tea.Cmd {
 	var shown []*core.Chat
-	if m.agentWin.Visible() {
+	if m.agentWin.Visible() && !m.agentWin.Reading() {
 		shown = append(shown, m.agentWin.Chat())
 	}
 	return m.follow(m.services.ApplyPoll(m.logger(), &m.agentState, msg.agents, msg.err, shown...))

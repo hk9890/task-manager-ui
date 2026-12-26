@@ -3,6 +3,7 @@ package agentwindow
 import (
 	"fmt"
 	"log/slog"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +16,8 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	uiagentwindow "github.com/hk9890/task-manager-ui/internal/ui/agentwindow"
+	"github.com/hk9890/task-manager-ui/internal/ui/overlay"
 )
 
 const (
@@ -33,7 +36,6 @@ func openWindow(t *testing.T, rows ...core.AgentRow) (*Model, ShellState) {
 	}
 	shell := ShellState{
 		Services:      core.Services{Config: defaults},
-		Logger:        slog.New(slog.DiscardHandler),
 		Agents:        &core.AgentState{},
 		Conversations: &core.Conversations{},
 		Rows:          rows,
@@ -42,13 +44,14 @@ func openWindow(t *testing.T, rows ...core.AgentRow) (*Model, ShellState) {
 	for _, row := range rows {
 		live = append(live, row.Agent)
 	}
-	shell.Services.ApplyPoll(shell.Logger, shell.Agents, live, nil)
+	shell.Services.ApplyPoll(slog.New(slog.DiscardHandler), shell.Agents, live, nil)
 
 	m := NewModel(keys)
 	m.SetSize(screenWidth, screenHeight)
-	m.Open(shell.Conversations, core.AgentContext{Issue: &domain.IssueDetail{
+	m.Open(core.AgentContext{Issue: &domain.IssueDetail{
 		Summary: domain.IssueSummary{ID: "tm-1", Title: "Ready first", Status: "open"},
 	}})
+	m.EndRead(shell.Conversations)
 	return m, shell
 }
 
@@ -186,6 +189,38 @@ func TestASessionThatLeftTheListIsNotOpened(t *testing.T) {
 		t.Errorf("requests = %+v on session %q, want none on the conversation that was open", requests, m.Chat().Conv.Kept.Session)
 	}
 	testui.AssertContainsAll(t, testui.Plain(m.View(shell)), "The selected session left the list.")
+}
+
+// During a read the prompt line takes what is typed. A key or a click that acts on
+// the conversation waits, and so does all that is typed behind it, in order.
+func TestTheInputBehindAKeyThatWaitsForTheReadWaitsToo(t *testing.T) {
+	m, shell := openWindow(t)
+	m.BeginRead()
+	typeInto(m, shell, "firsty")
+	press(m, shell, "backspace")
+	m.HandlePaste(testui.Paste("-pasted"))
+	if m.input != "first-pasted" {
+		t.Errorf("the prompt line is %q during the read, want %q", m.input, "first-pasted")
+	}
+
+	x, y := testui.FindCell(t, testui.Plain(m.View(shell)), "Sessions alt+s")
+	_, windowHeight := uiagentwindow.Size(screenWidth, screenHeight)
+	left, top := overlay.Origin(overlay.Config{Width: screenWidth, Height: screenHeight, Position: overlay.Center}, screenWidth-2, windowHeight)
+	enter, second, paste, click := testui.Press("enter"), testui.Runes("second"), testui.Paste("-too"), mode.MouseMsg{Kind: mode.MouseClick, X: left + x, Y: top + y}
+	m.HandleKey(enter, shell)
+	m.HandleKey(second, shell)
+	m.HandlePaste(paste)
+	m.HandleMouse(click, shell)
+	if m.input != "first-pasted" || m.sessions {
+		t.Errorf("during the read the prompt line is %q and Sessions is open %v, want neither changed", m.input, m.sessions)
+	}
+
+	if held, want := m.EndRead(shell.Conversations), []tea.Msg{enter, second, paste, click}; !reflect.DeepEqual(held, want) {
+		t.Errorf("held = %+v, want %+v", held, want)
+	}
+	if prompt := wantPrompt(t, press(m, shell, "enter")).Step.Prompt; prompt.Shown != "first-pasted" {
+		t.Errorf("after the read Enter sent %q, want %q", prompt.Shown, "first-pasted")
+	}
 }
 
 // The keys and the wheel scroll the transcript, and stop at its first and at

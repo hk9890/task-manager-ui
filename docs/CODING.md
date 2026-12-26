@@ -59,10 +59,10 @@ mise run quality     # the merge gate; see What the tools enforce
      Terminal, Close agent and Sessions lead to. The chips belong to the chat and never to the
      `core.Conversation`, which two chats can share.
      In the terminal interface the chat, the prompt line with its history, the lists and the keys of the
-     window are in `internal/mode/agentwindow`. That package makes no call to the host: it returns a
-     `StepMsg` that asks the shell for it. The shell acts on it in the same `Update`, before the next key
-     (`Model.runWindowRequest`, `internal/app/agentwindow.go`), and keeps the host commands and the store
-     epochs.
+     window are in `internal/mode/agentwindow`. That package makes no call to the host and reads no
+     file: it returns a message, such as a `StepMsg`, that asks the shell for it. The shell acts on it in
+     the same `Update`, before the next key (`Model.runWindowRequest`, `internal/app/agentwindow.go`), and
+     keeps the host commands and the store epochs.
      Each prompt runs on no store's context and is tagged with the store it began on (`Model.sendPrompt`,
      `Server.runPrompt`): the first prompt is `Host.Start` without the focus, then `Host.Focus` when the
      `Terminal` button started it; a later one is `Host.Prompt`, after `Host.Resume` when the session is
@@ -97,6 +97,12 @@ mise run quality     # the merge gate; see What the tools enforce
      `Session.Revise` when a prompt, its delivery or its answer changes a kept conversation, never for
      a note of a refusal or for what opening the window fills in: that window's copy can be older than
      the file.
+   - The terminal interface reads the session file in a scoped command (`Model.readConversations`), and
+     `Model.handleConversationsRead` takes the result. Only there does the window choose its conversation:
+     one chosen without the file can be a second one on the issue, and its first prompt starts a second
+     agent. Only there does the open ask for a missed answer (`Model.catchUp`): the file can hold it. Until
+     then the window holds each input that acts on a conversation (`waits`,
+     `internal/mode/agentwindow/model.go`). A delivery needs no read (`core.Conversations.Rejoin`).
    - Put each save of the conversations in `Model.saves` before its `tea.Cmd`: at a quit Bubble Tea
      drops a command that has not begun and does not wait for one that runs. `Model.FinishSaves` ends
      these saves after the program ended. In the web interface `Server.Shutdown` waits for them, as for
@@ -160,7 +166,7 @@ it bans and why.
 | `internal/app` | the shell: mode lifecycle, routing, and selection and detail coordination (rule 8) |
 | `internal/mode` | the feature models of the surfaces, and the shell contracts they emit |
 | `internal/ui` | the renderers: a state struct in, a string out |
-| `internal/core` | what the app does, apart from any interface: the services, what the lists show, the rules behind the actions, and the state of the live agents (`AgentState`), of their last messages (`LastMessages`), of the agent conversations (`Conversations`) and of one on screen (`Chat`). One interface owns a state value and serialises every call to it. A function that blocks takes a context and returns a result; the shell calls it in a `tea.Cmd`. It starts no goroutine and locks nothing. It returns the reason for a refusal as plain text, never a toast, a style or a key name, and what follows a change of the agents as a list that the interface runs (`FollowUp`) |
+| `internal/core` | what the app does, apart from any interface: the services, what the lists show, the rules behind the actions, and the state of the live agents (`AgentState`), of their last messages (`LastMessages`), of the agent conversations (`Conversations`) and of one on screen (`Chat`). One interface owns a state value and serialises every call to it. A function that blocks returns a result, and takes a context where one can end it, which the read and the write of the session file have not; the shell calls it in a `tea.Cmd`. It starts no goroutine and locks nothing. It returns the reason for a refusal as plain text, never a toast, a style or a key name, and what follows a change of the agents as a list that the interface runs (`FollowUp`) |
 | `internal/web` | the web interface: the server, its gate and its pages ([The web interface](#the-web-interface)). It calls `internal/core` and draws with `html/template` |
 | `internal/repository` | the `Repository` interface and its backends: every issue read and write (rule 1) |
 | `internal/displaytext`, `internal/theme`, `internal/agent`, `internal/agentsession` | shared leaves: text cleaning, the names and colours of the themes, the agent host seam, the kept conversations |

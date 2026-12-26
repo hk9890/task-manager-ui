@@ -54,6 +54,20 @@ func TestALongListKeepsItsTitleAndShowsTheCursor(t *testing.T) {
 	}
 }
 
+// Until the conversation is known the window says that it reads: no status word,
+// and no hint of a new conversation. The context is drawn already.
+func TestALoadingWindowSaysThatItReads(t *testing.T) {
+	state := State{Width: 100, Height: 30, Title: "Agent", Chips: []string{"issue tm-1"}, Hint: "Ask anything", Loading: true}
+	view := testui.Plain(Render(state))
+	testui.AssertContainsAll(t, view, "issue tm-1", ReadingText)
+	testui.AssertNotContainsAny(t, view, "Ask anything", "new")
+
+	state.Loading = false
+	view = testui.Plain(Render(state))
+	testui.AssertContainsAll(t, view, "Ask anything", "new")
+	testui.AssertNotContainsAny(t, view, ReadingText)
+}
+
 // HitTest finds each button on the cells Render draws it on, with the window
 // centred on the screen; a cell beside the row is on no button.
 func TestHitTestFindsTheButtonsWhereTheyAreDrawn(t *testing.T) {
