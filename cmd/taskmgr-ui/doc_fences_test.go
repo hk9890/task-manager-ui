@@ -11,9 +11,11 @@ import (
 // and a sample link in one is not a link the reader can follow. As in
 // CommonMark, only a bare run of the opening character, at least as long as
 // the opening run and indented at most 3 columns past it, closes the block:
-// a ```` fence holds a ``` block whole.
-func fencedLines(lines []string) map[int]bool {
-	fenced := make(map[int]bool)
+// a ```` fence holds a ``` block whole. A fence that nothing closes runs to the
+// last line, and unclosed is then the index of its opening line, else -1.
+func fencedLines(lines []string) (fenced map[int]bool, unclosed int) {
+	fenced = make(map[int]bool)
+	unclosed = -1
 	var openChar byte
 	openLen, openIndent := 0, 0
 	for i, line := range lines {
@@ -23,15 +25,17 @@ func fencedLines(lines []string) map[int]bool {
 		switch {
 		case openLen == 0 && length > 0:
 			openChar, openLen, openIndent = char, length, indent
+			unclosed = i
 			fenced[i] = true
 		case openLen > 0:
 			fenced[i] = true
 			if char == openChar && length >= openLen && length == len(trimmed) && indent <= openIndent+3 {
 				openLen = 0
+				unclosed = -1
 			}
 		}
 	}
-	return fenced
+	return fenced, unclosed
 }
 
 // fenceRun returns the character and the length of the run of three or more
@@ -54,6 +58,7 @@ func TestFencedLines(t *testing.T) {
 		name   string
 		lines  []string
 		fenced []int
+		opener string // the line that opens a fence nothing closes
 	}{
 		{
 			name: "a longer fence holds a shorter inner fence",
@@ -104,11 +109,30 @@ func TestFencedLines(t *testing.T) {
 			lines:  []string{"```x``` is code", "[x](a.md#b)"},
 			fenced: nil,
 		},
+		{
+			name:   "a shorter run leaves the fence open to the last line",
+			lines:  []string{"before", "````text", "sample", "```", "[x](a.md#b)"},
+			fenced: []int{1, 2, 3, 4},
+			opener: "````text",
+		},
+		{
+			name:   "the fence left open is the last one, not a closed one before it",
+			lines:  []string{"```", "a", "```", "between", "~~~", "b"},
+			fenced: []int{0, 1, 2, 4, 5},
+			opener: "~~~",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			fenced := fencedLines(tc.lines)
+			fenced, unclosed := fencedLines(tc.lines)
+			opener := ""
+			if unclosed >= 0 {
+				opener = tc.lines[unclosed]
+			}
+			if opener != tc.opener {
+				t.Errorf("fence left open by %q, want %q", opener, tc.opener)
+			}
 			for i, line := range tc.lines {
 				if want := slices.Contains(tc.fenced, i); fenced[i] != want {
 					t.Errorf("line %d %q: fenced = %v, want %v", i, line, fenced[i], want)
