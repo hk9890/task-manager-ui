@@ -23,6 +23,44 @@ func (s *Server) whileOpen(store openStore, step func()) bool {
 	return true
 }
 
+// beginFollowUps does the part of work that changes the state or tells a page, and
+// returns the part that blocks, for after the unlock. The caller holds s.mu.
+func (s *Server) beginFollowUps(store openStore, work []core.FollowUp) func() {
+	var saves, calls []func()
+	for _, next := range work {
+		switch next.Kind {
+		case core.FollowUpShowAgents:
+			s.feed.publish(topicAgents, "")
+		case core.FollowUpReload:
+			s.publishIssues()
+		case core.FollowUpReport:
+			s.report(next)
+		case core.FollowUpSave:
+			saves = append(saves, next.Save)
+		case core.FollowUpPoll:
+			calls = append(calls, s.pollAgents)
+		case core.FollowUpFocus:
+			calls = append(calls, func() { s.focusAgent(store, next.Agent) })
+		case core.FollowUpWait:
+			calls = append(calls, func() { s.awaitAnswer(store, next.Wait) })
+		}
+	}
+	return func() {
+		s.endShownSuccesses()
+		for _, save := range saves {
+			save()
+		}
+		// A store that was left meanwhile, or the stop, gets the write and no call to
+		// the host.
+		if store.ctx.Err() != nil {
+			return
+		}
+		for _, call := range calls {
+			call()
+		}
+	}
+}
+
 // followAgents polls the agents of the project now, and then every
 // core.AgentPollInterval while a page is visible: each poll runs the host.
 func (s *Server) followAgents() {

@@ -571,8 +571,8 @@ store's project. It draws the list head of the board — the rule and the query 
   `core.AgentLinkedIssues`, on its first entry, its reload and its auto refresh. Its
   reload, the key and the `reload` button, also polls the host at once (`ActionPollAgents`,
   `Model.pollAgentsNow`), with no auto refresh too.
-- An agent the app starts is live at once (`Model.addStartedAgent`), and one it closes leaves at
-  once (`Model.dropAgent`). A poll in flight at either began before it, so its result is dropped
+- An agent the app starts is live at once (`Model.addStartedAgent`), one whose turn ended shows the
+  status it stopped on at once, and one the app closes leaves at once (`Model.dropAgent`). A poll in flight at any of them began before it, so its result is dropped
   and another poll runs (`Model.pollAgentsAgain`): it would draw the started agent `gone` or put
   the closed one back.
 - `Model.selectAgent` switches to the tab with an agent selected. A row that is not there yet, a
@@ -1197,7 +1197,7 @@ conversation with one coding agent, over the live screen
   agent is running or needs you (`Terminal` brings it to the front), while the agents of the project
   are not known yet, and while its resume is in flight (`core.Services.PreparePrompt`). The wait
   for the answer and its read are scoped to the store (`Model.awaitAnswer`): a store switch drops
-  them, and a start or a prompt of the store left raises a toast instead (`Model.reportLeftStore`),
+  them, and a start or a prompt of the store left raises a toast instead (`Model.report`),
   and writes the agent's session into that store's file (`core.ApplyLeftDelivery`). When that store
   is open again by then, the prompt goes on as if the app had never left it. Only what the
   agent took counts: a prompt is marked sent, and the context delivered, when the start or the prompt succeeds; a prompt that
@@ -1210,7 +1210,7 @@ conversation with one coding agent, over the live screen
   refused second prompt, does not stop this; the note of a turn with no answer does.
 - Escape hides the window; the agent keeps working. An answer, a failed start or a prompt that did
   not arrive, while the window is hidden or shows another conversation, raises a report
-  (`Model.reportUnseen`), the key hint first:
+  (`Model.report`), the key hint first:
   `<key> to read · <title> answered: <summary>` (`did not answer` or `waits for you` where it says
   so). It is a success toast when the agent is done, an error toast when it failed or did not
   answer, and a warning toast when it asks a question or waits for you. `Model.showReport` draws

@@ -80,6 +80,11 @@ func secondInstance(t *testing.T, first Model, agents ...agent.Agent) Model {
 	return second
 }
 
+// saveCopy writes the copy that m holds of the conversations to their file.
+func saveCopy(m Model) {
+	m.agentConvs.Save(m.logger(), m.services.AgentSessions, m.services.ActiveStorePath)()
+}
+
 // keptConversation is the one conversation in the file of m's store.
 func keptConversation(t *testing.T, m Model) agentsession.Session {
 	t.Helper()
@@ -112,7 +117,7 @@ func TestAnotherInstanceKeepsTheSessionOfAStartedAgent(t *testing.T) {
 				second = command(t, second, line)
 				testui.AssertContainsAll(t, plainShell(second), "No command /nope.")
 			}
-			runBatch(second.saveConversations())
+			saveCopy(second)
 
 			if kept := keptConversation(t, first); kept.Session != "s-9" || !kept.Turns[0].Sent {
 				t.Fatalf("kept = %+v, want the session and the prompt marked sent", kept)
@@ -134,7 +139,7 @@ func TestANoteOnAnOlderCopyKeepsTheAnswerOfAnotherInstance(t *testing.T) {
 
 	second = command(t, second, "/nope")
 	testui.AssertContainsAll(t, plainShell(second), "No command /nope.")
-	runBatch(second.saveConversations())
+	saveCopy(second)
 
 	kept := keptConversation(t, first)
 	if kept.Session != "s-9" || len(kept.Turns) != 3 || kept.Turns[1].Text != "the answer" {
@@ -151,14 +156,14 @@ func TestOpeningAnOlderCopyKeepsTheSentMarkOfAnotherInstance(t *testing.T) {
 	first = withKept(t, first, onNoIssue)
 	first.agentConvs.Take(first.logger(), first.services.ReadConversations())
 	second := secondInstance(t, first, runningOnTab3())
-	core.ApplyDelivery(&first.agentState, core.PromptDelivery{Conv: first.sessionEntries()[0].Conv, Agent: runningOnTab3()})
-	runBatch(first.saveConversations())
+	runBatch(first.follow(first.services.ApplyDelivery(first.logger(), &first.agentState, &first.agentConvs,
+		core.PromptDelivery{Conv: first.sessionEntries()[0].Conv, Agent: runningOnTab3()})))
 
 	second = pressKey(t, second, "alt+i")
 	if ids := second.sessionEntries()[0].Conv.Kept.IssueIDs; len(ids) != 1 || ids[0] != "tm-1" {
 		t.Fatalf("fixture: IssueIDs = %v, want the issue filled in", ids)
 	}
-	runBatch(second.saveConversations())
+	saveCopy(second)
 
 	if kept := keptConversation(t, first); !kept.Turns[0].Sent {
 		t.Fatalf("kept = %+v, want the prompt marked sent", kept)
@@ -176,7 +181,7 @@ func TestAnotherInstanceKeepsTheNoteOfAFailedStart(t *testing.T) {
 	second := secondInstance(t, first)
 	first = applyMessages(t, first, started)
 
-	runBatch(second.saveConversations())
+	saveCopy(second)
 
 	kept := keptConversation(t, first)
 	if len(kept.Turns) != 2 || !strings.Contains(kept.Turns[1].Text, "revier is not installed") {

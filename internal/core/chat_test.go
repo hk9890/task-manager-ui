@@ -103,8 +103,8 @@ func TestTerminalStartsAnAgentOnTheLineTyped(t *testing.T) {
 		var chat Chat
 		chat.Open(&Conversations{}, AgentContext{Issue: selectedIssue("tm-1", "open")})
 		got := chat.Terminal(services, polled(t), tc.text)
-		if got.Kind != ChatPrompts || got.Prompt.Shown != tc.shown || got.Prompt.Text != tc.request || got.Prompt.MayChange != tc.mayChange || got.Prompt.KeptMayChange {
-			t.Errorf("%q: step %+v, want the request %q shown as %q", tc.text, got, tc.request, tc.shown)
+		if got.Kind != ChatPrompts || got.Prompt.Shown != tc.shown || got.Prompt.Text != tc.request || got.Prompt.MayChange != tc.mayChange || got.Prompt.KeptMayChange || !got.Prompt.Focus {
+			t.Errorf("%q: step %+v, want the request %q shown as %q, with the agent to the front", tc.text, got, tc.request, tc.shown)
 		}
 	}
 }
@@ -133,8 +133,8 @@ func TestTwoChatsOnOneConversationKeepTheirContexts(t *testing.T) {
 		if !ok || !taken {
 			t.Fatalf("%q was refused: %+v", text, chat.Conv.Kept.Turns)
 		}
-		ApplyDelivery(f.agents, work.Run(context.Background()), first, second)
-		ApplyAnswer(f.agents, WaitForAnswer(context.Background(), f.host, chat.Conv, idleAgent))
+		f.services.ApplyDelivery(quiet, f.agents, f.conversations, work.Run(context.Background()), first, second)
+		f.recordAnswer(WaitForAnswer(context.Background(), f.host, chat.Conv, idleAgent))
 		return f.lastPrompt()
 	}
 	only := func(prompt, id, other string) {

@@ -137,11 +137,6 @@ func (m *Model) openAgentWindowFromBar() tea.Cmd {
 	return m.openAgentWindow("")
 }
 
-// saveConversations writes the conversations of the store in the background.
-func (m *Model) saveConversations() tea.Cmd {
-	return inBackground(m.agentConvs.Save(m.logger(), m.services.AgentSessions, m.services.ActiveStorePath))
-}
-
 // inBackground is the command that runs write, nil for no write.
 func inBackground(write func()) tea.Cmd {
 	if write == nil {
@@ -379,7 +374,7 @@ func (m *Model) submitAgentInput() tea.Cmd {
 	if !ok {
 		return nil
 	}
-	return m.sendPrompt(request, false)
+	return m.sendPrompt(request)
 }
 
 // note adds a line of the window to the transcript of the conversation.
@@ -394,101 +389,61 @@ type (
 	promptDeliveredMsg struct {
 		delivery core.PromptDelivery
 		epoch    int
-		// focus brings the tab of a new agent to the front.
-		focus bool
 	}
 	conversationAnsweredMsg core.Answer
 	joinedMsg               core.Joined
 )
 
 // sendPrompt sends request to the agent of the window's conversation
-// (core.Services.PreparePrompt). With focus, the start of a new agent brings its
-// tab to the front.
+// (core.Services.PreparePrompt).
 //
 // As an agent start, it is unscoped and runs on no store's context: a store
 // switch must not stop it half done.
-func (m *Model) sendPrompt(request core.PromptRequest, focus bool) tea.Cmd {
+func (m *Model) sendPrompt(request core.PromptRequest) tea.Cmd {
 	work, ok := m.services.PreparePrompt(m.logger(), &m.agentState, &m.agentConvs, m.agentWin.chat.Conv, request)
 	if !ok {
 		return nil
 	}
 	epoch := m.storeEpoch
 	return batchCmds(inBackground(work.Save), func() tea.Msg {
-		return promptDeliveredMsg{delivery: work.Run(context.Background()), epoch: epoch, focus: focus}
+		return promptDeliveredMsg{delivery: work.Run(context.Background()), epoch: epoch}
 	})
 }
 
-// reportUnseen reports how a prompt ended in a toast when the window does not
-// show its conversation: the transcript says it already. The toast names the
-// key that opens the conversation, first: a report too long for the box is cut
-// at its end, never the key to read it.
-func (m *Model) reportUnseen(c *core.Conversation, report string, style toaster.Style) tea.Cmd {
-	if m.agentWin.visible && m.agentWin.chat.Conv == c {
-		return nil
-	}
-	m.agentWin.unread = c
-	key := m.keys.DisplayPrimary(config.ShellContext, config.ShellActionLaunchAgent)
-	return m.showReport(key+" to read · "+report, style)
+// outcomeStyles is the toast of each outcome.
+var outcomeStyles = map[core.Outcome]toaster.Style{
+	core.OutcomeDone:     toaster.StyleSuccess,
+	core.OutcomeGoesOn:   toaster.StyleInfo,
+	core.OutcomeNeedsYou: toaster.StyleWarn,
+	core.OutcomeFailed:   toaster.StyleError,
 }
 
-// handlePromptDelivered records how a prompt ended, and waits for the answer
-// to one the agent took.
-// A prompt of the store the operator left is not followed: its conversation
-// belongs to that store, and no wait runs on it. Back in that store, it is.
+// report shows a core.FollowUpReport in a toast. One about a conversation shows
+// only while the window does not show that conversation: the transcript says it
+// already. The toast names the key that opens the conversation, first: a report
+// too long for the box is cut at its end, never the key to read it.
+func (m *Model) report(r core.FollowUp) tea.Cmd {
+	style := outcomeStyles[r.Outcome]
+	if r.Conv == nil {
+		return m.showToast(r.Report, style)
+	}
+	if m.agentWin.visible && m.agentWin.chat.Conv == r.Conv {
+		return nil
+	}
+	m.agentWin.unread = r.Conv
+	key := m.keys.DisplayPrimary(config.ShellContext, config.ShellActionLaunchAgent)
+	return m.showReport(key+" to read · "+r.Report, style)
+}
+
+// handlePromptDelivered records how a prompt ended. A prompt of the store the
+// operator left is not followed: its conversation belongs to that store, and no
+// wait runs on it. Back in that store, it is.
 func (m *Model) handlePromptDelivered(msg promptDeliveredMsg) tea.Cmd {
 	d := msg.delivery
 	if msg.epoch != m.storeEpoch && !m.agentConvs.Rejoin(m.logger(), m.services.ReadConversations(), d) {
-		keep := core.ApplyLeftDelivery(m.logger(), &m.agentState, d)
-		return batchCmds(inBackground(keep), m.reportLeftStore(d))
+		return m.follow(core.ApplyLeftDelivery(m.logger(), &m.agentState, d))
 	}
-	result := core.ApplyDelivery(&m.agentState, d, &m.agentWin.chat)
-	if d.LinkErr != nil {
-		core.LogWriteFailure(m.logger(), "", d.LinkErr)
-	}
-	c := d.Conv
-	var added, reload tea.Cmd
-	if result.Opened {
-		added = m.addStartedAgent(d.Agent)
-	}
-	// A start links its agent also when the prompt failed.
-	if result.Outcome == core.PromptTaken || result.Outcome == core.FirstPromptFailed {
-		reload = m.reloadAfterLink(c.Kept.IssueIDs...)
-	}
-	if result.Outcome != core.PromptTaken {
-		return batchCmds(added, reload, m.reportFailedDelivery(c, result), m.saveConversations())
-	}
-	var focus tea.Cmd
-	if msg.focus {
-		focus = m.focusOneAgent(d.Agent)
-	}
-	host := m.services.Agents
-	wait := m.awaitAnswer(func(ctx context.Context) core.Answer { return core.WaitForAnswer(ctx, host, c, d.Agent) })
-	return batchCmds(added, reload, focus, m.saveConversations(), wait)
-}
-
-// reportFailedDelivery is reportUnseen for a prompt that has no turn to wait
-// for.
-func (m *Model) reportFailedDelivery(c *core.Conversation, result core.DeliveryResult) tea.Cmd {
-	style := toaster.StyleError
-	if result.Outcome == core.PromptNotStartedOn {
-		style = toaster.StyleWarn
-	}
-	return m.reportUnseen(c, result.Report(c), style)
-}
-
-// reportLeftStore reports a start or a prompt of a conversation of the store
-// the operator left: a store switch drops no report of a start (CODING.md,
-// Switching stores).
-func (m *Model) reportLeftStore(d core.PromptDelivery) tea.Cmd {
-	report, failed := d.ReportLeft()
-	style := toaster.StyleInfo
-	if failed {
-		style = toaster.StyleError
-	}
-	if d.Err == nil && d.LinkErr != nil {
-		core.LogWriteFailure(m.logger(), "", d.LinkErr)
-	}
-	return m.showToast(report, style)
+	return m.follow(m.services.ApplyDelivery(m.logger(), &m.agentState, &m.agentConvs, d, &m.agentWin.chat))
 }
 
 // awaitAnswer runs work, which gets an answer, on the store's context and
@@ -499,21 +454,6 @@ func (m *Model) awaitAnswer(work func(context.Context) core.Answer) tea.Cmd {
 	}
 	ctx := m.ctx
 	return m.scoped(func() tea.Msg { return conversationAnsweredMsg(work(ctx)) })
-}
-
-// handleConversationAnswered puts the answer in the transcript, and reports it
-// in a toast when the window does not show the conversation.
-func (m *Model) handleConversationAnswered(msg conversationAnsweredMsg) tea.Cmd {
-	c := msg.Conv
-	parsed := core.ApplyAnswer(&m.agentState, core.Answer(msg))
-	style := toaster.StyleSuccess
-	switch {
-	case msg.Err != nil || parsed.Status == core.ReportFailed:
-		style = toaster.StyleError
-	case msg.StoppedOn == agent.NeedsYou || parsed.Status == core.ReportQuestion:
-		style = toaster.StyleWarn
-	}
-	return batchCmds(m.saveConversations(), m.pollAgentsAgain(), m.reloadAfterLink(c.Kept.IssueIDs...), m.reportUnseen(c, core.Answer(msg).Report(parsed), style))
 }
 
 // agentWindowState is what the window draws.

@@ -12,6 +12,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
+	"github.com/hk9890/task-manager-ui/internal/agentsession"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
@@ -138,6 +140,20 @@ func TestTheEndOfTheTurnReloadsTheIssue(t *testing.T) {
 	m = pressKey(t, m, "esc")
 
 	testui.AssertContainsAll(t, plainShell(m), "Renamed by the agent")
+}
+
+// The end of the turn is the agent's status on screen at once: the poll that says
+// so is still to come.
+func TestTheEndOfTheTurnShowsTheAgentIdleBeforeThePoll(t *testing.T) {
+	m, _, _, _ := agentShell(t, runningOnTab3())
+	testui.AssertContainsAll(t, plainShell(m), "running  Tab 3")
+
+	conv := &core.Conversation{Kept: agentsession.Session{Session: "s-1"}, Busy: true}
+	m = updateOnly(m, m.scoped(func() tea.Msg {
+		return conversationAnsweredMsg{Conv: conv, Agent: runningOnTab3(), StoppedOn: agent.Idle, Reply: "Done."}
+	})())
+
+	testui.AssertContainsAll(t, plainShell(m), "idle  Tab 3")
 }
 
 // A reply with no status line lands in the transcript whole.

@@ -92,6 +92,35 @@ func (m *Model) addStartedAgent(started agent.Agent) tea.Cmd {
 	return batchCmds(publish, m.pollAgentsAgain())
 }
 
+// follow runs the work that follows a change of the agents or of a conversation.
+func (m *Model) follow(work []core.FollowUp) tea.Cmd {
+	cmds := make([]tea.Cmd, len(work))
+	for i, next := range work {
+		cmds[i] = m.followUp(next)
+	}
+	return batchCmds(cmds...)
+}
+
+func (m *Model) followUp(next core.FollowUp) tea.Cmd {
+	switch next.Kind {
+	case core.FollowUpShowAgents:
+		return m.publishAgents()
+	case core.FollowUpPoll:
+		return m.pollAgentsCmd()
+	case core.FollowUpReload:
+		return m.reloadAfterLink(next.IssueIDs...)
+	case core.FollowUpSave:
+		return inBackground(next.Save)
+	case core.FollowUpFocus:
+		return m.focusOneAgent(next.Agent)
+	case core.FollowUpWait:
+		return m.awaitAnswer(next.Wait)
+	case core.FollowUpReport:
+		return m.report(next)
+	}
+	return nil
+}
+
 // agentsOff says why no agent can start in the store's project, "" when one
 // can. It checks the project path again, as launchCmd does.
 func (m *Model) agentsOff() string {

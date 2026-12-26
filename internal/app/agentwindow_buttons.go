@@ -200,7 +200,7 @@ func (m *Model) runChatStep(step core.ChatStep) tea.Cmd {
 	switch step.Kind {
 	case core.ChatPrompts:
 		m.agentWin.input = ""
-		return m.sendPrompt(step.Prompt, true)
+		return m.sendPrompt(step.Prompt)
 	case core.ChatFocuses:
 		return m.focusOneAgent(step.Agent)
 	case core.ChatResumes:

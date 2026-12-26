@@ -788,7 +788,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		core.ApplyJoined(core.Joined(msg))
 		return m, modeCmd
 	case conversationAnsweredMsg:
-		return m, batchCmds(modeCmd, m.handleConversationAnswered(msg))
+		return m, batchCmds(modeCmd, m.follow(m.services.ApplyAnswer(m.logger(), &m.agentState, &m.agentConvs, core.Answer(msg))))
 	case agentResumedMsg:
 		m.agentState.EndResume(msg.agent.Session)
 		// Until a poll lists it, the resumed agent is live by the resume: a

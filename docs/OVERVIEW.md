@@ -33,8 +33,9 @@ internal/
                           What an agent gets of the context (agentcontext.go), the text of its
                           prompts and the status line of its answers (agentprompt.go), the agent
                           conversations of the store (conversations.go), one of them on screen with
-                          its context and its controls (chat.go), and the flow of one
-                          prompt, from the send to the answer (agentflow.go).
+                          its context and its controls (chat.go), the flow of one prompt, from the
+                          send to the answer (agentflow.go), and the work that follows a change of the
+                          agents (followups.go).
                           What the lists show: the filter text (query.go), the reads and their
                           order (lists.go) and the rows of the Agents tab (agentrows.go). Also
                           what Detail shows of an issue: the comment order, the relation groups,

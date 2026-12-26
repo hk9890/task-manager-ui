@@ -62,9 +62,14 @@ mise run quality     # the merge gate; see What the tools enforce
      `Server.runPrompt`): the first prompt is `Host.Start` without the focus, then `Host.Focus` when the
      `Terminal` button started it; a later one is `Host.Prompt`, after `Host.Resume` when the session is
      gone. `Host.Wait` and `Host.Read` then run on the store's context (`Model.awaitAnswer`,
-     `Server.awaitAnswer`), so a store switch ends the wait and drops the answer. The
-     parts of this flow, their order and what each one records are in `internal/core/agentflow.go`.
-     The app closes an agent only on an operator's close: `Close agent` in the window or the panel, a
+     `Server.awaitAnswer`), so a store switch ends the wait and drops the answer. The parts of this
+     flow are in `internal/core/agentflow.go`.
+   - What follows a delivery and an answer is a list of `core.FollowUp`
+     (`internal/core/followups.go`): the function that records the result returns it, and each interface
+     only runs it, as commands (`Model.follow`) or as goroutines (`Server.beginFollowUps`). Add a step to
+     that list, never to a handler of one interface. The interface decides whether the store that the
+     work began on is still open.
+   - The app closes an agent only on an operator's close: `Close agent` in the window or the panel, a
      close in the Sessions list, or on the Agents tab.
    - No prompt goes while the agent runs or needs you, while its last prompt has no
      answer yet, or, for a session the last poll did not show, before the first poll answers
@@ -145,7 +150,7 @@ it bans and why.
 | `internal/app` | the shell: mode lifecycle, routing, and selection and detail coordination (rule 8) |
 | `internal/mode` | the feature models of the surfaces, and the shell contracts they emit |
 | `internal/ui` | the renderers: a state struct in, a string out |
-| `internal/core` | what the app does, apart from any interface: the services, what the lists show, the rules behind the actions, and the state of the live agents (`AgentState`), of their last messages (`LastMessages`), of the agent conversations (`Conversations`) and of one on screen (`Chat`). One interface owns a state value and serialises every call to it. A function that blocks takes a context and returns a result; the shell calls it in a `tea.Cmd`. It starts no goroutine and locks nothing. It returns the reason for a refusal as plain text, never a toast, a style or a key name |
+| `internal/core` | what the app does, apart from any interface: the services, what the lists show, the rules behind the actions, and the state of the live agents (`AgentState`), of their last messages (`LastMessages`), of the agent conversations (`Conversations`) and of one on screen (`Chat`). One interface owns a state value and serialises every call to it. A function that blocks takes a context and returns a result; the shell calls it in a `tea.Cmd`. It starts no goroutine and locks nothing. It returns the reason for a refusal as plain text, never a toast, a style or a key name, and what follows a change of the agents as a list that the interface runs (`FollowUp`) |
 | `internal/web` | the web interface: the server, its gate and its pages ([The web interface](#the-web-interface)). It calls `internal/core` and draws with `html/template` |
 | `internal/repository` | the `Repository` interface and its backends: every issue read and write (rule 1) |
 | `internal/displaytext`, `internal/theme`, `internal/agent`, `internal/agentsession` | shared leaves: text cleaning, the names and colours of the themes, the agent host seam, the kept conversations |
@@ -230,8 +235,8 @@ And for the code around them:
   start on it: a second send would give it twice.
 - Apply an answer in `Server.awaitAnswer` only: it drops one that ends with the context of the store. A
   note in its place would keep `core.CatchUp` from the real answer after the next start.
-- Report the end of a turn with `Server.reportUnseen`: it leaves a notice only when no visible page shows
-  the conversation. The event stream names the chat of each visible page.
+- `Server.report` leaves a notice about a conversation only when no visible page shows it. The event
+  stream names the chat of each visible page.
 - htmx leaves the value of a button out when the button stands in a form that it does not send. For the
   addresses under `/chats`, `app.js` adds it, with the page and the chat of the tab.
 - Report an outcome with `Server.notify`, or `Server.addNotice` under the lock. A request for a region that fails answers with no text and
