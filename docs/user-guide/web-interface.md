@@ -102,6 +102,9 @@ to this machine, and the pages need JavaScript.
 - Another user of this machine who reads the printed address before you open it can use its token first.
   Your browser then says that it is not logged in. Log every browser out as above.
 - A bookmark names a page and not a store: it opens in the store that taskmgr-ui has open.
+- The page **Stores** lists the central stores only, as the terminal interface does. To return to a local
+  `.tasks` store after you opened another one, start taskmgr-ui again in its project.
+- A search or a filter holds 64 characters. The field takes no more.
 - After a restart, a form with changed text cannot be saved. Copy the text and load the page again.
 - A hidden tab gets no notice until you look at it. There are no desktop notifications.
 - A text shows as plain text and not as Markdown, with the reason above it, when it is longer than 64 KB, has

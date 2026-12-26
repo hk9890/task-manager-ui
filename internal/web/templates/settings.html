@@ -2,7 +2,7 @@
 {{template "region" .}}
 {{end}}
 
-{{define "region"}}<div id="region" class="settings" data-topics="theme" hx-sync="this:abort">
+{{define "region"}}<div id="region" class="settings" data-topics="theme issues" hx-sync="this:abort">
 <p class="empty">A choice is written to {{.Path}} at once.</p>
 {{range .Settings}}<form id="setting-{{.Key}}" hx-post="/settings" hx-swap="none" hx-sync="this:queue last" role="group" aria-labelledby="setting-{{.Key}}-title">
 <h2 id="setting-{{.Key}}-title">{{.Title}}</h2>

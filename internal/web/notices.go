@@ -57,7 +57,8 @@ func (s *Server) addNotice(added notice) (id int) {
 		if added.conv != nil || n.conv != nil {
 			return n.conv == added.conv
 		}
-		return n.Text == added.Text && n.Success == added.Success
+		// Two starts can have the same text, and each ends its own notice.
+		return !n.Progress && n.Text == added.Text && n.Success == added.Success
 	})
 	if len(s.notices) == maxNotices {
 		oldest := max(0, slices.IndexFunc(s.notices, func(n notice) bool { return n.Success }))

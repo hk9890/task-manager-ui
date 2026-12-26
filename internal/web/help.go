@@ -35,7 +35,7 @@ var helpPages = []helpPage{
 	{"Issue", "/issues/{id}", "One issue: its description, notes, comments, fields, relations and agents. Add, edit and delete comments here, and start a launcher on the issue."},
 	{"New issue", "/issues/new", "The form that creates an issue."},
 	{"Edit issue", "/issues/{id}/edit", "The form for all fields of an issue, its description included. The field Status closes and reopens it. Nothing is written before Save."},
-	{"Stores", "/stores", "The central stores of this machine. Open changes the store of every open page. When taskmgr-ui starts in a directory with no store, a form here creates one. The store name at the top leads here."},
+	{"Stores", "/stores", "The central stores of this machine. A local .tasks store is not listed: open it by starting taskmgr-ui in its project. Open changes the store of every open page. When taskmgr-ui starts in a directory with no store, a form here creates one. The store name at the top leads here."},
 	{"Settings", "/settings", "The theme, and the glyph set of the terminal interface. A choice is written to the config file at once."},
 	{"Help", "/help", "This page."},
 }

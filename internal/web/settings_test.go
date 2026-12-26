@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -39,6 +41,31 @@ func TestAThemeReachesEveryPageAndTheFile(t *testing.T) {
 		assertHas(t, h.get("/board").Body.String(), `data-theme="catppuccin-latte"`)
 		assertHas(t, h.get("/settings").Body.String(), `value="catppuccin-latte" aria-pressed="true"`, `value="catppuccin-mocha" aria-pressed="false"`)
 		other.leave()
+	})
+}
+
+// Reload names a topic that the settings follow, and the read after it is of
+// the file.
+func TestReloadShowsAThemeThatAnotherProgramWrote(t *testing.T) {
+	t.Parallel()
+
+	inBubble(t, func(t *testing.T, h *harness) {
+		h.writeConfig(t, "ui:\n  theme: catppuccin-mocha\n")
+		page := h.open(h.load(t), nil)
+		region := h.region("/settings").Body.String()
+		assertHas(t, region, `value="catppuccin-mocha" aria-pressed="true"`)
+		h.writeConfig(t, "ui:\n  theme: catppuccin-latte\n")
+		if w := h.do(h.request(http.MethodPost, "/reload")); w.Code != http.StatusNoContent {
+			t.Fatalf("reload: %d, want 204", w.Code)
+		}
+
+		waited := regexp.MustCompile(`data-topics="([^"]+)"`).FindStringSubmatch(region)
+		sent := page.topics()
+		if waited == nil || !slices.ContainsFunc(strings.Fields(waited[1]), func(topic string) bool { return slices.Contains(sent, topic) }) {
+			t.Errorf("a reload sent %q, and the settings wait for %q", sent, waited)
+		}
+		assertHas(t, h.region("/settings").Body.String(), `value="catppuccin-latte" aria-pressed="true"`, `value="catppuccin-mocha" aria-pressed="false"`)
+		page.leave()
 	})
 }
 

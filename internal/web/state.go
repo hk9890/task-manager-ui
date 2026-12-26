@@ -20,6 +20,9 @@ type openStore struct {
 	// it, so a page of an earlier process acts on no wrong store. An issue ID
 	// proves nothing, because two stores can have one prefix.
 	number string
+	// fromLocal says that this store, or one that was open before it, is local:
+	// the store list does not have it.
+	fromLocal bool
 	// ctx ends when another store takes the place of this one, and leave ends
 	// it.
 	ctx   context.Context
@@ -36,11 +39,12 @@ func (o openStore) isOpen() bool {
 func (s *Server) setStore(ctx context.Context, leave context.CancelFunc, services core.Services, startup core.Startup) {
 	s.openings++
 	s.store = openStore{
-		services: services,
-		startup:  startup,
-		number:   s.process + "-" + strconv.Itoa(s.openings),
-		ctx:      ctx,
-		leave:    leave,
+		services:  services,
+		startup:   startup,
+		number:    s.process + "-" + strconv.Itoa(s.openings),
+		fromLocal: s.store.fromLocal || isLocal(services),
+		ctx:       ctx,
+		leave:     leave,
 	}
 	s.watched = false
 	s.agentState.LeaveStore()
