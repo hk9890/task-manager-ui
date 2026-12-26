@@ -1233,7 +1233,8 @@ conversation with one coding agent, over the live screen
 - A string the app did not write — a directory name, a path, an error text that embeds one — is
   cleaned with `internal/displaytext` before it is drawn. A newline in it adds a line to the frame
   and puts every click below a row off; an escape sequence runs in the terminal; a bidirectional
-  override reorders the cells beside it. The value a file or store operation uses stays raw, so
+  override reorders the cells beside it; a Unicode tag character outside a flag emoji is text that an
+  agent reads and the operator does not see, so it shows as `{U+E0061}`. The value a file or store operation uses stays raw, so
   the cleaning is at the places such a text passes on its way to the screen:
   - where a display-only value enters: `StoreName`, the path and detail of a catalog entry, and
     the sync branch in `SyncStatus` (`internal/storecatalog/taskmgr`);
@@ -1254,7 +1255,9 @@ conversation with one coding agent, over the live screen
     is the value that is written;
   - the source of a body, in `markdown.Renderer.RenderReadOnly` and `markdown.RenderPlain`
     (`drawable`), which also expands a TAB to its 4-cell stop: a TAB measures as no cell and the
-    terminal draws it to the next stop, so a line with one runs past its pane.
+    terminal draws it to the next stop, so a line with one runs past its pane. glamour turns a
+    character reference such as `&#27;` into its character later, so `drawableReferences` cleans
+    the references of a Markdown body before the render.
 
   A new place that draws such a string calls `displaytext.OneLine` itself. A log record is not
   cleaned ([MONITORING.md](MONITORING.md#what-a-healthy-run-logs-after-startup)).
