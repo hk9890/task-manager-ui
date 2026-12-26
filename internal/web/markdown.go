@@ -109,23 +109,27 @@ func renderMarkdown(source string) template.HTML {
 			reason = "Shown as plain text, because its links repeat more than 1 MB of addresses and titles."
 		}
 	}
-	var out bytes.Buffer
 	if reason != "" {
-		out.WriteString(`<p class="code-info">` + reason + "</p>\n" + `<pre class="source">`)
-		out.Write(util.EscapeHTML([]byte(source)))
-		out.WriteString("</pre>\n")
-	} else {
-		// Only the writer can fail, and a buffer does not.
-		_ = issueMarkdown.Renderer().Render(&out, []byte(source), document)
+		// The source is cleaned and not the output: escaped, it can be six
+		// times as long.
+		plain := util.EscapeHTML([]byte(cleanLines(source)))
+		return template.HTML(`<p class="code-info">` + reason + "</p>\n" + `<pre class="source">` + string(plain) + "</pre>\n")
 	}
+	var out bytes.Buffer
+	// Only the writer can fail, and a buffer does not.
+	_ = issueMarkdown.Renderer().Render(&out, []byte(source), document)
 	// The output is cleaned and not the source, because a character reference
-	// such as &#x202e; becomes its character on the way. A tab stays: it
-	// indents code.
-	parts := strings.Split(out.String(), "\t")
+	// such as &#x202e; becomes its character on the way.
+	return template.HTML(cleanLines(out.String()))
+}
+
+// cleanLines is displaytext.Lines, but a tab stays: it indents code.
+func cleanLines(s string) string {
+	parts := strings.Split(s, "\t")
 	for i, part := range parts {
 		parts[i] = displaytext.Lines(part)
 	}
-	return template.HTML(strings.Join(parts, "\t"))
+	return strings.Join(parts, "\t")
 }
 
 // longRows puts the cells that a table row has beyond the header, which the
