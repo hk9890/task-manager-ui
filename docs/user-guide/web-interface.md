@@ -83,7 +83,8 @@ to this machine, and the pages need JavaScript.
   the issue editor does this.
 - The key bindings of the config do not apply. `tab`, `enter` and `esc` work as in every web page, and
   `ctrl+enter` sends a form.
-- The agent window is a panel beside the page. `enter` sends the prompt and `shift+enter` starts a new
+- The agent window is a panel beside the page. In a browser window below 1000 pixels it stands over the
+  page, and **Hide** gives the page back. `enter` sends the prompt and `shift+enter` starts a new
   line. A prompt that does not reach the agent comes back into the field, unless you typed another one.
 - Outcomes show as notices at the bottom left. A success goes away by itself; an error and an agent
   answer stay until you dismiss or open them.
