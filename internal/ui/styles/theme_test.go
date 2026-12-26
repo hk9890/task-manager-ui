@@ -206,9 +206,9 @@ func TestEveryPairTheChromeDrawsStaysTwoColoursOnEveryTerminal(t *testing.T) {
 	})
 }
 
-// TestTheRedRolesStayRedOnEveryTerminal: Latte's Red is nearest to a grey of
-// the 256 colours and to bright black of the 16, so P0, the bug type, a
-// blocked issue and every error were grey, P0 quieter than P1.
+// TestTheRedRolesStayRedOnEveryTerminal: a colour conversion drew latte's Red
+// as a grey of the 256 colours and as bright black of the 16, so P0, the bug
+// type, a blocked issue and every error were grey, P0 quieter than P1.
 func TestTheRedRolesStayRedOnEveryTerminal(t *testing.T) {
 	applyOnEveryTerminal(t, func(name, themeName string, profile colorprofile.Profile) {
 		for _, role := range []struct {

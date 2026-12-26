@@ -72,28 +72,28 @@ func applyPalette(p theme.Palette, profile colorprofile.Profile) {
 
 	// The hover is one surface below the selection, so it stands between the
 	// terminal's background and the selection: lighter than the background on
-	// a dark flavour, darker on latte. A 256-colour terminal draws
-	// the two surfaces of a dark flavour as one palette entry, and the mantle
-	// under them as the entry of the background. The hover is a grey of the
-	// ramp there, which no other role is drawn in. The 16 colours have no
-	// entry between the background and the selection, so the hover draws no
-	// band on them.
+	// a dark flavour, darker on latte. The hover is a grey of the ramp on 256
+	// colours, which no other role is drawn in. The 16 colours have no entry
+	// between the background and the selection, so the hover draws no band on
+	// them.
 	hover := c(p.Surface0)
 	// A terminal of fewer colours draws every other colour in the palette
-	// entry nearest to it. That entry is a grey for latte's Red, so Red is
-	// the nearest entry of the colour cube on 256 colours and the red of the
-	// 16. On 16 colours latte's Surface1 is the bright blue of its Mauve and
-	// Blue, so the selection surface is the grey next to the background; on
-	// latte that is the light grey the muted text converts to, so the muted
-	// text is the dark grey.
-	red, surface1, overlay0 := c(p.Red), c(p.Surface1), c(p.Overlay0)
+	// entry nearest to it. Which entry that is changes with the version of the
+	// conversion library, so a colour that must keep its hue or stand apart
+	// from another is chosen here. Red is the nearest entry of the colour cube
+	// on 256 colours and a red of the 16. On 16 colours the selection surface
+	// is the grey next to the background, the muted text the other grey, and
+	// Overlay1, which stands on the selection too, the blue.
+	red, surface1 := c(p.Red), c(p.Surface1)
+	overlay0, overlay1 := c(p.Overlay0), c(p.Overlay1)
 	switch profile {
 	case colorprofile.ANSI256:
 		hover = greyRamp(p.Surface0)
 		red = colourCube(p.Red)
 	case colorprofile.ANSI:
 		hover = lipgloss.NoColor{}
-		red, surface1 = ansi.BrightRed, ansi.BrightBlack
+		overlay1 = ansi.Blue
+		red, surface1, overlay0 = ansi.BrightRed, ansi.BrightBlack, ansi.White
 		if !p.Dark {
 			red, surface1, overlay0 = ansi.Red, ansi.White, ansi.BrightBlack
 		}
@@ -107,7 +107,7 @@ func applyPalette(p theme.Palette, profile colorprofile.Profile) {
 
 	ShellTabActiveTextColor = c(p.Mauve)
 	ShellTabActiveBgColor = surface1
-	ShellTabInactiveColor = c(p.Overlay1)
+	ShellTabInactiveColor = overlay1
 	ShellTabHoverColor = c(p.Text)
 	ShellHoverBgColor = hover
 	ShellFooterHelpColor = overlay0
@@ -127,7 +127,7 @@ func applyPalette(p theme.Palette, profile colorprofile.Profile) {
 
 	BorderDefaultColor = c(p.Surface2)
 	OverlayTitleColor = c(p.Text)
-	OverlayBorderColor = c(p.Overlay1)
+	OverlayBorderColor = overlay1
 	BorderHighlightFocusColor = c(p.Mauve)
 
 	ButtonTextColor = c(p.Base)
@@ -151,23 +151,23 @@ func applyPalette(p theme.Palette, profile colorprofile.Profile) {
 	IssueTypeTaskColor = c(p.Blue)
 	IssueTypeFeatureColor = c(p.Green)
 	IssueTypeEpicColor = c(p.Mauve)
-	IssueTypeChoreColor = c(p.Overlay1)
+	IssueTypeChoreColor = overlay1
 	IssueTypeDocColor = c(p.Teal)
 
 	IssuePriorityP0Color = red
 	IssuePriorityP1Color = c(p.Peach)
-	IssuePriorityP2Color = c(p.Overlay1)
-	IssuePriorityP3Color = c(p.Overlay1)
+	IssuePriorityP2Color = overlay1
+	IssuePriorityP3Color = overlay1
 
 	IssueStatusOpenColor = c(p.Subtext0)
 	IssueStatusReadyColor = c(p.Teal)
 	IssueStatusInProgressColor = c(p.Blue)
 	IssueStatusBlockedColor = red
-	IssueStatusClosedColor = c(p.Overlay1)
+	IssueStatusClosedColor = overlay1
 	IssueStatusDeferredColor = c(p.Lavender)
 
 	AgentRunningColor = c(p.Green)
-	AgentIdleColor = c(p.Overlay1)
+	AgentIdleColor = overlay1
 	AgentAttentionColor = c(p.Peach)
 
 	buildStyles()

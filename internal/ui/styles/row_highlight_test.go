@@ -94,9 +94,8 @@ func applyOnEveryTerminal(t *testing.T, check func(name, themeName string, profi
 // TestHoverIsOneSurfaceBelowTheSelectionWhereTheTerminalCanDrawIt: in true
 // colour the row or the button under the pointer is lit a step below the
 // selected row, and both stand apart from the terminal's background: lighter
-// on a dark flavour, darker on latte. A
-// 256-colour terminal draws those two surfaces as one entry, so the hover is a
-// grey of the ramp there, and the 16 colours have no entry for it.
+// on a dark flavour, darker on latte. On 256 colours the hover is a grey of the
+// ramp, and the 16 colours have no entry for it.
 func TestHoverIsOneSurfaceBelowTheSelectionWhereTheTerminalCanDrawIt(t *testing.T) {
 	applyOnEveryTerminal(t, func(name, themeName string, profile colorprofile.Profile) {
 		palette := theme.Colours(themeName)
@@ -142,10 +141,10 @@ func TestHoverIsOneSurfaceBelowTheSelectionWhereTheTerminalCanDrawIt(t *testing.
 }
 
 // TestHoverRolesStayDistinctOnEveryTerminal: a hover role says something only
-// while it differs from the role next to it. Surface0 and Surface1 of the dark
-// themes are one 256-colour palette entry, the mantle is the entry of the
-// background, and the hovered tab's light value was the inactive tab's, so on
-// those terminals the pointer marked nothing.
+// while it differs from the role next to it. A colour conversion drew Surface0
+// and Surface1 of the dark themes as one 256-colour palette entry and the mantle
+// as the entry of the background, and the hovered tab's light value was the
+// inactive tab's, so on those terminals the pointer marked nothing.
 func TestHoverRolesStayDistinctOnEveryTerminal(t *testing.T) {
 	applyOnEveryTerminal(t, func(name, themeName string, profile colorprofile.Profile) {
 		hover := bandOf(RowHoverBgColor)
