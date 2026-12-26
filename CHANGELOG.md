@@ -6,6 +6,60 @@ history readable from a checkout with no network.
 Each [GitHub release](https://github.com/hk9890/task-manager-ui/releases)
 carries its `vX.Y.Z` section of this file as its notes.
 
+## v0.27.0
+
+- **Action required if your config uses `alt+y`: it now copies the ID of the
+  selected issue.** A config that binds `alt+y` to another shell action no longer
+  starts, and the error names both: `key "alt+y" conflicts between actions`. Give
+  that action another key, or move the new one with `copy_issue_id`.
+- **New: a web interface.** `taskmgr-ui --ui=web` shows the issues of the store
+  in a browser on the same machine, and `--ui=both` runs it beside the terminal
+  interface. It has the board with drag and drop, the issues with their comments
+  and relations, Docs, the store search, the stores, the launchers and the
+  agents, with a panel to talk to an agent on every page. It prints an address to
+  open, and only a browser that is logged in with it gets a page. Nothing changes
+  without `--ui`: no port opens.
+  [`docs/user-guide/web-interface.md`](https://github.com/hk9890/task-manager-ui/blob/v0.27.0/docs/user-guide/web-interface.md)
+  has the login, the port and the limits.
+- **Security: an issue could hide instructions to an agent from you.** Whoever
+  can write an issue in a store you open could put a sentence in invisible
+  Unicode tag characters in a title, a label, a description or a comment. An
+  agent reads it, and you did not see it. The defaults did not protect you. Each
+  tag character now shows as its code, such as `{U+E0061}`, except in the flags of
+  England, Scotland and Wales. Other invisible characters still do not show. A
+  description or a comment could also send control characters to the terminal
+  through a character reference; these do not reach it any more.
+- **`Close agent` asks first while a prompt waits for its answer or an agent
+  starts.** Before, the close could fail with "the agent is running", or end an
+  agent that just started.
+- **Times of issues and comments are in the time zone of the machine.** They were
+  in UTC, with no zone shown.
+- **Fixed: an agent conversation could lose turns.** Two running copies of
+  taskmgr-ui on one store wrote over the turns of each other, a quit right after
+  a prompt could lose it, and a power loss could empty the file. A refused prompt
+  also hid the answer to the one before it.
+- **Fixed: an answer you missed now shows in an open agent window.** You had to
+  hide the window and open it again.
+- **Fixed: a save could reopen an issue that was closed since the editor opened,**
+  and delete its close reason. The save is now refused and says why.
+- **Fixed: a store that cannot be read says why.** A board column wraps the
+  error over several lines, so the file and its repair can be read. While the
+  column still has issues, the error takes at most half of it. When the store was
+  moved or deleted, each read and write says to open it again.
+- **Fixed: a slow disk no longer freezes the app when the agent window opens.**
+  The window says `reading…` until your conversations are read. A quit during
+  that time loses a prompt that you just entered.
+- **Fixed: the Docs preview stayed empty after the store picker closed,** when the
+  docs arrived while the picker was open.
+- **Fixed: a drag on the edit button could open the editor under the selected
+  text.** After `Quote in a comment` from there, `esc` did not leave the editor.
+- **Changed: the muted text of the dark themes is light grey on a terminal with 16
+  colours.** It was blue on `catppuccin-mocha` and cyan on `catppuccin-macchiato`.
+- **Changed: three log records.** `failed to list central task-manager stores` is
+  now WARN, not ERROR. `dashboard refresh failed; keeping the last loaded columns`
+  and `load-more for Done column failed` now give the cause in `error`, not in
+  `err`. Change a log filter that uses the old level or field.
+
 ## v0.26.0
 
 - **Action required: the agent window's own commands are now buttons.**
