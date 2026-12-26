@@ -18,6 +18,10 @@ type Conversation struct {
 	Kept  agentsession.Session
 	Agent agent.Agent
 	Busy  bool
+
+	// sendingIn is the store a prompt is on its way in, from PreparePrompt to
+	// its delivery, else "".
+	sendingIn string
 }
 
 // Started reports whether the conversation has an agent, live or gone.
@@ -35,9 +39,10 @@ func (c *Conversation) Title() string {
 // Conversations is the agent conversations of the store an interface shows.
 // The zero value is ready to use.
 type Conversations struct {
-	// list holds the newest first, read from the session file once (loaded).
-	list   []*Conversation
-	loaded bool
+	// list holds the newest first.
+	list []*Conversation
+	// sending is the ones of the stores left with a prompt still on its way.
+	sending []*Conversation
 	// unreadable is true when the session file did not read: nothing is then
 	// saved over it, because it may hold conversations a save would lose.
 	unreadable bool
@@ -48,29 +53,77 @@ type Conversations struct {
 }
 
 // LeaveStore forgets the conversations, which belong to the store the
-// interface leaves. The numbers of its saves go on.
+// interface leaves. The numbers of its saves go on, and the prompts on their
+// way: the delivery of each still comes.
 func (c *Conversations) LeaveStore() {
-	*c = Conversations{saveGen: c.saveGen, saver: c.saver}
+	sending := slices.DeleteFunc(append(c.sending, c.list...), func(conv *Conversation) bool { return conv.sendingIn == "" })
+	*c = Conversations{sending: sending, saveGen: c.saveGen, saver: c.saver}
 }
 
-// Load reads the conversations of the store at storeDir kept in dir, on the
-// first call for a store only. An empty dir keeps none.
-func (c *Conversations) Load(logger *slog.Logger, dir, storeDir string) {
-	if dir == "" || c.loaded {
-		return
+// KeptConversations is one read of the session file of a store.
+type KeptConversations struct {
+	store    string
+	sessions []agentsession.Session
+	err      error
+}
+
+// ReadConversations reads the conversations kept of the store, for
+// Conversations.Take: none when nothing is kept. It blocks.
+func (s Services) ReadConversations() KeptConversations {
+	kept := KeptConversations{store: s.ActiveStorePath}
+	if s.AgentSessions != "" {
+		kept.sessions, kept.err = agentsession.Load(s.AgentSessions, s.ActiveStorePath, time.Now())
 	}
-	c.loaded = true
-	sessions, err := agentsession.Load(dir, storeDir, time.Now())
-	if err != nil {
+	return kept
+}
+
+// Take joins kept to the conversations of the open store, for each time one is
+// opened: another instance of the app can have added a conversation, or turns
+// to one that a chat shows. One with a prompt still on its way since the
+// interface left this store is here again.
+func (c *Conversations) Take(logger *slog.Logger, kept KeptConversations) {
+	for _, conv := range c.sending {
+		if conv.sendingIn != "" && conv.sendingIn == kept.store {
+			c.Add(conv)
+		}
+	}
+	c.sending = slices.DeleteFunc(c.sending, func(conv *Conversation) bool { return conv.sendingIn == "" || conv.sendingIn == kept.store })
+	if kept.err != nil {
+		if !c.unreadable {
+			logger.Warn("agent sessions not loaded", "error", kept.err)
+		}
 		c.unreadable = true
-		logger.Warn("agent sessions not loaded", "error", err)
 		return
 	}
-	slices.SortFunc(sessions, func(a, b agentsession.Session) int { return b.Updated.Compare(a.Updated) })
-	c.list = nil
-	for _, s := range sessions {
-		c.list = append(c.list, &Conversation{Kept: s})
+	c.unreadable = false
+	for _, s := range kept.sessions {
+		conv := &Conversation{Kept: s}
+		if at := slices.IndexFunc(c.list, func(held *Conversation) bool { return held.Kept.Same(s) }); at >= 0 {
+			conv = c.list[at]
+			later := s.Updated.After(conv.Kept.Updated)
+			conv.Kept = conv.Kept.Merge(s)
+			if !later {
+				continue
+			}
+			c.list = slices.Delete(c.list, at, at+1)
+		}
+		at := slices.IndexFunc(c.list, func(held *Conversation) bool { return held.Kept.Updated.Before(conv.Kept.Updated) })
+		if at < 0 {
+			at = len(c.list)
+		}
+		c.list = slices.Insert(c.list, at, conv)
 	}
+}
+
+// Rejoin reports whether the interface is back in the store that the prompt of
+// d began in, with its conversation among the ones of kept, the open store:
+// ApplyDelivery then records d as if the interface had never left.
+func (c *Conversations) Rejoin(logger *slog.Logger, kept KeptConversations, d PromptDelivery) bool {
+	if d.store == "" || kept.store != d.store {
+		return false
+	}
+	c.Take(logger, kept)
+	return slices.Contains(c.list, d.Conv)
 }
 
 // Save takes a snapshot of the conversations and returns the write of it to

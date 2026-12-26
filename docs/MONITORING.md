@@ -168,7 +168,8 @@ and errors reach stderr too.
   change. Each open or reload of the picker reads it again and logs again.
 - `agent sessions not loaded` (WARN, with `error`) — the session file of the store could not be
   read or parsed when the agent window or the agent panel of the web interface opened
-  (`internal/core/conversations.go`). It opens with no stored conversation; the Sessions list shows no stored conversation.
+  (`internal/core/conversations.go`). It opens without the stored conversations. Each open reads the
+  file again, and the record comes once until a read succeeds.
 - `agent sessions not saved` (WARN, with `error`) — a conversation could not be written to the
   session file (`internal/core/conversations.go`, and `internal/core/agentflow.go` for the store
   the operator left). The window still shows it; it is gone after a restart.

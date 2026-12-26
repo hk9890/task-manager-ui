@@ -916,3 +916,67 @@ func TestPromptPollSwitchAndRenderAtOnce(t *testing.T) {
 		t.Errorf("%d goroutines are left", h.working)
 	}
 }
+
+// Back in the store before the start ended, the panel shows the agent and its
+// answer, and the next prompt starts no second agent.
+func TestAStartEndsInTheStoreThatIsOpenAgain(t *testing.T) {
+	t.Parallel()
+
+	inChat(t, func(t *testing.T, h *harness) {
+		h.offerProject(t, "other")
+		h.offerRepo("demo", h.repo)
+		back := h.catalog.Opens["demo"]
+		back.ProjectPath = h.opts.Services.ProjectRoot
+		h.catalog.Opens["demo"] = back
+		stepped := &steppedHost{FakeAgentHost: h.agents, method: "Start", step: make(chan struct{})}
+		h.store.services.Agents = stepped
+		h.send(t, h.openChat(t, "issue", "demo-2"), "first prompt")
+		for _, store := range []string{"other", "demo"} {
+			assertLeadsToTheBoard(t, h.post("/stores/open", named(store)))
+			synctest.Wait()
+		}
+		p := h.openChat(t, "issue", "demo-2")
+		assertHas(t, p.body, "first prompt")
+		if w := h.press("send", p, "too early"); w.Code != http.StatusUnprocessableEntity {
+			t.Errorf("a prompt during the start: %d", w.Code)
+		}
+
+		close(stepped.step)
+		synctest.Wait()
+		assertHas(t, h.get("/chats/"+p.number).Body.String(), "first prompt", "<em>is</em> so")
+		h.send(t, p, "second prompt")
+		if starts, prompts := len(h.callsOf("Start")), len(h.callsOf("Prompt")); starts != 1 || prompts != 1 {
+			t.Errorf("%d starts and %d prompts, want the second prompt at the same agent", starts, prompts)
+		}
+		if kept := h.keptIn(t, "/stores/demo"); len(kept) != 1 || kept[0].Session != "s-9" {
+			t.Errorf("the file keeps %+v", kept)
+		}
+	})
+}
+
+// The panel shows the turns that another interface added since, also to the
+// chat that is open.
+func TestThePanelShowsTheTurnsOfAnotherInterface(t *testing.T) {
+	t.Parallel()
+
+	inChat(t, func(t *testing.T, h *harness) {
+		p := h.openChat(t, "issue", "demo-2")
+		h.send(t, p, "web asks")
+		kept := h.keptIn(t, "/stores/demo")[0]
+		time.Sleep(time.Second)
+		if err := agentsession.Amend(h.opts.Services.AgentSessions, "/stores/demo", kept.Created, func(s *agentsession.Session) {
+			s.Updated = time.Now()
+			s.Turns = append(s.Turns, agentsession.Turn{Role: agentsession.RoleYou, Text: "tui asks", At: s.Updated, Sent: true},
+				agentsession.Turn{Role: agentsession.RoleAgent, Text: "To the terminal.", At: s.Updated})
+		}); err != nil {
+			t.Fatal(err)
+		}
+
+		assertHas(t, h.get("/chats/"+p.number).Body.String(), "web asks", "tui asks", "To the terminal.")
+		time.Sleep(time.Second)
+		h.send(t, p, "web asks again")
+		if kept := h.keptIn(t, "/stores/demo"); len(kept) != 1 || len(kept[0].Turns) != 6 {
+			t.Errorf("the file keeps %+v, want the six turns", kept)
+		}
+	})
+}

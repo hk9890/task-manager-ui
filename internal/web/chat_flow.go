@@ -230,8 +230,9 @@ func (s *Server) saveConversations() func() {
 
 // promptDelivered records how a prompt of store ended, and waits for the answer
 // to one the agent took. One of a store that is not open now goes to the file of
-// that store alone. The stop does not drop a delivery: else the next start knows
-// no agent of the conversation.
+// that store alone, and one of a store that is open again to its conversation
+// there. The stop does not drop a delivery: else the next start knows no agent of
+// the conversation.
 func (s *Server) promptDelivered(store openStore, d core.PromptDelivery, focus bool) {
 	if d.LinkErr != nil {
 		core.LogWriteFailure(s.log, "", d.LinkErr)
@@ -239,7 +240,7 @@ func (s *Server) promptDelivered(store openStore, d core.PromptDelivery, focus b
 	var save func()
 	var result core.DeliveryResult
 	pollInFlight := false
-	if !s.withStore(store.number, func() {
+	record := func() {
 		chats := make([]*core.Chat, len(s.chats))
 		for i, open := range s.chats {
 			chats[i] = &open.Chat
@@ -255,14 +256,24 @@ func (s *Server) promptDelivered(store openStore, d core.PromptDelivery, focus b
 		}
 		s.feed.publish(topicChat, "")
 		save = s.saveConversations()
-	}) {
+	}
+	if !s.withStore(store.number, record) {
+		kept := store.services.ReadConversations()
 		s.mu.Lock()
-		save = core.ApplyLeftDelivery(s.log, &s.agentState, d)
+		back := s.store.services.ActiveStorePath == store.services.ActiveStorePath && s.conversations.Rejoin(s.log, kept, d)
+		if back {
+			store = s.store
+			record()
+		} else {
+			save = core.ApplyLeftDelivery(s.log, &s.agentState, d)
+		}
 		s.mu.Unlock()
-		report, failed := d.ReportLeft()
-		s.notify(displaytext.OneLine(report), !failed)
-		runSave(save)
-		return
+		if !back {
+			report, failed := d.ReportLeft()
+			s.notify(displaytext.OneLine(report), !failed)
+			runSave(save)
+			return
+		}
 	}
 	runSave(save)
 	// A start links its agent also when the prompt failed.

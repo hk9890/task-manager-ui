@@ -39,7 +39,7 @@ func newFlow(t *testing.T, live ...agent.Agent) *flow {
 	}
 	f.chat = &Chat{Conv: &Conversation{}, Chips: AgentContext{Issue: selectedIssue("demo-1", "open")}.Chips()}
 	f.conv = f.chat.Conv
-	f.conversations.Load(quiet, f.services.AgentSessions, f.services.ActiveStorePath)
+	f.conversations.Take(quiet, f.services.ReadConversations())
 	return f
 }
 
@@ -345,7 +345,7 @@ func TestADeliveryAfterAStoreSwitchGoesToTheFileOfItsStore(t *testing.T) {
 
 		f.agents.LeaveStore()
 		f.conversations.LeaveStore()
-		f.conversations.Load(quiet, dir, "/stores/b")
+		f.conversations.Take(quiet, Services{AgentSessions: dir, ActiveStorePath: "/stores/b"}.ReadConversations())
 		if keep := ApplyLeftDelivery(quiet, f.agents, work.Run(context.Background())); keep != nil {
 			keep()
 		}
@@ -451,6 +451,8 @@ func TestCatchUpGetsTheAnswerOfASentPromptOnly(t *testing.T) {
 		"prompt never arrived":  {live: []agent.Agent{idle}, turns: []agentsession.Turn{{Role: agentsession.RoleYou, Text: "lost"}}},
 		"prompt with an answer": {live: []agent.Agent{idle}, turns: []agentsession.Turn{sent, {Role: agentsession.RoleAgent, Text: "done"}}},
 		"no turn":               {live: []agent.Agent{idle}},
+		"a note after a prompt": {live: []agent.Agent{idle}, turns: []agentsession.Turn{sent, {Role: agentsession.RoleNote, Text: "Not sent."}}, calls: []string{"Read"}},
+		"a note for an answer":  {live: []agent.Agent{idle}, turns: []agentsession.Turn{sent, {Role: agentsession.RoleNote, Text: "No answer: down", Ends: true}, {Role: agentsession.RoleNote, Text: "Not sent."}}},
 	} {
 		f := newFlow(t, tc.live...)
 		f.host.Said = "Done at last."
@@ -510,4 +512,139 @@ func TestJoinFillsAnEmptyTranscript(t *testing.T) {
 			t.Errorf("read %v, turns %+v; want nothing", read != nil, f.conv.Kept.Turns)
 		}
 	})
+}
+
+// A second prompt during the start is refused with a note. The answer to the
+// first one is still there after the store was left and opened again.
+func TestARefusedPromptDoesNotHideTheAnswerOfTheOneBefore(t *testing.T) {
+	t.Parallel()
+	f := newFlow(t)
+	f.host.Said = "The answer."
+	work := f.prepare(t, "why")
+	if _, ok := f.services.PreparePrompt(quiet, f.agents, f.conversations, f.conv, PromptRequest{Shown: "hurry", Text: "hurry"}); ok {
+		t.Fatal("fixture: the second prompt was taken")
+	}
+	ApplyDelivery(f.agents, work.Run(context.Background()), f.chat)
+	f.conversations.Save(quiet, f.services.AgentSessions, f.services.ActiveStorePath)()
+
+	f.conversations.LeaveStore()
+	f.conversations.Take(quiet, f.services.ReadConversations())
+	f.conv = f.conversations.SessionEntries(nil)[0].Conv
+	f.agents = polled(t, idleAgent)
+	catchUp := CatchUp(f.agents, f.host, f.conv)
+	if catchUp == nil {
+		t.Fatalf("nothing to catch up on in %+v", f.conv.Kept.Turns)
+	}
+	ApplyAnswer(f.agents, catchUp(context.Background()))
+	if f.lastTurn().Text != "The answer." {
+		t.Errorf("last turn = %+v, want the answer", f.lastTurn())
+	}
+}
+
+// Back in the store before the start ended, the conversation is the one that
+// the start is for: it takes no second prompt, and then has the agent.
+func TestAStartLandsInTheConversationOfAStoreOpenedAgain(t *testing.T) {
+	t.Parallel()
+	for name, keeps := range map[string]bool{"kept": true, "no session file": false} {
+		f := newFlow(t)
+		if !keeps {
+			f.services.AgentSessions = ""
+		}
+		work, _ := f.services.PreparePrompt(quiet, f.agents, f.conversations, f.conv, PromptRequest{Shown: "first", Text: "first", Chips: f.chat.Chips})
+		runs(work.Save)
+		other := Services{AgentSessions: f.services.AgentSessions, ActiveStorePath: "/stores/b"}
+		for _, s := range []Services{other, f.services, other, f.services} {
+			f.conversations.LeaveStore()
+			f.conversations.Take(quiet, s.ReadConversations())
+			if entries := f.conversations.SessionEntries(nil); len(entries) != 0 && s.ActiveStorePath == "/stores/b" {
+				t.Fatalf("%s: the other store lists %+v", name, entries)
+			}
+		}
+
+		chat := &Chat{}
+		chat.Open(f.conversations, AgentContext{Issue: selectedIssue("demo-1", "open")})
+		if _, ok := f.services.PreparePrompt(quiet, f.agents, f.conversations, chat.Conv, PromptRequest{Shown: "second", Text: "second"}); ok {
+			t.Errorf("%s: a second prompt went during the start", name)
+		}
+		d := work.Run(context.Background())
+		if f.conversations.Rejoin(quiet, other.ReadConversations(), d) {
+			t.Errorf("%s: the delivery joined the other store", name)
+		}
+		if !f.conversations.Rejoin(quiet, f.services.ReadConversations(), d) {
+			t.Fatalf("%s: the delivery did not find its conversation", name)
+		}
+		if result := ApplyDelivery(f.agents, d, chat); result.Outcome != PromptTaken || chat.Conv.Kept.Session != idleAgent.Session || !chat.Conv.Kept.Turns[0].Sent {
+			t.Errorf("%s: %+v on %+v, want the agent and the prompt sent", name, result, chat.Conv.Kept)
+		}
+	}
+}
+
+func runs(save func()) {
+	if save != nil {
+		save()
+	}
+}
+
+// Two interfaces hold one conversation. What each asked is in the file, and in
+// the transcript of both once it is opened again.
+func TestTwoInterfacesKeepTheTurnsOfOneConversation(t *testing.T) {
+	t.Parallel()
+	web := newFlow(t)
+	web.deliver(t, "first")
+	web.answer()
+	save := func(f *flow) { f.conversations.Save(quiet, f.services.AgentSessions, f.services.ActiveStorePath)() }
+	save(web)
+	tui := newFlow(t, idleAgent)
+	tui.services.AgentSessions = web.services.AgentSessions
+	open := func(f *flow) {
+		f.conversations.Take(quiet, f.services.ReadConversations())
+		f.chat = &Chat{}
+		f.chat.Open(f.conversations, AgentContext{Issue: selectedIssue("demo-1", "open")})
+		f.conv = f.chat.Conv
+	}
+	open(tui)
+
+	for _, ask := range []struct {
+		by   *flow
+		text string
+	}{{web, "web asks"}, {tui, "tui asks"}} {
+		ask.by.host.Said = "To " + ask.text
+		ask.by.agents = polled(t, idleAgent)
+		ask.by.deliver(t, ask.text)
+		ask.by.answer()
+		save(ask.by)
+	}
+
+	want := []string{"first", "", "web asks", "To web asks", "tui asks", "To tui asks"}
+	for name, f := range map[string]*flow{"web": web, "tui": tui} {
+		before := f.conv
+		open(f)
+		var got []string
+		for _, turn := range f.conv.Kept.Turns {
+			got = append(got, turn.Text)
+		}
+		if f.conv != before || !slices.Equal(got, want) {
+			t.Errorf("%s: turns = %q in the same conversation: %v; want %q", name, got, f.conv == before, want)
+		}
+	}
+}
+
+// A conversation of a file that names no issue names it no second time.
+func TestAConversationOfAnOldFileDoesNotNameItsIssueAgain(t *testing.T) {
+	t.Parallel()
+	f := newFlow(t, idleAgent)
+	now := time.Now()
+	if err := agentsession.Save(f.services.AgentSessions, "/stores/a", []agentsession.Session{{
+		Session: idleAgent.Session, IssueIDs: []string{"demo-1"}, ContextSent: true, Created: now, Updated: now,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	f.conversations.Take(quiet, f.services.ReadConversations())
+	f.chat = &Chat{}
+	f.chat.Open(f.conversations, AgentContext{Issue: selectedIssue("demo-1", "open")})
+	f.conv = f.chat.Conv
+	f.deliver(t, "two")
+	if strings.Contains(f.lastPrompt(), "taskmgr issue demo-1") {
+		t.Errorf("prompt = %q, want the issue not named again", f.lastPrompt())
+	}
 }

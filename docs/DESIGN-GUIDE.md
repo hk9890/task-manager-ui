@@ -1197,12 +1197,14 @@ conversation with one coding agent, over the live screen
   are not known yet, and while its resume is in flight (`core.Services.PreparePrompt`). The wait
   for the answer and its read are scoped to the store (`Model.awaitAnswer`): a store switch drops
   them, and a start or a prompt of the store left raises a toast instead (`Model.reportLeftStore`),
-  and writes the agent's session into that store's file (`core.ApplyLeftDelivery`). Only what the
+  and writes the agent's session into that store's file (`core.ApplyLeftDelivery`). When that store
+  is open again by then, the prompt goes on as if the app had never left it. Only what the
   agent took counts: a prompt is marked sent, and the context delivered, when the start or the prompt succeeds; a prompt that
   did not arrive leaves the context to go with the next one.
   When the window opens on a conversation whose last sent prompt has no answer, because a store
   switch dropped the wait, one scoped `Host.Read` fills in the answer when the agent is idle, and
-  a wait runs when it is still at work (`core.CatchUp`).
+  a wait runs when it is still at work (`core.CatchUp`). A note after the prompt, such as the one of a
+  refused second prompt, does not stop this; the note of a turn with no answer does.
 - Escape hides the window; the agent keeps working. An answer, a failed start or a prompt that did
   not arrive, while the window is hidden or shows another conversation, raises a report
   (`Model.reportUnseen`), the key hint first:
@@ -1213,8 +1215,8 @@ conversation with one coding agent, over the live screen
   toast. The next `launch_agent` opens that conversation (`agentWindow.unread`).
 - The conversations of a store are kept on this machine (`internal/agentsession`,
   [decision 0010](decisions/0010-taskmgr-ui-keeps-the-agent-conversations-of-a-store-on-this-machine.md)).
-  A store switch empties the window, and its next open reads the conversations of the new store
-  (`Model.bindStore`, `core.Conversations.Load`).
+  A store switch empties the window (`Model.bindStore`). Each open of the window or of `Sessions`
+  reads the file again and shows the turns that another interface added (`core.Conversations.Take`).
 
 ## Width and height
 

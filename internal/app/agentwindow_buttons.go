@@ -119,6 +119,7 @@ func (m *Model) toggleSessions() tea.Cmd {
 		w.sessions = false
 		return nil
 	}
+	m.agentConvs.Take(m.logger(), m.services.ReadConversations())
 	w.sessions = true
 	if m.initDone[mode.Agents] {
 		return nil
