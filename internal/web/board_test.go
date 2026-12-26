@@ -3,9 +3,11 @@ package web
 import (
 	"context"
 	"errors"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -13,6 +15,7 @@ import (
 	"time"
 
 	"github.com/hk9890/task-manager-ui/internal/core"
+	"github.com/hk9890/task-manager-ui/internal/dashboard"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/repository"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
@@ -116,12 +119,70 @@ func TestDoneSaysHowManyIssuesAreNotLoaded(t *testing.T) {
 	t.Parallel()
 
 	h := newHarness(t, t.TempDir())
-	for i := range closedDepth + 3 {
-		id := "demo-" + strconv.Itoa(i)
+	h.seedClosed(core.ClosedPageSize + 3)
+	assertHas(t, h.get("/board").Body.String(), "Done <span class=\"count\">53</span>", "3 older not shown")
+}
+
+func (h *harness) seedClosed(count int) {
+	for i := range count {
+		id := "demo-c" + strconv.Itoa(i)
 		h.seed(id, "Closed "+id, "closed")
 		h.repo.Memory.SeedClosed(id, time.Now(), "Done.")
 	}
-	assertHas(t, h.get("/board").Body.String(), "Done <span class=\"count\">53</span>", "3 older not shown")
+}
+
+// The end of Done asks for a larger depth. Under a filter only a click does,
+// and the filter keeps the depth.
+func TestTheEndOfDoneLoadsMore(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, t.TempDir())
+	h.seedClosed(120)
+	for _, tc := range []struct {
+		target string
+		cards  int
+		wants  []string
+	}{
+		{"/board", 50, []string{`hx-get="/board?closed=100"`, `hx-trigger="click, intersect"`}},
+		{"/board?closed=x", 50, []string{`hx-get="/board?closed=100"`}},
+		{"/board?closed=-1", 50, []string{`hx-get="/board?closed=100"`}},
+		{"/board?closed=100", 100, []string{`hx-get="/board?closed=150"`, `name="closed" value="100" form="filter"`}},
+		{"/board?closed=150", 120, nil},
+		{"/board?closed=100&q=closed", 100, []string{`hx-get="/board?closed=150&amp;q=closed"`, `hx-trigger="click"`}},
+	} {
+		body := h.region(tc.target).Body.String()
+		if got := strings.Count(body, `class="card"`); got != tc.cards {
+			t.Errorf("%s: %d cards, want %d", tc.target, got, tc.cards)
+		}
+		assertHas(t, body, tc.wants...)
+		if tc.cards == 120 && strings.Contains(body, `id="more"`) {
+			t.Errorf("%s: every issue is there, and the page offers more", tc.target)
+		}
+	}
+}
+
+func TestDividersPartTheCardsByAge(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC)
+	rows := []domain.IssueSummary{
+		{ID: "demo-1", UpdatedAt: now.Add(-time.Hour)},
+		{ID: "demo-2", UpdatedAt: now.Add(-48 * time.Hour)},
+		{ID: "demo-3", UpdatedAt: now.Add(-30 * 24 * time.Hour)},
+	}
+	view := newBoardView(core.NewBoard(dashboard.Inputs{Ready: rows, Closed: rows}), core.Query{}, core.ClosedPageSize, now)
+	var got []string
+	for _, column := range view.Columns {
+		for _, card := range column.Cards {
+			for _, divider := range card.Dividers {
+				got = append(got, column.Title+" "+card.ID+" "+divider.Text)
+			}
+		}
+	}
+	want := []string{"Ready demo-2 older than 1 day · 2", "Ready demo-3 older than 1 week · 1"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got the dividers %q, want %q", got, want)
+	}
 }
 
 func TestAPageWithNoStoreSaysWhy(t *testing.T) {
@@ -155,12 +216,15 @@ func TestAFailedReadSaysWhy(t *testing.T) {
 	}
 	assertHas(t, w.Body.String(), "The board could not be read", "the disk is gone", "<html")
 
-	// htmx keeps the old rows of the page, and gets the reason as plain text.
+	// htmx keeps the old rows of the page, and a notice has the reason.
 	w = h.region("/board")
-	if w.Code != http.StatusInternalServerError || w.Header().Get("Content-Type") != "text/plain; charset=utf-8" {
-		t.Errorf("the region: %d, %s", w.Code, w.Header().Get("Content-Type"))
+	if w.Code != http.StatusInternalServerError {
+		t.Errorf("the region: %d, want 500", w.Code)
 	}
-	assertHas(t, w.Body.String(), "the disk is gone")
+	if w.Body.Len() != 0 {
+		t.Errorf("the region answers with %q, and the reason is in a notice", w.Body.String())
+	}
+	assertHas(t, h.get("/notices").Body.String(), "The board could not be read. ", "the disk is gone")
 
 	// Back in the browser asks for the whole page and keeps the old rows too.
 	restore := h.request(http.MethodGet, "/board?q=parser")
@@ -279,7 +343,7 @@ func TestTheRootLeadsToTheBoard(t *testing.T) {
 	}
 }
 
-var controlPattern = regexp.MustCompile(`(?:href|src|action|hx-get|hx-post)="([^"]*)"`)
+var controlPattern = regexp.MustCompile(`(href|src|action|hx-get|hx-post)="([^"]*)"`)
 
 // Every link, file and form of a page leads to a route.
 func TestNoControlOfAPageIsDead(t *testing.T) {
@@ -288,19 +352,25 @@ func TestNoControlOfAPageIsDead(t *testing.T) {
 	h := newHarness(t, t.TempDir())
 	h.seed("demo-1", "Fix the parser", "open")
 	h.repo.Memory.Seed(memoryrepo.Issue{ID: "demo-2", Title: "Write the guide", DependsOn: []string{"demo-1"}})
-	for _, page := range []string{"/board", "/issues/demo-2"} {
+	h.seedClosed(core.ClosedPageSize + 1)
+	for page, least := range map[string]int{"/board": 10, "/issues/demo-2": 6} {
+		h.notify("Not saved", false)
 		body := h.get(page).Body.String()
 		controls := controlPattern.FindAllStringSubmatch(body, -1)
-		if len(controls) < 5 {
+		if len(controls) < least {
 			t.Fatalf("%s: found only the controls %v", page, controls)
 		}
 		for _, control := range controls {
-			target := control[1]
+			target := html.UnescapeString(control[2])
 			if anchor, inPage := strings.CutPrefix(target, "#"); inPage {
 				assertHas(t, body, `id="`+anchor+`"`)
 				continue
 			}
-			if w := h.get(target); w.Code != http.StatusOK {
+			w := h.get(target)
+			if control[1] == "hx-post" {
+				w = h.do(h.request(http.MethodPost, target))
+			}
+			if w.Code != http.StatusOK && w.Code != http.StatusNoContent {
 				t.Errorf("%s: %s leads to a %d", page, target, w.Code)
 			}
 		}

@@ -41,7 +41,6 @@ var WebExempt = map[string]string{
 // WebPending is the actions the web interface does not have yet. A change that
 // brings one takes its ID off.
 var WebPending = []string{
-	"board.load-more-done", "view.reload",
 	"nav.tab-docs", "docs.filter", "docs.preview", "docs.open-issue",
 	"nav.open-search", "search.query", "search.scope", "search.open-issue", "search.start-link",
 	"issue.create", "issue.edit", "issue.close", "issue.reopen", "editor.save", "editor.cancel",

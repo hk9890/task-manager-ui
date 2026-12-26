@@ -1,5 +1,5 @@
 {{define "layout"}}<!doctype html>
-<html lang="en" data-theme="{{.Theme}}">
+<html lang="en" data-theme="{{.Theme}}" data-store="{{.StoreNumber}}" data-since="{{.Since}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,12 +17,16 @@
 <nav aria-label="Pages">
 <a href="/board"{{if eq .Tab "/board"}} aria-current="page"{{end}}>Board</a>
 </nav>
+<button class="reload" type="button" hx-post="/reload" hx-swap="none">Reload</button>
 <span class="version">{{.Version}}</span>
 </header>
+<p id="lost" class="lost" role="alert" hidden>No connection to taskmgr-ui. This page goes on when the app runs again.</p>
 <main>
 {{template "page" .Content}}
 </main>
-<div id="notices" role="status"></div>
+<aside class="notices" aria-label="Notices">
+<div id="line" role="alert"></div>
+{{template "notices" .Notices}}</aside>
 </body>
 </html>
 {{end}}

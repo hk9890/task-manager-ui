@@ -75,12 +75,14 @@ type columnData struct {
 	// issues is every loaded row; shown is the rows of it the query matches,
 	// and is issues itself while the query is empty. Selection, scroll, hit
 	// test, hover and View read shown. The Done paging reads issues.
-	issues  []domain.IssueSummary
-	shown   []domain.IssueSummary
-	total   int
-	exact   bool
-	loading bool
-	err     error
+	issues []domain.IssueSummary
+	shown  []domain.IssueSummary
+	total  int
+	exact  bool
+	// ageMarkers says that the age dividers stand between the rows.
+	ageMarkers bool
+	loading    bool
+	err        error
 }
 
 type refreshAnchor struct {
@@ -222,7 +224,7 @@ func NewModel(ctx context.Context, repo repository.Repository, logger *slog.Logg
 func initialLoadingColumns() []columnData {
 	var columns []columnData
 	for _, col := range core.NewBoard(dashboard.Inputs{}).Columns {
-		columns = append(columns, columnData{title: col.Title, status: col.Status, loading: true})
+		columns = append(columns, columnData{title: col.Title, status: col.Status, ageMarkers: col.AgeMarkers, loading: true})
 	}
 	return columns
 }
@@ -230,7 +232,7 @@ func initialLoadingColumns() []columnData {
 func columnsOf(board core.Board) []columnData {
 	columns := make([]columnData, 0, len(board.Columns))
 	for _, col := range board.Columns {
-		columns = append(columns, columnData{title: col.Title, status: col.Status, issues: col.Issues, total: col.Total, exact: col.Exact})
+		columns = append(columns, columnData{title: col.Title, status: col.Status, issues: col.Issues, total: col.Total, exact: col.Exact, ageMarkers: col.AgeMarkers})
 	}
 	return columns
 }
@@ -362,7 +364,7 @@ func (m *Model) uiColumn(colIdx, selectedRow int) uiboard.Column {
 		Loaded:       len(col.issues),
 		Loading:      col.loading,
 		Error:        errStr,
-		AgeMarkers:   colIdx != doneColumnIndex,
+		AgeMarkers:   col.ageMarkers,
 		Agents:       m.agentMarksOf(colIdx),
 		Status:       col.status,
 	}
@@ -1135,18 +1137,10 @@ func (m *Model) applyLoadMoreClosed(msg loadMoreClosedDoneMsg) tea.Cmd {
 
 // closedPageSize returns the number of closed issues to request per load-more
 // page. It is 2× sectionItemCapacity (so the visible window is always full
-// after a single page), with a floor of 50 to avoid excessive round-trips on
-// large terminals.
+// after a single page), with a floor of core.ClosedPageSize to avoid excessive
+// round-trips.
 func (m *Model) closedPageSize() int {
-	cap := m.sectionItemCapacity()
-	if cap < 1 {
-		cap = 1
-	}
-	size := 2 * cap
-	if size < 50 {
-		size = 50
-	}
-	return size
+	return max(core.ClosedPageSize, 2*m.sectionItemCapacity())
 }
 
 // loadDashboardCmd fires the Dashboard repository call and wraps the result

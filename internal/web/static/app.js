@@ -9,16 +9,27 @@
     409: "This page shows a store that is not open now, or taskmgr-ui was started again. Load the page again.",
   };
 
+  const clearLine = () => document.getElementById("line").replaceChildren();
+
+  // The server keeps the notices. This line is for what it cannot report.
   const show = (text) => {
-    const line = document.createElement("p");
-    line.textContent = text;
-    document.getElementById("notices").replaceChildren(line);
+    const line = document.createElement("div");
+    line.className = "notice";
+    const words = document.createElement("p");
+    words.textContent = text;
+    const dismiss = document.createElement("button");
+    dismiss.type = "button";
+    dismiss.textContent = "Dismiss";
+    dismiss.addEventListener("click", clearLine);
+    line.append(words, dismiss);
+    document.getElementById("line").replaceChildren(line);
   };
 
   // htmx swaps no error but a 422, so the page keeps its rows and its typed
-  // text (the htmx-config of layout.html).
+  // text (the htmx-config of layout.html). An error with no text has a notice.
   document.addEventListener("htmx:response:error", (event) => {
     const { response, text } = event.detail.ctx;
+    if (!text) return;
     if (response.status >= 500) {
       show(text);
     } else if (response.status !== 422) {
@@ -32,9 +43,8 @@
 
   // htmx reports a swap for a refused request too, of nothing.
   document.addEventListener("htmx:after:swap", (event) => {
-    if (event.detail.ctx?.response.status < 400) {
-      document.getElementById("notices").replaceChildren();
-    }
+    const { target, response } = event.detail.ctx;
+    if (target?.id === "region" && response.status < 400) clearLine();
   });
 
   // The tab keeps the address and the scroll position of the list it showed
@@ -58,4 +68,131 @@
       sessionStorage.setItem("list", JSON.stringify({ address: location.pathname + location.search, scroll: scrollY }));
     });
   }
+
+  const page = document.documentElement.dataset;
+  let since = page.since;
+  let following = true;
+  let stream = null;
+  let retry = 0;
+  let lost = 0;
+
+  // A region names its topics in data-topics, and its address in data-url when
+  // that is not the one of the page. It is read again 100 ms after a change,
+  // and never while another request for it runs: that one can be of an older
+  // filter, or from before the change.
+  const regions = new Map();
+  const stateOf = (id) => {
+    if (!regions.has(id)) regions.set(id, { requests: 0, due: false, timer: 0 });
+    return regions.get(id);
+  };
+
+  const refresh = (id) => {
+    const state = stateOf(id);
+    state.due = true;
+    state.timer ||= setTimeout(() => {
+      state.timer = 0;
+      const region = document.getElementById(id);
+      if (!region || !following || state.requests > 0) return;
+      state.due = false;
+      if ("whole" in region.dataset) {
+        location.reload();
+        return;
+      }
+      htmx.ajax("GET", region.dataset.url ?? location.pathname + location.search, {
+        source: region,
+        target: region,
+        swap: "outerMorph",
+      });
+    }, 100);
+  };
+
+  document.addEventListener("htmx:before:request", (event) => {
+    stateOf(event.detail.ctx.target.id).requests++;
+  });
+  document.addEventListener("htmx:finally:request", (event) => {
+    const { id } = event.detail.ctx.target;
+    const state = stateOf(id);
+    state.requests = Math.max(0, state.requests - 1);
+    if (state.due) refresh(id);
+  });
+
+  // A page with changed text stays when its store number is an old one. The
+  // filter is no such text: loadAgain takes it along in the address.
+  const hasChangedText = () =>
+    [...document.querySelectorAll("form:not([role=search]) :is(input, textarea, option)")].some((field) =>
+      field.matches("option")
+        ? field.selected !== field.defaultSelected
+        : field.value !== field.defaultValue || field.checked !== field.defaultChecked);
+
+  // htmx puts a filter in the address after its answer only, so one typed while
+  // the server was away is not there yet.
+  const loadAgain = () => {
+    const filter = document.querySelector("form[role=search] [name=q]");
+    if (filter) {
+      const address = new URL(location.href);
+      address.searchParams.set("q", filter.value);
+      history.replaceState(history.state, "", address);
+    }
+    location.reload();
+  };
+
+  const receive = (event) => {
+    since = event.lastEventId;
+    const [topic, value] = event.data.split(" ");
+    if (topic === "theme") page.theme = value;
+    if (topic === "store" && value !== page.store) {
+      following = false;
+      stream.close();
+      if (hasChangedText()) {
+        show("taskmgr-ui was started again or shows another store, so this page cannot save. Copy your text and load the page again.");
+      } else {
+        loadAgain();
+      }
+    }
+    for (const region of document.querySelectorAll("[data-topics]")) {
+      if (region.dataset.topics.split(" ").includes(topic)) refresh(region.id);
+    }
+  };
+
+  // The bar waits a little longer than the first new try.
+  const awaitStream = () => {
+    lost ||= setTimeout(() => {
+      document.getElementById("lost").hidden = false;
+    }, 3500);
+  };
+
+  const connect = () => {
+    clearTimeout(retry);
+    stream?.close();
+    stream = new EventSource(`/events?since=${encodeURIComponent(since)}`);
+    awaitStream();
+    stream.onopen = () => {
+      clearTimeout(lost);
+      lost = 0;
+      document.getElementById("lost").hidden = true;
+    };
+    stream.onmessage = receive;
+    // The browser gives a stream up after some errors, so each try is a new
+    // one.
+    stream.onerror = () => {
+      stream.close();
+      awaitStream();
+      retry = setTimeout(connect, 3000);
+    };
+  };
+
+  // A connected page is a visible page.
+  const follow = () => {
+    if (!following) return;
+    if (document.visibilityState === "visible") {
+      connect();
+      return;
+    }
+    clearTimeout(retry);
+    clearTimeout(lost);
+    lost = 0;
+    stream?.close();
+  };
+  document.addEventListener("visibilitychange", follow);
+  follow();
 })();

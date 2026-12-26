@@ -28,12 +28,28 @@ func (s *Server) currentStore() openStore {
 	return s.store
 }
 
-type storeKey struct{}
-
-func withStore(ctx context.Context, store openStore) context.Context {
-	return context.WithValue(ctx, storeKey{}, store)
+// requestState is what the gate copies for one request before its handler
+// reads: the open store, and the value of the feed.
+type requestState struct {
+	store openStore
+	since string
 }
 
-func storeOf(ctx context.Context) openStore {
-	return ctx.Value(storeKey{}).(openStore)
+func (s *Server) beginRequest() requestState {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refreshIfDue()
+	return requestState{store: s.store, since: s.feed.at(s.feed.count)}
 }
+
+type requestKey struct{}
+
+func withState(ctx context.Context, state requestState) context.Context {
+	return context.WithValue(ctx, requestKey{}, state)
+}
+
+func stateOf(ctx context.Context) requestState {
+	return ctx.Value(requestKey{}).(requestState)
+}
+
+func storeOf(ctx context.Context) openStore { return stateOf(ctx).store }

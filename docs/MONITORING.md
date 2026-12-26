@@ -218,7 +218,12 @@ and errors reach stderr too.
   make one record, written at the end of that minute or at the stop, so a refusal of just now is not
   in the log yet. `path` is the first path, cut at 200 characters, without its query.
 - `the board was not read`, `an issue was not read` (WARN, `component=web`, with `error`) — the page
-  shows the same cause. An ID that the store does not have is a 404 page and makes no record.
+  shows the same cause, an open page as a notice over its old rows. An ID that the store does not have
+  is a 404 page, or the same notice, and makes no record.
+- `store change watch not started; the refresh timer is the only trigger` (WARN, `component=web`, with
+  `error`), `store change watch ended; the refresh timer is the only trigger` (WARN, `component=web`) —
+  the watch of the web interface on its store is off (`Server.follow`, `internal/web/live.go`). An open
+  page reads again once a minute and on Reload.
 - `the web server failed` (ERROR, `component=web`, with `address` and `error`) — a listener ended. In
   `--ui=both` the TUI stays; start the app again to get the web interface back.
 - `panic in the web server` (ERROR, `component=web`, with `work`, `panic` and `stack`),

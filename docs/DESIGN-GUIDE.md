@@ -937,7 +937,7 @@ logged ([MONITORING.md](MONITORING.md#runtime-failure-records)).
 - A board column ordered by last change (`Column.AgeMarkers`) draws a muted divider before the first
   issue older than a day and another before the first older than a week: after the selection
   gutter, the label and the count of issues below it, muted, `older than 1 day · 12`, then a rule
-  in `ShellRuleColor` to one cell short of the edge (`internal/ui/board/agemarker.go`, drawn with
+  in `ShellRuleColor` to one cell short of the edge (`core.AgeMarkers` places them, `renderAgeMarker` draws them with
   `styles.ListDivider`). A divider
   is a row, not an issue:
   `ScrollOffset` and `SelectedRow` stay issue indices. A mode model that draws through `ui/board`

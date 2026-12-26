@@ -53,6 +53,9 @@ type Options struct {
 	// AddressChanged runs after a login used the address up, when URL gives
 	// the next one. It may be nil.
 	AddressChanged func()
+
+	// NoAutoRefresh starts no store watch and no refresh timer.
+	NoAutoRefresh bool
 }
 
 // Server is the web interface on its port.
@@ -76,6 +79,16 @@ type Server struct {
 	mu    sync.Mutex
 	token string
 	store openStore
+	// feed is the changes that open pages follow, and pages how many are
+	// connected: a page is connected while it is visible.
+	feed  feed
+	pages int
+	// refreshDue is when a page must read a store with no watch again, and
+	// zero with a watch or under NoAutoRefresh.
+	refreshDue time.Time
+	// notices is the outcomes the pages show, the oldest first.
+	notices    []notice
+	lastNotice int
 	// refused is the refused requests not logged yet, by reason.
 	refused map[string]*refusal
 	// working counts the goroutines that run started.
@@ -116,6 +129,7 @@ func newServer(opts Options, kept login, port int) *Server {
 		store:   firstStore(opts.Services),
 		refused: map[string]*refusal{},
 	}
+	s.feed = newFeed(s.store.number, opts.Services.Config.UI.Theme)
 	s.http = &http.Server{
 		Handler:           s.gate(s.routes()),
 		ReadHeaderTimeout: readHeaderTimeout,
@@ -177,6 +191,7 @@ func listenBoth(port int) (listeners []net.Listener, bound int, err error) {
 
 // Serve answers requests until Shutdown. It returns at once.
 func (s *Server) Serve() {
+	s.follow()
 	s.log.Info("the web interface answers", "port", s.listeners[0].Addr().(*net.TCPAddr).Port)
 	for _, listener := range s.listeners {
 		s.run("serve "+listener.Addr().String(), func() {

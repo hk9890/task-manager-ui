@@ -70,8 +70,7 @@ func (s *Server) gate(next http.Handler) http.Handler {
 		header.Set("Content-Security-Policy", contentSecurityPolicy)
 		header.Set("Cache-Control", "no-store")
 
-		store := s.currentStore()
-		r = r.WithContext(withStore(r.Context(), store))
+		r = r.WithContext(withState(r.Context(), s.beginRequest()))
 		for _, step := range steps {
 			answer := step.check(r)
 			if answer.refuse != 0 {

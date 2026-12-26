@@ -1,0 +1,96 @@
+package web
+
+import (
+	"net/http"
+	"slices"
+	"strconv"
+	"time"
+)
+
+const (
+	// maxNotices is the most notices the server keeps, and successTime how
+	// long a success stays once a visible page shows it.
+	maxNotices  = 20
+	successTime = 5 * time.Second
+)
+
+// notice is one outcome for the operator. A success ends by itself; an error
+// stays until the operator dismisses it.
+type notice struct {
+	ID      int
+	Text    string
+	Success bool
+	// ending says that the time of a success runs.
+	ending bool
+}
+
+// notify shows text on every page. The same outcome again replaces its older
+// notice, so a refresh that fails each minute is one line.
+func (s *Server) notify(text string, success bool) {
+	s.mu.Lock()
+	s.notices = slices.DeleteFunc(s.notices, func(n notice) bool { return n.Text == text && n.Success == success })
+	if len(s.notices) == maxNotices {
+		oldest := max(0, slices.IndexFunc(s.notices, func(n notice) bool { return n.Success }))
+		s.notices = slices.Delete(s.notices, oldest, oldest+1)
+	}
+	s.lastNotice++
+	s.notices = append(s.notices, notice{ID: s.lastNotice, Text: text, Success: success})
+	s.feed.publish(topicNotices, "")
+	s.mu.Unlock()
+	s.endShownSuccesses()
+}
+
+// endShownSuccesses starts the time of each success that a visible page shows.
+func (s *Server) endShownSuccesses() {
+	var shown []int
+	s.mu.Lock()
+	if s.pages > 0 {
+		for i := range s.notices {
+			if n := &s.notices[i]; n.Success && !n.ending {
+				n.ending = true
+				shown = append(shown, n.ID)
+			}
+		}
+	}
+	s.mu.Unlock()
+	for _, id := range shown {
+		s.run("notice end", func() {
+			select {
+			case <-time.After(successTime):
+				s.dropNotice(id)
+			case <-s.ctx.Done():
+			}
+		})
+	}
+}
+
+func (s *Server) dropNotice(id int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at := slices.IndexFunc(s.notices, func(n notice) bool { return n.ID == id })
+	if at < 0 {
+		return
+	}
+	s.notices = slices.Delete(s.notices, at, at+1)
+	s.feed.publish(topicNotices, "")
+}
+
+func (s *Server) currentNotices() []notice {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.notices)
+}
+
+func (s *Server) serveNotices(w http.ResponseWriter, _ *http.Request) {
+	s.write(w, http.StatusOK, noticesTemplate, "notices", s.currentNotices(), true)
+}
+
+func (s *Server) serveDismiss(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("n"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	s.dropNotice(id)
+	w.WriteHeader(http.StatusNoContent)
+}
