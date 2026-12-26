@@ -349,8 +349,7 @@ func TestClicksOnTheButtonsAndOnAComment(t *testing.T) {
 	m := commentsDetail(t, 3)
 	click := func(text string) tea.Cmd {
 		t.Helper()
-		x, y := testui.FindCell(t, m.View(commentsWidth, commentsHeight, false, 0), text)
-		return m.HandleMouse(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y, At: testui.MouseStart}, commentsWidth, commentsHeight)
+		return m.HandleMouse(testui.MouseAt(t, m.View(commentsWidth, commentsHeight, false, 0), mode.MouseClick, text, 0), commentsWidth, commentsHeight)
 	}
 
 	testui.AssertActionRequest(t, click("edit alt+u")(), mode.Detail, mode.ActionEditIssue)
@@ -407,8 +406,7 @@ func TestThePointerLightsAPaneButton(t *testing.T) {
 
 	m := commentsDetail(t, 1)
 	idle := m.View(commentsWidth, commentsHeight, false, 0)
-	x, y := testui.FindCell(t, idle, "add alt+a")
-	m.HandleMouse(mode.MouseMsg{Kind: mode.MouseMove, X: x, Y: y, At: testui.MouseStart}, commentsWidth, commentsHeight)
+	m.HandleMouse(testui.MouseAt(t, idle, mode.MouseMove, "add alt+a", 0), commentsWidth, commentsHeight)
 	if m.View(commentsWidth, commentsHeight, false, 0) == idle {
 		t.Fatal("the button under the pointer is drawn as at rest")
 	}
@@ -544,8 +542,7 @@ func TestTheDetailsPaneNeverTakesTheFocus(t *testing.T) {
 
 	m.FocusPane = uidetail.FocusPaneDependencies
 	for _, kind := range []mode.MouseKind{mode.MouseClick, mode.MouseWheelDown} {
-		x, y := testui.FindCell(t, m.View(width, height, false, 0), "Priority")
-		if cmd := m.HandleMouse(mode.MouseMsg{Kind: kind, X: x, Y: y, At: testui.MouseStart}, width, height); cmd != nil {
+		if cmd := m.HandleMouse(testui.MouseAt(t, m.View(width, height, false, 0), kind, "Priority", 0), width, height); cmd != nil {
 			t.Fatalf("mouse event %d on the Details pane produced %#v", kind, cmd())
 		}
 		if m.FocusPane != uidetail.FocusPaneDependencies || m.ContentScrollOffset != 0 {

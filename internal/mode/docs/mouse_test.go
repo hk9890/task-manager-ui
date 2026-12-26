@@ -48,8 +48,7 @@ func TestMouseSelectsOpensAndScrollsTheDocList(t *testing.T) {
 	}
 
 	// The column title is not a row.
-	x, y := testui.FindCell(t, m.View(0), "Docs ─")
-	if cmd = m.Update(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y, At: testui.MouseStart}); cmd != nil || m.list.SelectedRow != 0 {
+	if cmd = m.Update(testui.MouseAt(t, m.View(0), mode.MouseClick, "Docs ─", 0)); cmd != nil || m.list.SelectedRow != 0 {
 		t.Fatal("a click on the column title changed the selection")
 	}
 }

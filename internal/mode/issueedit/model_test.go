@@ -238,8 +238,7 @@ func TestReasonOfAnIssueClosedBeforeIsReadOnly(t *testing.T) {
 	if !strings.Contains(testui.Plain(view), "shipped") {
 		t.Fatal("the reason of the closed issue is not drawn")
 	}
-	x, y := testui.FindCell(t, view, "shipped")
-	m.HandleMouse(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y})
+	m.HandleMouse(testui.MouseAt(t, view, mode.MouseClick, "shipped", 0))
 	if m.focus != uiissueedit.FieldTitle {
 		t.Errorf("a click on the read-only reason moved the focus to %d", m.focus)
 	}
@@ -825,8 +824,7 @@ func TestSecondSaveBeforeTheResultSubmitsNothing(t *testing.T) {
 	if msg := press(t, m, keySave); msg != nil {
 		t.Errorf("a second save key produced %T, want nothing", msg)
 	}
-	x, y := testui.FindCell(t, m.View(mode.ShellState{Version: "v1"}), "Saving…")
-	if cmd := m.HandleMouse(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y}); cmd != nil {
+	if cmd := m.HandleMouse(testui.MouseAt(t, m.View(mode.ShellState{Version: "v1"}), mode.MouseClick, "Saving…", 0)); cmd != nil {
 		t.Errorf("a click during the save produced %T, want nothing", cmd())
 	}
 }
@@ -854,8 +852,7 @@ func TestButtonsPressOnEnterAndOnAClick(t *testing.T) {
 
 	view := m.View(mode.ShellState{Version: "v1"})
 	click := func(text string) tea.Msg {
-		x, y := testui.FindCell(t, view, text)
-		cmd := m.HandleMouse(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y})
+		cmd := m.HandleMouse(testui.MouseAt(t, view, mode.MouseClick, text, 0))
 		if cmd == nil {
 			return nil
 		}
@@ -964,8 +961,7 @@ func TestSavingTakesEveryKeyButQuitAndHelp(t *testing.T) {
 	}
 
 	view := m.View(mode.ShellState{Version: "v1"})
-	x, y := testui.FindCell(t, view, "Assignee")
-	if cmd := m.HandleMouse(mode.MouseMsg{Kind: mode.MouseClick, X: x, Y: y}); cmd != nil || m.focus != uiissueedit.FieldTitle {
+	if cmd := m.HandleMouse(testui.MouseAt(t, view, mode.MouseClick, "Assignee", 0)); cmd != nil || m.focus != uiissueedit.FieldTitle {
 		t.Error("a click during a save moved the focus")
 	}
 	if !strings.Contains(view, "Saving…") {
