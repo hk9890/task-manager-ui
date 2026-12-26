@@ -1,15 +1,15 @@
 {{define "page"}}<h1 class="hidden" data-list>Docs</h1>
-<form class="filter" id="docs-filter" role="search" action="/docs" method="get" hx-get="/docs" hx-trigger="input delay:150ms, submit" hx-target="#region" hx-swap="outerMorph" hx-replace-url="true" hx-sync="this:replace">
+<form class="filter" id="docs-filter" role="search" action="/docs" method="get" hx-get="/docs" hx-trigger="input delay:150ms, submit" hx-target="#region" hx-swap="outerMorph" hx-replace-url="true" hx-sync="#region:replace">
 <input type="search" name="q" value="{{.Query}}" placeholder="Filter docs" aria-label="Filter docs by title or ID" autocomplete="off" spellcheck="false">
 </form>
 {{template "region" .}}
 {{end}}
 
-{{define "region"}}<div id="region" class="docs" data-topics="issues">
+{{define "region"}}<div id="region" class="docs" data-topics="issues" hx-sync="this:abort">
 {{if .Selected}}<input type="hidden" name="doc" value="{{.Selected}}" form="docs-filter">
 {{end}}<section aria-labelledby="docs-title">
 <h2 id="docs-title">Docs <span class="count">{{.Count}}</span></h2>
-{{if .Cards}}<ul hx-target:inherited="#region" hx-swap:inherited="outerMorph" hx-push-url:inherited="true" hx-sync:inherited="#docs-filter:replace" hx-include:inherited="#docs-filter">
+{{if .Cards}}<ul hx-target:inherited="#region" hx-swap:inherited="outerMorph" hx-push-url:inherited="true" hx-sync:inherited="#region:replace" hx-include:inherited="#docs-filter">
 {{range .Cards}}<li class="card" id="card-{{.ID}}" data-type="{{.Type}}">
 <p class="title"><a href="{{.PreviewURL}}" hx-get="{{.SelectURL}}"{{if .Selected}} aria-current="true"{{end}}>{{template "runs" .Title}}</a></p>
 {{template "meta" .}}

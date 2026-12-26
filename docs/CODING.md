@@ -166,6 +166,8 @@ And for the code around them:
 - A region names what it shows in `data-topics` and has an `id` and `hx-sync="this:abort"`. `app.js`
   reads it again when the event stream names one of these topics (`internal/web/live.go`). Give each
   card and row a stable `id`, or a refresh loses the focus and the open folds in it.
+- An element that draws the region, or the `main` around it, syncs on the region, as
+  `hx-sync="#region:replace"` does. Else an older answer can replace a newer one.
 - Publish a change with `Server.publish` after it is in the store or in the state, never before. The
   store watch publishes `issues`, for the writes of this process too. A store with no watch, or
   `--no-auto-refresh`, has none.

@@ -87,8 +87,9 @@ func (s *Server) serveSearch(w http.ResponseWriter, r *http.Request) {
 
 	// The field in the head searches from every page. Back from the results
 	// leads to that page, and not to each text on the way. A history restore
-	// gets neither header: it would add an entry on each Back.
-	if isHtmxRequest(r) {
+	// gets neither header: it would add an entry on each Back. A refresh of the
+	// region gets none too: its page can be left before the answer.
+	if isHtmxRequest(r) && !isRegionRequest(r) {
 		if from, err := url.Parse(r.Header.Get("HX-Current-URL")); err == nil && from.Path == "/search" {
 			w.Header().Set("HX-Replace-Url", "true")
 		} else {

@@ -41,10 +41,13 @@
     show("No connection to taskmgr-ui.");
   });
 
+  // A search in the head draws main and Back draws body, the region with them.
+  const drawnBy = (target) => (target.matches("main, body") ? "region" : target.id);
+
   // htmx reports a swap for a refused request too, of nothing.
   document.addEventListener("htmx:after:swap", (event) => {
     const { target, response } = event.detail.ctx;
-    if (target?.id === "region" && response.status < 400) clearLine();
+    if (target && drawnBy(target) === "region" && response.status < 400) clearLine();
   });
 
   // The tab keeps the address and the scroll position of the list it showed
@@ -116,10 +119,15 @@
   };
 
   document.addEventListener("htmx:before:request", (event) => {
-    stateOf(event.detail.ctx.target.id).requests++;
+    stateOf(drawnBy(event.detail.ctx.target)).requests++;
   });
   document.addEventListener("htmx:finally:request", (event) => {
-    const { id } = event.detail.ctx.target;
+    const { target, response } = event.detail.ctx;
+    // After a Back that failed, the page is not the one of the address.
+    if (target === document.body && !(response?.status < 400)) {
+      document.getElementById("region").dataset.whole = "";
+    }
+    const id = drawnBy(target);
     const state = stateOf(id);
     state.requests = Math.max(0, state.requests - 1);
     if (state.due) refresh(id);
@@ -136,7 +144,7 @@
   // htmx puts a filter in the address after its answer only, so one typed while
   // the server was away is not there yet.
   const loadAgain = () => {
-    const filter = document.querySelector("form[role=search] [name=q]");
+    const filter = document.querySelector(`form[role=search][action="${location.pathname}"] [name=q]`);
     if (filter) {
       const address = new URL(location.href);
       address.searchParams.set("q", filter.value);

@@ -128,16 +128,16 @@ func TestASlowAnswerToAnOldTextReplacesNothing(t *testing.T) {
 		t.Fatalf("found the controls %q, want the field and the switch", controls)
 	}
 	for _, control := range controls {
-		want := map[string]string{"form": `hx-sync="this:replace"`, "input": `hx-sync="#search:replace"`}[control[1]]
-		if !strings.Contains(control[0], want) {
-			t.Errorf("%s does not end the search before it with %s", control[0], want)
+		if want := `hx-sync="#region:replace"`; !strings.Contains(control[0], want) {
+			t.Errorf("%s does not end the search or the refresh before it with %s", control[0], want)
 		}
 	}
 	assertHas(t, controls[0][0], `id="search"`)
+	assertHas(t, h.get("/docs").Body.String(), `hx-replace-url="true" hx-sync="#region:replace"`)
 }
 
-// The field in the head asks for the whole page with hx-select. A failure is
-// the reason alone, which app.js shows over the old rows.
+// The field in the head asks for the whole page with hx-select. A failure is a
+// notice over the old rows.
 func TestTheFieldInTheHeadSearchesFromEveryPage(t *testing.T) {
 	t.Parallel()
 
@@ -174,9 +174,17 @@ func TestTheFieldInTheHeadSearchesFromEveryPage(t *testing.T) {
 		}
 	}
 
+	// A refresh can answer after its page was left.
+	if header := h.region("/search?q=parser").Header(); header.Get("HX-Push-Url")+header.Get("HX-Replace-Url") != "" {
+		t.Errorf("a refresh of the results changes the history: %v", header)
+	}
+
 	h.repo.SetError(fakes.MethodSearch, errors.New("the disk is gone"))
-	if w := search("/board"); w.Code != http.StatusInternalServerError || strings.Contains(w.Body.String(), "<html") || !strings.Contains(w.Body.String(), "the disk is gone") {
-		t.Errorf("a failed search: %d with %q, want 500 with the reason alone", w.Code, w.Body.String())
+	if w := search("/board"); w.Code != http.StatusInternalServerError || w.Body.Len() != 0 {
+		t.Errorf("a failed search: %d with %q, want 500 and the reason in a notice", w.Code, w.Body.String())
+	}
+	if got := h.noticeTexts(); len(got) != 1 || !strings.Contains(got[0], "the disk is gone") {
+		t.Errorf("a failed search leaves the notices %q", got)
 	}
 	assertHas(t, h.get("/search").Body.String(), "<html", "The search failed")
 }
