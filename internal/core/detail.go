@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -29,6 +30,28 @@ func OrderedComments(comments []domain.IssueComment) []domain.IssueComment {
 		return left.After(right)
 	})
 	return ordered
+}
+
+// OpenDuration is how long the closed issue d was open, in days, hours and
+// minutes, and "" for an issue that is open or has no creation time.
+func OpenDuration(d domain.IssueDetail) string {
+	if d.Summary.CreatedAt.IsZero() || d.ClosedAt.IsZero() {
+		return ""
+	}
+	minutes := int(d.ClosedAt.Sub(d.Summary.CreatedAt).Abs() / time.Minute)
+	var parts []string
+	for _, part := range []struct {
+		count int
+		unit  string
+	}{{minutes / (24 * 60), "d"}, {minutes / 60 % 24, "h"}, {minutes % 60, "m"}} {
+		if part.count > 0 {
+			parts = append(parts, fmt.Sprintf("%d%s", part.count, part.unit))
+		}
+	}
+	if len(parts) == 0 {
+		return "0m"
+	}
+	return strings.Join(parts, " ")
 }
 
 // RelationGroup is the relations of one kind that an issue has, by ID.

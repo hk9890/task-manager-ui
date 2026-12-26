@@ -36,4 +36,26 @@
       document.getElementById("notices").replaceChildren();
     }
   });
+
+  // The tab keeps the address and the scroll position of the list it showed
+  // last. The back link of an issue leads there, also after a chain of issues.
+  const kept = JSON.parse(sessionStorage.getItem("list"));
+  const back = document.querySelector("[data-back]");
+  if (back && kept) {
+    back.href = kept.address;
+    back.addEventListener("click", (event) => {
+      if (!event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        sessionStorage.setItem("back", kept.address);
+      }
+    });
+  }
+  if (document.querySelector("[data-list]")) {
+    if (sessionStorage.getItem("back") === location.pathname + location.search) {
+      scrollTo(0, kept.scroll);
+    }
+    sessionStorage.removeItem("back");
+    addEventListener("pagehide", () => {
+      sessionStorage.setItem("list", JSON.stringify({ address: location.pathname + location.search, scroll: scrollY }));
+    });
+  }
 })();

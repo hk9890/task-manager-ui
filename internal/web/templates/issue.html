@@ -1,0 +1,48 @@
+{{define "page"}}<p class="back"><a href="/board" data-back>Back to the list</a></p>
+{{template "region" .}}
+{{end}}
+
+{{define "region"}}<article id="region" class="issue" data-topics="issues">
+<header>
+<p class="meta"><span class="id">{{.ID}}</span> <span class="type">{{.Type}}</span> <span class="priority" data-priority="{{.Priority}}">P{{.Priority}}</span> <span class="status">{{.Status}}</span></p>
+<h1>{{.Title}}</h1>
+</header>
+<div class="text">
+<section aria-labelledby="description-title">
+<h2 id="description-title">Description</h2>
+{{if .Description}}<div class="markdown">{{.Description}}</div>
+{{else}}<p class="empty">No description</p>
+{{end}}</section>
+{{if .Notes}}<section aria-labelledby="notes-title">
+<h2 id="notes-title">Notes</h2>
+<div class="markdown">{{.Notes}}</div>
+</section>
+{{end}}<section aria-labelledby="comments-title">
+<h2 id="comments-title">Comments <span class="count">{{len .Comments}}{{if .Comments}}, newest first{{end}}</span></h2>
+{{range .Comments}}<article class="comment" id="{{.Anchor}}">
+<p class="by">{{.Author}}{{if .Time}} · {{.Time}}{{end}}</p>
+<div class="markdown">{{.Body}}</div>
+</article>
+{{else}}<p class="empty">No comments</p>
+{{end}}</section>
+</div>
+<aside>
+<section aria-labelledby="fields-title">
+<h2 id="fields-title">Fields</h2>
+<dl>
+{{range .Fields}}<dt>{{.Label}}</dt><dd>{{.Text}}</dd>
+{{end}}{{if .Labels}}<dt>Labels</dt><dd>{{range .Labels}}<span class="label">{{.}}</span> {{end}}</dd>
+{{end}}</dl>
+</section>
+{{range .Relations}}<section>
+<h2>{{.Label}} <span class="count">{{len .Issues}}</span></h2>
+<ul>
+{{range .Issues}}<li class="card" data-type="{{.Type}}">
+<p class="title"><a href="{{.URL}}">{{.Title}}</a></p>
+<p class="meta"><span class="type">{{.Type}}</span> <span class="priority" data-priority="{{.Priority}}">P{{.Priority}}</span> <span class="status">{{.Status}}</span> <span class="id">{{.ID}}</span></p>
+</li>
+{{end}}</ul>
+</section>
+{{end}}</aside>
+</article>
+{{end}}

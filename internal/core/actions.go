@@ -42,7 +42,6 @@ var WebExempt = map[string]string{
 // brings one takes its ID off.
 var WebPending = []string{
 	"board.load-more-done", "view.reload",
-	"issue.view", "board.open-issue", "issue.open-related", "nav.back", "issue.start-link",
 	"nav.tab-docs", "docs.filter", "docs.preview", "docs.open-issue",
 	"nav.open-search", "search.query", "search.scope", "search.open-issue", "search.start-link",
 	"issue.create", "issue.edit", "issue.close", "issue.reopen", "editor.save", "editor.cancel",

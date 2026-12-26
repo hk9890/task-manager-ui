@@ -1,0 +1,158 @@
+package web
+
+import (
+	"errors"
+	"html/template"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/hk9890/task-manager-ui/internal/agent"
+	"github.com/hk9890/task-manager-ui/internal/core"
+	"github.com/hk9890/task-manager-ui/internal/displaytext"
+	"github.com/hk9890/task-manager-ui/internal/domain"
+	"github.com/hk9890/task-manager-ui/internal/repository"
+)
+
+const timeLayout = "2006-01-02 15:04"
+
+type issueView struct {
+	ID          string
+	Title       string
+	Type        string
+	Priority    int
+	Status      string
+	Description template.HTML
+	Notes       template.HTML
+	// Comments are the newest first.
+	Comments  []commentView
+	Fields    []fieldView
+	Labels    []string
+	Relations []relationView
+}
+
+type commentView struct {
+	Anchor string
+	Author string
+	Time   string
+	Body   template.HTML
+}
+
+type fieldView struct {
+	Label string
+	Text  string
+}
+
+type relationView struct {
+	Label  string
+	Issues []referenceView
+}
+
+type referenceView struct {
+	URL      string
+	ID       string
+	Title    string
+	Type     string
+	Priority int
+	Status   string
+}
+
+// issueURL is the address of the page of the issue id.
+func issueURL(id string) string { return "/issues/" + url.PathEscape(id) }
+
+func (s *Server) serveIssue(w http.ResponseWriter, r *http.Request) {
+	if s.writeNoStore(w, r) {
+		return
+	}
+	store := storeOf(r.Context())
+	id := r.PathValue("id")
+	detail, err := store.services.Repo.Issue(r.Context(), id)
+	if errors.Is(err, repository.ErrIssueNotFound) {
+		name := "This store"
+		if store.services.StoreName != "" {
+			name = "The store " + displaytext.OneLine(store.services.StoreName)
+		}
+		s.writeProblem(w, r, http.StatusNotFound, "No such issue", name+" has no issue "+displaytext.OneLine(id)+".")
+		return
+	}
+	if s.writeReadError(w, r, err, "an issue was not read", "The issue could not be read") {
+		return
+	}
+	view := newIssueView(detail)
+	s.writePage(w, r, http.StatusOK, issueTemplate, view.ID+" "+view.Title, "", view)
+}
+
+func newIssueView(detail domain.IssueDetail) issueView {
+	summary := detail.Summary
+	view := issueView{
+		ID:          displaytext.OneLine(summary.ID),
+		Title:       issueTitle(summary.Title),
+		Type:        displaytext.OneLine(summary.Type),
+		Priority:    summary.Priority,
+		Status:      statusWords(summary.Status),
+		Description: renderMarkdown(detail.Description),
+		Notes:       renderMarkdown(detail.Notes),
+		Fields:      issueFields(detail),
+	}
+	for _, label := range agent.VisibleLabels(summary.Labels) {
+		view.Labels = append(view.Labels, displaytext.OneLine(label))
+	}
+	for _, comment := range core.OrderedComments(detail.Comments) {
+		author := strings.TrimSpace(displaytext.OneLine(comment.Author))
+		if author == "" {
+			author = "unknown"
+		}
+		view.Comments = append(view.Comments, commentView{
+			Anchor: "comment-" + displaytext.OneLine(comment.ID),
+			Author: author,
+			Time:   timeText(comment.CreatedAt),
+			Body:   renderMarkdown(comment.Body),
+		})
+	}
+	for _, group := range core.RelationGroups(detail) {
+		if len(group.Refs) == 0 {
+			continue
+		}
+		relation := relationView{Label: group.Label}
+		for _, ref := range group.Refs {
+			relation.Issues = append(relation.Issues, referenceView{
+				URL:      issueURL(ref.ID),
+				ID:       displaytext.OneLine(ref.ID),
+				Title:    issueTitle(ref.Title),
+				Type:     displaytext.OneLine(ref.Type),
+				Priority: ref.Priority,
+				Status:   statusWords(ref.Status),
+			})
+		}
+		view.Relations = append(view.Relations, relation)
+	}
+	return view
+}
+
+// issueFields is the fields that have a value and are not in the head of the
+// page.
+func issueFields(detail domain.IssueDetail) []fieldView {
+	var fields []fieldView
+	for _, field := range []fieldView{
+		{"Assignee", detail.Summary.Assignee},
+		{"Owner", detail.Creator},
+		{"Created", timeText(detail.Summary.CreatedAt)},
+		{"Updated", timeText(detail.Summary.UpdatedAt)},
+		{"Duration", core.OpenDuration(detail)},
+		{"Closed", timeText(detail.ClosedAt)},
+		{"Close reason", detail.CloseReason},
+	} {
+		if field.Text = strings.TrimSpace(displaytext.Lines(field.Text)); field.Text != "" {
+			fields = append(fields, field)
+		}
+	}
+	return fields
+}
+
+func timeText(at time.Time) string {
+	if at.IsZero() {
+		return ""
+	}
+	return at.Format(timeLayout)
+}

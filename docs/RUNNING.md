@@ -55,6 +55,7 @@ scratch directory web-drive names.
 - **State:** `XDG_STATE_HOME` holds the login file (`taskmgr-ui/web/login.json`) and the log. Set it on
   every start: without it the run uses the login and the address of the operator.
 - **Ready line:** the first line of stdout, `http://<name>.localhost:<port>/?token=…`. It is the URL.
+  A start with a `taskmgr://<store>/issue/<id>` link prints `/issues/<id>?token=…` in its place.
 - **Sign-in:** open the ready line. Its token works once and gives the browser a cookie; the address
   then has no token. For a second browser, open the line the app printed last. A browser that has
   the cookie opens `http://<name>.localhost:<port>/board` itself, also after a restart on the same
@@ -192,7 +193,9 @@ must report `changed: false`.
 
 - **Web interface** — the board has four columns, and a word in the filter leaves and marks the cards
   that match. The browser console has no error, and each request goes to the address itself. A title
-  such as `<script>alert(1)</script>` shows as text.
+  such as `<script>alert(1)</script>` shows as text. A click on a card opens the issue, a click on a
+  relation opens that issue, and "Back to the list" and the Back key each return to the board with its
+  filter and scroll position. A comment, a tag and an image in a description show as text and as a link.
 
 ## Behaviours that need a large store
 

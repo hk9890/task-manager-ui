@@ -34,14 +34,15 @@ internal/
                           prompt, from the send to the answer (agentflow.go).
                           What the lists show: the filter text (query.go), the reads and their
                           order (lists.go) and the rows of the Agents tab (agentrows.go). Also
-                          what Detail shows of an issue: the comment order, the relation groups
-                          and the linked agents (detail.go)
+                          what Detail shows of an issue: the comment order, the relation groups,
+                          the time it was open and the linked agents (detail.go)
                           The board as data (board.go), and the ID of every operator action
                           (actions.go)
   web/                    the web interface: the server and its stop (web.go), the login file (login.go),
                           the gate every request passes (gate.go), the route table (routes.go), the
-                          open store (state.go), the templates and the colours (render.go) and the
-                          pages (board.go). templates/ is the HTML; static/ the style, the script and
+                          open store (state.go), the templates and the colours (render.go), the
+                          Markdown of an issue as HTML (markdown.go) and the pages (board.go,
+                          issue.go). templates/ is the HTML; static/ the style, the script and
                           the vendored htmx
   theme/                  the theme names, the colours of each as hex values, and the glyph set names
   ui/                     rendering: a state struct in, a string out (DESIGN-GUIDE.md)

@@ -19,6 +19,7 @@ func (s *Server) routeTable() []route {
 	return []route{
 		{method: http.MethodGet, pattern: "/{$}", handler: s.serveRoot},
 		{method: http.MethodGet, pattern: "/board", actions: []string{"nav.tab-board", "board.filter"}, handler: s.serveBoard},
+		{method: http.MethodGet, pattern: "/issues/{id}", actions: []string{"issue.view", "board.open-issue", "issue.open-related", "nav.back", "issue.start-link"}, handler: s.serveIssue},
 		{method: http.MethodGet, pattern: "/static/theme.css", handler: s.serveThemeCSS},
 		{method: http.MethodGet, pattern: "/static/{file}", handler: s.serveStatic},
 	}

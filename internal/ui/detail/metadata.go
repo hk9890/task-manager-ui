@@ -1,14 +1,13 @@
 package detail
 
 import (
-	"fmt"
 	"sort"
 	"strings"
-	"time"
 
 	"charm.land/lipgloss/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
@@ -112,13 +111,13 @@ func metadataGroups(detail domain.IssueDetail) []metadataGroup {
 	summary := detail.Summary
 	groups := make([]metadataGroup, 0, 6)
 
-	core := metadataGroup{title: "Core"}
-	core.fields = append(core.fields,
+	identity := metadataGroup{title: "Core"}
+	identity.fields = append(identity.fields,
 		metadataField{label: "Type", value: emptyFallback(summary.Type, "(unknown)")},
 		metadataField{label: "Status", value: emptyFallback(summary.Status, "(unknown)")},
 		metadataField{label: "Priority", value: formatPriority(summary.Priority)},
 	)
-	groups = append(groups, core)
+	groups = append(groups, identity)
 
 	ownership := metadataGroup{title: "Ownership"}
 	if assignee := strings.TrimSpace(summary.Assignee); assignee != "" {
@@ -138,8 +137,8 @@ func metadataGroups(detail domain.IssueDetail) []metadataGroup {
 	if !summary.UpdatedAt.IsZero() {
 		timeGroup.fields = append(timeGroup.fields, metadataField{label: "Updated", value: FormatTime(summary.UpdatedAt)})
 	}
-	if !summary.CreatedAt.IsZero() && !detail.ClosedAt.IsZero() {
-		timeGroup.fields = append(timeGroup.fields, metadataField{label: "Duration", value: formatDuration(summary.CreatedAt, detail.ClosedAt)})
+	if duration := core.OpenDuration(detail); duration != "" {
+		timeGroup.fields = append(timeGroup.fields, metadataField{label: "Duration", value: duration})
 	}
 	if len(timeGroup.fields) > 0 {
 		groups = append(groups, timeGroup)
@@ -200,32 +199,4 @@ func renderLabelLines(labels []string) []string {
 
 	sort.Strings(trimmed)
 	return trimmed
-}
-
-func formatDuration(start, end time.Time) string {
-	delta := end.Sub(start)
-	if delta < 0 {
-		delta = -delta
-	}
-
-	totalMinutes := int(delta / time.Minute)
-	days := totalMinutes / (24 * 60)
-	hours := (totalMinutes % (24 * 60)) / 60
-	minutes := totalMinutes % 60
-
-	parts := make([]string, 0, 3)
-	if days > 0 {
-		parts = append(parts, fmt.Sprintf("%dd", days))
-	}
-	if hours > 0 {
-		parts = append(parts, fmt.Sprintf("%dh", hours))
-	}
-	if minutes > 0 {
-		parts = append(parts, fmt.Sprintf("%dm", minutes))
-	}
-	if len(parts) == 0 {
-		return "0m"
-	}
-
-	return strings.Join(parts, " ")
 }

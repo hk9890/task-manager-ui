@@ -217,7 +217,8 @@ and errors reach stderr too.
   `host`, `origin`, `cross-origin`, `login` or `store number`. The requests of one reason in one minute
   make one record, written at the end of that minute or at the stop, so a refusal of just now is not
   in the log yet. `path` is the first path, cut at 200 characters, without its query.
-- `the board was not read` (WARN, `component=web`, with `error`) — the page shows the same cause.
+- `the board was not read`, `an issue was not read` (WARN, `component=web`, with `error`) — the page
+  shows the same cause. An ID that the store does not have is a 404 page and makes no record.
 - `the web server failed` (ERROR, `component=web`, with `address` and `error`) — a listener ended. In
   `--ui=both` the TUI stays; start the app again to get the web interface back.
 - `panic in the web server` (ERROR, `component=web`, with `work`, `panic` and `stack`),
