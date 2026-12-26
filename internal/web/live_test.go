@@ -19,7 +19,8 @@ import (
 // openPage is a page that a browser shows: the answer of its event stream.
 type openPage struct {
 	header http.Header
-	// stuck blocks each write until it closes, as a browser that reads nothing.
+	// stuck blocks each topic until it closes, as a browser that stops to read
+	// after its stream is open.
 	stuck chan struct{}
 	leave context.CancelFunc
 	over  chan struct{}
@@ -33,7 +34,7 @@ func (p *openPage) WriteHeader(int)     {}
 func (p *openPage) Flush()              {}
 
 func (p *openPage) Write(data []byte) (int, error) {
-	if p.stuck != nil {
+	if p.stuck != nil && !strings.HasPrefix(string(data), ": open") {
 		<-p.stuck
 	}
 	p.mu.Lock()
@@ -155,7 +156,7 @@ func TestASlowPageBlocksNoOtherPage(t *testing.T) {
 		h.publish(topicIssues, "")
 		quick.want(t, "beside a stuck page", "issues", "issues")
 		close(stuck)
-		slow.want(t, "once it reads on", "issues")
+		slow.want(t, "once it reads on", "issues", "issues")
 	})
 }
 

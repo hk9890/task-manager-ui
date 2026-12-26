@@ -226,32 +226,45 @@ func TestWebPrintsTheAddressOfTheIssueOfALink(t *testing.T) {
 	}
 }
 
-// A write of another process reaches an open page, and an open page does not
-// hold the stop up.
-func TestAnOpenPageFollowsTheStoreAndTheStop(t *testing.T) {
-	box := newSandbox(t)
-	cmd, address, _ := box.startWeb(t, "--port=0")
-	client := browser(t, "127.0.0.1")
+// openStream opens the event stream of a board that client just read, and
+// returns it with the store number of the page.
+func openStream(t *testing.T, client *http.Client, address string) (*bufio.Scanner, string) {
+	t.Helper()
 	_, _, body := readPage(t, client, address)
-	_, rest, _ := strings.Cut(body, `data-since="`)
-	since, _, found := strings.Cut(rest, `"`)
-	if !found {
-		t.Fatalf("the page has no value of the stream:\n%s", body)
+	carried := func(name string) string {
+		_, rest, _ := strings.Cut(body, name+`="`)
+		value, _, found := strings.Cut(rest, `"`)
+		if !found {
+			t.Fatalf("the page has no %s:\n%s", name, body)
+		}
+		return value
 	}
-	stream, err := client.Get(beforeToken(address) + "/events?since=" + since)
+	stream, err := client.Get(beforeToken(address) + "/events?since=" + carried("data-since"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = stream.Body.Close() }()
+	t.Cleanup(func() { _ = stream.Body.Close() })
+	return bufio.NewScanner(stream.Body), carried("data-store")
+}
 
-	store, err := tasks.Open(box.store)
+func (b sandbox) writeFromAnotherProcess(t *testing.T) {
+	t.Helper()
+	store, err := tasks.Open(b.store)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.Create(tasks.CreateInput{Title: "Written by another process"}); err != nil {
 		t.Fatal(err)
 	}
-	lines := bufio.NewScanner(stream.Body)
+}
+
+// A write of another process reaches an open page, and an open page does not
+// hold the stop up.
+func TestAnOpenPageFollowsTheStoreAndTheStop(t *testing.T) {
+	box := newSandbox(t)
+	cmd, address, _ := box.startWeb(t, "--port=0")
+	lines, _ := openStream(t, browser(t, "127.0.0.1"), address)
+	box.writeFromAnotherProcess(t)
 	for lines.Scan() && !strings.HasPrefix(lines.Text(), "data: issues") {
 	}
 	if lines.Err() != nil || lines.Text() == "" {
@@ -267,6 +280,47 @@ func TestAnOpenPageFollowsTheStoreAndTheStop(t *testing.T) {
 	}
 	if took := time.Since(begin); took > 2*time.Second {
 		t.Errorf("the stop took %s with a page open", took)
+	}
+}
+
+// With --no-auto-refresh, a write of another process waits for Reload.
+func TestNoAutoRefreshWaitsForReload(t *testing.T) {
+	box := newSandbox(t)
+	_, address, _ := box.startWeb(t, "--port=0", "--no-auto-refresh")
+	client := browser(t, "127.0.0.1")
+	lines, storeNumber := openStream(t, client, address)
+	changes := make(chan struct{}, 8)
+	go func() {
+		defer close(changes)
+		for lines.Scan() {
+			if strings.HasPrefix(lines.Text(), "data: issues") {
+				changes <- struct{}{}
+			}
+		}
+	}()
+
+	box.writeFromAnotherProcess(t)
+	select {
+	case _, open := <-changes:
+		t.Fatalf("before a reload: a change arrived %t, want an open stream with none", open)
+	case <-time.After(2 * time.Second):
+	}
+
+	reload, err := http.NewRequest(http.MethodPost, beforeToken(address)+"/reload", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reload.Header.Set("X-Store", storeNumber)
+	response, err := client.Do(reload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("reload: %d, want 204", response.StatusCode)
+	}
+	if _, open := <-changes; !open {
+		t.Error("the stream ended with no change after a reload")
 	}
 }
 

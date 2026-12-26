@@ -117,12 +117,24 @@
   });
 
   // A page with changed text stays when its store number is an old one. The
-  // filter is in the address, so it is no such text.
+  // filter is no such text: loadAgain takes it along in the address.
   const hasChangedText = () =>
     [...document.querySelectorAll("form:not([role=search]) :is(input, textarea, option)")].some((field) =>
       field.matches("option")
         ? field.selected !== field.defaultSelected
         : field.value !== field.defaultValue || field.checked !== field.defaultChecked);
+
+  // htmx puts a filter in the address after its answer only, so one typed while
+  // the server was away is not there yet.
+  const loadAgain = () => {
+    const filter = document.querySelector("form[role=search] [name=q]");
+    if (filter) {
+      const address = new URL(location.href);
+      address.searchParams.set("q", filter.value);
+      history.replaceState(history.state, "", address);
+    }
+    location.reload();
+  };
 
   const receive = (event) => {
     since = event.lastEventId;
@@ -134,7 +146,7 @@
       if (hasChangedText()) {
         show("taskmgr-ui was started again or shows another store, so this page cannot save. Copy your text and load the page again.");
       } else {
-        location.reload();
+        loadAgain();
       }
     }
     for (const region of document.querySelectorAll("[data-topics]")) {
