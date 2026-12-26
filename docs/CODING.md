@@ -270,8 +270,10 @@ And for the code around them:
 - Take a colour as `var(--name)` from the names `makeThemeCSS` writes. Never call `styles.Apply` or
   read `internal/ui/styles` for a page: the terminal interface writes those variables while it runs.
 - A new operator action is an ID in `core.Actions`. Name it in its route, or, when `app.js` does it alone,
-  in `data-does` on its control. An action that cannot be on the web goes into `core.WebExempt` with the
-  reason, which the page `/help` shows
+  in `data-does` on its control. A button with no request of its own, no `type="submit"` and no
+  `data-does` fails a test, unless `unmarkedButtons` (`internal/web/actions_test.go`) gives the
+  reason. An action that cannot be on the web goes into `core.WebExempt` with the reason, which the
+  page `/help` shows
   ([decision 0012](decisions/0012-a-feature-lands-in-the-terminal-and-the-web-interface-together.md)).
 - A new page gets an entry in `helpPages` (`internal/web/help.go`).
 - To update htmx, replace `htmx.min.js` and `htmx.LICENSE` in `internal/web/static/`, and the version

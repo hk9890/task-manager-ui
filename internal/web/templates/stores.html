@@ -16,7 +16,7 @@
 <th scope="row">{{.Name}}</th>
 <td class="path">{{.Path}}</td>
 <td class="state">{{if .Refusal}}{{.Refusal}}{{else if .Active}}<strong>active</strong>{{else}}ok{{end}}</td>
-<td>{{if not .Refusal}}<form hx-post="/stores/open" hx-swap="none" hx-disable="find button"><input type="hidden" name="name" value="{{.Key}}"><button aria-label="Open {{.Name}}">Open</button></form>{{end}}</td>
+<td>{{if not .Refusal}}<form hx-post="/stores/open" hx-swap="none" hx-disable="find button"><input type="hidden" name="name" value="{{.Key}}"><button type="submit" aria-label="Open {{.Name}}">Open</button></form>{{end}}</td>
 </tr>
 {{end}}</tbody>
 </table>
@@ -34,6 +34,6 @@
 {{if .Central}}<label>Name <input name="name" value="{{.Name}}" autocomplete="off" spellcheck="false"></label>
 {{end}}<label>ID prefix <input name="prefix" value="{{.Prefix}}" autocomplete="off" spellcheck="false"></label>
 {{with .Refusal}}<p class="refusal" role="alert">{{.}}</p>
-{{end}}<button>Create {{.Kind}} store</button>
+{{end}}<button type="submit">Create {{.Kind}} store</button>
 </form>
 {{end}}
