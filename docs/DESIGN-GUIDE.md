@@ -1203,7 +1203,8 @@ conversation with one coding agent, over the live screen
   did not arrive leaves the context to go with the next one.
   When the window opens on a conversation whose last sent prompt has no answer, because a store
   switch dropped the wait or another interface sent the prompt, a scoped wait and read fill in the
-  answer (`core.CatchUp`). The wait also runs when the last poll shows the agent idle: that poll can
+  answer (`core.CatchUp`). When the agents of the project are not known at that time, the first poll
+  that answers while the window is open does it (`Model.applyAgentList`). The wait also runs when the last poll shows the agent idle: that poll can
   be older than the prompt. A note after the prompt, such as the one of a
   refused second prompt, does not stop this; the note of a turn with no answer does.
 - Escape hides the window; the agent keeps working. An answer, a failed start or a prompt that did

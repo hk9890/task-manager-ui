@@ -620,24 +620,79 @@ func TestAStartedAgentIsNotDrawnGoneBeforeTheNextPoll(t *testing.T) {
 	testui.AssertContainsAll(t, view, "idle  Tab 9")
 }
 
-// A conversation whose last prompt has no answer — a store switch ended its
-// wait — gets the answer read when the window opens on it and its agent is
-// idle.
-func TestTheWindowReadsTheAnswerAConversationMissed(t *testing.T) {
+// withMissedAnswer is a shell whose store keeps a conversation on tm-1 with no
+// answer to its last prompt, and whose host has the answer of the idle agent.
+func withMissedAnswer(t *testing.T) (Model, *fakes.FakeAgentHost) {
+	t.Helper()
 	idle := runningOnTab3()
 	idle.Status = agent.Idle
 	m, client, _, _ := agentShell(t, idle)
 	client.Said = "The answer you missed."
 	missed := keptOn("s-1", "tm-1")
 	missed.Turns = []agentsession.Turn{{Role: agentsession.RoleYou, Text: "still there?", Sent: true}}
-	m = withKept(t, m, missed)
+	return withKept(t, m, missed), client
+}
 
-	m = pressKey(t, m, "alt+i")
-
+func assertMissedAnswerRead(t *testing.T, m Model, client *fakes.FakeAgentHost) {
+	t.Helper()
 	if got := hostCalls(client, "Read"); len(got) != 1 || got[0].Arg != "demo:home:3" {
 		t.Fatalf("Read calls = %+v, want one to demo:home:3", got)
 	}
 	testui.AssertContainsAll(t, plainShell(m), "still there?", "The answer you missed.")
+}
+
+// A conversation whose last prompt has no answer — a store switch ended its
+// wait — gets the answer read when the window opens on it and its agent is
+// idle.
+func TestTheWindowReadsTheAnswerAConversationMissed(t *testing.T) {
+	m, client := withMissedAnswer(t)
+
+	m = pressKey(t, m, "alt+i")
+
+	assertMissedAnswerRead(t, m, client)
+}
+
+// The window can open before a poll answered. The first poll that does brings
+// the missed answer, and no later one reads it again.
+func TestAPollBringsTheMissedAnswerToTheOpenWindow(t *testing.T) {
+	for name, failedPolls := range map[string]int{"the first poll answers": 0, "the second poll answers": 1} {
+		t.Run(name, func(t *testing.T) {
+			m, client := withMissedAnswer(t)
+			m.agentState.LeaveStore()
+			m.publishAgents()
+			m = pressKey(t, m, "alt+i")
+
+			client.ListErr = errors.New("revier list: exit status 1")
+			for range failedPolls {
+				m = send(t, m, agentPollTickMsg{})
+			}
+			if got := hostCalls(client, "Read"); len(got) != 0 {
+				t.Fatalf("Read calls = %+v while the agents are not known, want none", got)
+			}
+
+			client.ListErr = nil
+			m = send(t, m, agentPollTickMsg{})
+			assertMissedAnswerRead(t, m, client)
+			m = send(t, m, agentPollTickMsg{})
+			assertMissedAnswerRead(t, m, client)
+		})
+	}
+}
+
+// A hidden window reads nothing: the next open of it does.
+func TestAPollBringsNoMissedAnswerToAHiddenWindow(t *testing.T) {
+	m, client := withMissedAnswer(t)
+	m.agentState.LeaveStore()
+	m.publishAgents()
+	m = pressKey(t, m, "alt+i")
+	m = pressKey(t, m, "esc")
+
+	m = send(t, m, agentPollTickMsg{})
+	if got := hostCalls(client, "Read"); len(got) != 0 {
+		t.Fatalf("Read calls = %+v with the window hidden, want none", got)
+	}
+	m = pressKey(t, m, "alt+i")
+	assertMissedAnswerRead(t, m, client)
 }
 
 // A conversation Sessions opens again knows which of its issues are closed:
