@@ -174,6 +174,8 @@ type Model struct {
 	agentWin     *agentwindowmode.Model
 	agentConvs   core.Conversations
 	unreadAnswer *core.Conversation
+	// saves is the writes of the session files in flight.
+	saves *pendingSaves
 	// agentButtonHover is true while the pointer is on the agent button of
 	// the tab line.
 	agentButtonHover bool
@@ -284,6 +286,7 @@ func NewModelWithOptions(services core.Services, runtime RuntimeOptions) (Model,
 		scheduleAgentPoll:    defaultScheduleAgentPoll,
 		awaitStoreChange:     defaultAwaitStoreChange,
 		copyText:             tea.SetClipboard,
+		saves:                &pendingSaves{},
 	}
 	m.bindStore(services)
 	m.storePicker.SetCreateTarget(runtime.StorelessDir)

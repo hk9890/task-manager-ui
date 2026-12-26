@@ -93,9 +93,14 @@ mise run quality     # the merge gate; see What the tools enforce
      state keep none. Another instance of the app can hold the same conversation: a save joins the
      two copies, and so does each open of the window or draw of the panel (`core.Conversations.Take`).
      The result has the turns of both, in the order of their time, and the rest of the copy with the
-     later turn (`Session.Updated`), then of the one revised last (`Session.Merge`). Call `Session.Revise` when a prompt, its
-     delivery or its answer changes a kept conversation, never for a note of a refusal or for what
-     opening the window fills in: that window's copy can be older than the file.
+     later turn (`Session.Updated`), then of the one revised last (`Session.Merge`). Call
+     `Session.Revise` when a prompt, its delivery or its answer changes a kept conversation, never for
+     a note of a refusal or for what opening the window fills in: that window's copy can be older than
+     the file.
+   - Put each save of the conversations in `Model.saves` before its `tea.Cmd`: at a quit Bubble Tea
+     drops a command that has not begun and does not wait for one that runs. `Model.FinishSaves` ends
+     these saves after the program ended. In the web interface `Server.Shutdown` waits for them, as for
+     all the work of `Server.run`.
    - The Agents tab reads the last message of the selected agent itself, through the `Host.Read`
      the shell hands `agentsmode.NewModel` as `agents.Read`, nil without a host.
      `core.LastMessages` says when a message is read again, for the web interface too. It is a read, as

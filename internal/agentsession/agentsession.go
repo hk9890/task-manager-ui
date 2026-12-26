@@ -233,34 +233,68 @@ var flock = syscall.Flock
 // withoutFlock is the lock of every store where the file system has none.
 var withoutFlock sync.Mutex
 
+// lockedStore is the session file of one store during one change.
+type lockedStore struct {
+	dir, storeDir string
+	// lock is the locked file, nil where withoutFlock is held in its place.
+	lock *os.File
+}
+
+func (l lockedStore) unlock() {
+	if l.lock == nil {
+		withoutFlock.Unlock()
+		return
+	}
+	_ = l.lock.Close()
+}
+
+// save is Save under the lock. Every temporary file with the name of the store was
+// written under the lock, so one that is there now is of a process that ended in
+// the middle of a save: it holds every transcript, and goes, here or at the next
+// save when that fails. With no file lock another process can be writing one, so
+// nothing is deleted, and this save gives its own the name that no save deletes.
+func (l lockedStore) save(sessions []Session) error {
+	if l.lock == nil {
+		return Save(l.dir, l.storeDir, sessions)
+	}
+	prefix := filepath.Base(path(l.dir, l.storeDir)) + ".tmp-"
+	entries, _ := os.ReadDir(l.dir)
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), prefix) {
+			_ = os.Remove(filepath.Join(l.dir, entry.Name()))
+		}
+	}
+	return replace(l.dir, l.storeDir, prefix+"*", sessions)
+}
+
 // lockStore keeps every other change, of this process and of another one, from
-// the session file of the store at storeDir until unlock runs, or the process
+// the session file of the store at storeDir until its unlock runs, or the process
 // ends. The lock belongs to the open file, so each change opens its own. It is
 // on a file beside the session file, which stays: Save replaces the session
 // file, and with it a lock on it.
 //
 // On a file system that has no locks it keeps out the changes of this process
 // alone.
-func lockStore(dir, storeDir string) (unlock func(), err error) {
+func lockStore(dir, storeDir string) (lockedStore, error) {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
-		return nil, err
+		return lockedStore{}, err
 	}
 	lock, err := os.OpenFile(path(dir, storeDir)+".lock", os.O_CREATE|os.O_RDWR, fileMode)
 	if err != nil {
-		return nil, err
+		return lockedStore{}, err
 	}
 	for deadline := time.Now().Add(lockWait); ; time.Sleep(lockPoll) {
 		err = flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
 		if err == nil {
-			return func() { _ = lock.Close() }, nil
+			return lockedStore{dir: dir, storeDir: storeDir, lock: lock}, nil
 		}
 		if errors.Is(err, errors.ErrUnsupported) || errors.Is(err, syscall.ENOLCK) {
 			_ = lock.Close()
 			withoutFlock.Lock()
-			return withoutFlock.Unlock, nil
+			return lockedStore{dir: dir, storeDir: storeDir}, nil
 		}
 		if !errors.Is(err, syscall.EWOULDBLOCK) || time.Now().After(deadline) {
-			return nil, errors.Join(fmt.Errorf("lock %s: %w", lock.Name(), err), lock.Close())
+			return lockedStore{}, errors.Join(fmt.Errorf("lock %s: %w", lock.Name(), err), lock.Close())
 		}
 	}
 }
@@ -283,11 +317,11 @@ type Saver struct {
 // both hold the two copies are joined (Session.Merge). A file that does not
 // read is not written over.
 func (v *Saver) SaveNewest(dir, storeDir string, gen int, sessions []Session) error {
-	unlock, err := lockStore(dir, storeDir)
+	locked, err := lockStore(dir, storeDir)
 	if err != nil {
 		return err
 	}
-	defer unlock()
+	defer locked.unlock()
 	target := path(dir, storeDir)
 	if gen <= v.lastWritten(target) {
 		return nil
@@ -296,7 +330,7 @@ func (v *Saver) SaveNewest(dir, storeDir string, gen int, sessions []Session) er
 	if err != nil {
 		return err
 	}
-	if err := Save(dir, storeDir, merge(sessions, onDisk)); err != nil {
+	if err := locked.save(merge(sessions, onDisk)); err != nil {
 		return err
 	}
 	v.recordWritten(target, gen)
@@ -323,11 +357,11 @@ func (v *Saver) recordWritten(target string, gen int) {
 // time with SaveNewest. A conversation of a store the app left meanwhile is
 // amended so: the file can lack it, or its last prompt, after a save that failed.
 func Amend(dir, storeDir string, held Session, change func(*Session)) error {
-	unlock, err := lockStore(dir, storeDir)
+	locked, err := lockStore(dir, storeDir)
 	if err != nil {
 		return err
 	}
-	defer unlock()
+	defer locked.unlock()
 	onDisk, err := Load(dir, storeDir, time.Now())
 	if err != nil {
 		return err
@@ -336,7 +370,7 @@ func Amend(dir, storeDir string, held Session, change func(*Session)) error {
 	amended := &sessions[slices.IndexFunc(sessions, held.Same)]
 	change(amended)
 	amended.Revise()
-	return Save(dir, storeDir, sessions)
+	return locked.save(sessions)
 }
 
 // merge is ours with each conversation of theirs that ours does not hold,
@@ -374,6 +408,11 @@ func key(s Session) string {
 // first and takes no lock: SaveNewest and Amend change a file that another
 // instance can hold.
 func Save(dir, storeDir string, sessions []Session) error {
+	return replace(dir, storeDir, ".sessions-*", sessions)
+}
+
+// replace is Save with the name of the temporary file, as os.CreateTemp takes it.
+func replace(dir, storeDir, temporary string, sessions []Session) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return err
 	}
@@ -382,7 +421,7 @@ func Save(dir, storeDir string, sessions []Session) error {
 		return err
 	}
 	target := path(dir, storeDir)
-	tmp, err := os.CreateTemp(dir, ".sessions-*")
+	tmp, err := os.CreateTemp(dir, temporary)
 	if err != nil {
 		return err
 	}

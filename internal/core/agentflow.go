@@ -43,12 +43,23 @@ type PromptRequest struct {
 
 // PromptWork is the blocking part of a prepared prompt.
 type PromptWork struct {
-	// Run writes the conversations to the session file, sends the prompt and
-	// links the agent to its issues. The write comes first, so that the end of the
-	// program during the send does not lose the prompt.
-	Run func(context.Context) PromptDelivery
+	// Save writes the conversations to the session file, nil when none is kept. Run
+	// calls it.
+	Save func()
 	// Asked is the time of the prompt's turn.
 	Asked time.Time
+
+	send func(context.Context) PromptDelivery
+}
+
+// Run saves the conversations, sends the prompt and links the agent to its issues.
+// The save comes first, so that the end of the program during the send does not
+// lose the prompt.
+func (w PromptWork) Run(ctx context.Context) PromptDelivery {
+	if w.Save != nil {
+		w.Save()
+	}
+	return w.send(ctx)
 }
 
 // PromptDelivery is how a prompt ended: what ApplyDelivery or
@@ -156,12 +167,7 @@ func (s Services) PreparePrompt(logger *slog.Logger, agents *AgentState, convers
 			return sent
 		}
 	}
-	return PromptWork{Asked: now, Run: func(ctx context.Context) PromptDelivery {
-		if save != nil {
-			save()
-		}
-		return send(ctx)
-	}}, true
+	return PromptWork{Save: save, Asked: now, send: send}, true
 }
 
 // promptAgent sends a follow-up, and links the agent to the issues a prompt

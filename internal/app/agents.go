@@ -84,8 +84,9 @@ func (m *Model) followUp(next core.FollowUp) tea.Cmd {
 	case core.FollowUpReload:
 		return m.reloadAfterLink(next.IssueIDs...)
 	case core.FollowUpSave:
+		save := m.saves.add(next.Save)
 		return func() tea.Msg {
-			next.Save()
+			save()
 			return nil
 		}
 	case core.FollowUpDropLinks:

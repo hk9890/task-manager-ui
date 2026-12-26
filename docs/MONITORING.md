@@ -192,7 +192,9 @@ and errors reach stderr too.
   session file (`internal/core/conversations.go`, and `internal/core/agentflow.go` for the store
   the operator left). The window still shows it; it is gone after a restart. An `error` that starts
   with `lock` and names a `.json.lock` file means that another process held the lock for more than
-  two seconds, such as a suspended one. The next save of the open store repeats the write; the
+  two seconds, such as a suspended one. One that starts with `the program ended` means that a save
+  hung at the quit of the terminal interface, and its last turn can be lost
+  (`internal/app/pending_saves.go`). The next save of the open store repeats the write; the
   write for a store the operator left is not repeated.
 - `issue write failed` (WARN, with `error`, `cause`, and `issue` where one is known) — the
   store refused a write or could not take it (`core.LogWriteFailure`, `internal/core/issue_writes.go`):

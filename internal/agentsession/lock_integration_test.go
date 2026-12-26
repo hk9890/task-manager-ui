@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -114,7 +115,7 @@ func saveAsProcess(t *testing.T, dir, name string) {
 // takes it.
 func TestAChangeGivesUpOnALockThatStaysHeld(t *testing.T) {
 	dir, now := t.TempDir(), time.Now()
-	unlock, err := lockStore(dir, "/stores/a")
+	held, err := lockStore(dir, "/stores/a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +134,7 @@ func TestAChangeGivesUpOnALockThatStaysHeld(t *testing.T) {
 		}
 	}
 
-	unlock()
+	held.unlock()
 	if err := errors.Join(save(), amend()); err != nil {
 		t.Fatalf("after the release: %v", err)
 	}
@@ -146,11 +147,11 @@ func TestAChangeGivesUpOnALockThatStaysHeld(t *testing.T) {
 // behind it do not add up, and a save of another store does not wait at all.
 func TestAHeldLockDelaysNoSaveBehindIt(t *testing.T) {
 	dir, now := t.TempDir(), time.Now()
-	unlock, err := lockStore(dir, "/stores/a")
+	held, err := lockStore(dir, "/stores/a")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer unlock()
+	defer held.unlock()
 	var saver Saver
 	save := func(storeDir string, gen int) error {
 		return saver.SaveNewest(dir, storeDir, gen, []Session{{Session: "s-1", Created: now, Updated: now}})
@@ -176,6 +177,53 @@ func TestAHeldLockDelaysNoSaveBehindIt(t *testing.T) {
 	}
 	if took := time.Since(began); took >= 2*lockWait {
 		t.Errorf("%d saves gave up after %v, want about %v together", saves, took, lockWait)
+	}
+}
+
+// A process that ends in the middle of a save leaves its temporary file, which holds
+// every transcript. The next save of the store deletes it. It leaves one of another
+// store, and one written without the lock: a process can be writing it.
+func TestASaveDeletesWhatACutSaveOfItsStoreLeft(t *testing.T) {
+	leave := func(dir string) (cut string, others []string) {
+		cut = path(dir, "/stores/a") + ".tmp-1"
+		others = []string{path(dir, "/stores/b") + ".tmp-1", filepath.Join(dir, ".sessions-1")}
+		for _, name := range append(others, cut) {
+			if err := os.WriteFile(name, []byte("{"), fileMode); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return cut, others
+	}
+	left := func(name string) bool {
+		_, err := os.Stat(name)
+		return err == nil
+	}
+	saved := Session{Session: "s-1", Created: time.Now(), Updated: time.Now()}
+	changes := map[string]func(dir string) error{
+		"SaveNewest": func(dir string) error { return new(Saver).SaveNewest(dir, "/stores/a", 1, []Session{saved}) },
+		"Amend":      func(dir string) error { return Amend(dir, "/stores/a", saved, func(*Session) {}) },
+	}
+	for name, change := range changes {
+		dir := t.TempDir()
+		cut, others := leave(dir)
+		if err := change(dir); err != nil {
+			t.Fatal(err)
+		}
+		if left(cut) || !left(others[0]) || !left(others[1]) {
+			t.Errorf("%s: the cut save is left: %v, the others: %v, %v; want the others alone", name, left(cut), left(others[0]), left(others[1]))
+		}
+	}
+
+	refuseLocks(t, syscall.ENOLCK)
+	for name, change := range changes {
+		dir := t.TempDir()
+		cut, _ := leave(dir)
+		if err := change(dir); err != nil {
+			t.Fatal(err)
+		}
+		if !left(cut) {
+			t.Errorf("%s with no file lock deleted a file that another process can be writing", name)
+		}
 	}
 }
 

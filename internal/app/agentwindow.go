@@ -247,6 +247,9 @@ func (m *Model) sendPrompt(conv *core.Conversation, request core.PromptRequest) 
 	if !ok {
 		return nil
 	}
+	if work.Save != nil {
+		work.Save = m.saves.add(work.Save)
+	}
 	epoch := m.storeEpoch
 	return func() tea.Msg {
 		return promptDeliveredMsg{delivery: work.Run(context.Background()), epoch: epoch}
