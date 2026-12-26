@@ -88,28 +88,28 @@ func TestSessionEntriesListsTheAgentsThenTheLastChanged(t *testing.T) {
 	}
 }
 
-func TestConversationsLoadOnceAndSaveForTheirStoreOnly(t *testing.T) {
+func TestConversationsAreTakenAndSavedForTheirStoreOnly(t *testing.T) {
 	t.Parallel()
 	dir, logger, now := t.TempDir(), slog.New(slog.DiscardHandler), time.Now()
 	var conversations Conversations
-	conversations.Load(logger, dir, "/stores/a")
+	conversations.Take(logger, Services{AgentSessions: dir, ActiveStorePath: "/stores/a"}.ReadConversations())
 	added := keptOn("s-1", "tm-1")
 	added.Kept.Created, added.Kept.Updated = now, now
 	conversations.Add(added)
 	conversations.Add(added)
-	conversations.Load(logger, dir, "/stores/a")
+	conversations.Take(logger, Services{AgentSessions: dir, ActiveStorePath: "/stores/a"}.ReadConversations())
 	if len(conversations.list) != 1 {
 		t.Fatalf("list = %+v, want the one added", conversations.list)
 	}
 	conversations.Save(logger, dir, "/stores/a")()
 
 	conversations.LeaveStore()
-	conversations.Load(logger, dir, "/stores/b")
+	conversations.Take(logger, Services{AgentSessions: dir, ActiveStorePath: "/stores/b"}.ReadConversations())
 	if len(conversations.list) != 0 {
 		t.Errorf("list of the other store = %+v, want none", conversations.list)
 	}
 	conversations.LeaveStore()
-	conversations.Load(logger, dir, "/stores/a")
+	conversations.Take(logger, Services{AgentSessions: dir, ActiveStorePath: "/stores/a"}.ReadConversations())
 	if len(conversations.list) != 1 || conversations.list[0].Kept.Session != "s-1" {
 		t.Errorf("list back in the store = %+v, want the one saved", conversations.list)
 	}

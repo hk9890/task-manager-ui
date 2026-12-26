@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/agentsession"
@@ -97,8 +98,9 @@ func (s *Server) serveOpenChat(w http.ResponseWriter, r *http.Request) {
 	}
 	var conv *core.Conversation
 	joined := ""
+	kept := services.ReadConversations()
 	if !s.finish(w, r, func() {
-		s.conversations.Load(s.log, services.AgentSessions, services.ActiveStorePath)
+		s.conversations.Take(s.log, kept)
 		switch {
 		case form.Has("notice"):
 			conv = s.conversationOfNotice(form.Get("notice"))
@@ -325,6 +327,8 @@ func issueOfPage(address *url.URL) string {
 type chatView struct {
 	// Number is empty when the tab has no chat that the server knows.
 	Number string
+	// Since is the value of the feed from before the read, as a page has it.
+	Since string
 	// Update says that the answer is for a panel that is drawn already.
 	Update bool
 	Title  string
@@ -365,7 +369,14 @@ type turnView struct {
 	Text  string
 	// Body is an answer as Markdown.
 	Body template.HTML
+	// Prompt is the mark of a prompt (promptMark), and Refused says that it did
+	// not reach the agent.
+	Prompt  string
+	Refused bool
 }
+
+// promptMark tells app.js one prompt from another, by the time of its turn.
+func promptMark(asked time.Time) string { return strconv.FormatInt(asked.UnixNano(), 10) }
 
 type sessionView struct {
 	Key   string
@@ -391,7 +402,7 @@ func (s *Server) writePanel(w http.ResponseWriter, r *http.Request, number strin
 	store := storeOf(r.Context())
 	ctx, done := readContext(r)
 	defer done()
-	view := chatView{Update: r.FormValue("part") == "update", Listed: r.FormValue("sessions") == "1"}
+	view := chatView{Since: stateOf(r.Context()).since, Update: r.FormValue("part") == "update", Listed: r.FormValue("sessions") == "1"}
 	var rows []core.AgentRow
 	if view.Listed {
 		var err error
@@ -406,15 +417,17 @@ func (s *Server) writePanel(w http.ResponseWriter, r *http.Request, number strin
 		offered, _ = store.services.Repo.Issue(ctx, issueOfPage(page))
 	}
 	var turns []agentsession.Turn
+	var refused time.Time
+	kept := store.services.ReadConversations()
 	if !s.finish(w, r, func() {
+		s.conversations.Take(s.log, kept)
 		if view.Listed {
-			s.conversations.Load(s.log, store.services.AgentSessions, store.services.ActiveStorePath)
 			view.Sessions = s.newSessionViews(s.conversations.SessionEntries(rows))
 		}
 		if c := s.chatOf(number); c != nil {
 			c = shownChat(r, c)
 			s.fillChatView(&view, c)
-			turns = slices.Clone(c.Conv.Kept.Turns)
+			turns, refused = slices.Clone(c.Conv.Kept.Turns), c.Conv.Refused
 			if id := offered.Summary.ID; id != "" && !slices.Contains(core.ChipIssueIDs(c.Chips), id) {
 				view.Offer = &offerView{ID: id, Title: issueTitle(offered.Summary.Title)}
 			}
@@ -423,7 +436,7 @@ func (s *Server) writePanel(w http.ResponseWriter, r *http.Request, number strin
 		return
 	}
 	for _, turn := range turns {
-		view.Turns = append(view.Turns, newTurnView(turn))
+		view.Turns = append(view.Turns, newTurnView(turn, refused))
 	}
 	for _, intent := range store.services.Config.Agent.Intents {
 		view.Intents = append(view.Intents, intentView{Name: "/" + intent.Name, Help: displaytext.OneLine(intent.Prompt)})
@@ -461,11 +474,11 @@ func (s *Server) fillChatView(view *chatView, c *chat) {
 	}
 }
 
-func newTurnView(turn agentsession.Turn) turnView {
+func newTurnView(turn agentsession.Turn, refused time.Time) turnView {
 	view := turnView{Role: turn.Role, Text: displaytext.Lines(turn.Text)}
 	switch turn.Role {
 	case agentsession.RoleYou:
-		view.Label = "You"
+		view.Label, view.Prompt, view.Refused = "You", promptMark(turn.At), turn.At.Equal(refused)
 	case agentsession.RoleAgent:
 		view.Label, view.Body = "Agent", renderMarkdown(turn.Text)
 	}

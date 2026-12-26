@@ -248,7 +248,7 @@ func TestARefusedCloseSaysThatTheOtherChangesAreSaved(t *testing.T) {
 func TestAnIssueClosedSinceTheFormOpenedStaysClosed(t *testing.T) {
 	t.Parallel()
 
-	for status, want := range map[string]string{"blocked": "was closed after this form opened", domain.StatusClosed: "closed already"} {
+	for status, want := range map[string]string{"blocked": "was closed in the meantime", domain.StatusClosed: "closed already"} {
 		h := newHarness(t, t.TempDir())
 		h.seedForm()
 		fields := h.openForm(t, "/issues/demo-1/edit")
@@ -466,5 +466,18 @@ func TestAWriteReachesThePagesOnce(t *testing.T) {
 				o.Services.Repo = watchedRepository{o.Services.Repo, changes, nil}
 			}
 		})
+	}
+}
+
+// app.js measures the marked parts, so the notices stand over the buttons and
+// the focus never goes behind a part that stays in view.
+func TestPagesMarkThePartsThatStayInView(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, t.TempDir())
+	h.seedForm()
+	assertHas(t, h.get("/issues/demo-1").Body.String(), "<header data-head>", " data-foot>", " data-notices>")
+	for _, target := range []string{"/issues/new", "/issues/demo-1/edit"} {
+		assertHas(t, h.get(target).Body.String(), `<div class="actions" data-foot>`)
 	}
 }

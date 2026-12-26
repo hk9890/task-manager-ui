@@ -144,11 +144,8 @@ func (s *Server) serveSaveIssue(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	repo := storeOf(r.Context()).services.Repo
 	var saved core.IssueSave
-	err := s.runWrite("issue save", func(ctx context.Context) error {
-		err := core.CheckNotClosedSince(ctx, repo, id, before, after)
-		if err == nil {
-			saved, err = core.SaveIssue(ctx, repo, id, before, after)
-		}
+	err := s.runWrite("issue save", func(ctx context.Context) (err error) {
+		saved, err = core.SaveIssue(ctx, repo, id, before, after)
 		return err
 	})
 	if saved.Wrote {

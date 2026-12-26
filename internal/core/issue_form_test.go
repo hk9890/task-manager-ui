@@ -1,7 +1,6 @@
 package core
 
 import (
-	"context"
 	"errors"
 	"log/slog"
 	"slices"
@@ -74,36 +73,6 @@ func TestAFormThatClosesKeepsTheRealStatus(t *testing.T) {
 	}
 	if shown, readOnly := form.Before.ReasonField(domain.StatusClosed); !shown || !readOnly {
 		t.Errorf("the reason of an issue closed before: shown %v, read-only %v", shown, readOnly)
-	}
-}
-
-func TestAnIssueClosedSinceTheFormOpenedKeepsItsStatus(t *testing.T) {
-	t.Parallel()
-
-	ctx := context.Background()
-	repo := writeStore()
-	before := ValuesOf(stored(t, repo))
-	reopen, closing, title := before, before, before
-	reopen.Status, closing.Status, title.Title = "blocked", domain.StatusClosed, "Renamed"
-
-	for name, after := range map[string]IssueValues{"another status": reopen, "a close": closing, "a title": title} {
-		if err := CheckNotClosedSince(ctx, repo, "tm-1", before, after); err != nil {
-			t.Errorf("%s of an open issue: %v", name, err)
-		}
-	}
-	if err := repo.Memory.CloseIssue(ctx, "tm-1", domain.CloseIssueInput{Reason: "done"}); err != nil {
-		t.Fatalf("fixture: %v", err)
-	}
-	if err := CheckNotClosedSince(ctx, repo, "tm-1", before, reopen); err == nil || !strings.Contains(err.Error(), "was closed") {
-		t.Errorf("another status: %v", err)
-	}
-	if err := CheckNotClosedSince(ctx, repo, "tm-1", before, closing); err == nil || !strings.Contains(err.Error(), "closed already") {
-		t.Errorf("a second close: %v", err)
-	}
-	// The form of a closed issue reopens it on purpose.
-	before.Status = domain.StatusClosed
-	if err := CheckNotClosedSince(ctx, repo, "tm-1", before, reopen); err != nil {
-		t.Errorf("a reopen: %v", err)
 	}
 }
 

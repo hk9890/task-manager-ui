@@ -5,18 +5,45 @@
 package displaytext
 
 import (
+	"fmt"
 	"strings"
 	"unicode"
 )
 
-// The tag characters, which spell the region of a flag.
+// The tag characters, which spell the region of a flag. Each one is the ASCII
+// character at tagBase below it.
 const (
+	tagBase  rune = 0xe0000
 	firstTag rune = 0xe0020
 	lastTag  rune = 0xe007f
 )
 
+// showTags keeps the flags that Unicode lists as emoji and replaces each tag
+// character outside one by its code point as text. A terminal and a browser
+// draw nothing for it, and an agent reads it as ASCII. No other region is
+// kept: any word of its length would then hide behind a flag. The braces mean
+// nothing in HTML, in Markdown and in a JSON string.
+var showTags = strings.NewReplacer(tagReplacements()...)
+
+func tagReplacements() []string {
+	var pairs []string
+	for _, region := range []string{"gbeng", "gbsct", "gbwls"} {
+		flag := []rune{0x1f3f4}
+		for _, letter := range region {
+			flag = append(flag, tagBase+letter)
+		}
+		flag = append(flag, lastTag)
+		pairs = append(pairs, string(flag), string(flag))
+	}
+	for tag := firstTag; tag <= lastTag; tag++ {
+		pairs = append(pairs, string(tag), fmt.Sprintf("{%U}", tag))
+	}
+	return pairs
+}
+
 // shapes reports whether r is a format character OneLine keeps: a joiner,
-// which shapes an emoji sequence or a script, or a tag character.
+// which shapes an emoji sequence or a script, or a tag character of a flag,
+// the only ones showTags leaves.
 func shapes(r rune) bool {
 	return unicode.Is(unicode.Join_Control, r) || (r >= firstTag && r <= lastTag)
 }
@@ -27,7 +54,12 @@ func shapes(r rune) bool {
 // character that shapes nothing is dropped: a bidirectional control changes
 // the order in which a terminal draws the cells beside it, and a soft hyphen
 // or a number mark is measured as no cell and drawn by many terminals as one.
+// A tag character outside a flag shows as text, such as {U+E0061}.
 func OneLine(s string) string {
+	// Printable ASCII stays as it is, and a long text is mostly that.
+	if !strings.ContainsFunc(s, func(r rune) bool { return r < ' ' || r > '~' }) {
+		return s
+	}
 	return strings.Map(func(r rune) rune {
 		switch {
 		case unicode.IsControl(r), unicode.In(r, unicode.Zl, unicode.Zp):
@@ -36,7 +68,7 @@ func OneLine(s string) string {
 			return -1
 		}
 		return r
-	}, s)
+	}, showTags.Replace(s))
 }
 
 // Lines is OneLine for a text whose line feeds the app wrote itself: each line

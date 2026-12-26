@@ -7,11 +7,11 @@
 │  ? P0 - tm-44 Renderer cl…│  │  Keep shell-owned selection state.                  │  │  Assignee  alice             │
 │                           │  │                                                     │  │  Owner     hans              │
 │                           │  │  Notes                                              │  │  Time ────────────────────── │
-│                           │  │  Reference donor rendering patterns only.           │  │  Created   2026-04-01 12:00  │
-│                           │  │                                                     │  │  Updated   2026-04-05 11:00  │
+│                           │  │  Reference donor rendering patterns only.           │  │  Created   2026-04-01 13:00  │
+│                           │  │                                                     │  │  Updated   2026-04-05 12:00  │
 │                           │  │                                                     │  │  Duration  7d 20h            │
 │                           │  │                                                     │  │  Close ───────────────────── │
-│                           │  │                                                     │  │  Closed    2026-04-09 08:00  │
+│                           │  │                                                     │  │  Closed    2026-04-09 09:00  │
 │                           │  │                                                     │  │  Reason    completed         │
 │                           │  │                                                     │  │  Labels ──────────────────── │
 │                           │  │                                                     │  │  • backend                   │
@@ -19,6 +19,6 @@
 │                           │  │                                                     │  │                              │
 │                           │  │                                                     │  │                              │
 │                           │  │  Comments (1 · newest first)                  add a │  │                              │
-│                           │  │  [1/1] reviewer · 2026-04-05 11:00                  │  │                              │
+│                           │  │  [1/1] reviewer · 2026-04-05 12:00                  │  │                              │
 │                           │  │  Looks good to me                                   │  │                              │
 ╰───────────────────────────╯  ╰─────────────────────────────────────────────────────╯  ╰──────────────────────────────╯

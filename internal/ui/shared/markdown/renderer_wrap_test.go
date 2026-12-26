@@ -1,6 +1,7 @@
 package markdown
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -242,6 +243,60 @@ func TestNoControlCharacterOfTheSourceReachesTheTerminal(t *testing.T) {
 				t.Errorf("control character %q reaches the terminal: %q", r, got)
 			}
 		}
+	}
+}
+
+// TestNoCharacterReferenceHidesText: glamour turns a reference into its
+// character after the source is cleaned. The style sequences of glamour are
+// taken away first, and each reference stands where glamour reads it in
+// another way.
+func TestNoCharacterReferenceHidesText(t *testing.T) {
+	t.Parallel()
+
+	flag := "\U0001f3f4\U000e0067\U000e0062\U000e0073\U000e0063\U000e0074\U000e007f"
+	for _, tc := range []struct{ name, body, want string }{
+		{"a tag character", "a&#xe0061;&#917602;b", "a{U+E0061}{U+E0062}b"},
+		{"a bidirectional override", "a&#x202e;b&rlm;c&shy;d", "abcd"},
+		{"an escape", "a&#27;[2Jb&#x1b[3Jc", "a [2Jb [3Jc"},
+		{"a line feed and a tab", "a&#10;b&Tab;c", "a b c"},
+		{"a flag", "a&#x1f3f4;&#xe0067;&#xe0062;&#xe0073;&#xe0063;&#xe0074;&#xe007f;", "a" + flag},
+		{"a dropped character makes no reference", "a&&#x202e;#27;b", "a&#27;b"},
+		{"a dropped character makes no markup", "a&#x202e;&#42;b&#42;", "a*b*"},
+		{"a dropped character opens a block", "&#x202e;</div>https://b.org/&#27;c", "https://b.org/ c"},
+		{"in emphasis", "**a&#xe0061;b**", "a{U+E0061}b"},
+		{"in code", "x `a&#27;b`", "x \u00a0a b\u00a0"},
+		{"in a link", "[a&#xe0061;](https://b.org)", "a{U+E0061} https://b.org"},
+		{"in a strikethrough", "~~a&#27;b~~", "a b"},
+		{"a reference joined in a strikethrough", "~~a&[#27;b](https://b.org)~~", "a&#27;b"},
+		{"a number joined in a strikethrough", "~~&#82[38;b](https://b.org)~~", "R38;b"},
+		{"an address in a strikethrough", "~~https://b.org/?a=1&b=2&#27;~~", "https://b.org/?a=1&b=2 "},
+		{"in HTML", "<div>\na&#27;b\n</div>", "a b"},
+		{"other references", "a &lt;b&gt; &amp;#27; R&D &copy;", "a <b> &#27; R&D ©"},
+		{"a label with an ampersand", "[R&D]\n\n[R&D]: https://b.org", "R&D https://b.org"},
+		{"in a code block", "```\na&#27;b\n```", "a&#27;b"},
+	} {
+		rendered := NewRenderer().RenderReadOnly("# H\n\n"+tc.body, 80)
+		got := regexp.MustCompile("\x1b\\[[0-9;]*m").ReplaceAllString(rendered, "")
+		if got = strings.TrimSpace(strings.TrimPrefix(got, "# H")); got != strings.TrimSpace(tc.want) {
+			t.Errorf("%s: %q gives %q, want %q", tc.name, tc.body, got, tc.want)
+		}
+	}
+}
+
+// TestATableIsSizedToTheEscapeOfAReference: the escape is in the source before
+// glamour sizes the columns.
+func TestATableIsSizedToTheEscapeOfAReference(t *testing.T) {
+	t.Parallel()
+
+	lines := renderedLines(t, "# H\n\n| a | b |\n|---|---|\n| &#xe0061; | x |\n| y | z |", 60)
+	bars := map[int]bool{}
+	for _, line := range lines {
+		if before, _, found := strings.Cut(line, "│"); found {
+			bars[lipgloss.Width(before)] = true
+		}
+	}
+	if len(bars) != 1 || !strings.Contains(strings.Join(lines, "\n"), "{U+E0061}") {
+		t.Errorf("the columns do not line up or the escape is absent:\n%s", strings.Join(lines, "\n"))
 	}
 }
 

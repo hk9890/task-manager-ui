@@ -4,6 +4,8 @@ package markdown
 
 import (
 	"bytes"
+	"fmt"
+	"html"
 	"regexp"
 	"slices"
 	"strings"
@@ -17,6 +19,7 @@ import (
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
+	extensionast "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/text"
 
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
@@ -51,7 +54,7 @@ func renderMarkdownANSIMemoized(content string, width int) (string, error) {
 	}
 
 	limit := max(1, width-rightMargin)
-	source := joinSoftBreaks(content)
+	source := joinSoftBreaks(drawableReferences(content))
 	lines, err := renderLines(source, 0, theme)
 	if err != nil {
 		return "", err
@@ -470,6 +473,100 @@ func joinSoftBreaks(content string) string {
 		})
 	}
 	return string(source)
+}
+
+// reference is a run of character references, such as &shy;&#x202e;, as
+// html.UnescapeString finds them: the semicolon may be absent. A run holds the
+// start of a reference too, which the next text could complete.
+var reference = regexp.MustCompile("(?:&(?:#[xX][0-9a-fA-F]*|#[0-9]*|[0-9a-zA-Z]*);?)+")
+
+// drawableReferences does for the character references of content what drawable
+// does for its characters: glamour turns each one into its character after
+// drawable ran, so &#27; reached the terminal as an escape character. A
+// reference in a code block stays, because glamour draws it as it is written.
+//
+// A character that is dropped can change what the text around it is, such as
+// a line that then opens an HTML block, so the result is read again until
+// nothing changes.
+func drawableReferences(content string) string {
+	for strings.Contains(content, "&") {
+		cleaned := cleanReferences(content)
+		if cleaned == content {
+			break
+		}
+		content = cleaned
+	}
+	return content
+}
+
+// cleanReferences is one pass of drawableReferences.
+func cleanReferences(content string) string {
+	source := []byte(content)
+	var out strings.Builder
+	done := 0
+	clean := func(start, stop int, joined bool) {
+		out.Write(source[done:start])
+		out.WriteString(reference.ReplaceAllStringFunc(string(source[start:stop]), func(run string) string {
+			characters := html.UnescapeString(run)
+			drawn := displaytext.OneLine(characters)
+			if drawn == characters && !joined {
+				return run
+			}
+			return references(drawn)
+		}))
+		done = stop
+	}
+
+	// glamour joins the text inside a strikethrough before it reads the
+	// references, so two texts there can make one: every & in it is written as a
+	// whole reference.
+	struck := 0
+	_ = ast.Walk(markdownParser.Parse(text.NewReader(source)), func(node ast.Node, entering bool) (ast.WalkStatus, error) {
+		if node.Kind() == extensionast.KindStrikethrough {
+			if entering {
+				struck++
+			} else {
+				struck--
+			}
+			return ast.WalkContinue, nil
+		}
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch node := node.(type) {
+		case *ast.Text:
+			clean(node.Segment.Start, node.Segment.Stop, struck > 0)
+		case *ast.AutoLink:
+			if label := node.Label(source); struck > 0 {
+				start := node.Pos() + bytes.Index(source[node.Pos():], label)
+				clean(start, start+len(label), true)
+			}
+		case *ast.RawHTML:
+			for _, segment := range node.Segments.Sliced(0, node.Segments.Len()) {
+				clean(segment.Start, segment.Stop, struck > 0)
+			}
+		case *ast.HTMLBlock:
+			for _, segment := range node.Lines().Sliced(0, node.Lines().Len()) {
+				clean(segment.Start, segment.Stop, false)
+			}
+			if node.HasClosure() {
+				clean(node.ClosureLine.Start, node.ClosureLine.Stop, false)
+			}
+		}
+		return ast.WalkContinue, nil
+	})
+	out.Write(source[done:])
+	return out.String()
+}
+
+// references writes each character of s as a character reference, so none of
+// them is markup.
+func references(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		fmt.Fprintf(&b, "&#%d;", r)
+	}
+	return b.String()
 }
 
 // lineRange is the lines [start, end) of a rendered document.

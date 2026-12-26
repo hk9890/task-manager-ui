@@ -73,6 +73,14 @@ func (h *steppedHost) Resume(ctx context.Context, root, session string) (agent.A
 	return resumed, errors.Join(err, h.wait(ctx, "Resume"))
 }
 
+// workingHost is a steppedHost whose agents end no turn.
+type workingHost struct{ *steppedHost }
+
+func (h workingHost) Wait(ctx context.Context, _ agent.Agent) (agent.Status, error) {
+	<-ctx.Done()
+	return "", ctx.Err()
+}
+
 // callsOf is the calls of method to the agent host.
 func (h *harness) callsOf(method string) []fakes.AgentHostCall {
 	return slices.DeleteFunc(h.agents.Calls(), func(call fakes.AgentHostCall) bool { return call.Method != method })
@@ -349,8 +357,58 @@ func TestEachActionPollsOnceWithNoAutoRefresh(t *testing.T) {
 	}, func(o *Options) { o.NoAutoRefresh = true })
 }
 
+// The first prompt of a conversation starts an agent: one poll after the start,
+// and one after the answer.
+func TestAStartPollsOnceAndItsAnswerOnce(t *testing.T) {
+	t.Parallel()
+
+	inChat(t, func(t *testing.T, h *harness) {
+		stepped := &steppedHost{FakeAgentHost: h.agents, method: "Wait", step: make(chan struct{})}
+		h.store.services.Agents = stepped
+		p := h.openChat(t, "issue", "demo-2")
+		polls := func(when string, want int) {
+			t.Helper()
+			time.Sleep(time.Minute)
+			synctest.Wait()
+			if got := len(h.callsOf("List")); got != want {
+				t.Errorf("%s: %d polls, want %d", when, got, want)
+			}
+		}
+		polls("before the prompt", 1)
+		h.send(t, p, "why?")
+		polls("the start", 2)
+		close(stepped.step)
+		polls("the answer", 3)
+	})
+}
+
+// A second poll beside one in flight does nothing, so a count of calls does not
+// tell one from two. Each uses up one tick of the wait after a failed project
+// lookup.
+func TestAStartAsksForOnePollOnly(t *testing.T) {
+	t.Parallel()
+
+	inChat(t, func(t *testing.T, h *harness) {
+		h.store.services.Agents = workingHost{&steppedHost{FakeAgentHost: h.agents}}
+		p := h.openChat(t, "issue", "demo-2")
+		h.agents.Change(func() { h.agents.ListErr = agent.ErrNoProject })
+		h.pollAgents()
+		synctest.Wait()
+		for range core.AgentPollRetryTicks - 1 {
+			h.pollAgents()
+		}
+		if got := len(h.callsOf("List")); got != 2 || !h.agentState.LookupWaits() {
+			t.Fatalf("fixture: %d polls, and the wait goes on: %v", got, h.agentState.LookupWaits())
+		}
+		h.send(t, p, "why?")
+		if got := len(h.callsOf("List")); got != 2 || h.agentState.LookupWaits() {
+			t.Errorf("%d polls, and the wait goes on: %v; want the start to use up the last tick alone", got, h.agentState.LookupWaits())
+		}
+	})
+}
+
 // A poll that began before a close lists the closed agent, and one that began
-// before a resume does not list the resumed one.
+// before a resume or a start does not list the new one.
 func TestAPollInFlightAtAnActionIsDroppedAndRunsAgain(t *testing.T) {
 	t.Parallel()
 
@@ -361,6 +419,8 @@ func TestAPollInFlightAtAnActionIsDroppedAndRunsAgain(t *testing.T) {
 	}{
 		{"close", "s-2", func(f *fakes.FakeAgentHost) { f.Agents = f.Agents[:1] }, []string{"s-1"}},
 		{"resume", "s-gone", func(f *fakes.FakeAgentHost) { f.Agents = append(f.Agents, f.Resumed) }, []string{"s-1", "s-2", "s-gone"}},
+		// The fake host lists an agent that it started.
+		{"start", "", func(*fakes.FakeAgentHost) {}, []string{"s-1", "s-2", "s-9"}},
 	} {
 		t.Run(tc.action, func(t *testing.T) {
 			t.Parallel()
@@ -368,10 +428,15 @@ func TestAPollInFlightAtAnActionIsDroppedAndRunsAgain(t *testing.T) {
 				h.followAgents()
 				synctest.Wait()
 				stepped := &steppedHost{FakeAgentHost: h.agents, method: "List", step: make(chan struct{})}
-				h.store.services.Agents = stepped
+				h.store.services.Agents = workingHost{stepped}
+				h.agents.Started = newAgent
 				h.pollAgents()
 				synctest.Wait()
-				h.act(t, tc.action, tc.key)
+				if tc.action == "start" {
+					h.send(t, h.openChat(t, "page", "/board"), "why?")
+				} else {
+					h.act(t, tc.action, tc.key)
+				}
 				h.agents.Change(func() { tc.host(h.agents) })
 				check := func(when string, polls int) {
 					t.Helper()

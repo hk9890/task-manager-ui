@@ -83,8 +83,9 @@ to this machine, and the pages need JavaScript.
   the issue editor does this.
 - The key bindings of the config do not apply. `tab`, `enter` and `esc` work as in every web page, and
   `ctrl+enter` sends a form.
-- The agent window is a panel beside the page. `enter` sends the prompt and `shift+enter` starts a new
-  line.
+- The agent window is a panel beside the page. In a browser window below 1000 pixels it stands over the
+  page, and **Hide** gives the page back. `enter` sends the prompt and `shift+enter` starts a new
+  line. A prompt that does not reach the agent comes back into the field, unless you typed another one.
 - Outcomes show as notices at the bottom left. A success goes away by itself; an error and an agent
   answer stay until you dismiss or open them.
 - A theme applies to every open page at once. With `--ui=both`, a theme you set in one interface shows in
@@ -102,8 +103,14 @@ to this machine, and the pages need JavaScript.
 - Another user of this machine who reads the printed address before you open it can use its token first.
   Your browser then says that it is not logged in. Log every browser out as above.
 - A bookmark names a page and not a store: it opens in the store that taskmgr-ui has open.
+- The page **Stores** lists the central stores only, as the terminal interface does. To return to a local
+  `.tasks` store after you opened another one, start taskmgr-ui again in its project.
+- A search or a filter holds 64 characters. The field takes no more.
 - After a restart, a form with changed text cannot be saved. Copy the text and load the page again.
 - A hidden tab gets no notice until you look at it. There are no desktop notifications.
+- A text shows as plain text and not as Markdown, with the reason above it, when it is longer than 64 KB, has
+  a line with 100 or more quotes or lists in each other, can make a table of more than 100,000 cells, or has
+  links that repeat more than 1 MB of addresses and titles.
 - Six visible windows use all connections that a browser gives to one address. Hidden tabs use none.
 - With `--ui=both`, a closed terminal window ends taskmgr-ui at once, with no wait for a write.
 - An agent start that takes longer than the 10 seconds at the stop goes on without taskmgr-ui, which

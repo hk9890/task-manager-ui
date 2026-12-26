@@ -10,12 +10,15 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/hk9890/task-manager/sdk/tasks"
+
 	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	issueeditmode "github.com/hk9890/task-manager-ui/internal/mode/issueedit"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
+	"github.com/hk9890/task-manager-ui/internal/repository/taskmgr"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 )
@@ -297,8 +300,9 @@ func TestRefusedCloseAfterAWrittenUpdateSaysWhatIsSaved(t *testing.T) {
 	if state := issueState(gw, "tm-1"); state.Summary.Title != "Ready first!" || state.Summary.Status != "open" {
 		t.Errorf("the store holds %+v", state.Summary)
 	}
-	if !gw.HasCallSince(mark, fakes.MethodIssue) {
-		t.Error("the written update started no detail reload")
+	// The save reads the issue once, before it writes.
+	if got := gw.CallCountSince(mark, fakes.MethodIssue); got != 2 {
+		t.Errorf("the issue was read %d times, want once by the save and once by the detail reload", got)
 	}
 	if !m.refreshStateBySurface[mode.Board].dirty {
 		t.Error("the written update left the Board clean under the editor")
@@ -421,6 +425,74 @@ func TestSaveOfACommentEditReplacesTheCommentAndNoChangeWritesNothing(t *testing
 	}
 	if !strings.Contains(m.toast.View(), "Edited comment on tm-1") {
 		t.Errorf("toast = %q", m.toast.View())
+	}
+}
+
+// An issue closed elsewhere while the editor is open keeps that close and its
+// reason, on a real store: neither another status nor a second close is saved.
+func TestSaveAfterACloseElsewhereIsRefusedOnTheEditor(t *testing.T) {
+	tests := map[string]struct {
+		edit    func(*testing.T, Model) Model
+		typed   string
+		refusal string
+	}{
+		"a close with a reason": {
+			edit: func(t *testing.T, m Model) Model {
+				return typeInto(t, openEditor(t, m, "delete"), "my reason")
+			},
+			typed:   "my reason",
+			refusal: "the issue is closed already, so the reason is not saved",
+		},
+		"another status": {
+			edit: func(t *testing.T, m Model) Model {
+				m = typeInto(t, openEditor(t, m, "alt+u"), " typed")
+				m = pressKey(t, m, "tab") // status
+				return pressKey(t, m, "right")
+			},
+			typed:   "in_progress",
+			refusal: "the issue was closed in the meantime, so its status is not changed",
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("TASKMGR_HOME", t.TempDir()) // keep the developer's global packages out of the store
+			dir := t.TempDir()
+			store, err := tasks.Init(dir, "tm")
+			if err != nil {
+				t.Fatalf("tasks.Init: %v", err)
+			}
+			repo := taskmgr.New(store, taskmgr.WithAuthor("tester"))
+			created, err := repo.CreateIssue(t.Context(), domain.CreateIssueInput{Title: "Ready first", Type: "task"})
+			if err != nil {
+				t.Fatalf("CreateIssue: %v", err)
+			}
+			services, err := core.NewServices(repo, config.Default(), dir)
+			if err != nil {
+				t.Fatalf("NewServices: %v", err)
+			}
+			m := mustNewModel(t, services)
+			m = applyMessages(t, m, runBatch(m.Init()))
+			m = send(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
+
+			m = tt.edit(t, m)
+			testui.AssertContainsAll(t, plainShell(m), tt.typed)
+			if err := repo.CloseIssue(t.Context(), created.IssueID, domain.CloseIssueInput{Reason: "their reason"}); err != nil {
+				t.Fatalf("CloseIssue: %v", err)
+			}
+			m = pressKey(t, m, "ctrl+s")
+
+			if m.active != mode.IssueEdit {
+				t.Fatalf("the save closed the editor; the shell is on %q with toast %q", m.active, m.toast.View())
+			}
+			testui.AssertContainsAll(t, plainShell(m), tt.refusal, tt.typed)
+			issue, err := repo.Issue(t.Context(), created.IssueID)
+			if err != nil {
+				t.Fatalf("Issue: %v", err)
+			}
+			if issue.Summary.Status != domain.StatusClosed || issue.CloseReason != "their reason" || issue.Summary.Title != "Ready first" {
+				t.Errorf("the store holds %+v with reason %q", issue.Summary, issue.CloseReason)
+			}
+		})
 	}
 }
 

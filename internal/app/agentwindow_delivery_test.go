@@ -73,7 +73,7 @@ func secondInstance(t *testing.T, first Model, agents ...agent.Agent) Model {
 	t.Helper()
 	second, _, _, _ := agentShell(t, agents...)
 	second.services.AgentSessions, second.services.ActiveStorePath = first.services.AgentSessions, first.services.ActiveStorePath
-	second.agentConvs.Load(second.logger(), second.services.AgentSessions, second.services.ActiveStorePath)
+	second.agentConvs.Take(second.logger(), second.services.ReadConversations())
 	if entries := second.sessionEntries(); len(entries) != 1 || entries[0].Conv == nil {
 		t.Fatalf("fixture: the second instance holds %+v, want one conversation", entries)
 	}
@@ -137,8 +137,8 @@ func TestANoteOnAnOlderCopyKeepsTheAnswerOfAnotherInstance(t *testing.T) {
 	runBatch(second.saveConversations())
 
 	kept := keptConversation(t, first)
-	if kept.Session != "s-9" || len(kept.Turns) != 2 || kept.Turns[1].Text != "the answer" {
-		t.Fatalf("kept = %+v, want the session, the prompt and its answer", kept)
+	if kept.Session != "s-9" || len(kept.Turns) != 3 || kept.Turns[1].Text != "the answer" {
+		t.Fatalf("kept = %+v, want the session, the prompt, its answer and the note", kept)
 	}
 }
 
@@ -149,7 +149,7 @@ func TestOpeningAnOlderCopyKeepsTheSentMarkOfAnotherInstance(t *testing.T) {
 	onNoIssue := keptOn("s-1")
 	onNoIssue.Turns = []agentsession.Turn{{Role: agentsession.RoleYou, Text: "hello"}}
 	first = withKept(t, first, onNoIssue)
-	first.agentConvs.Load(first.logger(), first.services.AgentSessions, first.services.ActiveStorePath)
+	first.agentConvs.Take(first.logger(), first.services.ReadConversations())
 	second := secondInstance(t, first, runningOnTab3())
 	core.ApplyDelivery(&first.agentState, core.PromptDelivery{Conv: first.sessionEntries()[0].Conv, Agent: runningOnTab3()})
 	runBatch(first.saveConversations())
@@ -182,6 +182,45 @@ func TestAnotherInstanceKeepsTheNoteOfAFailedStart(t *testing.T) {
 	if len(kept.Turns) != 2 || !strings.Contains(kept.Turns[1].Text, "revier is not installed") {
 		t.Fatalf("kept = %+v, want the prompt and the note of its failure", kept)
 	}
+}
+
+// Back in the store before the start ended, the start is followed as if the app
+// never left: its answer is in the conversation, and the next prompt goes to it.
+func TestAStartEndsInTheStoreThatIsOpenAgain(t *testing.T) {
+	m, client, _, _ := agentShell(t)
+	client.Started, client.Said = startedOnTab9(), "the answer"
+	m = pressKey(t, withKept(t, m), "alt+i")
+	demo := m.services
+	m = typeInto(t, m, "hello")
+	start := runBatch(m.submitAgentInput())
+
+	switchToOtherStore(t, &m)
+	m.bindStore(demo)
+	m = applyMessages(t, m, start)
+
+	if kept := keptConversation(t, m); kept.Session != "s-9" || len(kept.Turns) != 2 || kept.Turns[1].Text != "the answer" {
+		t.Fatalf("kept = %+v, want the session, the prompt and its answer", kept)
+	}
+	if entries := m.sessionEntries(); len(entries) != 1 || entries[0].Conv == nil || entries[0].Conv.Agent.Session != "s-9" {
+		t.Errorf("sessions = %+v, want the one conversation on its agent", entries)
+	}
+}
+
+// The window opened again shows the turns that another interface added.
+func TestTheWindowOpenedAgainShowsTheTurnsOfAnotherInterface(t *testing.T) {
+	m, _, _, _ := agentShell(t, runningOnTab3())
+	m = pressKey(t, withKept(t, m, keptOn("s-1", "tm-1")), "alt+i")
+	m = pressKey(t, m, "esc")
+	kept := keptConversation(t, m)
+	if err := agentsession.Amend(m.services.AgentSessions, m.services.ActiveStorePath, kept.Created, func(s *agentsession.Session) {
+		s.Updated = time.Now()
+		s.Turns = append(s.Turns, agentsession.Turn{Role: agentsession.RoleYou, Text: "web asks", At: s.Updated, Sent: true},
+			agentsession.Turn{Role: agentsession.RoleAgent, Text: "to the web", At: s.Updated})
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	testui.AssertContainsAll(t, plainShell(pressKey(t, m, "alt+i")), "web asks", "to the web")
 }
 
 // Until a poll answered, Sessions unlinks nothing: the agent may still run.

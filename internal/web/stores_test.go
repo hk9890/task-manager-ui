@@ -333,6 +333,38 @@ func TestTheStoresPageListsEveryStore(t *testing.T) {
 	}
 }
 
+// The list has no way back to a local store, so the page says how to open it.
+func TestTheStoresPageSaysThatItListsNoLocalStore(t *testing.T) {
+	t.Parallel()
+
+	const note = "A local .tasks store is not listed here: open it by starting taskmgr-ui in its project."
+	for name, tc := range map[string]struct {
+		started string
+		offered string
+		want    int
+	}{
+		"a local store":                       {"/projects/demo/.tasks", "other", 1},
+		"a central store":                     {"/stores/demo", "other", 0},
+		"a central store and no other listed": {"/stores/demo", "", 1},
+		"a local store and none listed":       {"/projects/demo/.tasks", "", 1},
+	} {
+		h := newHarness(t, t.TempDir(), func(o *Options) { o.Services.ActiveStorePath = tc.started })
+		if tc.offered != "" {
+			h.offer(tc.offered)
+		}
+		if got := strings.Count(h.get("/stores").Body.String(), note); got != tc.want {
+			t.Errorf("%s is open: the note stands %d times, want %d", name, got, tc.want)
+		}
+		if tc.offered == "" {
+			continue
+		}
+		assertLeadsToTheBoard(t, h.post("/stores/open", named(tc.offered)))
+		if got := strings.Count(h.region("/stores").Body.String(), note); got != tc.want {
+			t.Errorf("%s was open at the start: the note stands %d times, want %d", name, got, tc.want)
+		}
+	}
+}
+
 func TestWithNoStoreEveryPageLeadsToTheStores(t *testing.T) {
 	t.Parallel()
 

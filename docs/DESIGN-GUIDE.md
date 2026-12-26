@@ -1197,12 +1197,15 @@ conversation with one coding agent, over the live screen
   are not known yet, and while its resume is in flight (`core.Services.PreparePrompt`). The wait
   for the answer and its read are scoped to the store (`Model.awaitAnswer`): a store switch drops
   them, and a start or a prompt of the store left raises a toast instead (`Model.reportLeftStore`),
-  and writes the agent's session into that store's file (`core.ApplyLeftDelivery`). Only what the
+  and writes the agent's session into that store's file (`core.ApplyLeftDelivery`). When that store
+  is open again by then, the prompt goes on as if the app had never left it. Only what the
   agent took counts: a prompt is marked sent, and the context delivered, when the start or the prompt succeeds; a prompt that
   did not arrive leaves the context to go with the next one.
   When the window opens on a conversation whose last sent prompt has no answer, because a store
-  switch dropped the wait, one scoped `Host.Read` fills in the answer when the agent is idle, and
-  a wait runs when it is still at work (`core.CatchUp`).
+  switch dropped the wait or another interface sent the prompt, a scoped wait and read fill in the
+  answer (`core.CatchUp`). The wait also runs when the last poll shows the agent idle: that poll can
+  be older than the prompt. A note after the prompt, such as the one of a
+  refused second prompt, does not stop this; the note of a turn with no answer does.
 - Escape hides the window; the agent keeps working. An answer, a failed start or a prompt that did
   not arrive, while the window is hidden or shows another conversation, raises a report
   (`Model.reportUnseen`), the key hint first:
@@ -1213,8 +1216,8 @@ conversation with one coding agent, over the live screen
   toast. The next `launch_agent` opens that conversation (`agentWindow.unread`).
 - The conversations of a store are kept on this machine (`internal/agentsession`,
   [decision 0010](decisions/0010-taskmgr-ui-keeps-the-agent-conversations-of-a-store-on-this-machine.md)).
-  A store switch empties the window, and its next open reads the conversations of the new store
-  (`Model.bindStore`, `core.Conversations.Load`).
+  A store switch empties the window (`Model.bindStore`). Each open of the window or of `Sessions`
+  reads the file again and shows the turns that another interface added (`core.Conversations.Take`).
 
 ## Width and height
 
@@ -1233,7 +1236,8 @@ conversation with one coding agent, over the live screen
 - A string the app did not write — a directory name, a path, an error text that embeds one — is
   cleaned with `internal/displaytext` before it is drawn. A newline in it adds a line to the frame
   and puts every click below a row off; an escape sequence runs in the terminal; a bidirectional
-  override reorders the cells beside it. The value a file or store operation uses stays raw, so
+  override reorders the cells beside it; a Unicode tag character outside a flag emoji is text that an
+  agent reads and the operator does not see, so it shows as `{U+E0061}`. The value a file or store operation uses stays raw, so
   the cleaning is at the places such a text passes on its way to the screen:
   - where a display-only value enters: `StoreName`, the path and detail of a catalog entry, and
     the sync branch in `SyncStatus` (`internal/storecatalog/taskmgr`);
@@ -1254,7 +1258,9 @@ conversation with one coding agent, over the live screen
     is the value that is written;
   - the source of a body, in `markdown.Renderer.RenderReadOnly` and `markdown.RenderPlain`
     (`drawable`), which also expands a TAB to its 4-cell stop: a TAB measures as no cell and the
-    terminal draws it to the next stop, so a line with one runs past its pane.
+    terminal draws it to the next stop, so a line with one runs past its pane. glamour turns a
+    character reference such as `&#27;` into its character later, so `drawableReferences` cleans
+    the references of a Markdown body before the render.
 
   A new place that draws such a string calls `displaytext.OneLine` itself. A log record is not
   cleaned ([MONITORING.md](MONITORING.md#what-a-healthy-run-logs-after-startup)).
@@ -1287,6 +1293,8 @@ conversation with one coding agent, over the live screen
   the model's cursor. The store keeps a time to the second, so comments of one second take the
   reverse of the backend's order, never an order by ID. An issue with no comment still draws the heading, as `Comments (0)`, because
   the `add` button stands on it.
+- A date and time is drawn with `core.LocalTime`, in the time zone of the machine, in both
+  interfaces. What is stored, sorted, logged or compared is never converted.
 - A comment starts with its author line, bold: `[i/N] author · time`. Two comments are separated
   by a blank line, `contentHeaderRule` and a blank line; the three lines belong to no comment.
 - The issue editor's widgets hold a TAB as 4 spaces and CRLF as LF. `Model.Open` reads its

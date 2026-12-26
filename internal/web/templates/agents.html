@@ -1,6 +1,6 @@
 {{define "page"}}<h1 class="hidden" data-list>Agents</h1>
 <form class="filter" id="agents-filter" role="search" action="/agents" method="get" hx-get="/agents" hx-trigger="input delay:150ms, submit" hx-target="#region" hx-swap="outerMorph" hx-replace-url="true" hx-sync="#region:replace">
-<input type="search" name="q" value="{{.Query}}" placeholder="Filter agents" aria-label="Filter agents by name, activity or issue" autocomplete="off" spellcheck="false">
+<input type="search" name="q" maxlength="{{queryLimit}}" value="{{.Query}}" placeholder="Filter agents" aria-label="Filter agents by name, activity or issue" autocomplete="off" spellcheck="false">
 </form>
 {{template "region" .}}
 {{end}}

@@ -120,7 +120,7 @@ func TestHelpSectionsReadTheResolvedBindings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResolveKeyBindings: %v", err)
 	}
-	sections := helpSections(keys)
+	sections := helpSections(keys, false)
 
 	var titles []string
 	entries := map[string]string{}
@@ -145,26 +145,43 @@ func TestHelpSectionsReadTheResolvedBindings(t *testing.T) {
 		"Tabs: next tab: Board, Docs, Agents":                                   "tab, ctrl+pgdown",
 		"Issue: close the selected issue: opens the editor on the close reason": "delete",
 		"Issue editor: save": "ctrl+s",
-		"Issue editor: the next / previous field or button":                                                                                                       "tab / shift+tab",
-		"Issue editor: leave without a save":                                                                                                                      "esc",
-		"Detail and launchers: launch nvim on the issue, in the background":                                                                                       "alt+v",
-		"Menu bar and stores: open the configuration screen: the theme, the glyph set, the web address of --ui=both":                                              "alt+c",
-		"Menu bar and stores: show and hide this screen":                                                                                                          "alt+h",
-		"Mouse: select a box of text; letting go sends it to the terminal clipboard and opens a menu":                                                             "drag",
-		"Filter and search: in the search, switch between open issues and all of them":                                                                            "ctrl+t",
+		"Issue editor: the next / previous field or button":                                           "tab / shift+tab",
+		"Issue editor: leave without a save":                                                          "esc",
+		"Detail and launchers: launch nvim on the issue, in the background":                           "alt+v",
+		"Menu bar and stores: open the configuration screen: the theme and the glyph set":             "alt+c",
+		"Menu bar and stores: show and hide this screen":                                              "alt+h",
+		"Mouse: select a box of text; letting go sends it to the terminal clipboard and opens a menu": "drag",
+		"Filter and search: in the search, switch between open issues and all of them":                "ctrl+t",
 		"Filter and search: filter the rows of a tab by title or ID; on the Agents tab also by the agent's name, its tab and what it does; every word must match": "type",
-		"Dialogs: the next field or button":                                                                                                                       "tab, down",
-		"Selection menu: the entry above / below":                                                                                                                 "up / down",
-		"Agent window: drop the last context chip":                                                                                                                "alt+d",
-		"Agent window: in Sessions, back to the conversation":                                                                                                     "esc",
-		"Dialogs: confirm, while a button has the focus":                                                                                                          "y",
-		"Dialogs: cancel the dialog":                                                                                                                              "esc",
-		"Configuration screen: the setting above / below":                                                                                                         "up / down",
-		"Configuration screen: the value before / after the one shown":                                                                                            "left / right",
+		"Dialogs: the next field or button":                            "tab, down",
+		"Selection menu: the entry above / below":                      "up / down",
+		"Agent window: drop the last context chip":                     "alt+d",
+		"Agent window: in Sessions, back to the conversation":          "esc",
+		"Dialogs: confirm, while a button has the focus":               "y",
+		"Dialogs: cancel the dialog":                                   "esc",
+		"Configuration screen: the setting above / below":              "up / down",
+		"Configuration screen: the value before / after the one shown": "left / right",
 	} {
 		if entries[entry] != key {
 			t.Errorf("%q has the key %q, want %q", entry, entries[entry], key)
 		}
+	}
+}
+
+// The help names the web address only where the configuration screen shows one.
+func TestHelpNamesTheWebAddressOnlyBesideTheWebInterface(t *testing.T) {
+	const (
+		plain  = "open the configuration screen: the theme and the glyph set"
+		beside = "open the configuration screen: the theme, the glyph set, the web address of --ui=both"
+	)
+	m := newHelpShell(t, config.Default(), 140)
+	if view := plainShell(m); !strings.Contains(view, plain) || strings.Contains(view, "web address") {
+		t.Errorf("the help of a plain start does not say %q alone:\n%s", plain, view)
+	}
+
+	m.runtime.WebURL = func() string { return "http://name.localhost:8275/?token=FIRST" }
+	if view := plainShell(m); !strings.Contains(view, beside) || strings.Contains(view, plain) {
+		t.Errorf("the help beside the web interface does not say %q:\n%s", beside, view)
 	}
 }
 
@@ -193,7 +210,7 @@ func TestHelpNamesEveryBoundAction(t *testing.T) {
 	}
 
 	named := map[string]bool{}
-	for _, section := range helpSections(keys) {
+	for _, section := range helpSections(keys, false) {
 		for _, entry := range section.Entries {
 			for _, key := range strings.Split(entry.Key, " / ") {
 				named[key] = true
@@ -316,7 +333,7 @@ func TestTheDetailScrollKeysScrollAClippedHelpScreen(t *testing.T) {
 	// indicators, and back to where the row under the indicator starts an
 	// entry, a heading or a gap.
 	page := send(t, m, testui.Press("pgdown"))
-	want := helpscreen.PageOffset(helpSections(m.keys), m.width, m.height, 0, 1)
+	want := helpscreen.PageOffset(m.helpSections(), m.width, m.height, 0, 1)
 	if page.helpOffset != want || want <= 0 || want > helpscreen.PageRows(m.height) {
 		t.Fatalf("pgdown moved the help screen to %d, want %d, past 0 and at most a page of %d", page.helpOffset, want, helpscreen.PageRows(m.height))
 	}
@@ -411,7 +428,7 @@ func helpAllLines(t *testing.T, m Model) []string {
 	t.Helper()
 
 	m.helpOffset = 0
-	m.height = helpscreen.MaxOffset(helpSections(m.keys), m.width, 0) + 5
+	m.height = helpscreen.MaxOffset(m.helpSections(), m.width, 0) + 5
 	return helpBody(m)
 }
 
@@ -482,7 +499,7 @@ func TestHelpNamesTheKeysDetailTakesItself(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResolveKeyBindings: %v", err)
 	}
-	for _, section := range helpSections(keys) {
+	for _, section := range helpSections(keys, false) {
 		if section.Title != "Detail and launchers" {
 			continue
 		}

@@ -35,8 +35,8 @@ func TestTheIssuePageShowsTheWholeIssue(t *testing.T) {
 	}
 	body := w.Body.String()
 	assertHas(t, body, "<title>demo-1 Fix the parser · demo</title>", "<h1>Fix the parser</h1>", ">bug<", ">P1<", ">in progress<",
-		"<dt>Assignee</dt><dd>ann</dd>", "<dt>Created</dt><dd>2026-01-02 03:04</dd>", `<span class="label">backend</span>`,
-		"<p>It <em>fails</em>.</p>", "<p>Seen twice.</p>", "ben · 2026-01-02 04:04",
+		"<dt>Assignee</dt><dd>ann</dd>", "<dt>Created</dt><dd>2026-01-02 04:04</dd>", `<span class="label">backend</span>`,
+		"<p>It <em>fails</em>.</p>", "<p>Seen twice.</p>", "ben · 2026-01-02 05:04",
 		"Blocked by", `<a href="/issues/demo-2">Write the guide</a>`, "Parent", `<a href="/issues/demo-3">The release</a>`)
 	if strings.Contains(body, "agent-session") || strings.Contains(body, "s-1") {
 		t.Error("the page shows a link label")
@@ -52,6 +52,18 @@ func TestTheIssuePageShowsTheWholeIssue(t *testing.T) {
 	assertHas(t, h.get("/board").Body.String(), `<a href="/issues/demo-1" draggable="false">Fix the parser</a>`)
 }
 
+func TestTheIssuePageShowsLocalTimes(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, t.TempDir())
+	h.seed("demo-1", "Fix the parser", "open")
+	h.repo.Memory.SeedComments("demo-1",
+		memoryrepo.Comment{ID: "c1", Author: "ann", Body: "In the morning", CreatedAt: time.Date(2026, 12, 26, 7, 44, 0, 0, time.UTC)},
+		memoryrepo.Comment{ID: "c2", Author: "ben", Body: "Around midnight", CreatedAt: time.Date(2026, 12, 31, 23, 30, 0, 0, time.UTC)})
+
+	assertHas(t, h.get("/issues/demo-1").Body.String(), "ann · 2026-12-26 08:44", "ben · 2027-01-01 00:30")
+}
+
 func TestTheIssuePageShowsHowLongAClosedIssueWasOpen(t *testing.T) {
 	t.Parallel()
 
@@ -61,7 +73,7 @@ func TestTheIssuePageShowsHowLongAClosedIssueWasOpen(t *testing.T) {
 	h.repo.Memory.SeedClosed("demo-1", at.Add(26*time.Hour), "Fixed.")
 
 	assertHas(t, h.get("/issues/demo-1").Body.String(), "<dt>Duration</dt><dd>1d 2h</dd>",
-		"<dt>Closed</dt><dd>2026-01-03 05:04</dd>", "<dt>Close reason</dt><dd>Fixed.</dd>")
+		"<dt>Closed</dt><dd>2026-01-03 06:04</dd>", "<dt>Close reason</dt><dd>Fixed.</dd>")
 }
 
 func TestTheIssuePageShowsTextOfAnIssueAsText(t *testing.T) {

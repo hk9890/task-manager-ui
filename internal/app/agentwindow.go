@@ -49,7 +49,7 @@ func (m *Model) openAgentWindow(selected string) tea.Cmd {
 	if off := m.agentsOff(); off != "" {
 		return m.showToast(off, toaster.StyleWarn)
 	}
-	m.agentConvs.Load(m.logger(), m.services.AgentSessions, m.services.ActiveStorePath)
+	m.agentConvs.Take(m.logger(), m.services.ReadConversations())
 	w := &m.agentWin
 	// Text selected in the window, in an answer, goes to the conversation
 	// on screen: the next prompt asks about it.
@@ -434,10 +434,10 @@ func (m *Model) reportUnseen(c *core.Conversation, report string, style toaster.
 // handlePromptDelivered records how a prompt ended, and waits for the answer
 // to one the agent took.
 // A prompt of the store the operator left is not followed: its conversation
-// belongs to that store, and no wait runs on it.
+// belongs to that store, and no wait runs on it. Back in that store, it is.
 func (m *Model) handlePromptDelivered(msg promptDeliveredMsg) tea.Cmd {
 	d := msg.delivery
-	if msg.epoch != m.storeEpoch {
+	if msg.epoch != m.storeEpoch && !m.agentConvs.Rejoin(m.logger(), m.services.ReadConversations(), d) {
 		keep := core.ApplyLeftDelivery(m.logger(), &m.agentState, d)
 		return batchCmds(inBackground(keep), m.reportLeftStore(d))
 	}

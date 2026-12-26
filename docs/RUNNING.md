@@ -239,6 +239,10 @@ must report `changed: false`.
     agent` in the menu of a card or a row, and `Conversation` on Agents, open it on that issue and that agent.
   - A question and `Enter` start an agent: the answer shows as Markdown with no reload and no JSON line. A
     second question calls `revier agent prompt`, and not `agent new`.
+  - With the panel open at 1000 and 1280 px, a click on each control of the head, the board and the issue
+    page works, and a drop on Done asks for the reason. At 400 and 900 px the panel begins below the head
+    and `Hide` gives the page back. No page scrolls sideways. At 683x310 px on `/stores`, the form of the panel
+    scrolls to `Send`, two lines of the conversation stay, and `Hide` stays in view.
   - `New`, `Sessions`, `Terminal` and `Close agent` make the `revier` calls that the agent window makes. A
     click on `/review` only fills the field.
   - The unsent text, a removed chip and the switch are still there after a change of page. The page of
@@ -248,6 +252,9 @@ must report `changed: false`.
     stays with its text.
   - `Hide` during a turn: the answer leaves a notice, and its `Open` shows the conversation. With the panel
     open on it there is no notice.
+  - With an `agent prompt` that exits 1, a question to an idle agent is in the field again, beside its `Not
+    sent` note. With an `agent read` that answers at once, `Conversation` on an agent that the app did not
+    prompt shows its last message with no reload.
   - Stop the app during a turn and start it again on the same `--port` and `XDG_STATE_HOME`. The issue then
     opens with the answer, and with no "No answer" line.
   - A text selected with the mouse in a description, a comment, a preview or an answer opens a menu. `Ask

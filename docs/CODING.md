@@ -35,7 +35,7 @@ mise run quality     # the merge gate; see What the tools enforce
    - It edits `title`, `status`, `type`, `priority`, `assignee`, `labels`, the `description` as multi-line text, and the close reason while the status is `closed`. A comment is the same screen with the text field alone.
    - What the form opens with is `core.IssueForm` (`internal/core/issue_form.go`), here and on the form page of the web interface: the choices, the status on `closed` for a close, the read-only reason, and LF line ends.
    - The screen writes nothing. It emits `issueedit.SubmitMsg` with the values it opened with and the values it holds.
-   - The shell hands both to one function per write in `internal/core/issue_writes.go` (`saveEditor`, `internal/app/issue_editor.go`). `SaveIssue` writes the difference (`issueUpdate`), so a field nobody changed is not written.
+   - The shell hands both to one function per write in `internal/core/issue_writes.go` (`saveEditor`, `internal/app/issue_editor.go`). `SaveIssue` writes the difference (`issueUpdate`), so a field nobody changed is not written. It refuses a change of the status when the issue was closed after the form opened (`checkNotClosedSince`): the save would delete the reason of that close, or drop the typed one.
    - A refused write leaves the screen open with the typed values and shows the error on it (`Model.handleEditorSaved`).
    - No flow hands the terminal to an external editor ([decision 0003](decisions/0003-an-issue-is-edited-on-one-full-screen-inside-the-app.md)).
 
@@ -80,8 +80,10 @@ mise run quality     # the merge gate; see What the tools enforce
      `internal/agentsession`, in the directory `Services.AgentSessions` names
      ([decision 0010](decisions/0010-taskmgr-ui-keeps-the-agent-conversations-of-a-store-on-this-machine.md)).
      No session file is written with no store directory: the memory backend and the no-store
-     state keep none. A save merges with the file and keeps the copy with the later turn
-     (`Session.Updated`), then the one revised last. Call `Session.Revise` when a prompt, its
+     state keep none. Another instance of the app can hold the same conversation: a save joins the
+     two copies, and so does each open of the window or draw of the panel (`core.Conversations.Take`).
+     The result has the turns of both, in the order of their time, and the rest of the copy with the
+     later turn (`Session.Updated`), then of the one revised last (`Session.Merge`). Call `Session.Revise` when a prompt, its
      delivery or its answer changes a kept conversation, never for a note of a refusal or for what
      opening the window fills in: that window's copy can be older than the file.
    - The Agents tab reads the last message of the selected agent itself, through the `Host.Read`
@@ -199,7 +201,8 @@ And for the code around them:
 - The region of a page does not change while a card is dragged, or while its menu or the menu of a selected text is open (`isHeld`,
   `internal/web/static/app.js`): a refresh waits, and so does an answer on its way.
 - Mark the part of a page that stays at the end of the window with `data-foot`, so the notices stand
-  over it.
+  over it, and one of variable height that stays at the top with `data-head`. The focus then never goes
+  behind them, nor behind the notices (`scroll-padding-block`, `internal/web/static/app.css`).
 - Every timer of the agent poll is in `Server.followAgents` (`internal/web/agentactions.go`): it polls
   while a page is visible. After an action that starts or closes an agent, make its change to
   `Server.agentState` through `Server.pollAgentsAgain`.
@@ -211,12 +214,19 @@ And for the code around them:
   `Server.promptDelivered` records it after both.
 - An action that must ask first answers 200 with a `<dialog>` into `#dialog`, which stands in the layout,
   outside the region. `app.js` opens it, and closes it when the server took the form in it with a 204. A
-  closed dialog leaves the page.
+  closed dialog leaves the page. A dialog with changed text asks before it closes: give its Cancel button
+  `form="dialog-cancel"`.
 - Show an agent conversation through a `chat` (`internal/web/chat.go`): a `core.Chat` under a number that
   the tab keeps. Send and Terminal post the keys of the chips and the switch that the page shows, and
   `Server.postedChat` takes these alone. Each request under `/chats` names the chips that the operator
   removed on the page, and `shownChat` is the chat without them. Never take the text of an issue from
   the page.
+- The panel carries the value of the event stream from before its read (`data-since`), as a page does. `app.js`
+  reads the transcript again when the stream is at another value by the time the panel is drawn: an event
+  that came before that found no transcript.
+- Set `core.Conversation.Refused` where a prompt did not reach the agent. The panel marks that prompt, and
+  `app.js` puts its text back into an empty field. Leave it unset when the agent has the text and did not
+  start on it: a second send would give it twice.
 - Apply an answer in `Server.awaitAnswer` only: it drops one that ends with the context of the store. A
   note in its place would keep `core.CatchUp` from the real answer after the next start.
 - Report the end of a turn with `Server.reportUnseen`: it leaves a notice only when no visible page shows
@@ -336,7 +346,8 @@ replaces it.
   that store's epoch (`Model.sendPrompt`, `Model.resumeAgent`, `Model.closeAgent`). The handler
   reloads, polls, drops the agent or starts the wait for the answer only when that epoch is the
   active one. A prompt of a store left is recorded in that store's session file alone
-  (`core.ApplyLeftDelivery`).
+  (`core.ApplyLeftDelivery`), unless that store is open again: its conversation then goes on as if
+  the app had never left (`core.Conversations.Rejoin`).
 - On a watched store (`Model.storeWatched`) the watch owns the reload after a write, the app's own
   writes included. Do not reload from the handler of a write result there: the signal for that
   write reloads a second time.

@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"path/filepath"
 	"time"
 
 	"github.com/hk9890/task-manager-ui/internal/core"
@@ -19,6 +20,8 @@ type storesView struct {
 	// ListError is why the stores could not be listed, empty when they were.
 	ListError string
 	Stores    []storeView
+	// LocalNote says that the list has no local store.
+	LocalNote bool
 	// Sync is the sync state of this machine, empty when it has none.
 	Sync string
 	// Create is the forms for the directory that the start found without a
@@ -64,7 +67,7 @@ func (s *Server) serveStores(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	view := storesView{BesideTUI: s.opts.BesideTUI, Sync: sync}
+	view := storesView{BesideTUI: s.opts.BesideTUI, LocalNote: store.fromLocal || (err == nil && len(entries) == 0), Sync: sync}
 	if err != nil {
 		s.log.Warn(record, "error", err.Error())
 		view.ListError = failure + ": " + displaytext.Lines(err.Error())
@@ -115,13 +118,18 @@ func syncText(status storecatalog.SyncStatus) string {
 	case status.Running:
 		state = "Sync running"
 	case !status.LastSync.IsZero():
-		state = "Last sync " + timeText(status.LastSync.Local())
+		state = "Last sync " + core.LocalTime(status.LastSync)
 	}
 	return state + " · " + status.Branch
 }
 
 func isActive(services core.Services, storePath string) bool {
 	return storePath != "" && storePath == services.ActiveStorePath
+}
+
+// isLocal reports whether the open store is the .tasks directory of a project.
+func isLocal(services core.Services) bool {
+	return filepath.Base(services.ActiveStorePath) == ".tasks"
 }
 
 func noStoreProblem(startup core.Startup) problemView {

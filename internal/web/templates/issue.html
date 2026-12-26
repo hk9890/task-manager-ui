@@ -4,7 +4,7 @@
 {{end}}
 
 {{define "region"}}<article id="region" class="issue" data-topics="issues agents" data-comments="{{.NewComment.Action}}" hx-sync="this:abort">
-<header>
+<header data-head>
 <p class="meta"><span class="id">{{.ID}}</span> <span class="type">{{.Type}}</span> <span class="priority" data-priority="{{.Priority}}">P{{.Priority}}</span> <span class="status">{{.Status}}</span></p>
 <h1>{{.Title}}</h1>
 <p class="actions"><a class="button" href="{{.EditURL}}">Edit</a> {{if .Closed}}<button type="button" disabled>Close</button> <span class="off">The issue is closed. Edit can reopen it.</span>{{else}}<a class="button" href="{{.EditURL}}?close=1">Close</a>{{end}}</p>

@@ -2,6 +2,7 @@ package agentsession
 
 import (
 	"os"
+	"slices"
 	"testing"
 	"time"
 )
@@ -236,5 +237,94 @@ func TestAStoreWithNoFileHasNoConversation(t *testing.T) {
 	got, err := Load(t.TempDir(), "/stores/none", time.Now())
 	if err != nil || got != nil {
 		t.Fatalf("Load = %+v, %v; want nil, nil", got, err)
+	}
+}
+
+// Two instances that each added turns to one conversation lose none. What
+// both of them recorded, such as the answer both waited for, is there once.
+func TestASaveKeepsTheTurnsOfBothCopies(t *testing.T) {
+	dir := t.TempDir()
+	created := time.Now()
+	at := func(seconds int) time.Time { return created.Add(time.Duration(seconds) * time.Second) }
+	turn := func(role, text string, seconds int) Turn { return Turn{Role: role, Text: text, At: at(seconds)} }
+	first := turn(RoleYou, "first", 0)
+	sent := first
+	sent.Sent = true
+	web := Session{Session: "s-9", Created: created, Updated: at(4), ContextSent: true, NamedIssues: []string{"a"},
+		Turns: []Turn{sent, turn(RoleAgent, "yes", 1), turn(RoleYou, "web asks", 3), turn(RoleAgent, "yes", 4)}}
+	tui := Session{Session: "s-9", Created: created, Updated: at(8), NamedIssues: []string{"b"},
+		Turns: []Turn{first, turn(RoleAgent, "yes", 2), turn(RoleNote, "Not sent.", 5), turn(RoleYou, "tui asks", 6), turn(RoleAgent, "yes", 8)}}
+
+	for name, order := range map[string][]Session{"older first": {web, tui}, "newer first": {tui, web}} {
+		for _, s := range order {
+			var saver Saver
+			if err := saver.SaveNewest(dir, "/stores/"+name, 1, []Session{s}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		kept, err := Load(dir, "/stores/"+name, created)
+		if err != nil || len(kept) != 1 {
+			t.Fatalf("%s: Load = %+v, %v; want one conversation", name, kept, err)
+		}
+		var got []string
+		for _, turn := range kept[0].Turns {
+			got = append(got, turn.Text)
+		}
+		if want := []string{"first", "yes", "web asks", "yes", "Not sent.", "tui asks", "yes"}; !slices.Equal(got, want) {
+			t.Errorf("%s: turns = %q, want %q", name, got, want)
+		}
+		if named := slices.Sorted(slices.Values(kept[0].NamedIssues)); !kept[0].Turns[0].Sent || !kept[0].ContextSent || !slices.Equal(named, []string{"a", "b"}) {
+			t.Errorf("%s: kept = %+v, want the prompt sent and both issues named", name, kept[0])
+		}
+	}
+}
+
+// A copy that knows no agent yet does not take the session from the other one.
+func TestMergeKeepsTheSessionOfTheOlderCopy(t *testing.T) {
+	now := time.Now()
+	started := Session{Session: "s-9", Created: now, Updated: now, ContextSent: true, NamedIssues: []string{"a"}}
+	got := Session{Created: now, Updated: now.Add(time.Second)}.Merge(started)
+	if got.Session != "s-9" || !got.ContextSent || !slices.Equal(got.NamedIssues, []string{"a"}) {
+		t.Errorf("Merge = %+v, want the session and what its agent knows", got)
+	}
+}
+
+// A file written before NamedIssues was kept says nothing of them. One written
+// since can say that no prompt named an issue.
+func TestLoadTellsNoNamedIssueFromAnOldFile(t *testing.T) {
+	dir, now := t.TempDir(), time.Now()
+	if err := Save(dir, "/stores/a", []Session{
+		{Session: "old", IssueIDs: []string{"a"}, ContextSent: true, Updated: now},
+		{Session: "new", IssueIDs: []string{"a"}, ContextSent: true, NamedIssues: []string{}, Updated: now},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(dir, "/stores/a", now)
+	if err != nil || len(got) != 2 || !slices.Equal(got[0].NamedIssues, []string{"a"}) || len(got[1].NamedIssues) != 0 {
+		t.Errorf("Load = %+v, %v; want the issue named in the old one alone", got, err)
+	}
+}
+
+// A note in place of an answer still ends its prompt when an older version
+// wrote it, with no mark. The note of a refusal does not.
+func TestLoadMarksTheNoteOfAFailedAnswerInAnOldFile(t *testing.T) {
+	dir, now := t.TempDir(), time.Now()
+	want := map[string]bool{"No answer: the turn timed out": true, WaitsForYou: true,
+		"The agent waits for you in its tab: /focus brings it to the front.": true, "Not sent: the agent is running.": false}
+	s := Session{Session: "s-9", Created: now, Updated: now, Turns: []Turn{{Role: RoleYou, Text: "No answer: why?", At: now, Sent: true}}}
+	for text := range want {
+		s.Turns = append(s.Turns, Turn{Role: RoleNote, Text: text, At: now})
+	}
+	if err := Save(dir, "/stores/a", []Session{s}); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := Load(dir, "/stores/a", now)
+	if err != nil || len(kept) != 1 {
+		t.Fatalf("Load = %+v, %v", kept, err)
+	}
+	for _, turn := range kept[0].Turns {
+		if turn.Ends != want[turn.Text] {
+			t.Errorf("%q: ends %v, want %v", turn.Text, turn.Ends, want[turn.Text])
+		}
 	}
 }

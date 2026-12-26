@@ -175,6 +175,23 @@
     letGo();
   });
 
+  // A busy store can hold a move for some seconds. The card of the issue says so
+  // until the last answer, also when a filter took it away and brings a new one.
+  const moves = new Map();
+  const markMovedCards = () => {
+    const moved = new Set(moves.values());
+    for (const card of document.querySelectorAll(".board .card")) card.ariaBusy = moved.has(card.dataset.id) ? "true" : null;
+  };
+  document.addEventListener("htmx:before:request", ({ detail: { ctx } }) => {
+    if (!ctx.sourceElement.matches("[data-column]")) return;
+    moves.set(ctx, ctx.sourceElement.closest(".card").dataset.id);
+    markMovedCards();
+  });
+  document.addEventListener("htmx:after:swap", markMovedCards);
+  document.addEventListener("htmx:finally:request", ({ detail: { ctx } }) => {
+    if (moves.delete(ctx)) markMovedCards();
+  });
+
   // The menu closes when the focus leaves it, so it cannot hold the region
   // while the operator types a filter.
   document.addEventListener("toggle", letGo, true);
@@ -297,9 +314,18 @@
     if (event.detail.ctx.sourceElement.matches("[data-draft]")) sessionStorage.setItem(sentKey(), newComment().value);
   });
 
+  // A dialog with changed text asks before it closes, as the browser does for a
+  // form page.
+  const mayClose = (dialog) =>
+    !changedForms().some((form) => dialog.contains(form)) || confirm("Close without saving? The changed text is lost.");
+  document.addEventListener("submit", (event) => {
+    if (event.target.id === "dialog-cancel" && !mayClose(event.target.closest("dialog"))) event.preventDefault();
+  });
+
   document.addEventListener("keydown", (event) => {
+    const dialog = event.key === "Escape" && document.querySelector("dialog[open]");
     // A refusal needs the dialog that sent the form.
-    if (event.key === "Escape" && document.querySelector("dialog[open] fieldset:disabled")) event.preventDefault();
+    if (dialog && (dialog.querySelector("fieldset:disabled") || !mayClose(dialog))) event.preventDefault();
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && event.target.matches("input, select, textarea")) {
       event.preventDefault();
       event.target.form?.requestSubmit();
@@ -315,19 +341,51 @@
     sourceElement.closest("dialog")?.close();
   });
 
-  // The foot of a page is the part that stays at the end of the window. The
-  // notices stand over it, whatever its height.
-  const feet = new ResizeObserver(([{ target }]) => {
-    if (target.isConnected) document.documentElement.style.setProperty("--foot", `${target.offsetHeight}px`);
+  // A saved comment takes the focus with it: its field was off during the
+  // request, and the button that opened its dialog goes with the refresh.
+  document.addEventListener("htmx:finally:request", (event) => {
+    const { sourceElement, response } = event.detail.ctx;
+    if (response?.status !== 204 || !sourceElement.matches("[data-draft], #comment-edit, #comment-delete")) return;
+    // htmx turns the field on again after this event.
+    setTimeout(() => {
+      if (document.activeElement === document.body || !sourceElement.matches("[data-draft]")) newComment()?.focus();
+    });
   });
-  const followFoot = () => {
-    const foot = document.querySelector("[data-foot]");
-    feet.disconnect();
-    if (foot) feet.observe(foot);
-    else document.documentElement.style.removeProperty("--foot");
+
+  // The head and the foot of a page are the parts that stay at the two ends of
+  // the window. The notices stand over the foot, and the focus stays between
+  // the head and the notices, whatever their heights.
+  const edgeNames = ["head", "foot", "notices"];
+  const edges = new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      const name = edgeNames.find((edge) => edge in target.dataset);
+      if (target.isConnected) document.documentElement.style.setProperty(`--${name}`, `${target.offsetHeight}px`);
+    }
+  });
+  const followEdges = () => {
+    edges.disconnect();
+    for (const name of edgeNames) {
+      const edge = document.querySelector(`[data-${name}]`);
+      if (edge) edges.observe(edge);
+      else document.documentElement.style.removeProperty(`--${name}`);
+    }
   };
-  followFoot();
-  document.addEventListener("htmx:after:swap", followFoot);
+  followEdges();
+  document.addEventListener("htmx:after:swap", followEdges);
+
+  // On a narrow window the agent panel begins where the head ends, or the bar
+  // of a lost server, and at the top when the page is scrolled past both.
+  const placePanel = () => {
+    const ends = [...document.querySelectorAll(".bar, .lost")].map((part) => part.getBoundingClientRect().bottom);
+    document.documentElement.style.setProperty("--bar", `${Math.max(0, ...ends)}px`);
+  };
+  const bars = new ResizeObserver(placePanel);
+  const followBars = () => {
+    for (const part of document.querySelectorAll(".bar, .lost")) bars.observe(part);
+  };
+  followBars();
+  document.addEventListener("htmx:after:swap", followBars);
+  addEventListener("scroll", placePanel);
 
   // A dialog comes from the server when it is asked for, and goes when it
   // closes.
@@ -342,9 +400,10 @@
   const panel = () => document.getElementById("agent");
   const chatForm = () => document.getElementById("chat-form");
   const chatKey = `chat ${page.storeName}`;
-  const chat = { number: "", open: false, dropped: [], mayChange: false, text: "", sent: "", ...JSON.parse(sessionStorage.getItem(chatKey)) };
+  const chat = { number: "", open: false, dropped: [], mayChange: false, text: "", sent: "", taken: null, ...JSON.parse(sessionStorage.getItem(chatKey)) };
   const keepChat = () => sessionStorage.setItem(chatKey, JSON.stringify(chat));
-  const prompts = () => [...panel().querySelectorAll("[data-role=you]")].map(({ dataset }) => dataset.text);
+  const promptTurns = () => [...panel().querySelectorAll("[data-role=you]")].map(({ dataset }) => dataset);
+  const prompts = () => promptTurns().map(({ text }) => text);
 
   const setPrompt = (text) => {
     const field = chatForm().elements.prompt;
@@ -363,22 +422,44 @@
     log.scrollTop = log.scrollHeight;
   };
 
+  // The server took the sent text as the prompt with this mark. The text comes
+  // back into an empty field when the transcript says that the agent did not get
+  // that prompt.
+  const takeText = (prompt) => {
+    if (!chat.sent) return;
+    if (chat.text === chat.sent) chat.text = "";
+    chat.taken = { prompt, text: chat.sent };
+    chat.sent = "";
+  };
+  const returnRefused = () => {
+    if (!promptTurns().some((turn) => "refused" in turn && turn.prompt === chat.taken?.prompt)) return;
+    chat.text ||= chat.taken.text;
+    chat.taken = null;
+    keepChat();
+    chatForm().elements.prompt.value = chat.text;
+  };
+
   const drawChat = () => {
-    const { chat: number } = panel().querySelector("[data-chat]").dataset;
+    const { chat: number, since: read } = panel().querySelector("[data-chat]").dataset;
     const form = chatForm();
     if (number !== chat.number) Object.assign(chat, { number, dropped: [], mayChange: form?.elements["may-change"].value === "1" });
     chat.open = true;
     // A page left before the answer does not know that the server took the text.
-    if (chat.sent && prompts().at(-1) === chat.sent.trim().split(/\s*\n\s*/).join(" ") && chat.text === chat.sent) chat.text = "";
+    const last = promptTurns().at(-1);
+    if (last?.text === chat.sent.trim().split(/\s*\n\s*/).join(" ")) takeText(last.prompt);
     chat.sent = "";
     keepChat();
     if (form) {
       form.elements["may-change"].value = chat.mayChange ? "1" : "";
       form.elements.prompt.value = chat.text;
     }
+    returnRefused();
     turns = 0;
     showLastTurn();
     followChat();
+    // The stream told of a change while the panel was read, and no transcript
+    // was there to read it.
+    if (read !== since) refresh("transcript");
   };
   const loadChat = () => {
     if (chat.open) htmx.ajax("GET", `/chats/${chat.number || "none"}`, { source: panel(), target: panel(), swap: "innerHTML" });
@@ -415,15 +496,18 @@
       drawChat();
       if (request.method === "POST") chatForm()?.elements.prompt.focus();
     }
-    if (target.id === "transcript") showLastTurn();
+    if (target.id === "transcript") {
+      returnRefused();
+      showLastTurn();
+    }
     if (target === document.body) loadChat();
   });
-  document.addEventListener("chat-taken", () => {
+  document.addEventListener("chat-taken", ({ detail }) => {
     const field = chatForm()?.elements.prompt;
-    if (chat.text === chat.sent) chat.text = "";
-    chat.sent = "";
+    takeText(detail.prompt);
     keepChat();
     if (field) field.value = chat.text;
+    returnRefused();
   });
   document.addEventListener("chat-hidden", hideChat);
   // The panel offers the issue of the page.

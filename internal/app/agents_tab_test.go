@@ -325,7 +325,7 @@ func TestTheAgentPaneKeysInTheLegendAndTheHelpAreTheBoardKeys(t *testing.T) {
 		t.Errorf("legend = %q, want the board page keys alt+u/alt+j", legend)
 	}
 	found := false
-	for _, section := range helpSections(keys) {
+	for _, section := range helpSections(keys, false) {
 		for _, entry := range section.Entries {
 			if section.Title != "Agents tab" || !strings.Contains(entry.Desc, "Agent pane") {
 				continue

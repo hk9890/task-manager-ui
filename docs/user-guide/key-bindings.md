@@ -362,6 +362,8 @@ alone.
   closes the issue with that reason. On an issue that is already closed the
   reason is shown and cannot be changed; step the status to another value and
   save to reopen it.
+- When the issue was closed elsewhere while the editor is open, a save that changes
+  the status is refused, and that close keeps its reason.
 - Only the fields you changed are written. With no change the toast reads
   `No changes saved`.
 - When the store refuses the save — an empty title, a description a store hook

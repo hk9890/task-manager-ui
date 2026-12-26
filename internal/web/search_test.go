@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"html"
 	"net/http"
 	"net/http/httptest"
@@ -235,5 +236,26 @@ func TestTheAddressOfAQueryLinkSearchesWithItsFilter(t *testing.T) {
 	assertLeadsToTheBoard(t, h.post("/stores/open", named("other")))
 	if got, want := h.URL(), h.origin()+"/?token="; !strings.HasPrefix(got, want) {
 		t.Errorf("after a store switch the address is %s, want the board", got)
+	}
+}
+
+// A longer text would stay in the field, and the server searches its start
+// alone (core.Query.Set).
+func TestTheSearchFieldsTakeNoMoreThanAQueryHolds(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, t.TempDir())
+	field := regexp.MustCompile(`<input type="search"[^>]*>`)
+	want := fmt.Sprintf(`maxlength="%d"`, core.QueryLimit)
+	for target, count := range map[string]int{"/board": 2, "/docs": 2, "/agents": 2, "/search": 1} {
+		fields := field.FindAllString(h.get(target).Body.String(), -1)
+		if len(fields) != count {
+			t.Errorf("%s: %d search fields, want %d", target, len(fields), count)
+		}
+		for _, found := range fields {
+			if !strings.Contains(found, want) {
+				t.Errorf("%s: %s has no %s", target, found, want)
+			}
+		}
 	}
 }

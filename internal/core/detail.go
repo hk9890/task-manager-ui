@@ -54,6 +54,15 @@ func OpenDuration(d domain.IssueDetail) string {
 	return strings.Join(parts, " ")
 }
 
+// LocalTime is at as an interface writes it for the operator: in the time zone
+// of this machine, and "" for a zero time.
+func LocalTime(at time.Time) string {
+	if at.IsZero() {
+		return ""
+	}
+	return at.Local().Format("2006-01-02 15:04")
+}
+
 // RelationGroup is the relations of one kind that an issue has, by ID.
 type RelationGroup struct {
 	Label string
