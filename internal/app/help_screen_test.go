@@ -144,6 +144,7 @@ func TestHelpSectionsReadTheResolvedBindings(t *testing.T) {
 		"Filter and search: search the store: titles, IDs and descriptions":     "alt+f",
 		"Tabs: next tab: Board, Docs, Agents":                                   "tab, ctrl+pgdown",
 		"Issue: close the selected issue: opens the editor on the close reason": "delete",
+		"Issue: send the ID of the selected issue to the terminal clipboard":    "alt+y",
 		"Issue editor: save": "ctrl+s",
 		"Issue editor: the next / previous field or button":                                           "tab / shift+tab",
 		"Issue editor: leave without a save":                                                          "esc",
@@ -244,7 +245,7 @@ func TestHelpShowsAReboundKey(t *testing.T) {
 	}
 	m := mustNewModel(t, services)
 	m = applyMessages(t, m, runBatch(m.Init()))
-	m = send(t, m, tea.WindowSizeMsg{Width: 120, Height: 100})
+	m = send(t, m, tea.WindowSizeMsg{Width: 120, Height: 110})
 
 	// Close through the action that opens it, not through a literal key.
 	if m = send(t, m, testui.Press("f1")); !m.showHelp {

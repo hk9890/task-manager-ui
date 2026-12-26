@@ -1251,6 +1251,8 @@ func (m Model) handleShellKey(msg tea.KeyPressMsg, modeCmd tea.Cmd) (tea.Model, 
 		return m, batchCmds(modeCmd, m.openIssueClose())
 	case m.keys.Match(config.ShellContext, config.ShellActionCommentIssue, msg):
 		return m, batchCmds(modeCmd, m.openCommentAdd())
+	case m.keys.Match(config.ShellContext, config.ShellActionCopyIssueID, msg):
+		return m, batchCmds(modeCmd, m.copyIssueID())
 	case m.keys.Match(config.ShellContext, config.ShellActionLaunchNvim, msg):
 		if m.active != mode.Detail {
 			return m, modeCmd

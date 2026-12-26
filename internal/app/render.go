@@ -666,7 +666,7 @@ type footerState struct {
 // detailHints is the legend of Detail: what the keys do in the focused pane.
 // The edit and agent keys stand on their buttons on the ID line, which stays
 // on screen, so the legend leaves them out.
-func detailHints(focus uidetail.FocusPane, relations bool, primary func(context, action string) string, pair func(context, first, second string) string, help, quit styles.KeyHint) []styles.KeyHint {
+func detailHints(focus uidetail.FocusPane, relations bool, primary func(context, action string) string, pair func(context, first, second string) string, help, quit, copyID styles.KeyHint) []styles.KeyHint {
 	moves := pair(config.DetailContext, config.DetailActionScrollUp, config.DetailActionScrollDown)
 	hints := []styles.KeyHint{{Key: styles.LegendPair("left", "right"), Desc: "panes"}}
 	switch focus {
@@ -689,7 +689,7 @@ func detailHints(focus uidetail.FocusPane, relations bool, primary func(context,
 	return append(hints,
 		styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "back"},
 		styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionCommentIssue), Desc: "comment"},
-		help, quit,
+		help, quit, copyID,
 	)
 }
 
@@ -705,8 +705,10 @@ func footerHints(active mode.ID, keys config.ResolvedKeyBindings, state footerSt
 	}
 	help := styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionHelp), Desc: "help"}
 	quit := styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionQuit), Desc: "quit"}
-	// Creating an issue has no button: the legend is where its key is named.
+	// Creating an issue and copying an ID have no button: the legend is where
+	// their keys are named.
 	create := styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionCreateIssue), Desc: "new"}
+	copyID := styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionCopyIssueID), Desc: "copy ID"}
 	// No key enters the filter, so the legend names the typing itself.
 	filter := styles.KeyHint{Key: "type", Desc: "filter"}
 	clear := styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "clear"}
@@ -724,7 +726,7 @@ func footerHints(active mode.ID, keys config.ResolvedKeyBindings, state footerSt
 		if state.paneScrolls {
 			hints = append(hints, paneScroll)
 		}
-		return append(hints, filter, clear, create, help, quit, tabs)
+		return append(hints, filter, clear, create, help, quit, copyID, tabs)
 	case mode.Agents:
 		hints := []styles.KeyHint{{Key: pair(config.BoardContext, config.BoardActionMoveUp, config.BoardActionMoveDown), Desc: "agents"}}
 		if state.agentRow != nil {
@@ -745,7 +747,11 @@ func footerHints(active mode.ID, keys config.ResolvedKeyBindings, state footerSt
 				hints = append(hints, paneScroll)
 			}
 		}
-		return append(hints, filter, clear, help, quit, tabs)
+		hints = append(hints, filter, clear, help, quit)
+		if state.agentRow != nil && state.agentRow.Issue != nil {
+			hints = append(hints, copyID)
+		}
+		return append(hints, tabs)
 	case mode.Search:
 		// Escape clears a query, and leaves the search without one.
 		escape := styles.KeyHint{Key: primary(config.ShellContext, config.ShellActionEscape), Desc: "back"}
@@ -760,10 +766,10 @@ func footerHints(active mode.ID, keys config.ResolvedKeyBindings, state footerSt
 			{Key: "ctrl+t", Desc: "scope"},
 			escape,
 			create,
-			help, quit, tabs,
+			help, quit, copyID, tabs,
 		}
 	case mode.Detail:
-		return detailHints(state.detailFocus, state.detailRelations, primary, pair, help, quit)
+		return detailHints(state.detailFocus, state.detailRelations, primary, pair, help, quit, copyID)
 	default:
 		return []styles.KeyHint{
 			{Key: pair(config.BoardContext, config.BoardActionMoveLeft, config.BoardActionMoveRight), Desc: "columns"},
@@ -771,7 +777,7 @@ func footerHints(active mode.ID, keys config.ResolvedKeyBindings, state footerSt
 			{Key: primary(config.BoardContext, config.BoardActionOpenDetail), Desc: "detail"},
 			filter, clear,
 			create,
-			help, quit,
+			help, quit, copyID,
 		}
 	}
 }

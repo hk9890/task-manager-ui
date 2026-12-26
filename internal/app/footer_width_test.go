@@ -245,11 +245,11 @@ func TestTheDetailLegendFollowsTheFocusedPane(t *testing.T) {
 		relations bool
 		want      string
 	}{
-		{focus: uidetail.FocusPaneContent, want: "←→ panes · ↑↓ scroll · pgup/pgdown page · esc back · alt+a comment · alt+h help · ctrl+c quit"},
-		{focus: uidetail.FocusPaneDependencies, relations: true, want: "←→ panes · ↑↓ issues · enter open · esc back · alt+a comment · alt+h help · ctrl+c quit"},
+		{focus: uidetail.FocusPaneContent, want: "←→ panes · ↑↓ scroll · pgup/pgdown page · esc back · alt+a comment · alt+h help · ctrl+c quit · alt+y copy ID"},
+		{focus: uidetail.FocusPaneDependencies, relations: true, want: "←→ panes · ↑↓ issues · enter open · esc back · alt+a comment · alt+h help · ctrl+c quit · alt+y copy ID"},
 		// Without a relation the move keys and Enter do nothing in the pane.
-		{focus: uidetail.FocusPaneDependencies, want: "←→ panes · esc back · alt+a comment · alt+h help · ctrl+c quit"},
-		{focus: uidetail.FocusPaneComments, want: "←→ panes · ↑↓ comments · enter edit · alt+d delete · esc back · alt+a comment · alt+h help · ctrl+c quit"},
+		{focus: uidetail.FocusPaneDependencies, want: "←→ panes · esc back · alt+a comment · alt+h help · ctrl+c quit · alt+y copy ID"},
+		{focus: uidetail.FocusPaneComments, want: "←→ panes · ↑↓ comments · enter edit · alt+d delete · esc back · alt+a comment · alt+h help · ctrl+c quit · alt+y copy ID"},
 	} {
 		state := footerState{detailFocus: tc.focus, detailRelations: tc.relations}
 		if legend := testui.Downsample(styles.KeyLegend(footerHints(mode.Detail, keys, state), 0)); legend != tc.want {

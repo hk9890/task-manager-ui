@@ -86,6 +86,7 @@ func helpSections(keys config.ResolvedKeyBindings, besideWeb bool) []helpscreen.
 			{Key: shell(config.ShellActionUpdateIssue), Desc: "edit the selected issue, its description included"},
 			{Key: shell(config.ShellActionCommentIssue), Desc: "comment on the selected issue, in the issue editor"},
 			{Key: shell(config.ShellActionCloseIssue), Desc: "close the selected issue: opens the editor on the close reason"},
+			{Key: shell(config.ShellActionCopyIssueID), Desc: "send the ID of the selected issue to the terminal clipboard"},
 		}},
 		{Title: "Issue editor", Entries: []helpscreen.Entry{
 			{Key: pair("tab", "shift+tab"), Desc: "the next / previous field or button"},

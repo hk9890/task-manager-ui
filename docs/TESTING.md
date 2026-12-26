@@ -276,8 +276,8 @@ empty keeps none, and a test that keeps them points it at `t.TempDir()`. The exe
 puts a fake `revier` script first on `PATH`.
 
 The system clipboard is the last: a shell test replaces `Model.copyText` to read the text a
-selection sends. The real one is `tea.SetClipboard`, whose message only a running program writes
-to the terminal.
+selection or the copy key sends. The real one is `tea.SetClipboard`, whose message only a running
+program writes to the terminal.
 
 - Failure-path tests wrap any `repository.Repository` in `fakes.NewErrorInjecting`
   (`internal/testing/fakes/error_injecting.go`); do not hand-roll an error-returning stub.

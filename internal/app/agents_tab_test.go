@@ -346,22 +346,23 @@ func TestTheAgentPaneKeysInTheLegendAndTheHelpAreTheBoardKeys(t *testing.T) {
 // issue to open, and without a row no key acts on one.
 func TestTheAgentsTabLegendFollowsTheSelectedRow(t *testing.T) {
 	m, _ := withGoneRow(t)
+	m = send(t, m, tea.WindowSizeMsg{Width: 200, Height: 40})
 	footer := func(m Model) string { return testui.Downsample(m.renderFooter()) }
 
 	m = pressKey(t, m, "up")
-	testui.AssertContainsAll(t, footer(m), "enter focus", "alt+x close", "alt+o issue")
+	testui.AssertContainsAll(t, footer(m), "enter focus", "alt+x close", "alt+o issue", "alt+y copy ID")
 	m = pressKey(t, m, "down")
 	testui.AssertContainsAll(t, footer(m), "enter resume", "alt+x unlink", "alt+o issue")
 	m = pressKey(t, m, "down")
-	if legend := footer(m); !strings.Contains(legend, "enter focus") || strings.Contains(legend, "alt+o") {
-		t.Errorf("legend on an agent linked to none = %q, want enter focus and no alt+o", legend)
+	if legend := footer(m); !strings.Contains(legend, "enter focus") || strings.Contains(legend, "alt+o") || strings.Contains(legend, "alt+y") {
+		t.Errorf("legend on an agent linked to none = %q, want enter focus and neither alt+o nor alt+y", legend)
 	}
 
 	empty, _, _, _ := agentShellAt(t, "")
 	empty = pressKey(t, empty, "esc")
 	empty = pressKey(t, empty, "shift+tab")
 	legend := footer(empty)
-	for _, key := range []string{"enter", "alt+x", "alt+o"} {
+	for _, key := range []string{"enter", "alt+x", "alt+o", "alt+y"} {
 		if strings.Contains(legend, key) {
 			t.Errorf("legend of an empty tab = %q, names %s", legend, key)
 		}

@@ -406,13 +406,14 @@ and the key legend below (`Model.renderFooter`).
   them. `KeyLegend` drops the hints that do not fit from the end and marks the drop with ` …`
   where that fits. Order a surface's hints in
   `footerHints` by how much an operator needs them. The tab keys come last: the tab strip names the
-  tabs. A shell action with no button, such as creating an issue, is named there.
+  tabs. A shell action with no button, such as creating an issue, is named there. The copy key comes
+  last before the tab keys, on the Agents tab only with a linked issue.
   Detail's legend follows the focused pane: `←→ panes`, then what ↑↓ and Enter do there, then
-  Escape, the comment key, help and quit. A Dependencies pane with no relation names no ↑↓ and no
-  Enter: the keys do nothing there (`footerState.detailRelations`). The edit and agent keys stand
-  on their buttons on the ID line, so the legend leaves them out. Where the width drops a button
-  (`placeIDLineButtons`), or a pane under `pinMinRows` scrolls the ID line away, help names its
-  key: a narrow legend has no room for more hints.
+  Escape, the comment key, help, quit and the copy key. A Dependencies pane with no relation names
+  no ↑↓ and no Enter: the keys do nothing there (`footerState.detailRelations`). The edit and agent
+  keys stand on their buttons on the ID line, so the legend leaves them out. Where the width drops a
+  button (`placeIDLineButtons`), or a pane under `pinMinRows` scrolls the ID line away, help names
+  its key: a narrow legend has no room for more hints.
   The workspace height is measured from the rendered chrome (`Model.workspaceSize`), so none of
   the four lines may wrap. `Model.renderSurface` cuts the body to that height: a renderer keeps a
   floor of rows, and a frame taller than the screen loses its top lines and puts every click a
@@ -1055,7 +1056,8 @@ The selection menu is the one exception: no key selects text, so no key reaches 
   press, so it leaves the box clear, and on the other side where it would leave the screen.
   - Its hint, `shift+drag if not copied`, is the note on its bottom border, cut with `…` on a
     narrow screen.
-  - Its title says sent, not copied: OSC 52 has no reply.
+  - Its title says sent, not copied: OSC 52 has no reply. The toast of `copy_issue_id`
+    (`Model.copyIssueID`, `internal/app/selection.go`) says sent for the same reason.
   - It offers, in this order, `Ask the agent about it`, a store search for the text on one line,
     a quote of the text in a new comment on the selected issue, and close; each entry behind its
     icon, `MenuAsk`, `MenuSearch`, `MenuQuote` and `MenuClose` of the glyph set. The quote goes to

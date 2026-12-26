@@ -27,6 +27,7 @@ const (
 	ShellActionUpdateIssue    = "update_issue"
 	ShellActionCloseIssue     = "close_issue"
 	ShellActionCommentIssue   = "comment_issue"
+	ShellActionCopyIssueID    = "copy_issue_id"
 	ShellActionSaveEdit       = "save_edit"
 	ShellActionLaunchNvim     = "launch_nvim"
 	ShellActionLaunchOpencode = "launch_opencode"
@@ -112,6 +113,7 @@ func DefaultKeyBindings() KeyBindings {
 			ShellActionUpdateIssue:    {"alt+u"},
 			ShellActionCloseIssue:     {"delete"},
 			ShellActionCommentIssue:   {"alt+a"},
+			ShellActionCopyIssueID:    {"alt+y"},
 			ShellActionSaveEdit:       {"ctrl+s"},
 			ShellActionLaunchNvim:     {"alt+v"},
 			ShellActionLaunchOpencode: {"alt+p"},
@@ -420,6 +422,7 @@ func allowedActionsForContext(context string) map[string]struct{} {
 			ShellActionUpdateIssue,
 			ShellActionCloseIssue,
 			ShellActionCommentIssue,
+			ShellActionCopyIssueID,
 			ShellActionSaveEdit,
 			ShellActionLaunchNvim,
 			ShellActionLaunchOpencode,

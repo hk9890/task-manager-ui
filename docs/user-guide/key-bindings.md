@@ -24,6 +24,7 @@ chords and on keys that print nothing.
 - `alt+u` — edit the selected issue, its description included
 - `delete` — close the selected issue: opens the editor with the status on `closed` and the cursor on the close reason; nothing is written until you save
 - `alt+a` — comment on the selected issue, in the editor
+- `alt+y` — copy the ID of the selected issue: sent to the clipboard through the terminal, as [a drag](#mouse) sends text
 - `alt+s` — open the store picker: every central task store on this machine
 - `alt+c` — open the configuration screen: the theme and the glyph set, and with `--ui=both` the address of the web interface
 - `alt+v` — launch `nvim` action in detail mode
@@ -235,7 +236,7 @@ when the agent moves on to other work. A `gone` agent has nothing to read.
 - `alt+r` — read the linked issues again and ask revier for the agents at once
 
 A click selects an agent and a second click brings it to the front. Edit,
-comment and close act on the issue of the selected agent.
+comment, close and copy ID act on the issue of the selected agent.
 
 ## Store Search
 
@@ -259,8 +260,8 @@ the filter of a tab reads only the titles and IDs of the rows already loaded.
 Opened with `alt+f`, with an empty query, the search lists the open issues. A search returns at most
 100 issues; the header reads `100 of M` when the store holds `M` matches. The
 matched words are marked in the title and the ID, so a result found through its
-description carries no mark. Edit, comment and close act on the selected
-result.
+description carries no mark. Edit, comment, close and copy ID act on the
+selected result.
 
 A query link (`taskmgr-ui 'taskmgr://<store>/query?q=…'`) opens the search with
 the link's filter instead: an empty query lists what the link selects, the
