@@ -128,7 +128,7 @@ func helpSections(keys config.ResolvedKeyBindings) []helpscreen.Section {
 		{Title: "Menu bar and stores", Entries: []helpscreen.Entry{
 			{Key: shell(config.ShellActionStorePicker), Desc: "list the task stores on this machine and open one"},
 			{Key: board(config.BoardActionReload), Desc: "reload the tab, the search or the store list"},
-			{Key: shell(config.ShellActionOpenConfig), Desc: "open the configuration screen: the theme and the glyph set"},
+			{Key: shell(config.ShellActionOpenConfig), Desc: "open the configuration screen: the theme, the glyph set, the web address of --ui=both"},
 			{Key: shell(config.ShellActionHelp), Desc: "show and hide this screen"},
 			{Key: shell(config.ShellActionQuit), Desc: "quit"},
 		}},

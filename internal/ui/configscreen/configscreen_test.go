@@ -1,6 +1,7 @@
 package configscreen
 
 import (
+	"fmt"
 	"image/color"
 	"regexp"
 	"strings"
@@ -74,10 +75,46 @@ func TestRenderShowsTheAddressOfTheWebInterface(t *testing.T) {
 		t.Errorf("the address is not whole:\n%s", view)
 	}
 
-	state.Height = 9
-	state.SelectedRow = 1
-	if view := Render(state); !strings.Contains(view, "glyphs") {
-		t.Errorf("the selected row is not drawn on a short screen:\n%s", view)
+	// A short screen drops the heading first, and keeps the selected row and the
+	// address as long as it has two rows.
+	const chrome = 5
+	for height := chrome + 1; height <= 14; height++ {
+		state.Height = height
+		for selected, label := range []string{"theme", "glyphs"} {
+			state.SelectedRow = selected
+			view := Render(state)
+			if !strings.Contains(view, label) {
+				t.Errorf("height %d: the selected row %q is not drawn:\n%s", height, label, view)
+			}
+			if height >= chrome+2 && !strings.Contains(view, url) {
+				t.Errorf("height %d, row %q: the address is not drawn:\n%s", height, label, view)
+			}
+			if got := strings.Count(view, "\n") + 1; got != height {
+				t.Errorf("height %d, row %q: drew %d lines", height, label, got)
+			}
+		}
+	}
+}
+
+// Part of the address opens nothing, so a narrow screen says how wide the
+// window must be.
+func TestRenderNeverCutsTheAddressOfTheWebInterface(t *testing.T) {
+	t.Parallel()
+
+	const url = "http://k3x9q2m7ab.localhost:8275/?token=ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	needed := lipgloss.Width("   " + url)
+	state := sampleState(needed, 14)
+	state.WebURL = url
+	if view := Render(state); !strings.Contains(view, url) {
+		t.Errorf("the address is not whole at %d columns:\n%s", needed, view)
+	}
+	state.Width = needed - 1
+	view := Render(state)
+	if strings.Contains(view, "http://") {
+		t.Errorf("the address is cut:\n%s", view)
+	}
+	if want := fmt.Sprintf("widen the window to %d columns", needed); !strings.Contains(view, want) {
+		t.Errorf("the screen does not say %q:\n%s", want, view)
 	}
 }
 

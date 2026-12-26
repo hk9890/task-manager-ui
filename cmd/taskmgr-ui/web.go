@@ -38,11 +38,17 @@ func printLine(w io.Writer, line string) {
 }
 
 // runWeb serves the web interface until SIGINT, SIGTERM or SIGHUP, which a
-// terminal sends when it closes.
+// terminal sends when it closes. Under nohup it outlives its terminal.
 func runWeb(services core.Services, start core.Startup, opts startupOptions) error {
 	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(stop)
+	// A closing terminal sends SIGHUP more than once, so it stays caught until
+	// the process ends.
+	hangup := make(chan os.Signal, 1)
+	if !signal.Ignored(syscall.SIGHUP) {
+		signal.Notify(hangup, syscall.SIGHUP)
+	}
 	// Without this, a write to a closed pipe on stdout ends the process.
 	closedPipe := make(chan os.Signal, 1)
 	signal.Notify(closedPipe, syscall.SIGPIPE)
@@ -59,9 +65,10 @@ func runWeb(services core.Services, start core.Startup, opts startupOptions) err
 	var failure error
 	select {
 	case <-stop:
+	case <-hangup:
 	case failure = <-server.Failed():
 	}
-	// From here a second signal ends the process at once.
+	// From here SIGINT or SIGTERM ends the process at once.
 	signal.Stop(stop)
 	server.Shutdown(func(line string) { printLine(opts.stdout, line) })
 	if failure != nil {

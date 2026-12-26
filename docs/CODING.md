@@ -184,8 +184,9 @@ And for the code around them:
 - `--ui=web` and `--ui=both` open the port and read or make the login file before an interface runs,
   so a port in use or a login file that cannot be used exits `1` with nothing drawn. `--ui=tui` does
   neither.
-- `--ui=web` ends with exit `0` on SIGINT, SIGTERM and SIGHUP. In `--ui=both` the server ends with
-  the TUI.
+- `--ui=web` ends with exit `0` on SIGINT, SIGTERM and SIGHUP. A second SIGINT or SIGTERM ends the
+  stop at once; a second SIGHUP does not, because a closing terminal sends several. Under `nohup` the
+  server ignores SIGHUP. In `--ui=both` the server ends with the TUI.
 - Relative `--config` and `--cwd` paths resolve against the process start cwd.
 - `--store-name` takes precedence over `--cwd` for store selection.
 - The one positional argument is a `taskmgr://` link. `cmd/` opens it with `tasks.ParseLink` and

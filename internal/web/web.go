@@ -60,7 +60,7 @@ type Server struct {
 	opts  Options
 	log   *slog.Logger
 	login login
-	// host is the one Host the server answers to: the kept name and the port.
+	// host is the one Host the server answers to (hostOf).
 	host string
 
 	listeners []net.Listener
@@ -108,7 +108,7 @@ func newServer(opts Options, kept login, port int) *Server {
 		opts:    opts,
 		log:     log,
 		login:   kept,
-		host:    net.JoinHostPort(kept.Name+".localhost", strconv.Itoa(port)),
+		host:    hostOf(kept, port),
 		failed:  make(chan error, 1),
 		ctx:     ctx,
 		stop:    stop,
@@ -127,6 +127,16 @@ func newServer(opts Options, kept login, port int) *Server {
 		DisableGeneralOptionsHandler: true,
 	}
 	return s
+}
+
+// hostOf is the kept name with port, as a browser sends it in Host and Origin:
+// it leaves out 80, the default of http.
+func hostOf(kept login, port int) string {
+	name := kept.Name + ".localhost"
+	if port == 80 {
+		return name
+	}
+	return net.JoinHostPort(name, strconv.Itoa(port))
 }
 
 // listenLoopback opens port on 127.0.0.1 and on ::1, because a browser can try

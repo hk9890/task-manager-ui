@@ -742,12 +742,14 @@ not from the picker: with no store open the picker has nothing below it.
   ([CONFIGURATION.md](CONFIGURATION.md#the-configuration-screen-writes-the-file)).
 - In `--ui=both` a second section, Web interface, shows the current address of the web interface on a
   read-only line, which no cursor reaches (`State.WebURL`). It is the way to the address: the TUI
-  covers the terminal it was printed in. A drag copies it, and it fits a terminal of 80 columns whole.
+  covers the terminal it was printed in. A drag copies it. It fits a terminal of 80 columns whole;
+  a narrower one shows the columns it needs instead, never a part of the address (`renderWebURL`).
 - The subtitle names the file a change is written to, with the home directory as `~`
   (`shortHome`, `internal/app/config_screen.go`). A path too long for the line loses its
   front, so the file name stays.
-- A screen too short for the body loses the body's first lines, as far as it takes to draw the
-  selected row (`Render`, `internal/ui/configscreen/configscreen.go`).
+- A screen too short for the body loses the blank line and the heading of Web interface, then the
+  body's first lines, as far as it takes to draw the selected row and the address (`Render`,
+  `internal/ui/configscreen/configscreen.go`).
 - A selection that lands under the screen starts no detail load; Escape starts it
   (`ensureDetailForCurrentSelectionCmd`), so the Detail below shows the issue its keys act on.
 - It takes no mouse event. The bar button opens it and the keys work it.

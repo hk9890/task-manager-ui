@@ -1,6 +1,8 @@
 package web
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -61,6 +63,26 @@ func TestAPanicInAGoroutineIsLogged(t *testing.T) {
 	records := h.logged.records(t, "panic in the web server")
 	if len(records) != 1 || records[0]["panic"] != "no luck" || records[0]["work"] != "broken" {
 		t.Errorf("the panic is not in the log:\n%s", h.logged)
+	}
+}
+
+// A browser leaves port 80, the default of http, out of Host and Origin.
+func TestPort80IsNotInTheAddress(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, t.TempDir())
+	s := newServer(h.opts, h.login, 80)
+	defer s.Shutdown(func(string) {})
+	r := httptest.NewRequest(http.MethodGet, "http://"+h.login.Name+".localhost/board", nil)
+	r.Header.Set("Origin", "http://"+h.login.Name+".localhost")
+	r.AddCookie(&http.Cookie{Name: cookieName, Value: h.login.Key})
+	w := httptest.NewRecorder()
+	s.http.Handler.ServeHTTP(w, r)
+	if w.Code != http.StatusOK {
+		t.Errorf("status %d, want the board", w.Code)
+	}
+	if want := "http://" + h.login.Name + ".localhost/?token="; !strings.HasPrefix(s.URL(), want) {
+		t.Errorf("the address is %s, want %s...", s.URL(), want)
 	}
 }
 

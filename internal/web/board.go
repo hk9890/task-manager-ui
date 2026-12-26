@@ -58,8 +58,13 @@ func (s *Server) serveBoard(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data, err := services.Repo.Dashboard(r.Context(), repository.DashboardOptions{ClosedLimit: closedDepth})
+	if s.ctx.Err() != nil {
+		// The browser still waits. An empty 200 would replace its board.
+		http.Error(w, "taskmgr-ui is stopping.", http.StatusServiceUnavailable)
+		return
+	}
 	if r.Context().Err() != nil {
-		// The browser left, or the server stops: nobody reads the answer.
+		// The browser left: nobody reads the answer.
 		return
 	}
 	if err != nil {

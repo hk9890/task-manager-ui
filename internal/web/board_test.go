@@ -1,8 +1,10 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strconv"
 	"strings"
@@ -160,6 +162,61 @@ func TestAFailedReadSaysWhy(t *testing.T) {
 
 	h.repo.SetError(fakes.MethodDashboard, nostore.New().HealthCheck(t.Context()))
 	assertHas(t, h.get("/board").Body.String(), "No task-manager store here")
+}
+
+// A read that the stop cuts short is no success: htmx would draw the empty
+// answer over the board.
+func TestAReadThatTheStopCutsShortIsNoSuccess(t *testing.T) {
+	t.Parallel()
+
+	for name, headers := range map[string]map[string]string{
+		"a page": nil, "a region": {"HX-Request": "true"},
+	} {
+		h := newHarness(t, t.TempDir(), func(o *Options) {
+			o.Services.Repo = fakes.NewDelayingDashboardRepository(o.Services.Repo)
+		})
+		blocked := h.opts.Services.Repo.(*fakes.DelayingRepository)
+		// http.Server gives each request this context (BaseContext).
+		r := h.request(http.MethodGet, "/board").WithContext(h.http.BaseContext(nil))
+		for key, value := range headers {
+			r.Header.Set(key, value)
+		}
+		answers := make(chan *httptest.ResponseRecorder, 1)
+		go func() { answers <- h.do(r) }()
+		awaitRead(t, blocked)
+		h.Shutdown(func(string) {})
+		if w := <-answers; w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "taskmgr-ui is stopping") {
+			t.Errorf("%s: %d with %q, want 503 with the reason", name, w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestABrowserThatLeftGetsNoAnswer(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, t.TempDir(), func(o *Options) {
+		o.Services.Repo = fakes.NewDelayingDashboardRepository(o.Services.Repo)
+	})
+	ctx, leave := context.WithCancel(t.Context())
+	answers := make(chan *httptest.ResponseRecorder, 1)
+	go func() { answers <- h.do(h.request(http.MethodGet, "/board").WithContext(ctx)) }()
+	awaitRead(t, h.opts.Services.Repo.(*fakes.DelayingRepository))
+	leave()
+	if w := <-answers; w.Body.Len() != 0 {
+		t.Errorf("wrote %q", w.Body.String())
+	}
+	if got := len(h.logged.records(t, "the board was not read")); got != 0 {
+		t.Errorf("%d records of a failed read, want none", got)
+	}
+}
+
+func awaitRead(t *testing.T, repo *fakes.DelayingRepository) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); repo.InFlight() == 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the board was never read")
+		}
+	}
 }
 
 func TestTheRootLeadsToTheBoard(t *testing.T) {

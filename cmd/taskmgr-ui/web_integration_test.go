@@ -12,6 +12,7 @@ import (
 	"net/http/cookiejar"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -87,7 +88,16 @@ func (b sandbox) command(t *testing.T, args ...string) *exec.Cmd {
 // the rest of its output, line by line.
 func (b sandbox) startWeb(t *testing.T, args ...string) (*exec.Cmd, string, *bufio.Reader) {
 	t.Helper()
-	cmd := b.command(t, append([]string{"--ui=web"}, args...)...)
+	// A caught signal has its default action in a child, so a suite under nohup
+	// does not hand its ignored SIGHUP on.
+	caught := make(chan os.Signal, 1)
+	signal.Notify(caught, syscall.SIGHUP)
+	defer signal.Stop(caught)
+	return startAndReadAddress(t, b.command(t, append([]string{"--ui=web"}, args...)...))
+}
+
+func startAndReadAddress(t *testing.T, cmd *exec.Cmd) (*exec.Cmd, string, *bufio.Reader) {
+	t.Helper()
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -163,8 +173,8 @@ func portOf(address string) string {
 // prints the next address once a token is used, and ends with 0 on each
 // signal.
 func TestWebServesTheBoardAndEndsOnEachSignal(t *testing.T) {
-	for _, signal := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
-		t.Run(signal.String(), func(t *testing.T) {
+	for _, end := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
+		t.Run(end.String(), func(t *testing.T) {
 			box := newSandbox(t)
 			cmd, address, lines := box.startWeb(t, "--port=0")
 
@@ -184,13 +194,69 @@ func TestWebServesTheBoardAndEndsOnEachSignal(t *testing.T) {
 				address = strings.TrimSpace(line)
 			}
 
-			if err := cmd.Process.Signal(signal); err != nil {
+			if err := cmd.Process.Signal(end); err != nil {
 				t.Fatal(err)
 			}
 			if err := cmd.Wait(); err != nil {
-				t.Errorf("the exit on %s: %v, want 0", signal, err)
+				t.Errorf("the exit on %s: %v, want 0", end, err)
 			}
 		})
+	}
+}
+
+// A closing terminal sends SIGHUP more than once. The second one comes while
+// the stop waits for an open connection, and does not cut the stop short.
+func TestASecondHangupDoesNotCutTheStopShort(t *testing.T) {
+	cmd, address, _ := newSandbox(t).startWeb(t, "--port=0")
+	port := net.JoinHostPort("127.0.0.1", portOf(address))
+	open, err := net.Dial("tcp4", port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = open.Close() }()
+
+	if err := cmd.Process.Signal(syscall.SIGHUP); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(webDeadline); ; time.Sleep(10 * time.Millisecond) {
+		conn, err := net.Dial("tcp4", port)
+		if err != nil {
+			break
+		}
+		_ = conn.Close()
+		if time.Now().After(deadline) {
+			t.Fatal("the port is open after SIGHUP")
+		}
+	}
+	if err := cmd.Process.Signal(syscall.SIGHUP); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Errorf("the exit on a second SIGHUP: %v, want 0", err)
+	}
+}
+
+// nohup starts a program with SIGHUP ignored, so that it outlives its
+// terminal.
+func TestWebUnderNohupOutlivesItsTerminal(t *testing.T) {
+	box := newSandbox(t)
+	cmd := box.command(t, "--ui=web", "--port=0")
+	cmd.Path = "/bin/sh"
+	cmd.Args = append([]string{"sh", "-c", `trap "" HUP; exec "$0" "$@"`}, cmd.Args...)
+	cmd, address, _ := startAndReadAddress(t, cmd)
+
+	if err := cmd.Process.Signal(syscall.SIGHUP); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(300 * time.Millisecond)
+	if status, _, _ := readPage(t, browser(t, "127.0.0.1"), address); status != http.StatusOK {
+		t.Errorf("status %d after SIGHUP, want the board", status)
+	}
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Errorf("the exit: %v, want 0", err)
 	}
 }
 

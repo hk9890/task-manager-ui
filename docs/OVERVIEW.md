@@ -7,8 +7,9 @@ The map of this repository: where things live and how to find them fast. Module
 
 ```
 cmd/taskmgr-ui/           entrypoint: flag parsing, config resolution, logging setup, repository
-                          backend selection, and which interface runs (web.go for --ui=web and both). Resolves the store the app starts on; every later
-                          store is opened through storecatalog/ from the picker
+                          backend selection, and which interface runs (web.go for --ui=web and
+                          both). Resolves the store the app starts on; every later store is opened
+                          through storecatalog/ from the picker
 internal/
   app/                    the root shell: mode lifecycle, routing, selection and detail
                           coordination, the screen margin, the shell half of the issue editor
@@ -53,8 +54,8 @@ internal/
     agents/                 the Agents tab: the query line, the agents in two groups, two lines
                             each, and the Agent pane beside them on a wide screen
     storepicker/            the full-screen store list; not a tab, so it renders instead of the shell
-    configscreen/           the full-screen configuration screen: the theme and the glyph set;
-                            it renders instead of the shell too
+    configscreen/           the full-screen configuration screen: the theme, the glyph set and,
+                            in --ui=both, the web address; it renders instead of the shell too
     issueedit/              the full-screen issue editor: an issue's fields and description,
                             or a comment's text; it renders instead of the shell too
     helpscreen/             the full-screen help: every key, in sections; it renders instead of
