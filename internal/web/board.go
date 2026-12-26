@@ -65,7 +65,9 @@ func (s *Server) serveBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	depth := closedDepth(r.URL.Query().Get("closed"))
-	data, err := storeOf(r.Context()).services.Repo.Dashboard(r.Context(), repository.DashboardOptions{ClosedLimit: depth})
+	ctx, done := readContext(r)
+	defer done()
+	data, err := storeOf(r.Context()).services.Repo.Dashboard(ctx, repository.DashboardOptions{ClosedLimit: depth})
 	if s.writeReadError(w, r, err, "the board was not read", "The board could not be read") {
 		return
 	}
@@ -93,25 +95,25 @@ func boardURL(query core.Query, depth int) string {
 	return "/board?" + values.Encode()
 }
 
-// writeNoStore answers with the reason when no store is open, and reports
-// whether it did.
+// writeNoStore leads to the store list, which has the reason, when no store is
+// open, and reports whether it did. A post then changes nothing.
 func (s *Server) writeNoStore(w http.ResponseWriter, r *http.Request) bool {
-	if title, text := s.opts.Startup.Problem(nil); title != "" {
-		s.writeProblem(w, r, http.StatusOK, title, text)
-		return true
+	switch {
+	case storeOf(r.Context()).isOpen():
+		return false
+	case r.Method == http.MethodPost:
+		s.refuse(w, r, "No store is open")
+	default:
+		http.Redirect(w, r, "/stores", http.StatusSeeOther)
 	}
-	if reason := s.opts.Startup.UnresolvedStore; reason != "" {
-		s.writeProblem(w, r, http.StatusOK, "No store is open", displaytext.Lines(reason)+".\n\nStart taskmgr-ui in a directory that has a store, or use --cwd or --store-name to name one.")
-		return true
-	}
-	return false
+	return true
 }
 
 // writeReadError answers for a read of the store that failed with err or was
 // cut short, and reports whether it was so. record is the message in the log,
 // and failure the title of the page.
 func (s *Server) writeReadError(w http.ResponseWriter, r *http.Request, err error, record, failure string) bool {
-	if r.Context().Err() != nil {
+	if r.Context().Err() != nil || s.ctx.Err() != nil {
 		// A stop ends s.ctx before the requests under it, so this order misses
 		// no stop.
 		if s.ctx.Err() != nil {
@@ -124,8 +126,12 @@ func (s *Server) writeReadError(w http.ResponseWriter, r *http.Request, err erro
 	if err == nil {
 		return false
 	}
+	// The switch to another store ends a read of the old one.
+	if !s.finish(w, r, func() {}) {
+		return true
+	}
 	s.log.Warn(record, "error", err.Error())
-	title, text := s.opts.Startup.Problem(err)
+	title, text := core.Startup{}.Problem(err)
 	if title == "" {
 		title, text = failure, displaytext.Lines(err.Error())
 	}
@@ -141,8 +147,9 @@ func (s *Server) writeProblem(w http.ResponseWriter, r *http.Request, status int
 		if status == http.StatusOK {
 			status = http.StatusInternalServerError
 		}
-		s.notify(title+". "+text, false)
-		w.WriteHeader(status)
+		if s.finish(w, r, func() { s.addNotice(title+". "+text, false) }) {
+			w.WriteHeader(status)
+		}
 		return
 	}
 	if isHistoryRestore(r) && status >= http.StatusInternalServerError {

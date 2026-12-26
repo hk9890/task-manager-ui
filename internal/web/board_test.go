@@ -20,6 +20,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/repository"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
 	"github.com/hk9890/task-manager-ui/internal/repository/nostore"
+	"github.com/hk9890/task-manager-ui/internal/storecatalog"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 )
 
@@ -185,26 +186,6 @@ func TestDividersPartTheCardsByAge(t *testing.T) {
 	}
 }
 
-func TestAPageWithNoStoreSaysWhy(t *testing.T) {
-	t.Parallel()
-
-	for name, tc := range map[string]struct {
-		start core.Startup
-		wants []string
-	}{
-		"no store":                  {core.Startup{UnresolvedStore: "No task-manager store for /tmp/x"}, []string{"No store is open", "No task-manager store for /tmp/x", "--store-name"}},
-		"a link that does not open": {core.Startup{LinkError: "invalid taskmgr link <b>"}, []string{"Cannot open the link", "invalid taskmgr link &lt;b&gt;"}},
-	} {
-		h := newHarness(t, t.TempDir(), func(o *Options) { o.Startup = tc.start })
-		w := h.get("/board")
-		if w.Code != http.StatusOK {
-			t.Errorf("%s: status %d", name, w.Code)
-		}
-		assertHas(t, w.Body.String(), tc.wants...)
-		h.assertNothingRan(t, name)
-	}
-}
-
 func TestAFailedReadSaysWhy(t *testing.T) {
 	t.Parallel()
 
@@ -354,7 +335,8 @@ func TestNoControlOfAPageIsDead(t *testing.T) {
 	h.repo.Memory.Seed(memoryrepo.Issue{ID: "demo-2", Title: "Write the guide", DependsOn: []string{"demo-1"}})
 	h.repo.Memory.Seed(memoryrepo.Issue{ID: "demo-3", Title: "The design", Type: "doc"})
 	h.seedClosed(core.ClosedPageSize + 1)
-	for page, least := range map[string]int{"/board": 11, "/issues/demo-2": 7, "/docs?doc=demo-3": 8, "/search?q=parser": 7} {
+	h.catalog.Entries = []storecatalog.Entry{{Name: "other", Health: storecatalog.HealthOK}}
+	for page, least := range map[string]int{"/board": 13, "/issues/demo-2": 9, "/docs?doc=demo-3": 10, "/search?q=parser": 9, "/stores": 11, "/settings": 11} {
 		h.notify("Not saved", false)
 		body := h.get(page).Body.String()
 		controls := controlPattern.FindAllStringSubmatch(body, -1)
@@ -370,6 +352,10 @@ func TestNoControlOfAPageIsDead(t *testing.T) {
 			w := h.get(target)
 			if control[1] == "hx-post" {
 				w = h.do(h.request(http.MethodPost, target))
+				// The post has no fields, and the route says so.
+				if w.Code == http.StatusUnprocessableEntity {
+					continue
+				}
 			}
 			if w.Code != http.StatusOK && w.Code != http.StatusNoContent {
 				t.Errorf("%s: %s leads to a %d", page, target, w.Code)

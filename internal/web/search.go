@@ -80,7 +80,9 @@ func (s *Server) serveSearch(w http.ResponseWriter, r *http.Request) {
 	query.Set(address.Get("q"))
 	includeClosed := address.Get("all") == "1"
 	link := linkOf(address)
-	issues, total, err := core.SearchStore(r.Context(), storeOf(r.Context()).services.Repo, query.Text(), includeClosed, &link)
+	ctx, done := readContext(r)
+	defer done()
+	issues, total, err := core.SearchStore(ctx, storeOf(r.Context()).services.Repo, query.Text(), includeClosed, &link)
 	if s.writeReadError(w, r, err, "the store was not searched", "The search failed") {
 		return
 	}

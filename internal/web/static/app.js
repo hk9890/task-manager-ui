@@ -160,8 +160,15 @@
     if (topic === "store" && value !== page.store) {
       following = false;
       stream.close();
+      // The first part of the number is one process of the app.
+      const switched = value.split("-")[0] === page.store.split("-")[0];
       if (hasChangedText()) {
-        show("taskmgr-ui was started again or shows another store, so this page cannot save. Copy your text and load the page again.");
+        const why = !switched ? "taskmgr-ui was started again"
+          : page.storeName ? `This page belongs to the store ${page.storeName}, which is not open now`
+          : "A store was opened in another tab";
+        show(`${why}, so this page cannot save. Copy your text and load the page again.`);
+      } else if (switched) {
+        location.assign("/board");
       } else {
         loadAgain();
       }

@@ -2,6 +2,7 @@ package web
 
 import (
 	"cmp"
+	"context"
 	"crypto/rand"
 	"fmt"
 	"net/http"
@@ -143,32 +144,43 @@ func (s *Server) pageLeft() {
 // timer when it has none. It runs before the first read, or a change between
 // the two is missed.
 func (s *Server) follow() {
+	store := s.currentStore()
+	s.followStore(store, s.watch(store.ctx, store.services.Repo))
+}
+
+// followStore publishes changes, the watch of store, until the operator leaves
+// that store.
+func (s *Server) followStore(store openStore, changes <-chan struct{}) {
 	if s.opts.NoAutoRefresh {
 		return
 	}
-	changes := s.watch(s.currentStore().services.Repo)
+	changed := func() { s.feed.publish(topicIssues, "") }
 	s.run("store watch", func() {
 		if changes != nil {
 			for range changes {
-				s.publish(topicIssues, "")
+				s.withStore(store.number, changed)
 			}
-			if s.ctx.Err() != nil {
+			if store.ctx.Err() != nil {
 				return
 			}
 			s.log.Warn("store change watch ended; the refresh timer is the only trigger")
-			s.publish(topicIssues, "")
+			s.withStore(store.number, changed)
 		}
-		s.refreshOnTimer()
+		s.refreshOnTimer(store)
 	})
 }
 
-// watch is the change signal of repo, or nil when it gives none.
-func (s *Server) watch(repo repository.Repository) <-chan struct{} {
+// watch is the change signal of repo until ctx ends, or nil when there is none
+// to follow.
+func (s *Server) watch(ctx context.Context, repo repository.Repository) <-chan struct{} {
+	if s.opts.NoAutoRefresh {
+		return nil
+	}
 	watcher, ok := repo.(repository.ChangeWatcher)
 	if !ok {
 		return nil
 	}
-	changes, err := watcher.WatchChanges(s.ctx)
+	changes, err := watcher.WatchChanges(ctx)
 	if err != nil {
 		s.log.Warn("store change watch not started; the refresh timer is the only trigger", "error", err.Error())
 		return nil
@@ -176,23 +188,21 @@ func (s *Server) watch(repo repository.Repository) <-chan struct{} {
 	return changes
 }
 
-func (s *Server) refreshOnTimer() {
-	s.mu.Lock()
-	s.refreshDue = time.Now().Add(refreshInterval)
-	s.mu.Unlock()
+func (s *Server) refreshOnTimer(store openStore) {
+	s.withStore(store.number, func() { s.refreshDue = time.Now().Add(refreshInterval) })
 	for wait := refreshInterval; ; {
 		select {
 		case <-time.After(wait):
-		case <-s.ctx.Done():
+		case <-store.ctx.Done():
 			return
 		}
-		s.mu.Lock()
 		wait = refreshInterval
-		if s.pages > 0 {
-			s.refreshIfDue()
-			wait = time.Until(s.refreshDue)
-		}
-		s.mu.Unlock()
+		s.withStore(store.number, func() {
+			if s.pages > 0 {
+				s.refreshIfDue()
+				wait = time.Until(s.refreshDue)
+			}
+		})
 	}
 }
 

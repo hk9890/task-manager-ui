@@ -9,7 +9,6 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	configscreenmode "github.com/hk9890/task-manager-ui/internal/mode/configscreen"
-	"github.com/hk9890/task-manager-ui/internal/theme"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
@@ -26,10 +25,11 @@ const toastMargin = 10
 // It runs in Update and not in a command: styles.Apply assigns the package
 // variables every renderer reads, and View reads them on this goroutine.
 func (m *Model) applyConfigChange(change configscreenmode.ChangeMsg) tea.Cmd {
-	err := theme.Validate(change.Theme, change.Glyphs)
-	if err == nil {
-		err = m.services.WriteUIConfig(change.Theme, change.Glyphs)
+	key, value := "theme", change.Theme
+	if change.Glyphs != m.services.Config.UI.Glyphs {
+		key, value = "glyphs", change.Glyphs
 	}
+	err := m.services.WriteUIConfig(key, value)
 	if err == nil {
 		err = styles.Apply(change.Theme, change.Glyphs, m.runtime.ColorProfile)
 	}

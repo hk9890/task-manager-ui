@@ -115,12 +115,13 @@ no record. Re-point the entry by running
 
 These, all expected:
 
-- `switched task-manager store` (INFO) — a store opened or created from the picker became
-  active, with `store`, `store_path` and `project_path`. `store` is the name `StoreName`
+- `switched task-manager store` (INFO) — a store opened or created from the picker, or with
+  `component=web` on the page `/stores` of the web interface, became active, with `store`, `store_path` and `project_path`. `store` is the name `StoreName`
   returns (`internal/storecatalog/taskmgr/catalog.go`): cleaned, not cut to the menu bar, and
   empty for a directory name that draws no cell, where the bar reads `stores`. The two paths are
   raw, as every path in a record is. From this record on, the startup
-  resolution record no longer names the store in use; read the latest of the two.
+  resolution record no longer names the store in use; read the latest of the two. In `--ui=both` each interface has its own
+  store, so read the records with and without `component=web` apart.
 - the Done-column load-more trace (DEBUG, `internal/mode/board/model.go`) — only when the
   column actually pages, and only under `--debug`.
 - `project is not a revier project; agent status not shown` (DEBUG, with `project_root` and
@@ -225,6 +226,13 @@ and errors reach stderr too.
   `error`), `store change watch ended; the refresh timer is the only trigger` (WARN, `component=web`) —
   the watch of the web interface on its store is off (`Server.follow`, `internal/web/live.go`). An open
   page reads again once a minute and on Reload.
+- `failed to list central task-manager stores` (WARN), `failed to read this machine's sync state`
+  (WARN), `failed to open task-manager store`, `failed to switch task-manager store`,
+  `failed to create task-manager store` and `failed to change the ui configuration` (ERROR), each with
+  `component=web` — the records above, from the pages `/stores` and `/settings`. The page shows the cause
+  as a notice or in its form, and the store and the theme stay.
+- `the config file was not read` (WARN, `component=web`, with `error`) — the page `/settings` found a
+  config file that does not load. The page shows the same cause.
 - `the web server failed` (ERROR, `component=web`, with `address` and `error`) — a listener ended. In
   `--ui=both` the TUI stays; start the app again to get the web interface back.
 - `panic in the web server` (ERROR, `component=web`, with `work`, `panic` and `stack`),

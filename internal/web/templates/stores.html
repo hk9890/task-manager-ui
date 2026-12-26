@@ -1,0 +1,37 @@
+{{define "page"}}<h1>Stores</h1>
+{{with .Problem}}<section class="problem">
+<h2>{{.Title}}</h2>
+<p>{{.Text}}</p>
+</section>
+{{end}}{{template "region" .}}
+{{range .Create}}{{template "create" .}}{{end}}
+{{end}}
+
+{{define "region"}}<div id="region" class="stores" data-topics="issues" hx-sync="this:abort">
+{{if .Stores}}<table>
+<thead><tr><th scope="col">Name</th><th scope="col">Path</th><th scope="col">State</th><td></td></tr></thead>
+<tbody>
+{{range .Stores}}<tr id="store-{{.Name}}">
+<th scope="row">{{.Name}}</th>
+<td>{{.Path}}</td>
+<td class="state">{{if .Refusal}}{{.Refusal}}{{else if .Active}}<strong>active</strong>{{else}}ok{{end}}</td>
+<td>{{if not .Refusal}}<form hx-post="/stores/open" hx-swap="none" hx-disable="find button"><input type="hidden" name="name" value="{{.Key}}"><button aria-label="Open {{.Name}}">Open</button></form>{{end}}</td>
+</tr>
+{{end}}</tbody>
+</table>
+{{else}}<p class="empty">No central task-manager stores are registered on this machine. A store created with 'taskmgr init' is listed here. A local .tasks store is not: open it by starting taskmgr-ui in its project.</p>
+{{end}}{{with .Sync}}<p class="empty">{{.}}</p>
+{{end}}{{if .BesideTUI}}<p class="empty">The terminal interface keeps its own store. Open changes the store of the web pages only.</p>
+{{end}}</div>
+{{end}}
+
+{{define "create"}}<form id="create-{{.Kind}}" class="create" hx-post="/stores" hx-target="this" hx-swap="outerMorph" hx-disable="find button" aria-labelledby="create-{{.Kind}}-title">
+<h2 id="create-{{.Kind}}-title">Create a {{.Kind}} store</h2>
+<p>{{if .Central}}Registers a central store for {{.Dir}}{{else}}Creates a .tasks store in {{.Dir}}{{end}}</p>
+<input type="hidden" name="kind" value="{{.Kind}}">
+{{if .Central}}<label>Name <input name="name" value="{{.Name}}" autocomplete="off" spellcheck="false"></label>
+{{end}}<label>ID prefix <input name="prefix" value="{{.Prefix}}" autocomplete="off" spellcheck="false"></label>
+{{with .Refusal}}<p class="refusal" role="alert">{{.}}</p>
+{{end}}<button>Create {{.Kind}} store</button>
+</form>
+{{end}}

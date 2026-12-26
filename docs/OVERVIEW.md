@@ -43,8 +43,8 @@ internal/
                           open store (state.go), the event stream, store watch and refresh timer (live.go),
                           the notices (notices.go), the templates and the colours (render.go), the
                           Markdown of an issue as HTML (markdown.go) and the pages (board.go,
-                          docs.go, search.go, issue.go). templates/ is the HTML; static/ the style, the
-                          script and the vendored htmx
+                          docs.go, search.go, issue.go, stores.go with the store switch, settings.go).
+                          templates/ is the HTML; static/ the style, the script and the vendored htmx
   theme/                  the theme names, the colours of each as hex values, and the glyph set names
   ui/                     rendering: a state struct in, a string out (DESIGN-GUIDE.md)
     styles/                 every colour role, the glyph sets, the key legend, the

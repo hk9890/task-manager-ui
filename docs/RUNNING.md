@@ -49,8 +49,13 @@ scratch directory web-drive names.
   meet; port 8275 can be in use by the operator's own app.
 
   ```bash
-  cd "${scratch:?}/store" && exec env PATH="$scratch/fakebin:$PATH" XDG_STATE_HOME="$scratch/state" XDG_CONFIG_HOME="$scratch/config" "$scratch/bin/taskmgr-ui" --ui=web --port=0
+  cd "${scratch:?}/store" && exec env PATH="$scratch/fakebin:$PATH" XDG_STATE_HOME="$scratch/state" XDG_CONFIG_HOME="$scratch/config" TASKMGR_HOME="$scratch/taskmgr" "$scratch/bin/taskmgr-ui" --ui=web --port=0
   ```
+
+- **Central stores:** `TASKMGR_HOME` holds the registry that `/stores` lists and its forms write to. Without
+  it the run lists, opens and creates central stores of the operator. Fill it with
+  `TASKMGR_HOME="$scratch/taskmgr" taskmgr init --prefix other --store-name other` in a directory
+  of its own.
 
 - **State:** `XDG_STATE_HOME` holds the login file (`taskmgr-ui/web/login.json`) and the log. Set it on
   every start: without it the run uses the login and the address of the operator.
@@ -66,6 +71,7 @@ scratch directory web-drive names.
   `-c "$scratch/jar" -b "$scratch/jar"`; `127.0.0.1` and `localhost` get a 403 on purpose.
 - **Both interfaces:** start `--ui=both --port=0` under tui-drive with `--network`, or no browser
   outside its sandbox reaches the port. The address is on the configuration screen (`alt+c`).
+  Pass `--env TASKMGR_HOME=$scratch/taskmgr` for central stores.
 - **Stop:** SIGTERM or SIGINT, exit 0.
 
 ## Seed a throwaway store
@@ -204,6 +210,10 @@ must report `changed: false`.
   shows a notice over the old rows.
   On Docs a click on a row shows the preview and puts `doc=` in the address. A word typed in the field in
   the head finds an issue by its description, from every page; Back leads to that page.
+  The store name in the head leads to `/stores`: Open on another store shows its board in a second tab
+  too, and with `--ui=both` the TUI keeps its store. A start in a directory with no store leads every
+  page to `/stores`, and its form creates one. On `/settings` a theme changes the colours of a second
+  tab, and the config file holds it and keeps its comments.
 
 ## Behaviours that need a large store
 

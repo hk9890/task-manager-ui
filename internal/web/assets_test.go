@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -153,16 +154,35 @@ func TestEveryColourOfThePageIsInEveryTheme(t *testing.T) {
 	}
 }
 
-// Text on its background meets the 4.5 of WCAG AA in every theme.
+// Text on its background meets the 4.5 of WCAG AA in every theme. The pairs are
+// what app.css draws, and name each text colour and each background of it.
 func TestTextIsReadableInEveryTheme(t *testing.T) {
 	t.Parallel()
+
+	css := readAsset(t, "app.css")
+	colours := func(property string) []string {
+		var names []string
+		for _, found := range regexp.MustCompile(`[{; ]`+property+`: var\(--([a-z0-9]+)\)`).FindAllStringSubmatch(css, -1) {
+			if !slices.Contains(names, found[1]) {
+				names = append(names, found[1])
+			}
+		}
+		slices.Sort(names)
+		return names
+	}
+	if texts := colours("color"); !slices.Equal(texts, []string{"subtext1", "text"}) {
+		t.Errorf("app.css draws text in %q, and the pairs below have not all of them", texts)
+	}
+	if backgrounds := colours("background"); !slices.Equal(backgrounds, []string{"base", "mantle", "surface0"}) {
+		t.Errorf("app.css draws the backgrounds %q, and the pairs below have not all of them", backgrounds)
+	}
 
 	for _, name := range theme.Names() {
 		p := theme.Colours(name)
 		for _, pair := range []struct{ what, text, background string }{
 			{"the text of the page", p.Text, p.Base}, {"the counts", p.Subtext1, p.Base},
 			{"a card", p.Text, p.Mantle}, {"the details of a card", p.Subtext1, p.Mantle},
-			{"a tab or a match", p.Text, p.Surface0},
+			{"a tab, a button or a match", p.Text, p.Surface0},
 		} {
 			if got := contrast(t, pair.text, pair.background); got < 4.5 {
 				t.Errorf("%s: %s has the contrast %.1f", name, pair.what, got)

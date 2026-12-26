@@ -8,5 +8,6 @@
 // An open page follows the store through one event stream, which names what
 // changed and carries no data (live.go).
 // One lock guards all shared state (Server.mu), and nothing that blocks runs
-// under it. One gate checks every request before a handler runs (gate.go).
+// under it. All pages share one open store; work that ends after the operator
+// opened another one changes nothing (state.go). One gate checks every request before a handler runs (gate.go).
 package web

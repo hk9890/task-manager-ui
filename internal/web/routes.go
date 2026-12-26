@@ -26,6 +26,11 @@ func (s *Server) routeTable() []route {
 		{method: http.MethodGet, pattern: "/notices", handler: s.serveNotices},
 		{method: http.MethodPost, pattern: "/notices/{n}/dismiss", handler: s.serveDismiss},
 		{method: http.MethodGet, pattern: "/issues/{id}", actions: []string{"issue.view", "board.open-issue", "issue.open-related", "nav.back", "issue.start-link"}, handler: s.serveIssue},
+		{method: http.MethodGet, pattern: "/stores", actions: []string{"nav.open-stores", "store.reload-list"}, handler: s.serveStores},
+		{method: http.MethodPost, pattern: "/stores/open", actions: []string{"store.open"}, handler: s.serveOpenStore},
+		{method: http.MethodPost, pattern: "/stores", actions: []string{"store.create-local", "store.create-central"}, handler: s.serveCreateStore},
+		{method: http.MethodGet, pattern: "/settings", actions: []string{"nav.open-settings"}, handler: s.serveSettings},
+		{method: http.MethodPost, pattern: "/settings", actions: []string{"settings.theme", "settings.glyphs"}, handler: s.serveSaveSetting},
 		{method: http.MethodGet, pattern: "/static/theme.css", handler: s.serveThemeCSS},
 		{method: http.MethodGet, pattern: "/static/{file}", handler: s.serveStatic},
 	}

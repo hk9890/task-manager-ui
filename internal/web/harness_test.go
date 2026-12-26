@@ -3,9 +3,12 @@ package web
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -57,6 +60,7 @@ type harness struct {
 	repo     *fakes.TrackedRepository
 	launcher *fakes.FakeLauncher
 	agents   *fakes.FakeAgentHost
+	catalog  *fakes.FakeStoreCatalog
 	logged   *logBuffer
 }
 
@@ -64,13 +68,16 @@ type harness struct {
 // own. dir belongs to one test: never the state directory of who runs it.
 func newHarness(t *testing.T, dir string, edit ...func(*Options)) *harness {
 	t.Helper()
-	h := &harness{repo: fakes.NewTracked(), launcher: &fakes.FakeLauncher{}, agents: &fakes.FakeAgentHost{}, logged: &logBuffer{}}
+	h := &harness{repo: fakes.NewTracked(), launcher: &fakes.FakeLauncher{}, agents: &fakes.FakeAgentHost{}, catalog: &fakes.FakeStoreCatalog{}, logged: &logBuffer{}}
 	services, err := core.NewServicesWithLauncher(h.repo, config.Default(), h.launcher)
 	if err != nil {
 		t.Fatalf("NewServicesWithLauncher: %v", err)
 	}
 	services.Agents = h.agents
+	services.StoreCatalog = h.catalog
 	services.StoreName = "demo"
+	services.ActiveStorePath = "/stores/demo"
+	services.ConfigPath = filepath.Join(dir, "config.yaml")
 	services.Logger = slog.New(slog.NewJSONHandler(h.logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
 
 	opts := Options{Services: services, Dir: dir, Port: testPort}
@@ -111,6 +118,14 @@ func (h *harness) do(r *http.Request) *httptest.ResponseRecorder {
 
 func (h *harness) get(target string) *httptest.ResponseRecorder {
 	return h.do(h.request(http.MethodGet, target))
+}
+
+// post sends a form as a page of the open store does.
+func (h *harness) post(target string, fields url.Values) *httptest.ResponseRecorder {
+	r := h.request(http.MethodPost, target)
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Body = io.NopCloser(strings.NewReader(fields.Encode()))
+	return h.do(r)
 }
 
 // region asks as htmx does.

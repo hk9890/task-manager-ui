@@ -123,7 +123,7 @@ func TestStoreNumbersDifferBetweenOpenings(t *testing.T) {
 	t.Parallel()
 
 	h := newHarness(t, t.TempDir())
-	if a, b := firstStore(h.opts.Services).number, firstStore(h.opts.Services).number; a == b {
+	if a, b := h.currentStore().number, newHarness(t, t.TempDir()).currentStore().number; a == b {
 		t.Errorf("two openings have the number %s", a)
 	}
 }

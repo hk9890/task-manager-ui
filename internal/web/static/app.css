@@ -21,7 +21,7 @@ a { color: inherit; }
 .bar .version { color: var(--subtext1); font-size: .85rem; white-space: nowrap; }
 
 button, .more { padding: .25rem .7rem; font: inherit; color: var(--text); background: var(--surface0); border: 1px solid var(--overlay1); border-radius: .4rem; cursor: pointer; }
-button:hover, .more:hover { background: var(--surface1); }
+button:hover, .more:hover { border-color: var(--text); }
 .bar .reload { margin-left: auto; }
 .lost { position: sticky; top: 0; z-index: 3; padding: .6rem 1rem; font-weight: 700; background: var(--surface0); border-bottom: 2px solid var(--red); }
 
@@ -106,6 +106,24 @@ mark { color: var(--text); font-weight: 700; background: var(--surface0); box-sh
 .problem { max-width: 45rem; }
 .problem h1 { font-size: 1.3rem; }
 .problem p { margin-top: .7rem; white-space: pre-line; overflow-wrap: anywhere; }
+
+.bar > a[aria-current] { box-shadow: inset 0 -2px var(--mauve); }
+main > h1 { font-size: 1.3rem; }
+main > h1 + .problem { margin-top: .7rem; }
+.stores { overflow-x: auto; }
+.stores table { margin-top: 1rem; border-collapse: collapse; }
+.stores th, .stores td { padding: .45rem .9rem .45rem 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; border-bottom: 1px solid var(--surface1); }
+.stores .state { white-space: pre-line; }
+.create { display: grid; gap: .7rem; justify-items: start; max-width: 32rem; margin-top: 1.2rem; padding: .8rem 1rem; background: var(--mantle); border: 1px solid var(--surface1); border-radius: .4rem; overflow-wrap: anywhere; }
+/* Room to scroll the last form from under the notices. */
+.create:last-child { margin-bottom: 6rem; }
+.create h2, .settings h2, .problem h2 { font-size: 1rem; }
+.create label { display: grid; gap: .2rem; width: 100%; }
+.create input { width: 100%; padding: .45rem .7rem; font: inherit; color: var(--text); background: var(--base); border: 1px solid var(--overlay1); border-radius: .4rem; }
+.create .refusal { padding-left: .6rem; border-left: 3px solid var(--red); }
+.settings form { margin-top: 1.2rem; }
+.settings button { margin: .5rem .3rem 0 0; }
+.settings button[aria-pressed="true"] { font-weight: 700; border-color: var(--mauve); box-shadow: inset 0 -2px var(--mauve); }
 
 .notices { position: fixed; left: 1rem; bottom: 1rem; z-index: 2; max-width: min(34rem, calc(100vw - 2rem)); max-height: 60vh; overflow: auto; }
 .notice { display: flex; align-items: start; gap: .9rem; margin-top: .5rem; padding: .6rem .9rem; background: var(--mantle); border: 1px solid var(--red); border-radius: .4rem; }

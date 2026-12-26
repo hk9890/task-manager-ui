@@ -69,7 +69,9 @@ func (s *Server) serveIssue(w http.ResponseWriter, r *http.Request) {
 	}
 	store := storeOf(r.Context())
 	id := r.PathValue("id")
-	detail, err := store.services.Repo.Issue(r.Context(), id)
+	ctx, done := readContext(r)
+	defer done()
+	detail, err := store.services.Repo.Issue(ctx, id)
 	if errors.Is(err, repository.ErrIssueNotFound) {
 		name := "This store"
 		if store.services.StoreName != "" {

@@ -43,7 +43,9 @@ func (s *Server) serveDocs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	repo := storeOf(r.Context()).services.Repo
-	docs, err := core.ListDocs(r.Context(), repo)
+	ctx, done := readContext(r)
+	defer done()
+	docs, err := core.ListDocs(ctx, repo)
 	if s.writeReadError(w, r, err, "the docs were not read", "The docs could not be read") {
 		return
 	}
@@ -53,7 +55,7 @@ func (s *Server) serveDocs(w http.ResponseWriter, r *http.Request) {
 	view := newDocsView(docs, query, selected)
 
 	if slices.ContainsFunc(docs, func(doc domain.IssueSummary) bool { return doc.ID == selected }) {
-		detail, err := repo.Issue(r.Context(), selected)
+		detail, err := repo.Issue(ctx, selected)
 		// A doc deleted since the list was read is one the store does not have.
 		if !errors.Is(err, repository.ErrIssueNotFound) {
 			if s.writeReadError(w, r, err, "a doc was not read", "The doc could not be read") {
