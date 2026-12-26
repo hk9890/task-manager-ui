@@ -3,8 +3,6 @@ package taskmgr
 import (
 	"errors"
 	"fmt"
-	"io/fs"
-	"os"
 
 	"github.com/hk9890/task-manager/sdk/tasks"
 
@@ -29,47 +27,9 @@ func hookDeniedMessage(denied *tasks.HookDeniedError) string {
 }
 
 // storeGoneMessage is what a call says once the store directory is not where the
-// app opened it. The SDK's own text is a file-system error on a path inside it,
-// or says that the issue is not found.
+// app opened it (tasks.ErrStoreMoved). The SDK's own text ends in the path, which
+// a toast has no room for, and does not say what to do.
 const storeGoneMessage = "store was moved or deleted; open it again"
-
-// storeGone reports whether the store directory is gone. It is a temporary
-// exception to the rule that a store is reached through the SDK alone
-// (docs/CODING.md, Core Architectural Rules): the SDK reports a moved store only
-// to a write that waited for the lock. Remove it when the SDK reports it on every
-// call, and do not copy it.
-func (r *Repository) storeGone() bool {
-	_, err := os.Stat(r.store.Dir())
-	return errors.Is(err, fs.ErrNotExist)
-}
-
-// writeErr is mapWriteErr for a failed write to r's store. With the store
-// directory gone the code is the one of tasks.ErrStoreMoved.
-func (r *Repository) writeErr(op string, err error) error {
-	if err != nil && r.storeGone() {
-		return repoError(domain.ErrorCodeNoDatabaseFound, op, storeGoneMessage, err)
-	}
-	return mapWriteErr(op, err)
-}
-
-// readErr is mapReadErr for a failed read of r's store. With the store directory
-// gone the code is not ErrorCodeNoDatabaseFound: an interface answers that code
-// of a read with the advice to create a store (core.StoreMissing).
-func (r *Repository) readErr(op string, err error) error {
-	if err != nil && r.storeGone() {
-		return repoError(domain.ErrorCodeUnknown, op, storeGoneMessage, err)
-	}
-	return mapReadErr(op, err)
-}
-
-// issueErr is mapIssueErr for a failed read of an issue of r's store. An issue
-// of a store that is gone is not an unknown issue.
-func (r *Repository) issueErr(op string, err error) error {
-	if err != nil && r.storeGone() {
-		return r.readErr(op, err)
-	}
-	return mapIssueErr(op, err)
-}
 
 // mapIssueErr normalizes errors from the single-issue Issue() read. An unknown
 // ID becomes repository.ErrIssueNotFound, the sentinel every backend returns
@@ -87,7 +47,10 @@ func mapIssueErr(op string, err error) error {
 // mapReadErr normalizes errors from non-ID reads (Dashboard, Search, Catalogs,
 // HealthCheck). "Not found" is not a meaningful outcome for these, so it is not
 // special-cased here. An error with no code of its own stands as the SDK wrote
-// it: a column of the board has no room to say "unknown" before the reason.
+// it: a column of the board has no room to say "unknown" before the reason. A
+// store that is gone (tasks.ErrStoreMoved) is not ErrorCodeNoDatabaseFound here:
+// an interface answers that code of a read with the advice to create a store
+// (core.StoreMissing).
 func mapReadErr(op string, err error) error {
 	if err == nil {
 		return nil
@@ -97,6 +60,8 @@ func mapReadErr(op string, err error) error {
 	switch {
 	case errors.Is(err, tasks.ErrNoStore):
 		return repoError(domain.ErrorCodeNoDatabaseFound, op, "", err)
+	case errors.Is(err, tasks.ErrStoreMoved):
+		return repoError(domain.ErrorCodeUnknown, op, storeGoneMessage, err)
 	case errors.As(err, &ve), errors.As(err, &pe):
 		return repoError(domain.ErrorCodeValidationFailed, op, err.Error(), err)
 	default:
@@ -114,10 +79,9 @@ func mapReadErr(op string, err error) error {
 // taskmgr-only: a policy said no, which is not a fault in the app and must not
 // reach the operator as "unknown". A write that gave up on the write lock
 // another writer held (tasks.ErrStoreBusy) becomes domain.ErrorCodeTimeout:
-// nothing was written, and the operator can try again. A write that waited for
-// the lock while the store was moved (tasks.ErrStoreMoved) becomes
-// domain.ErrorCodeNoDatabaseFound: nothing was written, and trying again fails
-// until the store is opened again.
+// nothing was written, and the operator can try again. A write to a store that is
+// gone (tasks.ErrStoreMoved) becomes domain.ErrorCodeNoDatabaseFound: trying again
+// fails until the store is opened again.
 func mapWriteErr(op string, err error) error {
 	if err == nil {
 		return nil
@@ -136,7 +100,7 @@ func mapWriteErr(op string, err error) error {
 	case errors.Is(err, tasks.ErrStoreBusy):
 		return repoError(domain.ErrorCodeTimeout, op, "store busy: another write holds the lock; try again", err)
 	case errors.Is(err, tasks.ErrStoreMoved):
-		return repoError(domain.ErrorCodeNoDatabaseFound, op, "store was moved; open it again", err)
+		return repoError(domain.ErrorCodeNoDatabaseFound, op, storeGoneMessage, err)
 	case errors.Is(err, tasks.ErrNoStore):
 		return repoError(domain.ErrorCodeNoDatabaseFound, op, "", err)
 	default:
