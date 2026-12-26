@@ -170,7 +170,8 @@ const (
 	PromptTaken DeliveryOutcome = iota
 	// NoAgentStarted is a first prompt with no agent, or none with a session.
 	NoAgentStarted
-	// FirstPromptFailed is an agent that started and did not get the prompt.
+	// FirstPromptFailed is an agent that started and did not get the prompt, or
+	// did not start on it.
 	FirstPromptFailed
 	// PromptNotStartedOn is a follow-up the agent took and did not start on:
 	// it has no turn to wait for.
@@ -226,7 +227,9 @@ func ApplyDelivery(agents *AgentState, d PromptDelivery, chats ...*Chat) Deliver
 	switch {
 	case d.Started && d.Err != nil:
 		conv.failDelivery(fmt.Sprintf("Started %s, but the prompt failed: %v", displaytext.OneLine(d.Agent.Title()), d.Err))
-		conv.Refused = d.asked
+		if !errors.Is(d.Err, agent.ErrStillIdle) {
+			conv.Refused = d.asked
+		}
 		result.Outcome = FirstPromptFailed
 	case d.stillIdle:
 		conv.failDelivery("The agent took the text but did not start on it: check its tab (Terminal).")

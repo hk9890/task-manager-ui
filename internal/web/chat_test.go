@@ -283,6 +283,7 @@ func TestThePanelMarksAPromptThatTheAgentDidNotGet(t *testing.T) {
 		"no agent starts":               {"demo-2", func(f *fakes.FakeAgentHost) { f.Started, f.StartErr = agent.Agent{}, errors.New("no tab") }, true},
 		"an agent starts without it":    {"demo-2", func(f *fakes.FakeAgentHost) { f.StartErr = errors.New("refused") }, true},
 		"the agent has the text":        {"demo-1", func(f *fakes.FakeAgentHost) { f.PromptErr = agent.ErrStillIdle }, false},
+		"a new agent has the text":      {"demo-2", func(f *fakes.FakeAgentHost) { f.StartErr = agent.ErrStillIdle }, false},
 		"the agent answers":             {"demo-1", func(*fakes.FakeAgentHost) {}, false},
 		"the agent does not say a word": {"demo-1", func(f *fakes.FakeAgentHost) { f.WaitErr = errors.New("gone") }, false},
 	} {
