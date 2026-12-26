@@ -97,8 +97,9 @@ func (s *Server) serveOpenChat(w http.ResponseWriter, r *http.Request) {
 	}
 	var conv *core.Conversation
 	joined := ""
+	kept := services.ReadConversations()
 	if !s.finish(w, r, func() {
-		s.conversations.Load(s.log, services.AgentSessions, services.ActiveStorePath)
+		s.conversations.Take(s.log, kept)
 		switch {
 		case form.Has("notice"):
 			conv = s.conversationOfNotice(form.Get("notice"))
@@ -406,9 +407,10 @@ func (s *Server) writePanel(w http.ResponseWriter, r *http.Request, number strin
 		offered, _ = store.services.Repo.Issue(ctx, issueOfPage(page))
 	}
 	var turns []agentsession.Turn
+	kept := store.services.ReadConversations()
 	if !s.finish(w, r, func() {
+		s.conversations.Take(s.log, kept)
 		if view.Listed {
-			s.conversations.Load(s.log, store.services.AgentSessions, store.services.ActiveStorePath)
 			view.Sessions = s.newSessionViews(s.conversations.SessionEntries(rows))
 		}
 		if c := s.chatOf(number); c != nil {

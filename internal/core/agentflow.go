@@ -66,10 +66,10 @@ type PromptDelivery struct {
 	// texts and issueIDs are the selected texts and the issues the prompt
 	// carried.
 	texts, issueIDs []string
-	// dir and store name the session file the conversation is kept in, and
-	// created the conversation there.
-	dir, store string
-	created    time.Time
+	// dir and store name the session file the conversation is kept in, created
+	// the conversation there, and asked the time of the prompt's turn.
+	dir, store     string
+	created, asked time.Time
 }
 
 // PreparePrompt puts req in the transcript of conv, marks conv busy and
@@ -108,13 +108,13 @@ func (s Services) PreparePrompt(logger *slog.Logger, agents *AgentState, convers
 	conv.Kept.Revise()
 	conversations.Add(conv)
 	full := ConversationPrompt(req.Chips, req.Text, req.MayChange, !conv.Kept.ContextSent, req.WholeBoard)
-	sent := PromptDelivery{Conv: conv, issueIDs: ChipIssueIDs(req.Chips), dir: s.AgentSessions, store: s.ActiveStorePath, created: conv.Kept.Created}
+	sent := PromptDelivery{Conv: conv, issueIDs: ChipIssueIDs(req.Chips), dir: s.AgentSessions, store: s.ActiveStorePath, created: conv.Kept.Created, asked: now}
 	for _, chip := range req.Chips {
 		if chip.Text != "" && !chip.Sent {
 			sent.texts = append(sent.texts, chip.Text)
 		}
 	}
-	conv.Busy = true
+	conv.Busy, conv.sendingIn = true, s.ActiveStorePath
 	agents.BeginPrompt()
 	work := PromptWork{Save: conversations.Save(logger, s.AgentSessions, s.ActiveStorePath)}
 
@@ -190,7 +190,8 @@ type DeliveryResult struct {
 // ApplyDelivery records d in its conversation: the agent and its session,
 // what the agent took, and a note of each failure. A conversation whose
 // prompt was taken stays busy until ApplyAnswer. It is for a prompt of the
-// store the interface shows; ApplyLeftDelivery is for one of a store it left.
+// store the interface shows, which it can have left meanwhile
+// (Conversations.Rejoin); ApplyLeftDelivery is for one of a store it left.
 // chats is every chat of the interface: the context the agent took is marked on
 // each that shows the conversation.
 func ApplyDelivery(agents *AgentState, d PromptDelivery, chats ...*Chat) DeliveryResult {
@@ -230,7 +231,7 @@ func ApplyDelivery(agents *AgentState, d PromptDelivery, chats ...*Chat) Deliver
 		conv.failDelivery(fmt.Sprintf("Not sent: %v", d.Err))
 		result.Outcome = PromptNotSent
 	default:
-		markSent(&conv.Kept, d.issueIDs)
+		markSent(&conv.Kept, d)
 		conv.Kept.Revise()
 		for _, chat := range chats {
 			chat.delivered(d)
@@ -288,7 +289,7 @@ func ApplyLeftDelivery(logger *slog.Logger, agents *AgentState, d PromptDelivery
 				s.Session = d.Agent.Session
 			}
 			if took {
-				markSent(s, d.issueIDs)
+				markSent(s, d)
 			}
 		})
 		if err != nil {
@@ -300,6 +301,7 @@ func ApplyLeftDelivery(logger *slog.Logger, agents *AgentState, d PromptDelivery
 // endDelivery ends the work PreparePrompt recorded as in flight, which
 // outlives a store switch.
 func endDelivery(agents *AgentState, d PromptDelivery) {
+	d.Conv.sendingIn = ""
 	agents.EndPrompt()
 	if d.Resumed != "" {
 		agents.EndResume(d.Resumed)
@@ -313,19 +315,22 @@ func (c *Conversation) failDelivery(note string) {
 	c.Kept.Revise()
 }
 
-// markSent marks a kept conversation's context delivered, with the issues its
-// last prompt named, and that prompt sent.
-func markSent(s *agentsession.Session, issueIDs []string) {
+// markSent marks a kept conversation's context delivered, with the issues the
+// prompt of d named, and that prompt sent.
+func markSent(s *agentsession.Session, d PromptDelivery) {
 	s.ContextSent = true
-	for _, id := range issueIDs {
+	if s.NamedIssues == nil {
+		s.NamedIssues = []string{}
+	}
+	for _, id := range d.issueIDs {
 		if !slices.Contains(s.NamedIssues, id) {
 			s.NamedIssues = append(s.NamedIssues, id)
 		}
 	}
-	for i := len(s.Turns) - 1; i >= 0; i-- {
-		if s.Turns[i].Role == agentsession.RoleYou {
+	// Another instance can have added a later prompt.
+	for i, turn := range s.Turns {
+		if turn.Role == agentsession.RoleYou && turn.At.Equal(d.asked) {
 			s.Turns[i].Sent = true
-			return
 		}
 	}
 }
@@ -359,7 +364,8 @@ func WaitForAnswer(ctx context.Context, host agent.Host, conv *Conversation, a a
 }
 
 // ApplyAnswer puts the answer in the transcript, or a note why there is none,
-// and ends the turn. It returns the status the agent reported, zero when it
+// and ends the turn. Another interface that waited for the same answer can have
+// added it already: it is then there once. It returns the status the agent reported, zero when it
 // reported none.
 func ApplyAnswer(agents *AgentState, a Answer) StatusReport {
 	conv := a.Conv
@@ -374,15 +380,17 @@ func ApplyAnswer(agents *AgentState, a Answer) StatusReport {
 		agents.EndTurn(conv.Agent.Session, a.StoppedOn)
 	}
 	var report StatusReport
+	turn := agentsession.Turn{Role: agentsession.RoleNote, At: time.Now(), Ends: true}
 	switch {
 	case a.Err != nil:
-		conv.Note(fmt.Sprintf("No answer: %v", a.Err))
+		turn.Text = fmt.Sprintf("%s%v", agentsession.NoAnswerPrefix, a.Err)
 	case a.StoppedOn == agent.NeedsYou:
-		conv.Note("The agent waits for you in its tab: Terminal brings it to the front.")
+		turn.Text = agentsession.WaitsForYou
 	default:
 		report, _ = ParseStatusReport(a.Reply)
-		conv.Kept.Turns = append(conv.Kept.Turns, agentsession.Turn{Role: agentsession.RoleAgent, Text: WithoutStatusLine(a.Reply), At: time.Now()})
+		turn = agentsession.Turn{Role: agentsession.RoleAgent, Text: WithoutStatusLine(a.Reply), At: turn.At}
 	}
+	conv.Kept.Answer(turn)
 	conv.Kept.Updated = time.Now()
 	conv.Kept.Revise()
 	return report
@@ -405,13 +413,22 @@ func (a Answer) Report(status StatusReport) string {
 
 // CatchUp returns the work that gets the answer conv missed, nil when it
 // missed none: its last turn is a prompt with no answer, no wait runs for it,
-// and its agent is idle — a store switch ended the wait. An agent still at
-// work on the prompt is waited for. conv is busy until ApplyAnswer.
+// and its agent is idle or at work — a store switch ended the wait, or another
+// interface sent the prompt. conv is busy until ApplyAnswer. A note is no
+// answer, such as the one of a second prompt that was refused, unless it stands
+// in place of one (agentsession.Turn.Ends).
+//
+// It waits for an idle agent too: the last poll can be older than the prompt,
+// and a read during the turn gives the answer before. The wait returns at once
+// when the turn is over.
 //
 // Only a prompt the agent took counts: a prompt that never reached it has no
 // answer, and a read would show the one before.
 func CatchUp(agents *AgentState, host agent.Host, conv *Conversation) func(context.Context) Answer {
 	turns := conv.Kept.Turns
+	for len(turns) > 0 && turns[len(turns)-1].Role == agentsession.RoleNote && !turns[len(turns)-1].Ends {
+		turns = turns[:len(turns)-1]
+	}
 	if conv.Busy || len(turns) == 0 {
 		return nil
 	}
@@ -419,20 +436,11 @@ func CatchUp(agents *AgentState, host agent.Host, conv *Conversation) func(conte
 		return nil
 	}
 	live, ok := agents.AgentOf(conv)
-	switch {
-	case !ok:
-		return nil
-	case live.Status == agent.Running:
-		conv.Busy = true
-		return func(ctx context.Context) Answer { return WaitForAnswer(ctx, host, conv, live) }
-	case live.Status != agent.Idle:
+	if !ok || live.Status != agent.Running && live.Status != agent.Idle {
 		return nil
 	}
 	conv.Busy = true
-	return func(ctx context.Context) Answer {
-		reply, err := host.Read(ctx, live)
-		return Answer{Conv: conv, Agent: live, StoppedOn: agent.Idle, Reply: reply, Err: err}
-	}
+	return func(ctx context.Context) Answer { return WaitForAnswer(ctx, host, conv, live) }
 }
 
 // historyNote says where the history of a joined conversation is.

@@ -80,8 +80,10 @@ mise run quality     # the merge gate; see What the tools enforce
      `internal/agentsession`, in the directory `Services.AgentSessions` names
      ([decision 0010](decisions/0010-taskmgr-ui-keeps-the-agent-conversations-of-a-store-on-this-machine.md)).
      No session file is written with no store directory: the memory backend and the no-store
-     state keep none. A save merges with the file and keeps the copy with the later turn
-     (`Session.Updated`), then the one revised last. Call `Session.Revise` when a prompt, its
+     state keep none. Another instance of the app can hold the same conversation: a save joins the
+     two copies, and so does each open of the window or draw of the panel (`core.Conversations.Take`).
+     The result has the turns of both, in the order of their time, and the rest of the copy with the
+     later turn (`Session.Updated`), then of the one revised last (`Session.Merge`). Call `Session.Revise` when a prompt, its
      delivery or its answer changes a kept conversation, never for a note of a refusal or for what
      opening the window fills in: that window's copy can be older than the file.
    - The Agents tab reads the last message of the selected agent itself, through the `Host.Read`
@@ -338,7 +340,8 @@ replaces it.
   that store's epoch (`Model.sendPrompt`, `Model.resumeAgent`, `Model.closeAgent`). The handler
   reloads, polls, drops the agent or starts the wait for the answer only when that epoch is the
   active one. A prompt of a store left is recorded in that store's session file alone
-  (`core.ApplyLeftDelivery`).
+  (`core.ApplyLeftDelivery`), unless that store is open again: its conversation then goes on as if
+  the app had never left (`core.Conversations.Rejoin`).
 - On a watched store (`Model.storeWatched`) the watch owns the reload after a write, the app's own
   writes included. Do not reload from the handler of a write result there: the signal for that
   write reloads a second time.

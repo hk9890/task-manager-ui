@@ -14,6 +14,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -34,6 +36,9 @@ type Turn struct {
 	// Sent marks a prompt the agent took: only a sent prompt waits for an
 	// answer.
 	Sent bool `json:"sent,omitempty"`
+	// Ends marks a note in place of an answer: the prompt before it waits for
+	// none any more.
+	Ends bool `json:"ends,omitempty"`
 }
 
 // The roles of a turn.
@@ -41,6 +46,16 @@ const (
 	RoleYou   = "you"
 	RoleAgent = "agent"
 	RoleNote  = "note"
+)
+
+// The texts of a note in place of an answer. Load knows a note of a file
+// written before Turn.Ends was kept by them.
+const (
+	NoAnswerPrefix = "No answer: "
+	WaitsForYou    = waitsPrefix + ": Terminal brings it to the front."
+
+	// The rest of WaitsForYou was another text in an older version.
+	waitsPrefix = "The agent waits for you in its tab"
 )
 
 // Session is one conversation: the host session it holds, what it is about,
@@ -55,7 +70,9 @@ type Session struct {
 	ContextSent bool `json:"context_sent,omitempty"`
 	// NamedIssues is the issues that the prompts the agent took named. IssueIDs
 	// can hold one that no prompt named: the issue the conversation opened on.
-	NamedIssues []string  `json:"named_issues,omitempty"`
+	// Empty is none, and nil not recorded: a file written before it was kept
+	// (Load).
+	NamedIssues []string  `json:"named_issues,omitzero"`
 	Turns       []Turn    `json:"turns,omitempty"`
 	Created     time.Time `json:"created"`
 	// Updated is the time of the last turn: MaxAge and the order of the list
@@ -67,10 +84,10 @@ type Session struct {
 }
 
 // Revise records that the conversation changed now: of two copies with the
-// same last turn, a save keeps the one revised last. Call it when a prompt,
-// its delivery or its answer changes the conversation. Do not call it for what
-// one window adds by itself, such as the note of a refused prompt: that copy
-// can be older than the one on disk.
+// same last turn, the one revised last is the newer (Merge). Call it when a
+// prompt, its delivery or its answer changes the conversation. Do not call it
+// for what one window adds by itself, such as the note of a refused prompt:
+// that copy can be older than the one on disk.
 func (s *Session) Revise() { s.Revised = time.Now() }
 
 // newerThan reports whether s holds the later turn or, with the same last
@@ -80,6 +97,82 @@ func (s Session) newerThan(other Session) bool {
 		return s.Updated.After(other.Updated)
 	}
 	return s.Revised.After(other.Revised)
+}
+
+// Same reports whether s and other are two copies of one conversation.
+func (s Session) Same(other Session) bool { return key(s) == key(other) }
+
+// Merge joins two copies of one conversation: the turns of both, in the order
+// of their time, and the rest of the newer copy, s when neither is newer. What
+// either copy told the one agent of both, that agent knows.
+func (s Session) Merge(other Session) Session {
+	newer, older := s, other
+	if other.newerThan(s) {
+		newer, older = other, s
+	}
+	newer.Turns = joinTurns(newer.Turns, older.Turns)
+	if newer.Session == "" {
+		newer.Session = older.Session
+	}
+	if newer.Session == older.Session {
+		newer.ContextSent = newer.ContextSent || older.ContextSent
+		newer.NamedIssues = slices.Clone(newer.NamedIssues)
+		if newer.NamedIssues == nil {
+			newer.NamedIssues = older.NamedIssues
+		}
+		for _, id := range older.NamedIssues {
+			if !slices.Contains(newer.NamedIssues, id) {
+				newer.NamedIssues = append(newer.NamedIssues, id)
+			}
+		}
+	}
+	return newer
+}
+
+// Answer adds t, the answer to the last prompt or the note in its place, unless
+// it is there already: another instance that waited for it can have added it.
+func (s *Session) Answer(t Turn) {
+	for _, held := range slices.Backward(s.Turns) {
+		if held.Role == RoleYou {
+			break
+		}
+		if held.Role == t.Role && held.Text == t.Text {
+			return
+		}
+	}
+	s.Turns = append(s.Turns, t)
+}
+
+// joinTurns is turns with each one of others that it does not hold, in the
+// order of their time. Two instances that wait for one answer each record it
+// at a time of their own, so an answer or a note is the same turn when it says
+// the same after the same prompt.
+func joinTurns(turns, others []Turn) []Turn {
+	prompted := func(at time.Time) time.Time {
+		var last time.Time
+		for _, t := range slices.Concat(turns, others) {
+			if t.Role == RoleYou && !t.At.After(at) && t.At.After(last) {
+				last = t.At
+			}
+		}
+		return last
+	}
+	joined := slices.Clone(turns)
+	for _, t := range others {
+		at := slices.IndexFunc(turns, func(held Turn) bool {
+			return held.Role == t.Role && held.Text == t.Text &&
+				(held.At.Equal(t.At) || t.Role != RoleYou && prompted(held.At).Equal(prompted(t.At)))
+		})
+		if at < 0 {
+			joined = append(joined, t)
+			continue
+		}
+		joined[at].Sent = joined[at].Sent || t.Sent
+	}
+	if len(joined) > len(turns) {
+		slices.SortStableFunc(joined, func(a, b Turn) int { return a.At.Compare(b.At) })
+	}
+	return joined
 }
 
 type storeFile struct {
@@ -96,7 +189,9 @@ func path(dir, storeDir string) string {
 
 // Load returns the conversations of the store at storeDir kept in dir, in
 // the order they were saved, without those older than MaxAge at now. A store
-// with no file has none.
+// with no file has none. A conversation kept before NamedIssues was has named
+// the issues it is about, and a note kept before Turn.Ends was is known by its
+// text.
 func Load(dir, storeDir string, now time.Time) ([]Session, error) {
 	data, err := os.ReadFile(path(dir, storeDir))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -112,6 +207,14 @@ func Load(dir, storeDir string, now time.Time) ([]Session, error) {
 	kept := file.Sessions[:0]
 	for _, s := range file.Sessions {
 		if now.Sub(s.Updated) <= MaxAge {
+			if s.ContextSent && s.NamedIssues == nil {
+				s.NamedIssues = slices.Clone(s.IssueIDs)
+			}
+			for i, t := range s.Turns {
+				if t.Role == RoleNote && (strings.HasPrefix(t.Text, NoAnswerPrefix) || strings.HasPrefix(t.Text, waitsPrefix)) {
+					s.Turns[i].Ends = true
+				}
+			}
 			kept = append(kept, s)
 		}
 	}
@@ -134,7 +237,7 @@ type Saver struct {
 // snapshot older than one this Saver already wrote for the store is dropped.
 // Saves run in the background, in no order. The snapshot is merged with the
 // file: a conversation another instance wrote meanwhile stays, and of one
-// both hold the newer copy wins (Session.newerThan). A file that does not
+// both hold the two copies are joined (Session.Merge). A file that does not
 // read is not written over.
 func (v *Saver) SaveNewest(dir, storeDir string, gen int, sessions []Session) error {
 	saveMu.Lock()
@@ -179,7 +282,7 @@ func Amend(dir, storeDir string, created time.Time, change func(*Session)) error
 }
 
 // merge is ours with each conversation of theirs that ours does not hold,
-// and the newer copy where both hold one: ours, when neither is newer.
+// and the two copies joined where both hold one (Session.Merge).
 func merge(ours, theirs []Session) []Session {
 	out := append([]Session(nil), ours...)
 	index := make(map[string]int, len(out))
@@ -187,12 +290,10 @@ func merge(ours, theirs []Session) []Session {
 		index[key(s)] = i
 	}
 	for _, s := range theirs {
-		i, ok := index[key(s)]
-		switch {
-		case !ok:
+		if i, ok := index[key(s)]; ok {
+			out[i] = out[i].Merge(s)
+		} else {
 			out = append(out, s)
-		case s.newerThan(out[i]):
-			out[i] = s
 		}
 	}
 	return out
