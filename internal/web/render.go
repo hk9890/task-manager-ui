@@ -22,10 +22,13 @@ var (
 	boardTemplate   = pageTemplate("board.html", "rows.html")
 	docsTemplate    = pageTemplate("docs.html", "rows.html")
 	searchTemplate  = pageTemplate("search.html", "rows.html")
-	issueTemplate   = pageTemplate("issue.html")
+	issueTemplate   = pageTemplate("issue.html", "comment.html")
 	problemTemplate = pageTemplate("problem.html")
 	noticesTemplate = template.Must(template.ParseFS(templateFiles, "templates/notices.html"))
 	refusedTemplate = template.Must(template.ParseFS(templateFiles, "templates/refused.html"))
+
+	issueFormTemplate = pageTemplate("issue_form.html")
+	commentTemplate   = template.Must(template.ParseFS(templateFiles, "templates/comment.html"))
 )
 
 func pageTemplate(files ...string) *template.Template {

@@ -334,9 +334,13 @@ func TestNoControlOfAPageIsDead(t *testing.T) {
 	h.seed("demo-1", "Fix the parser", "open")
 	h.repo.Memory.Seed(memoryrepo.Issue{ID: "demo-2", Title: "Write the guide", DependsOn: []string{"demo-1"}})
 	h.repo.Memory.Seed(memoryrepo.Issue{ID: "demo-3", Title: "The design", Type: "doc"})
+	h.repo.Memory.SeedComments("demo-2", memoryrepo.Comment{ID: "c1", Author: "ann", Body: "Seen"})
 	h.seedClosed(core.ClosedPageSize + 1)
 	h.catalog.Entries = []storecatalog.Entry{{Name: "other", Health: storecatalog.HealthOK}}
-	for page, least := range map[string]int{"/board": 13, "/issues/demo-2": 9, "/docs?doc=demo-3": 10, "/search?q=parser": 9, "/stores": 11, "/settings": 11} {
+	for page, least := range map[string]int{
+		"/board": 14, "/issues/demo-2": 20, "/issues/demo-2/edit": 12, "/issues/new": 12,
+		"/docs?doc=demo-3": 11, "/search?q=parser": 10, "/stores": 12, "/settings": 12,
+	} {
 		h.notify("Not saved", false)
 		body := h.get(page).Body.String()
 		controls := controlPattern.FindAllStringSubmatch(body, -1)
@@ -357,7 +361,9 @@ func TestNoControlOfAPageIsDead(t *testing.T) {
 					continue
 				}
 			}
-			if w.Code != http.StatusOK && w.Code != http.StatusNoContent {
+			// The forms of the test are empty, so a 400 and a 422 are an answer of
+			// the route too.
+			if !slices.Contains([]int{http.StatusOK, http.StatusNoContent, http.StatusBadRequest, http.StatusUnprocessableEntity}, w.Code) {
 				t.Errorf("%s: %s leads to a %d", page, target, w.Code)
 			}
 		}

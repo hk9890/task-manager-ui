@@ -42,6 +42,7 @@ func (s *Server) setStore(ctx context.Context, leave context.CancelFunc, service
 		ctx:      ctx,
 		leave:    leave,
 	}
+	s.watched = false
 }
 
 func (s *Server) currentStore() openStore {

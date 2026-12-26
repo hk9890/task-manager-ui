@@ -7,6 +7,7 @@
     403: "taskmgr-ui refused the request. Open the address that it printed.",
     404: "taskmgr-ui does not know this address.",
     409: "This page shows a store that is not open now, or taskmgr-ui was started again. Load the page again.",
+    413: "The text is too long for taskmgr-ui.",
   };
 
   const clearLine = () => document.getElementById("line").replaceChildren();
@@ -135,11 +136,64 @@
 
   // A page with changed text stays when its store number is an old one. The
   // filter is no such text: loadAgain takes it along in the address.
-  const hasChangedText = () =>
-    [...document.querySelectorAll("form:not([role=search]) :is(input, textarea, option)")].some((field) =>
-      field.matches("option")
-        ? field.selected !== field.defaultSelected
-        : field.value !== field.defaultValue || field.checked !== field.defaultChecked);
+  // A form that the server refused holds the typed text as its own.
+  const changedForms = () =>
+    [...document.querySelectorAll("form:not([role=search])")].filter((form) =>
+      "changed" in form.dataset || [...form.querySelectorAll("input, textarea, option")].some((field) =>
+        field.matches("option")
+          ? field.selected !== field.defaultSelected
+          : field.value !== field.defaultValue || field.checked !== field.defaultChecked));
+  const hasChangedText = () => changedForms().length > 0;
+
+  // The browser asks before it leaves a changed form. The tab keeps the text of
+  // a new comment instead, for each issue of each store.
+  let saved = false;
+  addEventListener("beforeunload", (event) => {
+    if (!saved && changedForms().some((form) => !("draft" in form.dataset))) event.preventDefault();
+  });
+  const draft = `draft ${document.querySelector(".store").textContent} ${location.pathname}`;
+  const comment = document.querySelector("[data-draft] textarea");
+  if (comment) comment.value = sessionStorage.getItem(draft) ?? comment.value;
+  document.addEventListener("input", (event) => {
+    if (event.target.closest("[data-draft]")) sessionStorage.setItem(draft, event.target.value);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && event.target.matches("input, select, textarea")) {
+      event.preventDefault();
+      event.target.form?.requestSubmit();
+    }
+  });
+
+  document.addEventListener("htmx:after:request", (event) => {
+    const { sourceElement, response, hx } = event.detail.ctx;
+    if (hx.redirect) saved = true;
+    if (response.status !== 204 || !sourceElement.matches("form")) return;
+    if ("draft" in sourceElement.dataset) {
+      sessionStorage.removeItem(draft);
+      sourceElement.querySelector("textarea").value = "";
+    }
+    sourceElement.closest("dialog")?.close();
+  });
+
+  // The foot of a page is the part that stays at the end of the window. The
+  // notices stand over it, whatever its height.
+  const feet = new ResizeObserver(([{ target }]) => {
+    if (target.isConnected) document.documentElement.style.setProperty("--foot", `${target.offsetHeight}px`);
+  });
+  const followFoot = () => {
+    const foot = document.querySelector("[data-foot]");
+    if (foot) feet.observe(foot);
+  };
+  followFoot();
+  document.addEventListener("htmx:after:swap", followFoot);
+
+  // A dialog comes from the server when it is asked for, and goes when it
+  // closes.
+  document.addEventListener("htmx:after:swap", () => {
+    document.querySelector("#dialog dialog:not([open])")?.showModal();
+  });
+  document.addEventListener("close", (event) => event.target.remove(), true);
 
   // htmx puts a filter in the address after its answer only, so one typed while
   // the server was away is not there yet.

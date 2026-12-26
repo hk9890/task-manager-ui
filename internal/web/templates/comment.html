@@ -1,0 +1,40 @@
+{{define "comment-add"}}<form id="comment-add" class="comment-add" method="post" hx-post="{{.Action}}" hx-target="this" hx-swap="outerHTML" hx-sync="this:drop" hx-disable="find fieldset" autocomplete="off" data-draft data-foot>
+{{template "refusal" .Refusal}}<fieldset>
+<textarea name="text" rows="2" aria-label="New comment" placeholder="Add a comment"{{if .Refusal}} autofocus{{end}}>
+{{.Text}}</textarea>
+<button type="submit">Comment</button>
+</fieldset>
+</form>
+{{end}}
+
+{{define "comment-edit"}}<dialog aria-labelledby="dialog-title">
+<h2 id="dialog-title">Edit comment</h2>
+<p class="by">{{.By}}</p>
+{{template "comment-edit-form" .}}<form method="dialog" id="dialog-cancel"></form>
+</dialog>
+{{end}}
+
+{{define "comment-edit-form"}}<form id="comment-edit" method="post" hx-post="{{.Action}}" hx-target="this" hx-swap="outerHTML" hx-sync="this:drop" hx-disable="find fieldset" autocomplete="off"{{if .Refusal}} data-changed{{end}}>
+{{template "refusal" .Refusal}}<fieldset>
+<input type="hidden" name="was-text" value="{{.Before}}">
+<textarea name="text" rows="10" aria-label="Comment" autofocus>
+{{.Text}}</textarea>
+<div class="actions"><button type="submit" class="primary">Save</button> <button type="submit" form="dialog-cancel">Cancel</button></div>
+</fieldset>
+</form>
+{{end}}
+
+{{define "comment-delete"}}<dialog aria-labelledby="dialog-title">
+<h2 id="dialog-title">Delete comment?</h2>
+<p class="by">{{.By}}</p>
+{{template "comment-delete-form" .}}<form method="dialog" id="dialog-cancel"></form>
+</dialog>
+{{end}}
+
+{{define "comment-delete-form"}}<form id="comment-delete" method="post" hx-post="{{.Action}}" hx-target="this" hx-swap="outerHTML" hx-sync="this:drop" hx-disable="find fieldset">
+{{template "refusal" .Refusal}}<fieldset class="actions"><button type="submit" class="danger">Delete</button> <button type="submit" form="dialog-cancel" autofocus>Cancel</button></fieldset>
+</form>
+{{end}}
+
+{{define "refusal"}}{{if .}}<p class="refusal" role="alert">{{.}}</p>
+{{end}}{{end}}

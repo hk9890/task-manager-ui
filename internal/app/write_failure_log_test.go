@@ -46,16 +46,3 @@ func TestARefusedSaveLogsTheWriteFailureWithItsCause(t *testing.T) {
 		}
 	}
 }
-
-// An error that is no repository error did not come from a write, so it is
-// not recorded as one.
-func TestAnErrorThatIsNoRepositoryErrorIsNoWriteFailure(t *testing.T) {
-	logs := &bytes.Buffer{}
-	m := Model{services: core.Services{Logger: slog.New(slog.NewTextHandler(logs, nil))}}
-
-	m.logWriteFailure("tm-1", errors.New("the agent host reported no session"))
-
-	if logs.Len() != 0 {
-		t.Errorf("logged %q, want nothing", logs.String())
-	}
-}

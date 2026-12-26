@@ -122,7 +122,7 @@ func (m *Model) openCommentAdd() tea.Cmd {
 func (m *Model) openCommentOn(issue domain.IssueSummary, text string) {
 	m.showEditor(editorTarget{kind: issueeditmode.KindCommentAdd, issueID: issue.ID}, issueeditmode.Options{
 		Subtitle:  issue.Title,
-		Values:    core.IssueValues{Text: text},
+		Form:      core.IssueForm{Before: core.IssueValues{Text: text}},
 		TextAtEnd: true,
 	})
 }
@@ -138,7 +138,7 @@ func (m *Model) openCommentEdit() tea.Cmd {
 	issue := m.detail.Detail.Summary
 	m.showEditor(editorTarget{kind: issueeditmode.KindCommentEdit, issueID: issue.ID, commentID: comment.ID}, issueeditmode.Options{
 		Subtitle: issue.Title,
-		Values:   core.IssueValues{Text: comment.Body},
+		Form:     core.IssueForm{Before: core.IssueValues{Text: comment.Body}},
 	})
 	return nil
 }
@@ -190,7 +190,7 @@ func (m *Model) deleteComment() tea.Cmd {
 
 func (m *Model) handleCommentDeleted(msg commentDeletedMsg) tea.Cmd {
 	if msg.err != nil {
-		m.logWriteFailure(msg.issueID, msg.err)
+		core.LogWriteFailure(m.logger(), msg.issueID, msg.err)
 		return m.showToast(fmt.Sprintf("Failed to delete the comment: %v", msg.err), toaster.StyleError)
 	}
 	done := m.showToast(fmt.Sprintf("Deleted comment on %s", msg.issueID), toaster.StyleSuccess)
@@ -238,27 +238,18 @@ func (m *Model) handleEditorLoaded(msg editorLoadedMsg) tea.Cmd {
 	}
 
 	issue := msg.issue.Summary
-	if msg.closing && issue.Status == domain.StatusClosed {
-		return m.showToast(fmt.Sprintf("Issue %s is closed", issue.ID), toaster.StyleWarn)
-	}
-
-	opts := issueeditmode.Options{
-		Subtitle: "a new issue",
-		Values:   core.IssueValues{Priority: core.DefaultPriority},
-		Close:    msg.closing,
-	}
+	opts := issueeditmode.Options{Subtitle: "a new issue", Close: msg.closing}
 	if store := strings.TrimSpace(m.services.StoreName); store != "" {
 		opts.Subtitle = "in " + store
 	}
-	for _, status := range msg.catalogs.Statuses {
-		opts.Statuses = append(opts.Statuses, status.Name)
-	}
-	for _, issueType := range msg.catalogs.Types {
-		opts.Types = append(opts.Types, issueType.Name)
-	}
 	if msg.kind == issueeditmode.KindEdit {
 		opts.Subtitle = issue.Title
-		opts.Values = core.ValuesOf(msg.issue)
+		var err error
+		if opts.Form, err = core.EditIssueForm(msg.issue, msg.catalogs, msg.closing); err != nil {
+			return m.showToast(fmt.Sprintf("Issue %s is closed", issue.ID), toaster.StyleWarn)
+		}
+	} else {
+		opts.Form = core.CreateIssueForm(msg.catalogs)
 	}
 	m.showEditor(editorTarget{kind: msg.kind, issueID: issue.ID}, opts)
 	return nil
@@ -287,7 +278,7 @@ func (m *Model) handleEditorSaved(msg editorSavedMsg) tea.Cmd {
 		cmds = append(cmds, m.reloadDetailAfterMutationCmd(issueID))
 	}
 	if msg.err != nil {
-		m.logWriteFailure(issueID, msg.err)
+		core.LogWriteFailure(m.logger(), issueID, msg.err)
 		refusal := msg.err.Error()
 		// Only a close writes before the write that was refused.
 		if msg.wrote {

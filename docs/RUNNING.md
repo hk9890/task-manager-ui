@@ -214,6 +214,10 @@ must report `changed: false`.
   too, and with `--ui=both` the TUI keeps its store. A start in a directory with no store leads every
   page to `/stores`, and its form creates one. On `/settings` a theme changes the colours of a second
   tab, and the config file holds it and keeps its comments.
+  Each write shows in `taskmgr show <id> --json`: New issue, Edit, Close with its reason, and a comment
+  added, edited and deleted. An empty title comes back as the form with the typed text and the reason. A
+  launcher button starts the configured program, so point `shell-command` in
+  `$scratch/config/taskmgr-ui/config.yaml` at a script that writes a file.
 
 ## Behaviours that need a large store
 

@@ -41,9 +41,6 @@ var WebExempt = map[string]string{
 // WebPending is the actions the web interface does not have yet. A change that
 // brings one takes its ID off.
 var WebPending = []string{
-	"issue.create", "issue.edit", "issue.close", "issue.reopen", "editor.save", "editor.cancel",
-	"comment.add", "comment.edit", "comment.delete",
-	"launch.nvim", "launch.opencode", "launch.shell-command",
 	"board.move-card",
 	"nav.tab-agents", "agents.filter", "agents.select", "agent.reload", "issue.show-agent",
 	"agent.focus", "agent.resume", "agent.close", "agent.unlink", "agent.open-issue",

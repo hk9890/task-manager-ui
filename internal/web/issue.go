@@ -30,13 +30,20 @@ type issueView struct {
 	Fields    []fieldView
 	Labels    []string
 	Relations []relationView
+	// EditURL is the form on the issue, and Closed says that nothing but the
+	// form and the comments can change it.
+	EditURL    string
+	Closed     bool
+	Launchers  []launcherView
+	NewComment commentFormView
 }
 
 type commentView struct {
 	Anchor string
-	Author string
-	Time   string
+	By     string
 	Body   template.HTML
+	// URL is the dialog to edit the comment.
+	URL string
 }
 
 type fieldView struct {
@@ -64,8 +71,20 @@ type referenceView struct {
 func issueURL(id string) string { return "/issues/" + url.PathEscape(id) }
 
 func (s *Server) serveIssue(w http.ResponseWriter, r *http.Request) {
-	if s.writeNoStore(w, r) {
+	detail, ok := s.readIssue(w, r)
+	if !ok {
 		return
+	}
+	view := newIssueView(detail)
+	view.Launchers = newLauncherViews(storeOf(r.Context()).services, detail.Summary.ID)
+	s.writePage(w, r, http.StatusOK, issueTemplate, view.ID+" "+view.Title, "", view)
+}
+
+// readIssue reads the issue that the path names. It answers itself when there
+// is none, and reports whether the handler goes on.
+func (s *Server) readIssue(w http.ResponseWriter, r *http.Request) (domain.IssueDetail, bool) {
+	if s.writeNoStore(w, r) {
+		return domain.IssueDetail{}, false
 	}
 	store := storeOf(r.Context())
 	id := r.PathValue("id")
@@ -78,13 +97,12 @@ func (s *Server) serveIssue(w http.ResponseWriter, r *http.Request) {
 			name = "The store " + displaytext.OneLine(store.services.StoreName)
 		}
 		s.writeProblem(w, r, http.StatusNotFound, "No such issue", name+" has no issue "+displaytext.OneLine(id)+".")
-		return
+		return domain.IssueDetail{}, false
 	}
 	if s.writeReadError(w, r, err, "an issue was not read", "The issue could not be read") {
-		return
+		return domain.IssueDetail{}, false
 	}
-	view := newIssueView(detail)
-	s.writePage(w, r, http.StatusOK, issueTemplate, view.ID+" "+view.Title, "", view)
+	return detail, true
 }
 
 func newIssueView(detail domain.IssueDetail) issueView {
@@ -98,20 +116,19 @@ func newIssueView(detail domain.IssueDetail) issueView {
 		Description: renderMarkdown(detail.Description),
 		Notes:       renderMarkdown(detail.Notes),
 		Fields:      issueFields(detail),
+		EditURL:     issueURL(summary.ID) + "/edit",
+		Closed:      summary.Status == domain.StatusClosed,
+		NewComment:  commentFormView{Action: commentsURL(summary.ID)},
 	}
 	for _, label := range agent.VisibleLabels(summary.Labels) {
 		view.Labels = append(view.Labels, displaytext.OneLine(label))
 	}
 	for _, comment := range core.OrderedComments(detail.Comments) {
-		author := strings.TrimSpace(displaytext.OneLine(comment.Author))
-		if author == "" {
-			author = "unknown"
-		}
 		view.Comments = append(view.Comments, commentView{
 			Anchor: "comment-" + displaytext.OneLine(comment.ID),
-			Author: author,
-			Time:   timeText(comment.CreatedAt),
+			By:     commentBy(comment),
 			Body:   renderMarkdown(comment.Body),
+			URL:    commentURL(summary.ID, comment.ID),
 		})
 	}
 	for _, group := range core.RelationGroups(detail) {
@@ -133,6 +150,18 @@ func newIssueView(detail domain.IssueDetail) issueView {
 		view.Relations = append(view.Relations, relation)
 	}
 	return view
+}
+
+// commentBy is the author of comment and its time.
+func commentBy(comment domain.IssueComment) string {
+	by := strings.TrimSpace(displaytext.OneLine(comment.Author))
+	if by == "" {
+		by = "unknown"
+	}
+	if at := timeText(comment.CreatedAt); at != "" {
+		by += " · " + at
+	}
+	return by
 }
 
 // issueFields is the fields that have a value and are not in the head of the

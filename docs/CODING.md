@@ -33,6 +33,7 @@ mise run quality     # the merge gate; see What the tools enforce
 5. **Issue editing is one in-app screen.** The issue editor is a full screen in two packages: `internal/mode/issueedit` holds the widgets and the keys, `internal/ui/issueedit` draws it.
 
    - It edits `title`, `status`, `type`, `priority`, `assignee`, `labels`, the `description` as multi-line text, and the close reason while the status is `closed`. A comment is the same screen with the text field alone.
+   - What the form opens with is `core.IssueForm` (`internal/core/issue_form.go`), here and on the form page of the web interface: the choices, the status on `closed` for a close, the read-only reason, and LF line ends.
    - The screen writes nothing. It emits `issueedit.SubmitMsg` with the values it opened with and the values it holds.
    - The shell hands both to one function per write in `internal/core/issue_writes.go` (`saveEditor`, `internal/app/issue_editor.go`). `SaveIssue` writes the difference (`issueUpdate`), so a field nobody changed is not written.
    - A refused write leaves the screen open with the typed values and shows the error on it (`Model.handleEditorSaved`).
@@ -116,7 +117,7 @@ mise run quality     # the merge gate; see What the tools enforce
    - The Quote entry of the selection menu opens the text field with the quote in it, on the issue the menu named (`openCommentOn`, which `openCommentAdd` also calls).
    - A comment delete is not a way in: `delete_comment` asks yes or no in the action modal (`confirmCommentDelete`).
    - Reload the detail after every comment write: the SDK gives an edited comment a new ID, author and time. `handleEditorSaved` and `handleCommentDeleted` do it on a store that is not watched; the watch does it on one that is.
-   - Add a new editable field as a row of that screen, and to `IssueValues`, `ValuesOf`, `CreateIssue` and `issueUpdate` in `internal/core/issue_writes.go`.
+   - Add a new editable field as a row of that screen, as a field of the web form with its `was-` twin (`internal/web/templates/issue_form.html`, `postedValues`), and to `IssueValues`, `ValuesOf`, `CreateIssue` and `issueUpdate` in `internal/core/issue_writes.go`.
    - Write an issue edit or a close through `core.SaveIssue`.
 
 8. **App shell owns mode lifecycle and cross-mode coordination.** `internal/app` owns active-mode switching, selection ownership by mode, and detail loading/reloading decisions. `internal/mode/*` packages own feature-local state and emit shell contracts (`SelectionChangedMsg`, `ActionRequestMsg`) instead of reaching across package boundaries.
@@ -170,7 +171,7 @@ And for the code around them:
   `hx-sync="#region:replace"` does. Else an older answer can replace a newer one.
 - Publish a change with `Server.publish` after it is in the store or in the state, never before. The
   store watch publishes `issues`, for the writes of this process too. A store with no watch, or
-  `--no-auto-refresh`, has none.
+  `--no-auto-refresh`, has none: call `Server.reportWrite` after each write, which publishes then.
 - Take the lock with `Server.finish` after work without the lock, such as a read, and with
   `Server.withStore` in a goroutine. Both run the step only while the store that the work began with is
   still open; `finish` answers the request with a 409 when it is not. Without it, the result of the old
@@ -180,6 +181,14 @@ And for the code around them:
 - Switch the store through `Server.switchStore` (`internal/web/stores.go`) only. Add state that belongs to
   a store to `Server.setStore`, or a switch keeps it. The terminal interface in the same process has its
   own copy of the services and keeps its store.
+- Write to the store through `Server.runWrite`: neither a closed tab nor a stop cuts the write. Answer
+  a write of the page in place with 204 and a notice, a saved form with `leadTo`, and a refusal with
+  422 and the same form, which holds the typed text and the reason. A write that ends after a store
+  switch is reported by its notice and answered with a 409.
+- Post what a form opened with beside what it holds, and compare text with LF line ends
+  (`core.LineFeeds`): a browser sends CRLF.
+- Mark the part of a page that stays at the end of the window with `data-foot`, so the notices stand
+  over it.
 - Report an outcome with `Server.notify`, or `Server.addNotice` under the lock. A request for a region that fails answers with no text and
   leaves a notice.
 - Start every goroutine through `Server.run`: it counts the work a stop waits for, and a panic

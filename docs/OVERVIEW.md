@@ -24,7 +24,8 @@ internal/
                           an issue or not
   core/                   what the app does, apart from any interface: the services an interface runs
                           on (services.go), what startup found (startup.go), and the rules to open
-                          and create a store (stores.go), to write an issue or a comment
+                          and create a store (stores.go), to open a form on an issue
+                          (issue_form.go), to write an issue or a comment
                           (issue_writes.go), to start a launcher (launchers.go) and to write the
                           config (uiconfig.go). The live agents and the work on them in flight
                           (agentstate.go), and what the app does to an agent (agentactions.go).
@@ -43,8 +44,10 @@ internal/
                           open store (state.go), the event stream, store watch and refresh timer (live.go),
                           the notices (notices.go), the templates and the colours (render.go), the
                           Markdown of an issue as HTML (markdown.go) and the pages (board.go,
-                          docs.go, search.go, issue.go, stores.go with the store switch, settings.go).
-                          templates/ is the HTML; static/ the style, the script and the vendored htmx
+                          docs.go, search.go, issue.go, stores.go with the store switch, settings.go),
+                          the issue form and its saves (issue_form.go), and the comments and launchers of
+                          the issue page (issue_actions.go). templates/ is the HTML; static/ the style,
+                          the script and the vendored htmx
   theme/                  the theme names, the colours of each as hex values, and the glyph set names
   ui/                     rendering: a state struct in, a string out (DESIGN-GUIDE.md)
     styles/                 every colour role, the glyph sets, the key legend, the

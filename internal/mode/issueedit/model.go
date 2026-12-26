@@ -22,10 +22,8 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/core"
-	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	uiissueedit "github.com/hk9890/task-manager-ui/internal/ui/issueedit"
-	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
@@ -49,11 +47,9 @@ type Options struct {
 	Kind     Kind
 	IssueID  string
 	Subtitle string
-	// Values is what the fields start with.
-	Values   core.IssueValues
-	Statuses []string
-	Types    []string
-	// Close steps the status to closed and puts the focus on the reason.
+	// Form is what the fields start with. A comment has its text alone.
+	Form core.IssueForm
+	// Close puts the focus on the reason: the form stands on closed.
 	Close bool
 	// TextAtEnd opens the text with the cursor after its last character, to
 	// write on from there.
@@ -119,26 +115,28 @@ func (m *Model) Open(opts Options) {
 	m.errText = ""
 	m.saving = false
 
-	m.title = newInput(opts.Values.Title, "")
-	m.assignee = newInput(opts.Values.Assignee, "")
-	m.labels = newInput(opts.Values.Labels, "comma separated")
-	m.reason = newInput(opts.Values.Reason, "")
-	m.text = newText(opts.Values.Text)
+	before := opts.Form.Before
+	m.title = newInput(before.Title, "")
+	m.assignee = newInput(before.Assignee, "")
+	m.labels = newInput(before.Labels, "comma separated")
+	m.reason = newInput(before.Reason, "")
+	m.text = newText(before.Text)
 
-	m.statuses, m.status = options(opts.Statuses, opts.Values.Status)
-	m.types, m.typ = options(opts.Types, opts.Values.Type)
-	m.priority = textutil.Clamp(opts.Values.Priority, 0, len(priorities)-1)
+	m.statuses, m.types = opts.Form.Statuses, opts.Form.Types
+	m.status = max(slices.Index(m.statuses, before.Status), 0)
+	m.typ = max(slices.Index(m.types, before.Type), 0)
+	m.priority = before.Priority
 
 	// The widgets normalise a text: a TAB becomes spaces, CRLF becomes LF. The
 	// baseline is read back from them, so that is no change.
 	m.baseline = m.values()
+	m.status = max(slices.Index(m.statuses, opts.Form.Values.Status), 0)
 
 	focus := uiissueedit.FieldTitle
 	switch {
 	case m.comment():
 		focus = uiissueedit.FieldText
 	case opts.Close:
-		m.statuses, m.status = options(m.statuses, domain.StatusClosed)
 		focus = uiissueedit.FieldReason
 	}
 	m.setFocus(focus)
@@ -152,15 +150,6 @@ func (m *Model) Open(opts Options) {
 	} else {
 		m.moveText(tea.KeyPressMsg{Code: tea.KeyHome, Mod: tea.ModCtrl}, 1)
 	}
-}
-
-// options is the values a stepped field steps through and the index of value
-// in them. A value the catalog does not have comes first.
-func options(catalog []string, value string) ([]string, int) {
-	if idx := slices.Index(catalog, value); idx >= 0 || value == "" {
-		return catalog, max(idx, 0)
-	}
-	return append([]string{value}, catalog...), 0
 }
 
 func newInput(value, placeholder string) textinput.Model {
@@ -212,7 +201,7 @@ func newText(value string) textarea.Model {
 	text.KeyMap.InsertNewline.SetKeys(append(text.KeyMap.InsertNewline.Keys(), "shift+enter")...)
 	// The widget makes a line break of a CR and of an LF each, so a CRLF is
 	// one LF before the widget gets it.
-	text.SetValue(strings.ReplaceAll(value, "\r\n", "\n"))
+	text.SetValue(core.LineFeeds(value))
 	return text
 }
 
@@ -287,9 +276,9 @@ func (m *Model) rows() []uiissueedit.Row {
 	rows := []uiissueedit.Row{{Field: uiissueedit.FieldTitle, Label: "Title", Value: m.title.View()}}
 	if m.kind == KindEdit {
 		rows = append(rows, uiissueedit.Row{Field: uiissueedit.FieldStatus, Label: "Status", Value: m.statusValue(), Stepped: true})
-		switch {
-		case m.statusValue() != domain.StatusClosed:
-		case m.baseline.Status == domain.StatusClosed:
+		switch shown, readOnly := m.baseline.ReasonField(m.statusValue()); {
+		case !shown:
+		case readOnly:
 			rows = append(rows, uiissueedit.Row{Field: uiissueedit.FieldReason, Label: "Reason", Value: m.reason.Value(), ReadOnly: true})
 		default:
 			rows = append(rows, uiissueedit.Row{Field: uiissueedit.FieldReason, Label: "Reason", Value: m.reason.View()})

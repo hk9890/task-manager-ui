@@ -89,8 +89,9 @@ func ProjectRootMissing(root string) bool {
 }
 
 // CheckLaunch says why the launcher of action may not start, nil when it may:
-// it would run in a project path that is gone. Failing at exec time would
-// blame the launcher; the store is what is wrong.
+// no definition has the action, or it would run in a project path that is
+// gone. Failing at exec time would blame the launcher; the store is what is
+// wrong.
 //
 // A launcher runs in the project path when its workdir is blank, which falls
 // back to the project root, or is built from it. One with an explicit workdir
@@ -107,5 +108,5 @@ func (s Services) CheckLaunch(action string) error {
 		}
 		return nil
 	}
-	return nil
+	return errors.New("it is not configured")
 }

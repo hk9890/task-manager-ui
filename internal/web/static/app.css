@@ -20,8 +20,8 @@ a { color: inherit; }
 .bar nav a[aria-current] { background: var(--surface0); box-shadow: inset 0 -2px var(--mauve); }
 .bar .version { color: var(--subtext1); font-size: .85rem; white-space: nowrap; }
 
-button, .more { padding: .25rem .7rem; font: inherit; color: var(--text); background: var(--surface0); border: 1px solid var(--overlay1); border-radius: .4rem; cursor: pointer; }
-button:hover, .more:hover { border-color: var(--text); }
+button, .button, .more { padding: .25rem .7rem; font: inherit; color: var(--text); background: var(--surface0); border: 1px solid var(--overlay1); border-radius: .4rem; cursor: pointer; }
+button:hover, .button:hover, .more:hover { border-color: var(--text); }
 .bar .reload { margin-left: auto; }
 .lost { position: sticky; top: 0; z-index: 3; padding: .6rem 1rem; font-weight: 700; background: var(--surface0); border-bottom: 2px solid var(--red); }
 
@@ -85,6 +85,48 @@ mark { color: var(--text); font-weight: 700; background: var(--surface0); box-sh
 .preview h3 { margin: 1.2rem 0 0; }
 .scope { display: flex; flex-wrap: wrap; gap: .3rem 1.5rem; margin-bottom: 1rem; overflow-wrap: anywhere; }
 .scope code { font-family: ui-monospace, monospace; font-size: .9em; }
+.button { display: inline-block; text-decoration: none; }
+button.primary { font-weight: 700; border-color: var(--mauve); }
+button.danger { font-weight: 700; border-color: var(--red); }
+:disabled:is(button, .button), fieldset:disabled button { color: var(--subtext1); background: none; border-style: dashed; cursor: default; }
+.off { font-size: .85rem; color: var(--subtext1); overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .4rem; }
+.launchers li { margin-top: .5rem; }
+.comment .by { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.comment .by button { padding: 0 .5rem; }
+.comment .by button:first-of-type { margin-left: auto; }
+
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.form { max-width: 60rem; }
+.form-title { font-size: 1.3rem; }
+.form fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1.2rem; margin-top: 1rem; }
+.form .wide, .form .actions, .form .reason { grid-column: 1 / -1; }
+.form .reason { display: none; }
+.form:has([name="status"] option[value="closed"]:checked) .reason { display: block; }
+.form .reason p { white-space: pre-line; overflow-wrap: anywhere; color: var(--text); }
+.form label, .form .reason { color: var(--subtext1); }
+.form :is(input, select), textarea { display: block; width: 100%; margin-top: .2rem; padding: .45rem .7rem; font: inherit; color: var(--text); background: var(--mantle); border: 1px solid var(--overlay1); border-radius: .4rem; }
+.form textarea, dialog textarea { font-family: ui-monospace, monospace; font-size: .95em; tab-size: 4; }
+textarea { resize: vertical; }
+::placeholder { color: var(--subtext1); opacity: 1; }
+.refusal { margin-top: .7rem; padding: .6rem .9rem; white-space: pre-line; overflow-wrap: anywhere; background: var(--mantle); border: 1px solid var(--red); border-radius: .4rem; }
+
+/* The buttons of a form and the comment field stay in view, and the notices
+   stand over them. */
+.form .actions { position: sticky; bottom: 0; margin: 0 -1rem; padding: .6rem 1rem; background: var(--base); }
+body:has(.comment-add), main:has(.comment-add) { display: flex; flex-direction: column; }
+body:has(.comment-add) { min-height: 100vh; }
+main:has(.comment-add) { flex: 1; }
+.comment-add { position: sticky; bottom: 0; z-index: 1; margin: auto -1rem -1rem; padding: .6rem 1rem; background: var(--mantle); border-top: 1px solid var(--surface2); }
+.issue:has(~ .comment-add) { margin-bottom: 1.5rem; }
+.comment-add fieldset { display: flex; align-items: end; gap: .8rem; }
+.comment-add textarea { max-height: 40vh; margin-top: 0; background: var(--base); field-sizing: content; min-height: 3.6rem; }
+.comment-add .refusal { margin: 0 0 .6rem; }
+main ~ .notices { bottom: calc(var(--foot, 0px) + 1rem); }
+dialog { width: min(45rem, calc(100vw - 2rem)); padding: 1rem 1.2rem; color: var(--text); background: var(--base); border: 1px solid var(--overlay1); border-radius: .5rem; }
+dialog h2 { font-size: 1.1rem; }
+dialog .by { font-size: .85rem; color: var(--subtext1); }
+dialog .actions { margin-top: .8rem; }
 
 .markdown { margin-top: .5rem; overflow-wrap: anywhere; }
 .markdown > * + *, .markdown li > * + * { margin-top: .7rem; }

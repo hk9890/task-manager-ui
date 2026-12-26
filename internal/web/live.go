@@ -154,7 +154,12 @@ func (s *Server) followStore(store openStore, changes <-chan struct{}) {
 	if s.opts.NoAutoRefresh {
 		return
 	}
+	s.withStore(store.number, func() { s.watched = changes != nil })
 	changed := func() { s.feed.publish(topicIssues, "") }
+	ended := func() {
+		s.watched = false
+		changed()
+	}
 	s.run("store watch", func() {
 		if changes != nil {
 			for range changes {
@@ -164,7 +169,7 @@ func (s *Server) followStore(store openStore, changes <-chan struct{}) {
 				return
 			}
 			s.log.Warn("store change watch ended; the refresh timer is the only trigger")
-			s.withStore(store.number, changed)
+			s.withStore(store.number, ended)
 		}
 		s.refreshOnTimer(store)
 	})

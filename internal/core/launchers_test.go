@@ -37,4 +37,7 @@ func TestCheckLaunchRefusesWhatWouldRunInAMissingProject(t *testing.T) {
 			}
 		})
 	}
+	if err := (Services{}).CheckLaunch(LaunchActionNvim); err == nil {
+		t.Error("a launcher with no definition may start")
+	}
 }

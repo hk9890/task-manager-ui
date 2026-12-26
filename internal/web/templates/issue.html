@@ -1,11 +1,14 @@
 {{define "page"}}<p class="back"><a href="/board" data-back>Back to the list</a></p>
 {{template "region" .}}
+{{template "comment-add" .NewComment}}
+<div id="dialog"></div>
 {{end}}
 
 {{define "region"}}<article id="region" class="issue" data-topics="issues" hx-sync="this:abort">
 <header>
 <p class="meta"><span class="id">{{.ID}}</span> <span class="type">{{.Type}}</span> <span class="priority" data-priority="{{.Priority}}">P{{.Priority}}</span> <span class="status">{{.Status}}</span></p>
 <h1>{{.Title}}</h1>
+<p class="actions"><a class="button" href="{{.EditURL}}">Edit</a> {{if .Closed}}<button type="button" disabled>Close</button> <span class="off">The issue is closed. Edit can reopen it.</span>{{else}}<a class="button" href="{{.EditURL}}?close=1">Close</a>{{end}}</p>
 </header>
 <div class="text">
 <section aria-labelledby="description-title">
@@ -20,7 +23,7 @@
 {{end}}<section aria-labelledby="comments-title">
 <h2 id="comments-title">Comments <span class="count">{{len .Comments}}{{if .Comments}}, newest first{{end}}</span></h2>
 {{range .Comments}}<article class="comment" id="{{.Anchor}}">
-<p class="by">{{.Author}}{{if .Time}} · {{.Time}}{{end}}</p>
+<p class="by">{{.By}} <button type="button" aria-label="Edit comment of {{.By}}" hx-get="{{.URL}}" hx-target="#dialog" hx-swap="innerHTML">Edit</button> <button type="button" aria-label="Delete comment of {{.By}}" hx-get="{{.URL}}/delete" hx-target="#dialog" hx-swap="innerHTML">Delete</button></p>
 <div class="markdown">{{.Body}}</div>
 </article>
 {{else}}<p class="empty">No comments</p>
@@ -33,6 +36,12 @@
 {{range .Fields}}<dt>{{.Label}}</dt><dd>{{.Text}}</dd>
 {{end}}{{if .Labels}}<dt>Labels</dt><dd>{{range .Labels}}<span class="label">{{.}}</span> {{end}}</dd>
 {{end}}</dl>
+</section>
+<section aria-labelledby="launchers-title">
+<h2 id="launchers-title">Launchers</h2>
+<ul class="launchers">
+{{range .Launchers}}<li><button type="button" hx-post="{{.URL}}" hx-swap="none" hx-disable="this"{{if .Off}} disabled{{end}}>{{.Action}}</button>{{if .Off}} <span class="off">{{.Off}}</span>{{end}}</li>
+{{end}}</ul>
 </section>
 {{range .Relations}}<section>
 <h2>{{.Label}} <span class="count">{{len .Issues}}</span></h2>

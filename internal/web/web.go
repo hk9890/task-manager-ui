@@ -91,6 +91,9 @@ type Server struct {
 	// refreshDue is when a page must read a store with no watch again, and
 	// zero with a watch or under NoAutoRefresh.
 	refreshDue time.Time
+	// watched says that a watch reports every change of the store, the writes
+	// of this server too.
+	watched bool
 	// notices is the outcomes the pages show, the oldest first.
 	notices    []notice
 	lastNotice int
