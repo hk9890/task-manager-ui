@@ -5,6 +5,7 @@
 {{define "issue-form"}}<form id="issue-form" class="form" method="post" hx-post="{{.Action}}" hx-target="this" hx-swap="outerHTML" hx-sync="this:drop" hx-disable="find fieldset" autocomplete="off"{{if .Refusal}} data-changed{{end}}>
 {{if .Refusal}}<p class="refusal" role="alert" tabindex="-1" autofocus>{{.Refusal}}</p>
 {{end}}<fieldset>
+<div class="fields">
 {{if .Cancel}}<input type="hidden" name="was-title" value="{{.Before.Title}}">
 <input type="hidden" name="was-status" value="{{.Before.Status}}">
 <input type="hidden" name="was-reason" value="{{.Before.Reason}}">
@@ -23,6 +24,7 @@
 <label>Labels <input type="text" name="labels" value="{{.Values.Labels}}" placeholder="comma separated"></label>
 <label class="wide">Description <textarea name="text" rows="16">
 {{.Values.Text}}</textarea></label>
+</div>
 <div class="actions" data-foot><button type="submit" class="primary">Save</button> {{if .Cancel}}<a class="button" href="{{.Cancel}}">Cancel</a>{{else}}<a class="button" href="/board" data-back>Cancel</a>{{end}}</div>
 </fieldset>
 </form>

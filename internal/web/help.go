@@ -44,7 +44,7 @@ var helpFrame = []helpPart{
 	{"Agent", "Opens a conversation with a coding agent about what the page shows. After an unread answer it opens that conversation. The agent answers only, unless you choose May change issues. Enter sends, and Shift+Enter starts a new line."},
 	{"Reload", "Reads the page and the agents again. An open page also follows the store by itself, unless taskmgr-ui was started with --no-auto-refresh."},
 	{"Selected text", "Select a text of an issue, a doc or an answer to ask the agent about it, search the store for it, or quote it in a comment."},
-	{"Forms", "Ctrl+Enter sends a form."},
+	{"Forms", "Ctrl+Enter sends a form. A page or a dialog with changed text asks before it closes."},
 }
 
 // serveHelp needs no open store.

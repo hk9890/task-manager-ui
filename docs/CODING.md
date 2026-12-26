@@ -199,7 +199,8 @@ And for the code around them:
 - The region of a page does not change while a card is dragged, or while its menu or the menu of a selected text is open (`isHeld`,
   `internal/web/static/app.js`): a refresh waits, and so does an answer on its way.
 - Mark the part of a page that stays at the end of the window with `data-foot`, so the notices stand
-  over it.
+  over it, and one of variable height that stays at the top with `data-head`. The focus then never goes
+  behind them, nor behind the notices (`scroll-padding-block`, `internal/web/static/app.css`).
 - Every timer of the agent poll is in `Server.followAgents` (`internal/web/agentactions.go`): it polls
   while a page is visible. After an action that starts or closes an agent, make its change to
   `Server.agentState` through `Server.pollAgentsAgain`.
@@ -211,7 +212,8 @@ And for the code around them:
   `Server.promptDelivered` records it after both.
 - An action that must ask first answers 200 with a `<dialog>` into `#dialog`, which stands in the layout,
   outside the region. `app.js` opens it, and closes it when the server took the form in it with a 204. A
-  closed dialog leaves the page.
+  closed dialog leaves the page. A dialog with changed text asks before it closes: give its Cancel button
+  `form="dialog-cancel"`.
 - Show an agent conversation through a `chat` (`internal/web/chat.go`): a `core.Chat` under a number that
   the tab keeps. Send and Terminal post the keys of the chips and the switch that the page shows, and
   `Server.postedChat` takes these alone. Each request under `/chats` names the chips that the operator

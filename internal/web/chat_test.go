@@ -598,6 +598,7 @@ func TestAnAnswerIsANoticeOnlyWhenNoPageShowsIt(t *testing.T) {
 			t.Fatalf("the notices are %q", h.noticeTexts())
 		}
 		h.open(h.load(t)+"&chat="+shown.number, nil).leave()
+		synctest.Wait()
 		if len(h.noticeTexts()) != 0 || h.unread != nil {
 			t.Errorf("the notices are %q", h.noticeTexts())
 		}

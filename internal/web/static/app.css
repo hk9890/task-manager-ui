@@ -5,6 +5,14 @@
 *, ::before, ::after { box-sizing: border-box; }
 
 html { background: var(--base); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+
+/* The focus never goes behind the parts that stay in view: --head, --foot and
+   --notices are their heights, and 1rem keeps more than an edge of the control
+   in view. In such a part itself, typing must not scroll the page. */
+html { scroll-padding-block: calc(var(--head, 0px) + 1rem) calc(var(--foot, 0px) + var(--notices, 0px) + 1rem); }
+html:has(.board) { --head: 2.8rem; }
+html:has(:is([data-head], .preview, .pane):focus-within) { scroll-padding-top: 0; }
+html:has([data-foot]:focus-within) { scroll-padding-bottom: 0; }
 body { margin: 0; }
 h1, h2, p, ul { margin: 0; padding: 0; }
 ul { list-style: none; }
@@ -26,12 +34,16 @@ button:hover, .button:hover, .more:hover { border-color: var(--text); }
 .lost { position: sticky; top: 0; z-index: 3; padding: .6rem 1rem; font-weight: 700; background: var(--surface0); border-bottom: 2px solid var(--red); }
 
 main { padding: 1rem; }
+/* Room to scroll the end of a page from under the notices. */
+main:not(:has([data-foot])) { padding-bottom: calc(var(--notices, 0px) + 1rem); }
 
 .filter input { width: 100%; max-width: 32rem; padding: .45rem .7rem; font: inherit; color: var(--text); background: var(--mantle); border: 1px solid var(--overlay1); border-radius: .4rem; }
 .filter input::placeholder { color: var(--subtext1); opacity: 1; }
 
 .columns { display: none; }
-.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; align-items: start; margin-top: 1rem; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+/* A link to a column brings its own head to the end of the window. */
+.board > section { scroll-margin-top: calc(-1rem - var(--head, 0px)); }
 .board h2 { position: sticky; top: 0; z-index: 1; padding: .5rem 0; font-size: 1rem; background: var(--base); border-bottom: 2px solid var(--surface2); }
 .count { margin-left: .3rem; font-weight: 400; color: var(--subtext1); }
 .empty { padding: .6rem 0; color: var(--subtext1); }
@@ -41,7 +53,7 @@ main { padding: 1rem; }
 
 .card { margin-top: .5rem; padding: .5rem .7rem; background: var(--mantle); border: 1px solid var(--surface1); border-left: 4px solid var(--overlay1); border-radius: .4rem; }
 .card .title { overflow-wrap: anywhere; }
-.card .meta { display: flex; flex-wrap: wrap; gap: .2rem .7rem; margin-top: .2rem; font-size: .85rem; color: var(--subtext1); }
+.card .meta { display: flex; flex-wrap: wrap; gap: .2rem .7rem; margin-top: .2rem; font-size: .85rem; color: var(--subtext1); overflow-wrap: anywhere; }
 .card .id { margin-left: auto; font-family: ui-monospace, monospace; }
 .card[data-type="bug"] { border-left-color: var(--red); }
 .card[data-type="task"] { border-left-color: var(--blue); }
@@ -58,12 +70,14 @@ mark { color: var(--text); font-weight: 700; background: var(--surface0); box-sh
 .card .title a::after { content: ""; position: absolute; inset: 0; border-radius: .4rem; }
 .card:hover .title a { text-decoration: underline; }
 
-/* A card is dragged from anywhere on it, so its text cannot be selected. The
-   columns grow to one height during a drag, and each says what a drop does. */
+/* A card is dragged from anywhere on it, so its text cannot be selected. Each
+   column says what a drop does, and a notice over one does not take the drop. */
 .card[draggable] { user-select: none; }
 .card:has(.menu-button) .title { padding-right: 1.8rem; }
-.dragged { opacity: .5; }
-.board.dragging { align-items: stretch; min-height: calc(100vh - 10rem); }
+.dragged, .card[aria-busy] .title { opacity: .5; }
+.card[aria-busy] .meta::after { content: "moving"; font-weight: 700; }
+body:has(.board.dragging) .notices { pointer-events: none; }
+.board.dragging { min-height: calc(100vh - 10rem); }
 .board.dragging > section:not(:has(.dragged)) { outline: 2px dashed var(--overlay1); outline-offset: .3rem; border-radius: .2rem; }
 .board.dragging > section.over { outline: 3px solid var(--mauve); }
 .board.dragging > section:not(:has(.dragged)) > h2::after { content: attr(data-drop); position: absolute; right: 0; padding-left: .4rem; font-size: .85rem; font-weight: 400; background: var(--base); }
@@ -94,7 +108,7 @@ mark { color: var(--text); font-weight: 700; background: var(--surface0); box-sh
 .docs { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1.5rem; align-items: start; margin-top: 1rem; }
 .docs h2, .docs h3, #results-title { font-size: 1rem; }
 .docs .card:has([aria-current]) { background: var(--surface0); outline: 2px solid var(--mauve); }
-.preview { position: sticky; top: 0; max-height: calc(100vh - 1rem); overflow-y: auto; padding: .6rem .8rem; background: var(--base); border: 1px solid var(--surface1); border-radius: .4rem; }
+.preview { position: sticky; top: 0; max-height: calc(100vh - var(--notices, 0px) - 1rem); overflow-y: auto; padding: .6rem .8rem; background: var(--base); border: 1px solid var(--surface1); border-radius: .4rem; }
 .preview .meta { display: flex; flex-wrap: wrap; gap: .2rem .7rem; font-size: .85rem; color: var(--subtext1); }
 .preview .id { font-family: ui-monospace, monospace; }
 .preview .meta a { margin-left: auto; color: var(--text); }
@@ -116,8 +130,8 @@ button.danger { font-weight: 700; border-color: var(--red); }
 fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .form { max-width: 60rem; }
 .form-title { font-size: 1.3rem; }
-.form fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1.2rem; margin-top: 1rem; }
-.form .wide, .form .actions, .form .reason { grid-column: 1 / -1; }
+#close-form fieldset, .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1.2rem; margin-top: 1rem; }
+.form .wide, .form .reason { grid-column: 1 / -1; }
 .form .reason { display: none; }
 .form:has([name="status"] option[value="closed"]:checked) .reason { display: block; }
 .form .reason p { white-space: pre-line; overflow-wrap: anywhere; color: var(--text); }
@@ -128,14 +142,18 @@ textarea { resize: vertical; }
 ::placeholder { color: var(--subtext1); opacity: 1; }
 .refusal { margin-top: .7rem; padding: .6rem .9rem; white-space: pre-line; overflow-wrap: anywhere; background: var(--mantle); border: 1px solid var(--red); border-radius: .4rem; }
 
-/* The buttons of a form and the comment field stay in view, and the notices
-   stand over them. */
-.form .actions { position: sticky; bottom: 0; margin: 0 -1rem; padding: .6rem 1rem; background: var(--base); }
-body:has(.comment-add), main:has(.comment-add) { display: flex; flex-direction: column; }
-body:has(.comment-add) { min-height: 100vh; }
-main:has(.comment-add) { flex: 1; }
+/* The buttons of a form and the comment field stay at the end of the window,
+   also on a short page, and the notices stand over them. */
+body:has([data-foot]), main:has([data-foot]), #issue-form { display: flex; flex-direction: column; }
+body:has([data-foot]) { min-height: 100vh; }
+main:has([data-foot]), #issue-form { flex: 1; }
+/* The browser does not stretch what is in a fieldset. */
+#issue-form > fieldset { display: contents; }
+main:has(#issue-form) { padding-bottom: 0; }
+.fields { margin-bottom: var(--notices, 0px); }
+.form .actions { position: sticky; bottom: 0; margin: auto -1rem 0; padding: .6rem 1rem; background: var(--base); }
 .comment-add { position: sticky; bottom: 0; z-index: 1; margin: auto -1rem -1rem; padding: .6rem 1rem; background: var(--mantle); border-top: 1px solid var(--surface2); }
-.issue:has(~ .comment-add) { margin-bottom: 1.5rem; }
+.issue:has(~ .comment-add) { margin-bottom: calc(var(--notices, 0px) + 1.5rem); }
 .comment-add fieldset { display: flex; align-items: end; gap: .8rem; }
 .comment-add textarea { max-height: 40vh; margin-top: 0; background: var(--base); field-sizing: content; min-height: 3.6rem; }
 .comment-add .refusal { margin: 0 0 .6rem; }
@@ -153,7 +171,7 @@ dialog .actions { margin-top: .8rem; }
 .agents section + section { margin-top: 1.2rem; }
 .agents h2, .agents h3 { font-size: 1rem; }
 .agents .card:has([aria-current]) { background: var(--surface0); outline: 2px solid var(--mauve); }
-.pane { position: sticky; top: 0; max-height: calc(100vh - 1rem); overflow-y: auto; padding: .6rem .8rem; border: 1px solid var(--surface1); border-radius: .4rem; }
+.pane { position: sticky; top: 0; max-height: calc(100vh - var(--notices, 0px) - 1rem); overflow-y: auto; padding: .6rem .8rem; border: 1px solid var(--surface1); border-radius: .4rem; }
 .pane .meta { font-size: .85rem; color: var(--subtext1); }
 .pane h2 { font-size: 1.2rem; overflow-wrap: anywhere; }
 .pane h3 { margin: 1.2rem 0 0; }
@@ -170,7 +188,7 @@ dialog .actions { margin-top: .8rem; }
 .chat h3 { margin: 0; font-size: 1rem; }
 .chat .actions { margin-top: .5rem; gap: .4rem; }
 .chat-bar { display: flex; align-items: start; gap: .7rem; }
-#chat-head { display: flex; flex: 1; justify-content: space-between; gap: .7rem; }
+#chat-head { display: flex; flex: 1; align-items: start; justify-content: space-between; gap: .7rem; }
 #chat-head .agent { white-space: nowrap; }
 #chat-form { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .chips { margin-top: .5rem; font-size: .85rem; color: var(--subtext1); }
@@ -224,11 +242,11 @@ main > h1 { font-size: 1.3rem; }
 main > h1 + .problem { margin-top: .7rem; }
 .stores { overflow-x: auto; }
 .stores table { margin-top: 1rem; border-collapse: collapse; }
-.stores th, .stores td { padding: .45rem .9rem .45rem 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; border-bottom: 1px solid var(--surface1); }
+.stores th, .stores td { padding: .45rem .9rem .45rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--surface1); }
+.stores .path, .stores .state { overflow-wrap: anywhere; }
 .stores .state { white-space: pre-line; }
+.stores thead, .stores strong { white-space: nowrap; }
 .create { display: grid; gap: .7rem; justify-items: start; max-width: 32rem; margin-top: 1.2rem; padding: .8rem 1rem; background: var(--mantle); border: 1px solid var(--surface1); border-radius: .4rem; overflow-wrap: anywhere; }
-/* Room to scroll the last form from under the notices. */
-.create:last-child { margin-bottom: 6rem; }
 .create h2, .settings h2, .problem h2 { font-size: 1rem; }
 .create label { display: grid; gap: .2rem; width: 100%; }
 .create input { width: 100%; padding: .45rem .7rem; font: inherit; color: var(--text); background: var(--base); border: 1px solid var(--overlay1); border-radius: .4rem; }
@@ -256,6 +274,7 @@ main > h1 + .problem { margin-top: .7rem; }
 }
 
 @media (max-width: 999px) {
+  html:has(.preview, .pane) { --head: 50vh; }
   .bar { flex-wrap: wrap; gap: .5rem 1rem; }
   .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .columns { display: flex; gap: 1rem; margin-top: 1rem; }
@@ -266,6 +285,8 @@ main > h1 + .problem { margin-top: .7rem; }
   .preview { order: -1; z-index: 1; max-height: 50vh; }
   .agents { display: flex; flex-direction: column; align-items: stretch; }
   .pane { order: -1; z-index: 1; max-height: 50vh; background: var(--base); }
+  /* The page keeps a part of the window between the preview and the notices. */
+  .notices { max-height: 35vh; }
 }
 
 @media (max-width: 699px) {
