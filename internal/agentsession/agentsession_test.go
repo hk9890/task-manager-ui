@@ -304,3 +304,27 @@ func TestLoadTellsNoNamedIssueFromAnOldFile(t *testing.T) {
 		t.Errorf("Load = %+v, %v; want the issue named in the old one alone", got, err)
 	}
 }
+
+// A note in place of an answer still ends its prompt when an older version
+// wrote it, with no mark. The note of a refusal does not.
+func TestLoadMarksTheNoteOfAFailedAnswerInAnOldFile(t *testing.T) {
+	dir, now := t.TempDir(), time.Now()
+	want := map[string]bool{"No answer: the turn timed out": true, WaitsForYou: true,
+		"The agent waits for you in its tab: /focus brings it to the front.": true, "Not sent: the agent is running.": false}
+	s := Session{Session: "s-9", Created: now, Updated: now, Turns: []Turn{{Role: RoleYou, Text: "No answer: why?", At: now, Sent: true}}}
+	for text := range want {
+		s.Turns = append(s.Turns, Turn{Role: RoleNote, Text: text, At: now})
+	}
+	if err := Save(dir, "/stores/a", []Session{s}); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := Load(dir, "/stores/a", now)
+	if err != nil || len(kept) != 1 {
+		t.Fatalf("Load = %+v, %v", kept, err)
+	}
+	for _, turn := range kept[0].Turns {
+		if turn.Ends != want[turn.Text] {
+			t.Errorf("%q: ends %v, want %v", turn.Text, turn.Ends, want[turn.Text])
+		}
+	}
+}

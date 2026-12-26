@@ -67,6 +67,28 @@ func (f *flow) answer() StatusReport {
 	return ApplyAnswer(f.agents, WaitForAnswer(context.Background(), f.host, f.conv, f.conv.Agent))
 }
 
+// save writes the conversations to the session file.
+func (f *flow) save() {
+	f.conversations.Save(quiet, f.services.AgentSessions, f.services.ActiveStorePath)()
+}
+
+// open reads the session file and opens the conversation on demo-1.
+func (f *flow) open() {
+	f.conversations.Take(quiet, f.services.ReadConversations())
+	f.chat = &Chat{}
+	f.chat.Open(f.conversations, AgentContext{Issue: selectedIssue("demo-1", "open")})
+	f.conv = f.chat.Conv
+}
+
+// texts is the texts of the transcript.
+func (f *flow) texts() []string {
+	var texts []string
+	for _, turn := range f.conv.Kept.Turns {
+		texts = append(texts, turn.Text)
+	}
+	return texts
+}
+
 func (f *flow) lastTurn() agentsession.Turn { return f.conv.Kept.Turns[len(f.conv.Kept.Turns)-1] }
 
 // calls is the methods the host was called with, in order.
@@ -443,7 +465,7 @@ func TestCatchUpGetsTheAnswerOfASentPromptOnly(t *testing.T) {
 		busy  bool
 		calls []string
 	}{
-		"idle agent":            {live: []agent.Agent{idle}, turns: []agentsession.Turn{sent}, calls: []string{"Read"}},
+		"idle agent":            {live: []agent.Agent{idle}, turns: []agentsession.Turn{sent}, calls: []string{"Wait", "Read"}},
 		"agent at work":         {live: []agent.Agent{runningAgent}, turns: []agentsession.Turn{sent}, calls: []string{"Wait", "Read"}},
 		"agent needs you":       {live: []agent.Agent{needsYou}, turns: []agentsession.Turn{sent}},
 		"gone agent":            {turns: []agentsession.Turn{sent}},
@@ -451,7 +473,7 @@ func TestCatchUpGetsTheAnswerOfASentPromptOnly(t *testing.T) {
 		"prompt never arrived":  {live: []agent.Agent{idle}, turns: []agentsession.Turn{{Role: agentsession.RoleYou, Text: "lost"}}},
 		"prompt with an answer": {live: []agent.Agent{idle}, turns: []agentsession.Turn{sent, {Role: agentsession.RoleAgent, Text: "done"}}},
 		"no turn":               {live: []agent.Agent{idle}},
-		"a note after a prompt": {live: []agent.Agent{idle}, turns: []agentsession.Turn{sent, {Role: agentsession.RoleNote, Text: "Not sent."}}, calls: []string{"Read"}},
+		"a note after a prompt": {live: []agent.Agent{idle}, turns: []agentsession.Turn{sent, {Role: agentsession.RoleNote, Text: "Not sent."}}, calls: []string{"Wait", "Read"}},
 		"a note for an answer":  {live: []agent.Agent{idle}, turns: []agentsession.Turn{sent, {Role: agentsession.RoleNote, Text: "No answer: down", Ends: true}, {Role: agentsession.RoleNote, Text: "Not sent."}}},
 	} {
 		f := newFlow(t, tc.live...)
@@ -592,17 +614,10 @@ func TestTwoInterfacesKeepTheTurnsOfOneConversation(t *testing.T) {
 	web := newFlow(t)
 	web.deliver(t, "first")
 	web.answer()
-	save := func(f *flow) { f.conversations.Save(quiet, f.services.AgentSessions, f.services.ActiveStorePath)() }
-	save(web)
+	web.save()
 	tui := newFlow(t, idleAgent)
 	tui.services.AgentSessions = web.services.AgentSessions
-	open := func(f *flow) {
-		f.conversations.Take(quiet, f.services.ReadConversations())
-		f.chat = &Chat{}
-		f.chat.Open(f.conversations, AgentContext{Issue: selectedIssue("demo-1", "open")})
-		f.conv = f.chat.Conv
-	}
-	open(tui)
+	tui.open()
 
 	for _, ask := range []struct {
 		by   *flow
@@ -612,19 +627,66 @@ func TestTwoInterfacesKeepTheTurnsOfOneConversation(t *testing.T) {
 		ask.by.agents = polled(t, idleAgent)
 		ask.by.deliver(t, ask.text)
 		ask.by.answer()
-		save(ask.by)
+		ask.by.save()
 	}
 
 	want := []string{"first", "", "web asks", "To web asks", "tui asks", "To tui asks"}
 	for name, f := range map[string]*flow{"web": web, "tui": tui} {
 		before := f.conv
-		open(f)
-		var got []string
-		for _, turn := range f.conv.Kept.Turns {
-			got = append(got, turn.Text)
-		}
+		f.open()
+		got := f.texts()
 		if f.conv != before || !slices.Equal(got, want) {
 			t.Errorf("%s: turns = %q in the same conversation: %v; want %q", name, got, f.conv == before, want)
+		}
+	}
+}
+
+// midTurn is a host whose agent is at work until the first Wait: a Read before
+// it gives the answer of the turn before.
+type midTurn struct {
+	*fakes.FakeAgentHost
+	answer string
+}
+
+func (h midTurn) Wait(ctx context.Context, a agent.Agent) (agent.Status, error) {
+	h.Said = h.answer
+	return h.FakeAgentHost.Wait(ctx, a)
+}
+
+// An interface that opens the conversation while the other one waits gets the
+// answer to that prompt, also when its last poll, from before the prompt, says
+// idle. The answer both waited for is there once, whichever records it first.
+func TestAPromptOfTheOtherInterfaceGetsItsOwnAnswerOnce(t *testing.T) {
+	t.Parallel()
+	web := newFlow(t)
+	web.host.Said = "To first"
+	web.deliver(t, "first")
+	web.answer()
+	web.save()
+	tui := newFlow(t, idleAgent)
+	tui.services.AgentSessions = web.services.AgentSessions
+	web.deliver(t, "web asks")
+	web.save()
+
+	tui.open()
+	tui.host.Said = "To first"
+	catchUp := CatchUp(tui.agents, midTurn{tui.host, "To web asks"}, tui.conv)
+	if catchUp == nil {
+		t.Fatalf("nothing to catch up on in %q", tui.texts())
+	}
+	missed := catchUp(context.Background())
+	web.host.Said = "To web asks"
+	web.answer()
+	web.save()
+	tui.conversations.Take(quiet, tui.services.ReadConversations())
+	ApplyAnswer(tui.agents, missed)
+	tui.save()
+	web.open()
+
+	want := []string{"first", "To first", "web asks", "To web asks"}
+	for name, f := range map[string]*flow{"web": web, "tui": tui} {
+		if got := f.texts(); !slices.Equal(got, want) || f.conv.Busy {
+			t.Errorf("%s: turns = %q, busy %v; want %q", name, got, f.conv.Busy, want)
 		}
 	}
 }
@@ -639,10 +701,7 @@ func TestAConversationOfAnOldFileDoesNotNameItsIssueAgain(t *testing.T) {
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	f.conversations.Take(quiet, f.services.ReadConversations())
-	f.chat = &Chat{}
-	f.chat.Open(f.conversations, AgentContext{Issue: selectedIssue("demo-1", "open")})
-	f.conv = f.chat.Conv
+	f.open()
 	f.deliver(t, "two")
 	if strings.Contains(f.lastPrompt(), "taskmgr issue demo-1") {
 		t.Errorf("prompt = %q, want the issue not named again", f.lastPrompt())

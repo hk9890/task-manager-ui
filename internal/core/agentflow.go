@@ -342,12 +342,6 @@ func (c *Conversation) Note(text string) {
 	c.Kept.Turns = append(c.Kept.Turns, agentsession.Turn{Role: agentsession.RoleNote, Text: text, At: time.Now()})
 }
 
-// noAnswer is Note for a note in place of the answer: CatchUp then reads none.
-func (c *Conversation) noAnswer(text string) {
-	c.Note(text)
-	c.Kept.Turns[len(c.Kept.Turns)-1].Ends = true
-}
-
 // Answer is how the turn of a prompt ended: what ApplyAnswer records.
 type Answer struct {
 	Conv      *Conversation
@@ -370,7 +364,8 @@ func WaitForAnswer(ctx context.Context, host agent.Host, conv *Conversation, a a
 }
 
 // ApplyAnswer puts the answer in the transcript, or a note why there is none,
-// and ends the turn. It returns the status the agent reported, zero when it
+// and ends the turn. Another interface that waited for the same answer can have
+// added it already: it is then there once. It returns the status the agent reported, zero when it
 // reported none.
 func ApplyAnswer(agents *AgentState, a Answer) StatusReport {
 	conv := a.Conv
@@ -385,15 +380,17 @@ func ApplyAnswer(agents *AgentState, a Answer) StatusReport {
 		agents.EndTurn(conv.Agent.Session, a.StoppedOn)
 	}
 	var report StatusReport
+	turn := agentsession.Turn{Role: agentsession.RoleNote, At: time.Now(), Ends: true}
 	switch {
 	case a.Err != nil:
-		conv.noAnswer(fmt.Sprintf("No answer: %v", a.Err))
+		turn.Text = fmt.Sprintf("%s%v", agentsession.NoAnswerPrefix, a.Err)
 	case a.StoppedOn == agent.NeedsYou:
-		conv.noAnswer("The agent waits for you in its tab: Terminal brings it to the front.")
+		turn.Text = agentsession.WaitsForYou
 	default:
 		report, _ = ParseStatusReport(a.Reply)
-		conv.Kept.Turns = append(conv.Kept.Turns, agentsession.Turn{Role: agentsession.RoleAgent, Text: WithoutStatusLine(a.Reply), At: time.Now()})
+		turn = agentsession.Turn{Role: agentsession.RoleAgent, Text: WithoutStatusLine(a.Reply), At: turn.At}
 	}
+	conv.Kept.Answer(turn)
 	conv.Kept.Updated = time.Now()
 	conv.Kept.Revise()
 	return report
@@ -416,10 +413,14 @@ func (a Answer) Report(status StatusReport) string {
 
 // CatchUp returns the work that gets the answer conv missed, nil when it
 // missed none: its last turn is a prompt with no answer, no wait runs for it,
-// and its agent is idle — a store switch ended the wait. An agent still at
-// work on the prompt is waited for. conv is busy until ApplyAnswer. A note is
-// no answer, such as the one of a second prompt that was refused, unless it
-// stands in place of one (agentsession.Turn.Ends).
+// and its agent is idle or at work — a store switch ended the wait, or another
+// interface sent the prompt. conv is busy until ApplyAnswer. A note is no
+// answer, such as the one of a second prompt that was refused, unless it stands
+// in place of one (agentsession.Turn.Ends).
+//
+// It waits for an idle agent too: the last poll can be older than the prompt,
+// and a read during the turn gives the answer before. The wait returns at once
+// when the turn is over.
 //
 // Only a prompt the agent took counts: a prompt that never reached it has no
 // answer, and a read would show the one before.
@@ -435,20 +436,11 @@ func CatchUp(agents *AgentState, host agent.Host, conv *Conversation) func(conte
 		return nil
 	}
 	live, ok := agents.AgentOf(conv)
-	switch {
-	case !ok:
-		return nil
-	case live.Status == agent.Running:
-		conv.Busy = true
-		return func(ctx context.Context) Answer { return WaitForAnswer(ctx, host, conv, live) }
-	case live.Status != agent.Idle:
+	if !ok || live.Status != agent.Running && live.Status != agent.Idle {
 		return nil
 	}
 	conv.Busy = true
-	return func(ctx context.Context) Answer {
-		reply, err := host.Read(ctx, live)
-		return Answer{Conv: conv, Agent: live, StoppedOn: agent.Idle, Reply: reply, Err: err}
-	}
+	return func(ctx context.Context) Answer { return WaitForAnswer(ctx, host, conv, live) }
 }
 
 // historyNote says where the history of a joined conversation is.

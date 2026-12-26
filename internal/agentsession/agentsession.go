@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -45,6 +46,16 @@ const (
 	RoleYou   = "you"
 	RoleAgent = "agent"
 	RoleNote  = "note"
+)
+
+// The texts of a note in place of an answer. Load knows a note of a file
+// written before Turn.Ends was kept by them.
+const (
+	NoAnswerPrefix = "No answer: "
+	WaitsForYou    = waitsPrefix + ": Terminal brings it to the front."
+
+	// The rest of WaitsForYou was another text in an older version.
+	waitsPrefix = "The agent waits for you in its tab"
 )
 
 // Session is one conversation: the host session it holds, what it is about,
@@ -118,6 +129,20 @@ func (s Session) Merge(other Session) Session {
 	return newer
 }
 
+// Answer adds t, the answer to the last prompt or the note in its place, unless
+// it is there already: another instance that waited for it can have added it.
+func (s *Session) Answer(t Turn) {
+	for _, held := range slices.Backward(s.Turns) {
+		if held.Role == RoleYou {
+			break
+		}
+		if held.Role == t.Role && held.Text == t.Text {
+			return
+		}
+	}
+	s.Turns = append(s.Turns, t)
+}
+
 // joinTurns is turns with each one of others that it does not hold, in the
 // order of their time. Two instances that wait for one answer each record it
 // at a time of their own, so an answer or a note is the same turn when it says
@@ -165,7 +190,8 @@ func path(dir, storeDir string) string {
 // Load returns the conversations of the store at storeDir kept in dir, in
 // the order they were saved, without those older than MaxAge at now. A store
 // with no file has none. A conversation kept before NamedIssues was has named
-// the issues it is about.
+// the issues it is about, and a note kept before Turn.Ends was is known by its
+// text.
 func Load(dir, storeDir string, now time.Time) ([]Session, error) {
 	data, err := os.ReadFile(path(dir, storeDir))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -183,6 +209,11 @@ func Load(dir, storeDir string, now time.Time) ([]Session, error) {
 		if now.Sub(s.Updated) <= MaxAge {
 			if s.ContextSent && s.NamedIssues == nil {
 				s.NamedIssues = slices.Clone(s.IssueIDs)
+			}
+			for i, t := range s.Turns {
+				if t.Role == RoleNote && (strings.HasPrefix(t.Text, NoAnswerPrefix) || strings.HasPrefix(t.Text, waitsPrefix)) {
+					s.Turns[i].Ends = true
+				}
 			}
 			kept = append(kept, s)
 		}

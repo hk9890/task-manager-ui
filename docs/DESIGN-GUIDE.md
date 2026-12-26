@@ -1202,8 +1202,9 @@ conversation with one coding agent, over the live screen
   agent took counts: a prompt is marked sent, and the context delivered, when the start or the prompt succeeds; a prompt that
   did not arrive leaves the context to go with the next one.
   When the window opens on a conversation whose last sent prompt has no answer, because a store
-  switch dropped the wait, one scoped `Host.Read` fills in the answer when the agent is idle, and
-  a wait runs when it is still at work (`core.CatchUp`). A note after the prompt, such as the one of a
+  switch dropped the wait or another interface sent the prompt, a scoped wait and read fill in the
+  answer (`core.CatchUp`). The wait also runs when the last poll shows the agent idle: that poll can
+  be older than the prompt. A note after the prompt, such as the one of a
   refused second prompt, does not stop this; the note of a turn with no answer does.
 - Escape hides the window; the agent keeps working. An answer, a failed start or a prompt that did
   not arrive, while the window is hidden or shows another conversation, raises a report
