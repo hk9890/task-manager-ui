@@ -184,7 +184,7 @@ func (s *Server) beginStep(w http.ResponseWriter, r *http.Request, conv *core.Co
 			run = func() { s.notify("Already resuming "+titleOf(step.Agent), false) }
 		}
 	case core.ChatCloses:
-		closing := s.agentState.CloseStep(step.Agent)
+		closing := s.agentState.CloseStep(&s.conversations, step.Agent)
 		return func() {
 			if hidden != "" {
 				w.Header().Set("HX-Trigger", hidden)

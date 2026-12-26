@@ -895,6 +895,37 @@ func TestARefusedPromptDoesNotHideTheAnswerOfTheOneBefore(t *testing.T) {
 	}
 }
 
+// From a prompt to its answer a close of the agent asks first, though the last
+// poll is from before the prompt. Another agent closes at once.
+func TestACloseAsksWhileAPromptWaitsForItsAnswer(t *testing.T) {
+	t.Parallel()
+	f := newFlow(t, idleAgent)
+	f.conv.Kept.Session = idleAgent.Session
+	leads := func(when string, want AgentCloseStep) {
+		t.Helper()
+		if got := f.agents.CloseStep(f.conversations, idleAgent); got != want {
+			t.Errorf("%s: step %v, want %v", when, got, want)
+		}
+		if got := f.agents.CloseStep(f.conversations, agent.Agent{Ref: "demo:home:8", Status: agent.Idle}); got != CloseAgentNow {
+			t.Errorf("%s: another agent: step %v, want %v", when, got, CloseAgentNow)
+		}
+	}
+	leads("before the prompt", CloseAgentNow)
+	work := f.prepare(t, "why")
+	leads("during the send", CloseAgentAsks)
+	f.conversations.LeaveStore()
+	leads("back in the store, before its file is read", CloseAgentAsks)
+	f.conversations.Take(quiet, f.services.ReadConversations())
+	f.record(work.Run(context.Background()))
+	leads("during the turn", CloseAgentAsks)
+	f.answer()
+	leads("after the answer", CloseAgentNow)
+
+	if got, want := CloseAgentQuestion(idleAgent), idleAgent.Title()+" is running. Close it anyway?"; got != want {
+		t.Errorf("the question is %q, want %q", got, want)
+	}
+}
+
 // Back in the store before the start ended, the conversation is the one that
 // the start is for: it takes no second prompt, and then has the agent.
 func TestAStartLandsInTheConversationOfAStoreOpenedAgain(t *testing.T) {

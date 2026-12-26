@@ -160,7 +160,7 @@ func (m *Model) requestAgentClose(a agent.Agent) tea.Cmd {
 	if m.services.Agents == nil {
 		return m.showToast("No agent host: agents are off", toaster.StyleWarn)
 	}
-	switch m.agentState.CloseStep(a) {
+	switch m.agentState.CloseStep(&m.agentConvs, a) {
 	case core.CloseAgentWaits:
 		return m.showToast("Not closed: the agent is being resumed. Try again once it is up.", toaster.StyleWarn)
 	case core.CloseAgentUnlinks:

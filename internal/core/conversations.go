@@ -30,6 +30,15 @@ type Conversation struct {
 // Started reports whether the conversation has an agent, live or gone.
 func (c *Conversation) Started() bool { return c.Kept.Session != "" || c.Agent.Ref != "" }
 
+// heldBy reports whether a is the agent of the conversation. An agent whose
+// harness has not named its session yet is known by its handle alone.
+func (c *Conversation) heldBy(a agent.Agent) bool {
+	if c.Kept.Session != "" {
+		return a.Session == c.Kept.Session
+	}
+	return c.Agent.Ref != "" && a.Ref == c.Agent.Ref
+}
+
 // Title is what the operator calls the conversation: the title of its agent, or
 // its first prompt.
 func (c *Conversation) Title() string {
@@ -160,6 +169,12 @@ func (c *Conversations) Add(conv *Conversation) {
 	if !slices.Contains(c.list, conv) {
 		c.list = slices.Insert(c.list, 0, conv)
 	}
+}
+
+// busyOn reports whether a prompt to a waits for its answer. One on its way since
+// the interface left the store does.
+func (c *Conversations) busyOn(a agent.Agent) bool {
+	return slices.ContainsFunc(slices.Concat(c.list, c.sending), func(conv *Conversation) bool { return conv.Busy && conv.heldBy(a) })
 }
 
 // For is the conversation to open in the context x. A selected agent has its

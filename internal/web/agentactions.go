@@ -248,7 +248,7 @@ func (s *Server) serveAgentClose(w http.ResponseWriter, r *http.Request) {
 	var step core.AgentCloseStep
 	if !s.finish(w, r, func() {
 		a = s.agentNow(a)
-		step = s.agentState.CloseStep(a)
+		step = s.agentState.CloseStep(&s.conversations, a)
 	}) {
 		return
 	}
@@ -279,7 +279,7 @@ func (s *Server) serveAgentUnlink(w http.ResponseWriter, r *http.Request) {
 	var step core.AgentCloseStep
 	if !s.finish(w, r, func() {
 		a = s.agentNow(a)
-		step = s.agentState.CloseStep(a)
+		step = s.agentState.CloseStep(&s.conversations, a)
 	}) {
 		return
 	}

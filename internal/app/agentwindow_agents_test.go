@@ -234,6 +234,39 @@ func TestSessionsAsksBeforeItClosesARunningAgent(t *testing.T) {
 	}
 }
 
+// Right behind a prompt the last poll still says idle. Each close asks first all
+// the same: the host refuses an unforced close of an agent at work.
+func TestACloseRightAfterAPromptAsks(t *testing.T) {
+	for name, keys := range map[string][]string{
+		"window":     {"alt+x"},
+		"sessions":   {"alt+s", "alt+x"},
+		"agents tab": {"esc", "esc", "shift+tab", "alt+x"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			idle := runningOnTab3()
+			idle.Status = agent.Idle
+			m, client, _, _ := agentShell(t, idle)
+			m = pressKey(t, m, "alt+i")
+			m = typeInto(t, m, "status?")
+			m, _ = submitPrompt(t, m)
+
+			for _, key := range keys {
+				m = pressKey(t, m, key)
+			}
+			if !m.showActionModal {
+				t.Fatalf("the close asked nothing; the host got %+v", hostCalls(client, "Close"))
+			}
+			testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Tab 3 is running. Close it anyway?")
+
+			pressKey(t, m, "y")
+			want := []fakes.AgentHostCall{{Method: "Close", Arg: "demo:home:3", Force: true}}
+			if got := hostCalls(client, "Close"); !reflect.DeepEqual(got, want) {
+				t.Errorf("Close calls = %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
 // A key typed right behind the close of a running agent, before any command of the
 // close ran, goes to the question and not to the Board under the window.
 func TestAKeyBehindCloseAgentAnswersTheQuestion(t *testing.T) {
