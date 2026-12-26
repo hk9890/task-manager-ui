@@ -72,7 +72,7 @@ func TestUpAndDownMoveTheCursorAndStopAtBothEnds(t *testing.T) {
 }
 
 // Left, Right and Enter ask for the neighbour of the selected row's value in
-// the sorted list, and the other value as it is.
+// the sorted list, and for no other value.
 func TestStepKeysAskForTheNeighbourAndWrap(t *testing.T) {
 	t.Parallel()
 
@@ -87,16 +87,16 @@ func TestStepKeysAskForTheNeighbourAndWrap(t *testing.T) {
 		key           tea.KeyPressMsg
 		want          ChangeMsg
 	}{
-		{"right steps the theme", firstTheme, firstSet, rowTheme, keyRight, ChangeMsg{Theme: themes[1], Glyphs: firstSet}},
-		{"enter steps the theme as right does", firstTheme, firstSet, rowTheme, keyEnter, ChangeMsg{Theme: themes[1], Glyphs: firstSet}},
-		{"left steps the theme back", themes[1], firstSet, rowTheme, keyLeft, ChangeMsg{Theme: firstTheme, Glyphs: firstSet}},
-		{"right wraps after the last theme", lastTheme, firstSet, rowTheme, keyRight, ChangeMsg{Theme: firstTheme, Glyphs: firstSet}},
-		{"left wraps before the first theme", firstTheme, firstSet, rowTheme, keyLeft, ChangeMsg{Theme: lastTheme, Glyphs: firstSet}},
-		{"right steps the glyph set", firstTheme, firstSet, rowGlyphs, keyRight, ChangeMsg{Theme: firstTheme, Glyphs: sets[1]}},
-		{"right wraps after the last glyph set", firstTheme, lastSet, rowGlyphs, keyEnter, ChangeMsg{Theme: firstTheme, Glyphs: firstSet}},
-		{"left wraps before the first glyph set", firstTheme, firstSet, rowGlyphs, keyLeft, ChangeMsg{Theme: firstTheme, Glyphs: lastSet}},
-		{"left with num lock on steps the theme back", themes[1], firstSet, rowTheme, testui.Press("numlock+left"), ChangeMsg{Theme: firstTheme, Glyphs: firstSet}},
-		{"the keypad's enter steps the theme as enter does", firstTheme, firstSet, rowTheme, testui.Press("kpenter"), ChangeMsg{Theme: themes[1], Glyphs: firstSet}},
+		{"right steps the theme", firstTheme, firstSet, rowTheme, keyRight, ChangeMsg{"theme", themes[1]}},
+		{"enter steps the theme as right does", firstTheme, firstSet, rowTheme, keyEnter, ChangeMsg{"theme", themes[1]}},
+		{"left steps the theme back", themes[1], firstSet, rowTheme, keyLeft, ChangeMsg{"theme", firstTheme}},
+		{"right wraps after the last theme", lastTheme, firstSet, rowTheme, keyRight, ChangeMsg{"theme", firstTheme}},
+		{"left wraps before the first theme", firstTheme, firstSet, rowTheme, keyLeft, ChangeMsg{"theme", lastTheme}},
+		{"right steps the glyph set", firstTheme, firstSet, rowGlyphs, keyRight, ChangeMsg{"glyphs", sets[1]}},
+		{"right wraps after the last glyph set", firstTheme, lastSet, rowGlyphs, keyEnter, ChangeMsg{"glyphs", firstSet}},
+		{"left wraps before the first glyph set", firstTheme, firstSet, rowGlyphs, keyLeft, ChangeMsg{"glyphs", lastSet}},
+		{"left with num lock on steps the theme back", themes[1], firstSet, rowTheme, testui.Press("numlock+left"), ChangeMsg{"theme", firstTheme}},
+		{"the keypad's enter steps the theme as enter does", firstTheme, firstSet, rowTheme, testui.Press("kpenter"), ChangeMsg{"theme", themes[1]}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -125,7 +125,7 @@ func TestSetValuesIsWhatTheNextStepStartsFrom(t *testing.T) {
 	m := newModel(t, themes[0], "unicode")
 	m.SetValues(themes[1], "unicode")
 
-	if change := press(t, m, keyRight); change == nil || change.Theme != themes[2] {
+	if change := press(t, m, keyRight); change == nil || change.Value != themes[2] {
 		t.Fatalf("asked for %+v, want the theme %q", change, themes[2])
 	}
 	if view := m.View("dev", "", ""); !strings.Contains(view, themes[1]) {

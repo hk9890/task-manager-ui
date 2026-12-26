@@ -153,6 +153,39 @@
     location.reload();
   };
 
+  // A post of this page can open the new store itself. The page waits for the
+  // answer, and one that leads to another page leaves nothing to decide.
+  const posts = new Set();
+  let leaving = false;
+  let newStore = "";
+
+  const leaveOldStore = () => {
+    if (!newStore || posts.size > 0 || leaving) return;
+    // The first part of the number is one process of the app.
+    const switched = newStore.split("-")[0] === page.store.split("-")[0];
+    if (hasChangedText()) {
+      const why = !switched ? "taskmgr-ui was started again"
+        : page.storeName ? `This page belongs to the store ${page.storeName}, which is not open now`
+        : "A store was opened in another tab";
+      show(`${why}, so this page cannot save. Copy your text and load the page again.`);
+    } else if (switched) {
+      location.assign("/board");
+    } else {
+      loadAgain();
+    }
+  };
+
+  document.addEventListener("htmx:before:request", (event) => {
+    const { ctx } = event.detail;
+    if (ctx.request.method === "POST") posts.add(ctx);
+  });
+  document.addEventListener("htmx:finally:request", (event) => {
+    const { ctx } = event.detail;
+    if (!posts.delete(ctx)) return;
+    leaving ||= Boolean(ctx.hx?.redirect);
+    leaveOldStore();
+  });
+
   const receive = (event) => {
     since = event.lastEventId;
     const [topic, value] = event.data.split(" ");
@@ -160,18 +193,8 @@
     if (topic === "store" && value !== page.store) {
       following = false;
       stream.close();
-      // The first part of the number is one process of the app.
-      const switched = value.split("-")[0] === page.store.split("-")[0];
-      if (hasChangedText()) {
-        const why = !switched ? "taskmgr-ui was started again"
-          : page.storeName ? `This page belongs to the store ${page.storeName}, which is not open now`
-          : "A store was opened in another tab";
-        show(`${why}, so this page cannot save. Copy your text and load the page again.`);
-      } else if (switched) {
-        location.assign("/board");
-      } else {
-        loadAgain();
-      }
+      newStore = value;
+      leaveOldStore();
     }
     for (const region of document.querySelectorAll("[data-topics]")) {
       if (region.dataset.topics.split(" ").includes(topic)) refresh(region.id);

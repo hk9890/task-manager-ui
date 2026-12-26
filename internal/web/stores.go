@@ -16,6 +16,8 @@ type storesView struct {
 	// Problem is why no store is open, nil when one is.
 	Problem   *problemView
 	BesideTUI bool
+	// ListError is why the stores could not be listed, empty when they were.
+	ListError string
 	Stores    []storeView
 	// Sync is the sync state of this machine, empty when it has none.
 	Sync string
@@ -46,11 +48,22 @@ type createStoreView struct {
 func (s *Server) serveStores(w http.ResponseWriter, r *http.Request) {
 	store := storeOf(r.Context())
 	entries, sync, err := s.listStores(store.services.StoreCatalog)
-	if s.writeReadError(w, r, err, "failed to list central task-manager stores", "The stores could not be listed") {
+	const record, failure = "failed to list central task-manager stores", "The stores could not be listed"
+	// The whole page is drawn without the list too: with no store open every
+	// page leads here, and a local store needs no list to be created.
+	fatal := err
+	if !isRegionRequest(r) {
+		fatal = nil
+	}
+	if s.writeReadError(w, r, fatal, record, failure) {
 		return
 	}
 
 	view := storesView{BesideTUI: s.opts.BesideTUI, Sync: sync}
+	if err != nil {
+		s.log.Warn(record, "error", err.Error())
+		view.ListError = failure + ": " + displaytext.Lines(err.Error())
+	}
 	if !store.isOpen() {
 		problem := noStoreProblem(store.startup)
 		view.Problem = &problem

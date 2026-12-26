@@ -120,7 +120,8 @@ main > h1 + .problem { margin-top: .7rem; }
 .create h2, .settings h2, .problem h2 { font-size: 1rem; }
 .create label { display: grid; gap: .2rem; width: 100%; }
 .create input { width: 100%; padding: .45rem .7rem; font: inherit; color: var(--text); background: var(--base); border: 1px solid var(--overlay1); border-radius: .4rem; }
-.create .refusal { padding-left: .6rem; border-left: 3px solid var(--red); }
+.stores .refusal { margin-top: .7rem; }
+.stores .refusal, .create .refusal { padding-left: .6rem; border-left: 3px solid var(--red); }
 .settings form { margin-top: 1.2rem; }
 .settings button { margin: .5rem .3rem 0 0; }
 .settings button[aria-pressed="true"] { font-weight: 700; border-color: var(--mauve); box-shadow: inset 0 -2px var(--mauve); }

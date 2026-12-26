@@ -18,20 +18,22 @@ import (
 // border, the padding and the severity glyph.
 const toastMargin = 10
 
-// applyConfigChange makes a theme and a glyph set the ones in use: checked,
+// applyConfigChange makes a theme or a glyph set the one in use: checked,
 // written to the config file, then applied. The file comes first, so a write
 // that fails changes nothing and the screen keeps showing what is drawn.
 //
 // It runs in Update and not in a command: styles.Apply assigns the package
 // variables every renderer reads, and View reads them on this goroutine.
 func (m *Model) applyConfigChange(change configscreenmode.ChangeMsg) tea.Cmd {
-	key, value := "theme", change.Theme
-	if change.Glyphs != m.services.Config.UI.Glyphs {
-		key, value = "glyphs", change.Glyphs
+	ui := m.services.Config.UI
+	if change.Key == "theme" {
+		ui.Theme = change.Value
+	} else {
+		ui.Glyphs = change.Value
 	}
-	err := m.services.WriteUIConfig(key, value)
+	err := m.services.WriteUIConfig(change.Key, change.Value)
 	if err == nil {
-		err = styles.Apply(change.Theme, change.Glyphs, m.runtime.ColorProfile)
+		err = styles.Apply(ui.Theme, ui.Glyphs, m.runtime.ColorProfile)
 	}
 	if err != nil {
 		m.logger().Error("failed to change the ui configuration", "path", m.services.ConfigPath, "error", err.Error())
@@ -43,9 +45,8 @@ func (m *Model) applyConfigChange(change configscreenmode.ChangeMsg) tea.Cmd {
 		return m.showToast("Config not changed:\n"+strings.Join(reason, "\n"), toaster.StyleError)
 	}
 
-	m.services.Config.UI.Theme = change.Theme
-	m.services.Config.UI.Glyphs = change.Glyphs
-	m.configScreen.SetValues(change.Theme, change.Glyphs)
+	m.services.Config.UI = ui
+	m.configScreen.SetValues(ui.Theme, ui.Glyphs)
 	// A light theme renders markdown in another glamour style and a glyph set
 	// draws tokens of another width, so the text under a stored scroll offset
 	// may be shorter now. A resize clamps the offsets, and so does this.

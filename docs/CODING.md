@@ -254,8 +254,10 @@ central store. `--repo=memory` has no store to ask, so it keeps the target direc
 ### Switching stores
 
 `cmd/` resolves the store the app starts on. Every later store is opened in-process through
-`storecatalog.Catalog.Open` and made active by `Model.bindStore` (`internal/app/model.go`):
-[decision 0002](decisions/0002-a-store-switch-happens-inside-the-running-program.md). Core
+`storecatalog.Catalog.Open`:
+[decision 0002](decisions/0002-a-store-switch-happens-inside-the-running-program.md). The terminal
+interface makes it active by `Model.bindStore` (`internal/app/model.go`), as the rules below say; the
+web interface has its own switch ([The web interface](#the-web-interface)). Core
 Architectural Rule 3 still holds: each repository instance is bound to one store, and switching
 replaces it.
 

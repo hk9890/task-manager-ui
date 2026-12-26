@@ -8,7 +8,8 @@
 {{end}}
 
 {{define "region"}}<div id="region" class="stores" data-topics="issues" hx-sync="this:abort">
-{{if .Stores}}<table>
+{{if .ListError}}<p class="refusal">{{.ListError}}</p>
+{{else if .Stores}}<table>
 <thead><tr><th scope="col">Name</th><th scope="col">Path</th><th scope="col">State</th><td></td></tr></thead>
 <tbody>
 {{range .Stores}}<tr id="store-{{.Name}}">

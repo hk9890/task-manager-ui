@@ -353,6 +353,29 @@ func TestWithNoStoreEveryPageLeadsToTheStores(t *testing.T) {
 	}
 }
 
+// A list that cannot be read hides neither the reason for no store nor the
+// forms.
+func TestAFailedListKeepsTheReasonAndTheForms(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, t.TempDir(), func(o *Options) {
+		o.Startup = core.Startup{UnresolvedStore: "No task-manager store for /tmp/x", StorelessDir: "/tmp/x"}
+	})
+	h.catalog.Err = errors.New("the registry is <b>broken")
+	w := h.get("/stores")
+	if w.Code != http.StatusOK {
+		t.Errorf("status %d, want 200", w.Code)
+	}
+	assertHas(t, w.Body.String(), "No task-manager store for /tmp/x", `id="create-local"`, `id="create-central"`,
+		"The stores could not be listed: the registry is &lt;b&gt;broken")
+	if strings.Contains(w.Body.String(), "No central task-manager stores are registered") {
+		t.Error("the page says that there are no stores, and it could not read them")
+	}
+	if got := len(h.logged.records(t, "failed to list central task-manager stores")); got != 1 {
+		t.Errorf("%d records, want 1", got)
+	}
+}
+
 func TestTheCreateFormMakesAStoreAndOpensIt(t *testing.T) {
 	t.Parallel()
 
