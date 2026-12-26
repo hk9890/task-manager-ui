@@ -125,8 +125,8 @@ func TestOnTheBoardTheContextIsTheQueryResult(t *testing.T) {
 
 	testui.AssertContainsAll(t, plainShell(m), "query ready · 1 open issue", "issue tm-1")
 	m = pressKey(t, m, "alt+d")
-	if len(m.agentWin.conv.Chips) != 1 {
-		t.Errorf("chips after alt+d = %+v, want one", m.agentWin.conv.Chips)
+	if len(m.agentWin.chat.Chips) != 1 {
+		t.Errorf("chips after alt+d = %+v, want one", m.agentWin.chat.Chips)
 	}
 }
 
@@ -140,7 +140,7 @@ func TestADragInTheWindowAsksAboutTheAnswer(t *testing.T) {
 	m = pressKey(t, m, "alt+i")
 	m = typeInto(t, m, "how slow?")
 	m = pressKey(t, m, "enter")
-	conv := m.agentWin.conv
+	conv := m.agentWin.chat.Conv
 
 	x, y := testui.FindCell(t, testui.View(m), "two seconds")
 	end := x + len("two seconds") - 1
@@ -151,7 +151,7 @@ func TestADragInTheWindowAsksAboutTheAnswer(t *testing.T) {
 		t.Fatal("a drag in the window opened no selection menu")
 	}
 	m = pressKey(t, m, "enter")
-	if m.agentWin.conv != conv || !strings.Contains(plainShell(m), "selection ·") {
+	if m.agentWin.chat.Conv != conv || !strings.Contains(plainShell(m), "selection ·") {
 		t.Fatalf("Ask left the conversation or added no selection chip:\n%s", plainShell(m))
 	}
 
@@ -182,14 +182,14 @@ func TestNewDuringAPromptKeepsTheSelectionForTheNewAgent(t *testing.T) {
 	m = send(t, m, testui.Drag(end, y))
 	m = send(t, m, testui.Release(end, y))
 	m = pressKey(t, m, "enter")
-	old := m.agentWin.conv
+	old := m.agentWin.chat.Conv
 	m = typeInto(t, m, "first")
 	inFlight := m.submitAgentInput()
 
 	m = pressKey(t, m, "alt+n")
 	m = applyMessages(t, m, runBatch(inFlight))
-	if m.agentWin.conv == old || !old.Kept.ContextSent {
-		t.Fatalf("fixture: new conversation %v, old prompt delivered %v; want both", m.agentWin.conv != old, old.Kept.ContextSent)
+	if m.agentWin.chat.Conv == old || !old.Kept.ContextSent {
+		t.Fatalf("fixture: new conversation %v, old prompt delivered %v; want both", m.agentWin.chat.Conv != old, old.Kept.ContextSent)
 	}
 	m = typeInto(t, m, "second")
 	pressKey(t, m, "enter")
@@ -322,7 +322,7 @@ func TestAnUnreadableSessionFileIsNotOverwritten(t *testing.T) {
 func TestAConversationOfAStoreLeftIsNotFollowed(t *testing.T) {
 	m, client, _, _ := agentShell(t)
 	m = pressKey(t, m, "alt+i")
-	c := m.agentWin.conv
+	c := m.agentWin.chat.Conv
 	stale := m.storeEpoch - 1
 
 	m = send(t, m, promptDeliveredMsg{epoch: stale, delivery: core.PromptDelivery{Conv: c, Agent: startedOnTab9(), Started: true}})

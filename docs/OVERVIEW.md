@@ -32,7 +32,8 @@ internal/
                           last message of each agent, with when it is read again (lastmessages.go).
                           What an agent gets of the context (agentcontext.go), the text of its
                           prompts and the status line of its answers (agentprompt.go), the agent
-                          conversations of the store (conversations.go), and the flow of one
+                          conversations of the store (conversations.go), one of them on screen with
+                          its context and its controls (chat.go), and the flow of one
                           prompt, from the send to the answer (agentflow.go).
                           What the lists show: the filter text (query.go), the reads and their
                           order (lists.go) and the rows of the Agents tab (agentrows.go). Also

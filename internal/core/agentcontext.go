@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
@@ -29,9 +30,12 @@ type AgentContext struct {
 	LinkedAgents []agent.Agent
 	// Agent is the selected agent, nil for none.
 	Agent *agent.Agent
-	// SelectedText is the text the operator selected, on one line and without
-	// what the interface draws around it.
+	// SelectedText is the text the operator selected, without what the
+	// interface draws around it. The agent gets it on one line.
 	SelectedText string
+	// WholeBoard says the context is the Board with no filter
+	// (ConversationPrompt).
+	WholeBoard bool
 }
 
 // ContextChip is one part of what the agent gets of the context: an issue,
@@ -77,8 +81,8 @@ func (x AgentContext) Chips() []ContextChip {
 		chips = append(chips, ContextChip{Label: "issue " + displaytext.OneLine(issue.ID), IssueIDs: []string{issue.ID},
 			Issue: true, Closed: issue.Status == domain.StatusClosed})
 	}
-	if x.SelectedText != "" {
-		chips = append(chips, ContextChip{Label: fmt.Sprintf("selection · %d chars", utf8.RuneCountInString(x.SelectedText)), Text: x.SelectedText})
+	if text := strings.Join(strings.Fields(x.SelectedText), " "); text != "" {
+		chips = append(chips, ContextChip{Label: fmt.Sprintf("selection · %d chars", utf8.RuneCountInString(text)), Text: text})
 	}
 	return chips
 }

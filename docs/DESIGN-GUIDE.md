@@ -1167,7 +1167,7 @@ conversation with one coding agent, over the live screen
   and with an empty line the request is to wait for the operator. The window stays on the
   conversation and reads the answer of that first prompt.
 - `Close agent` hides the window and closes the agent as `close_agent` does on the Agents tab,
-  or unlinks a gone one; while a resume of its session runs it does neither (`Model.unlinkSession`). Before the first prompt there is no agent: it drops the new
+  or unlinks a gone one; while a resume of its session runs it does neither (`core.Chat.Close`). Before the first prompt there is no agent: it drops the new
   conversation and hides the window.
 - `Sessions` lists the sessions of the store's project, in the list at the foot of the
   transcript, as the intents are listed: first

@@ -632,18 +632,11 @@ func (m *Model) QueryText() string { return m.query.Text() }
 // ShownOpen is the open issues the query leaves, column by column up to In
 // Progress, at most limit of them, and how many there are in all.
 func (m *Model) ShownOpen(limit int) (issues []domain.IssueSummary, total int) {
-	for i, col := range m.columns {
-		if i > inProgressColumnIndex {
-			break
-		}
-		total += len(col.shown)
-		for _, issue := range col.shown {
-			if len(issues) < limit {
-				issues = append(issues, issue)
-			}
-		}
+	var open [][]domain.IssueSummary
+	for _, col := range m.columns[:inProgressColumnIndex+1] {
+		open = append(open, col.shown)
 	}
-	return issues, total
+	return core.FirstOpen(open, limit)
 }
 
 // ClearQuery empties the query, which the shell asks for on Escape. cleared is

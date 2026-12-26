@@ -25,6 +25,7 @@ type flow struct {
 	agents        *AgentState
 	conversations *Conversations
 	conv          *Conversation
+	chat          *Chat
 }
 
 func newFlow(t *testing.T, live ...agent.Agent) *flow {
@@ -35,8 +36,9 @@ func newFlow(t *testing.T, live ...agent.Agent) *flow {
 	f := &flow{
 		services: Services{Repo: repo, Agents: host, ProjectRoot: "/project", AgentSessions: t.TempDir(), ActiveStorePath: "/stores/a"},
 		host:     host, repo: repo, agents: polled(t, live...), conversations: &Conversations{},
-		conv: &Conversation{Chips: AgentContext{Issue: selectedIssue("demo-1", "open")}.Chips()},
 	}
+	f.chat = &Chat{Conv: &Conversation{}, Chips: AgentContext{Issue: selectedIssue("demo-1", "open")}.Chips()}
+	f.conv = f.chat.Conv
 	f.conversations.Load(quiet, f.services.AgentSessions, f.services.ActiveStorePath)
 	return f
 }
@@ -46,7 +48,7 @@ var quiet = slog.New(slog.DiscardHandler)
 // prepare prepares the prompt text, and runs its save.
 func (f *flow) prepare(t *testing.T, text string) PromptWork {
 	t.Helper()
-	work, ok := f.services.PreparePrompt(quiet, f.agents, f.conversations, f.conv, PromptRequest{Shown: text, Text: text})
+	work, ok := f.services.PreparePrompt(quiet, f.agents, f.conversations, f.conv, PromptRequest{Shown: text, Text: text, Chips: f.chat.Chips})
 	if !ok {
 		t.Fatalf("the prompt %q was refused: %+v", text, f.conv.Kept.Turns)
 	}
@@ -57,7 +59,7 @@ func (f *flow) prepare(t *testing.T, text string) PromptWork {
 // deliver sends the prompt text and records how it ended.
 func (f *flow) deliver(t *testing.T, text string) DeliveryResult {
 	t.Helper()
-	return ApplyDelivery(f.agents, f.prepare(t, text).Run(context.Background()))
+	return ApplyDelivery(f.agents, f.prepare(t, text).Run(context.Background()), f.chat)
 }
 
 // answer waits for the turn of the last prompt and records its answer.
@@ -92,7 +94,7 @@ func TestAPreparedPromptIsInTheTranscriptBeforeItIsSent(t *testing.T) {
 	f := newFlow(t)
 
 	work, ok := f.services.PreparePrompt(quiet, f.agents, f.conversations, f.conv,
-		PromptRequest{Shown: "/review", Text: "Review demo-1.", MayChange: true})
+		PromptRequest{Shown: "/review", Text: "Review demo-1.", Chips: f.chat.Chips, MayChange: true})
 
 	kept := f.conv.Kept
 	if !ok || !f.conv.Busy || !f.agents.Working() || len(f.host.Calls()) != 0 {
@@ -294,7 +296,7 @@ func TestASelectedTextGoesUntilTheAgentTookIt(t *testing.T) {
 	const selection = "selected this text on screen: \"two seconds\""
 	f := newFlow(t, idleAgent)
 	f.conv.Kept.Session = idleAgent.Session
-	f.conv.Chips = AgentContext{SelectedText: "two seconds"}.Chips()
+	f.chat.Chips = AgentContext{SelectedText: "two seconds"}.Chips()
 
 	f.host.PromptErr = errors.New("revier is down")
 	f.deliver(t, "why?")

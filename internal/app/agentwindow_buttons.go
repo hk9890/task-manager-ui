@@ -2,14 +2,11 @@ package app
 
 import (
 	"slices"
-	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/core"
-	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/ui/agentwindow"
 )
@@ -54,7 +51,8 @@ func (m *Model) pressButton(b windowButton) tea.Cmd {
 	w := &m.agentWin
 	switch b {
 	case buttonNew:
-		w.conv, w.mayChange, w.sessions, w.scroll = &core.Conversation{Chips: slices.Clone(w.conv.Chips)}, false, false, 0
+		w.chat.New()
+		w.sessions, w.scroll = false, 0
 		return nil
 	case buttonSessions:
 		return m.toggleSessions()
@@ -163,22 +161,12 @@ func (m Model) sessionsKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 // showSession puts the window on the session of entry.
 func (m *Model) showSession(entry core.SessionEntry) tea.Cmd {
-	w := &m.agentWin
-	if entry.Conv != nil {
-		read := m.showSaved(entry.Conv)
-		if entry.Agent.Ref != "" {
-			entry.Conv.Agent = entry.Agent
-		}
-		return batchCmds(read, m.catchUp(entry.Conv))
+	chat := &m.agentWin.chat
+	chat.ShowSession(&m.agentConvs, entry)
+	if entry.Conv == nil {
+		return m.join(chat.Conv)
 	}
-	w.conv, w.primary, w.mayChange, w.wholeBoard = m.agentConvs.OfAgent(entry.Agent), nil, false, false
-	w.conv.Chips = nil
-	if entry.Issue != nil {
-		w.primary = &domain.IssueDetail{Summary: *entry.Issue}
-		w.conv.Chips = core.AgentContext{Issue: w.primary}.Chips()
-		w.conv.Kept.IssueIDs = []string{entry.Issue.ID}
-	}
-	return m.join(w.conv)
+	return batchCmds(m.readSavedIssues(entry.Conv), m.catchUp(entry.Conv))
 }
 
 // sessionToTerminal continues the entry under the cursor in its tab.
@@ -187,12 +175,7 @@ func (m *Model) sessionToTerminal() tea.Cmd {
 	if !ok {
 		return nil
 	}
-	if entry.Conv != nil && entry.Agent.Ref == "" {
-		if live, isLive := m.agentState.AgentOf(entry.Conv); isLive {
-			return m.focusOneAgent(live)
-		}
-	}
-	return m.terminalOf(entry.Agent, entry.Session())
+	return m.runChatStep(m.agentWin.chat.SessionTerminal(&m.agentState, entry))
 }
 
 // closeSession closes the live agent of the entry under the cursor, or
@@ -204,59 +187,29 @@ func (m *Model) closeSession() tea.Cmd {
 	}
 	w := &m.agentWin
 	w.sessions = false
-	if entry.Agent.Ref != "" {
+	step := w.chat.CloseSession(&m.agentState, entry)
+	if step.Kind == core.ChatCloses {
 		w.visible = false
-		return m.requestAgentClose(entry.Agent)
 	}
-	if entry.Conv != nil {
-		if live, isLive := m.agentState.AgentOf(entry.Conv); isLive {
-			w.visible = false
-			return m.requestAgentClose(live)
-		}
-	}
-	return m.unlinkSession(entry.Session())
+	return m.runChatStep(step)
 }
 
-// unlinkSession unlinks the gone agent of session. Until a poll answered, an
-// agent not seen may still run: an unlink would take the labels of a live
-// agent.
-func (m *Model) unlinkSession(session string) tea.Cmd {
-	switch {
-	case session == "":
-		m.note("This conversation has no agent to close or unlink.")
-		return nil
-	case m.agentState.Resuming(session):
-		// The resume opens a tab on the session: an unlink now would leave
-		// that agent running and linked to no issue.
-		m.note("Not closed: the agent is being resumed. Try again once it is up.")
-		return nil
-	case !m.agentState.Known():
-		m.note("Not unlinked: the agents of the project are not known yet. Try again in a few seconds.")
-		return nil
+// runChatStep does what a control of the window leads to.
+func (m *Model) runChatStep(step core.ChatStep) tea.Cmd {
+	switch step.Kind {
+	case core.ChatPrompts:
+		m.agentWin.input = ""
+		return m.sendPrompt(step.Prompt, true)
+	case core.ChatFocuses:
+		return m.focusOneAgent(step.Agent)
+	case core.ChatResumes:
+		return m.resumeAgent(step.Agent)
+	case core.ChatCloses:
+		return m.requestAgentClose(step.Agent)
+	case core.ChatUnlinks:
+		return m.unlinkGoneAgent(step.Agent)
 	}
-	return m.unlinkGoneAgent(agent.GoneAgent(session))
-}
-
-// terminalOf continues the session in the agent's tab: it brings a live
-// agent to the front, and resumes a gone session first.
-func (m *Model) terminalOf(a agent.Agent, session string) tea.Cmd {
-	switch {
-	case a.Ref != "" && a.Status != agent.Gone:
-		return m.focusOneAgent(a)
-	case session == "":
-		m.note("This conversation has no agent yet.")
-		return nil
-	case !m.agentState.Known():
-		// Until a poll answered, a session not seen may still be open: a
-		// resume would open a second tab on it.
-		m.note("Not opened: the agents of the project are not known yet. Try again in a few seconds.")
-		return nil
-	}
-	gone := agent.GoneAgent(session)
-	if a.Title() != "" {
-		gone.Label, gone.Name = a.Label, a.Name
-	}
-	return m.resumeAgent(gone)
+	return nil
 }
 
 // toTerminal continues the window's conversation in the agent's tab. Before
@@ -264,56 +217,17 @@ func (m *Model) terminalOf(a agent.Agent, session string) tea.Cmd {
 // line typed, and brings its tab to the front.
 func (m *Model) toTerminal() tea.Cmd {
 	w := &m.agentWin
-	c := w.conv
-	if live, ok := m.agentState.AgentOf(c); ok {
-		return m.focusOneAgent(live)
-	}
-	// The agent is not live: a session is resumed; a start whose harness
-	// named no session has nothing to resume.
-	if c.Kept.Session != "" || c.Agent.Ref != "" {
-		return m.terminalOf(agent.Agent{Label: c.Agent.Label, Name: c.Agent.Name}, c.Kept.Session)
-	}
-	if c.Busy {
-		m.note("The agent is starting. Wait for it.")
-		return nil
-	}
-	request := strings.TrimSpace(w.input)
-	shown, mayChange := request, w.mayChange
-	switch {
-	case request == "":
-		request = "Read the context, then wait for the operator's instructions in this terminal."
-		shown = "Continue in the terminal."
-	case strings.HasPrefix(request, "/"):
-		prompt, ok := m.intentPrompt(request)
-		if !ok {
-			return nil
-		}
-		request, mayChange = prompt, true
-	}
-	w.input = ""
-	return m.sendPrompt(shown, request, mayChange, true)
+	return m.runChatStep(w.chat.Terminal(m.services, &m.agentState, w.input))
 }
 
 // closeConversationAgent closes the agent of the window's conversation, as
 // close_agent does on the Agents tab, and unlinks a gone one. Before the
 // first prompt there is no agent: the new conversation is dropped.
 func (m *Model) closeConversationAgent() tea.Cmd {
-	w := &m.agentWin
-	c := w.conv
-	if live, ok := m.agentState.AgentOf(c); ok {
-		w.visible = false
-		return m.requestAgentClose(live)
+	step := m.agentWin.chat.Close(&m.agentState)
+	if step.Kind != core.ChatStays {
+		// A refusal stays on screen as a note.
+		m.agentWin.visible = false
 	}
-	if c.Kept.Session != "" {
-		// The window hides when the unlink goes ahead; a refusal stays on
-		// screen as a note.
-		w.visible = !m.agentState.Known() || m.agentState.Resuming(c.Kept.Session)
-		return m.unlinkSession(c.Kept.Session)
-	}
-	if c.Busy {
-		m.note("The agent is starting. Wait for it.")
-		return nil
-	}
-	w.conv, w.primary, w.visible = nil, nil, false
-	return nil
+	return m.runChatStep(step)
 }

@@ -91,7 +91,7 @@ func TestTheWaitForAnAnswerEndsWithItsStore(t *testing.T) {
 	m.services.Agents = contextHost{client}
 	m = pressKey(t, m, "alt+i")
 	m = typeInto(t, m, "hello")
-	conv := m.agentWin.conv
+	conv := m.agentWin.chat.Conv
 	var waits []tea.Cmd
 	for _, msg := range runBatch(m.submitAgentInput()) {
 		next, wait := m.Update(msg)

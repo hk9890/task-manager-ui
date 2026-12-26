@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
+	"strings"
 	"time"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
@@ -26,6 +26,8 @@ import (
 type PromptRequest struct {
 	// Shown is what the transcript shows, and Text what the agent is asked.
 	Shown, Text string
+	// Chips is the context the prompt carries.
+	Chips []ContextChip
 	// MayChange lets this prompt change the issues. KeptMayChange is the
 	// operator's switch, which the conversation keeps: an intent may change
 	// the issues for its own prompt only.
@@ -98,14 +100,14 @@ func (s Services) PreparePrompt(logger *slog.Logger, agents *AgentState, convers
 	if conv.Kept.Created.IsZero() {
 		conv.Kept.Created = now
 		conv.Kept.Title = req.Shown
-		conv.Kept.IssueIDs = ChipIssueIDs(conv.Chips)
+		conv.Kept.IssueIDs = ChipIssueIDs(req.Chips)
 	}
 	conv.Kept.Updated = now
 	conv.Kept.Revise()
 	conversations.Add(conv)
-	full := ConversationPrompt(conv.Chips, req.Text, req.MayChange, !conv.Kept.ContextSent, req.WholeBoard)
+	full := ConversationPrompt(req.Chips, req.Text, req.MayChange, !conv.Kept.ContextSent, req.WholeBoard)
 	sent := PromptDelivery{Conv: conv, dir: s.AgentSessions, store: s.ActiveStorePath, created: conv.Kept.Created}
-	for _, chip := range conv.Chips {
+	for _, chip := range req.Chips {
 		if chip.Text != "" && !chip.Sent {
 			sent.texts = append(sent.texts, chip.Text)
 		}
@@ -114,7 +116,7 @@ func (s Services) PreparePrompt(logger *slog.Logger, agents *AgentState, convers
 	agents.BeginPrompt()
 	work := PromptWork{Save: conversations.Save(logger, s.AgentSessions, s.ActiveStorePath)}
 
-	host, repo, root, links := s.Agents, s.Repo, s.ProjectRoot, LinkTargets(conv.Chips, req.MayChange)
+	host, repo, root, links := s.Agents, s.Repo, s.ProjectRoot, LinkTargets(req.Chips, req.MayChange)
 	session := conv.Kept.Session
 	switch {
 	case isLive:
@@ -187,7 +189,9 @@ type DeliveryResult struct {
 // what the agent took, and a note of each failure. A conversation whose
 // prompt was taken stays busy until ApplyAnswer. It is for a prompt of the
 // store the interface shows; ApplyLeftDelivery is for one of a store it left.
-func ApplyDelivery(agents *AgentState, d PromptDelivery) DeliveryResult {
+// chats is every chat of the interface: a selected text the agent took is
+// marked on each that shows the conversation.
+func ApplyDelivery(agents *AgentState, d PromptDelivery, chats ...*Chat) DeliveryResult {
 	endDelivery(agents, d)
 	conv := d.Conv
 	if d.Started && d.Agent.Session == "" {
@@ -224,9 +228,44 @@ func ApplyDelivery(agents *AgentState, d PromptDelivery) DeliveryResult {
 		conv.failDelivery(fmt.Sprintf("Not sent: %v", d.Err))
 		result.Outcome = PromptNotSent
 	default:
-		conv.delivered(d.texts)
+		markSent(&conv.Kept)
+		conv.Kept.Revise()
+		for _, chat := range chats {
+			chat.delivered(d)
+		}
 	}
 	return result
+}
+
+// Report says why the prompt has no turn to wait for, for an interface that
+// does not show conv.
+func (r DeliveryResult) Report(conv *Conversation) string {
+	title := displaytext.OneLine(conv.Agent.Title())
+	switch r.Outcome {
+	case NoAgentStarted:
+		return fmt.Sprintf("Could not start an agent: %v", r.Err)
+	case FirstPromptFailed:
+		return fmt.Sprintf("%s started, but the prompt failed: %v", title, r.Err)
+	case PromptNotStartedOn:
+		return title + " did not start on the prompt"
+	}
+	return fmt.Sprintf("Not sent to %s: %v", title, r.Err)
+}
+
+// ReportLeft says how a prompt of a store the interface left ended, and
+// whether it failed. Its answer is not waited for.
+func (d PromptDelivery) ReportLeft() (report string, failed bool) {
+	title, what := displaytext.OneLine(d.Agent.Title()), "prompt"
+	if d.Started {
+		what = "start"
+	}
+	switch {
+	case d.Err != nil:
+		return fmt.Sprintf("The agent %s in the store you left failed: %v", what, d.Err), true
+	case d.LinkErr != nil:
+		return fmt.Sprintf("%s works in the store you left, but is not linked to every issue: %v", title, d.LinkErr), true
+	}
+	return title + " works in the store you left; its answer is not reported", false
 }
 
 // ApplyLeftDelivery is ApplyDelivery for a prompt of a store the interface
@@ -270,18 +309,6 @@ func (c *Conversation) failDelivery(note string) {
 	c.Busy = false
 	c.Note(note)
 	c.Kept.Revise()
-}
-
-// delivered marks what the agent took: the context, the last prompt, and the
-// selected texts it carried.
-func (c *Conversation) delivered(texts []string) {
-	markSent(&c.Kept)
-	c.Kept.Revise()
-	for i := range c.Chips {
-		if slices.Contains(texts, c.Chips[i].Text) {
-			c.Chips[i].Sent = true
-		}
-	}
 }
 
 // markSent marks a kept conversation's context delivered and its last prompt
@@ -352,6 +379,21 @@ func ApplyAnswer(agents *AgentState, a Answer) StatusReport {
 	conv.Kept.Updated = time.Now()
 	conv.Kept.Revise()
 	return report
+}
+
+// Report says how the turn ended, for an interface that does not show the
+// conversation. status is what ApplyAnswer returned.
+func (a Answer) Report(status StatusReport) string {
+	title := displaytext.OneLine(a.Conv.Agent.Title())
+	switch summary := strings.TrimSpace(status.Summary); {
+	case a.Err != nil:
+		return fmt.Sprintf("%s did not answer: %v", title, a.Err)
+	case a.StoppedOn == agent.NeedsYou:
+		return title + " waits for you"
+	case summary != "":
+		return title + " answered: " + summary
+	}
+	return title + " answered"
 }
 
 // CatchUp returns the work that gets the answer conv missed, nil when it
