@@ -17,10 +17,11 @@ import (
 // certifies flows that fail in the real app — the issue editor storing an
 // uppercase label being the concrete case.
 const (
-	maxTitleLen    = 200
-	maxAssigneeLen = 128
-	maxLabelLen    = 64
-	maxLabels      = 64
+	maxTitleLen       = 200
+	maxAssigneeLen    = 128
+	maxCloseReasonLen = 4096
+	maxLabelLen       = 64
+	maxLabels         = 64
 
 	priorityMin = 0
 	priorityMax = 4
@@ -157,6 +158,10 @@ func fieldViolations(operation string, catalogs repository.Catalogs, si *storedI
 		add("assignee", "must not contain control characters")
 	}
 
+	if n := len([]rune(si.closeReason)); n > maxCloseReasonLen {
+		add("close_reason", "must be at most %d characters, got %d", maxCloseReasonLen, n)
+	}
+
 	if len(si.labels) > maxLabels {
 		add("labels", "too many labels: %d (max %d)", len(si.labels), maxLabels)
 	}
@@ -215,6 +220,8 @@ func fieldUnchanged(field string, prev, next *storedIssue) bool {
 		return prev.priority == next.priority
 	case "assignee":
 		return prev.assignee == next.assignee
+	case "close_reason":
+		return prev.closeReason == next.closeReason
 	case "labels":
 		return slices.Equal(prev.labels, next.labels)
 	}

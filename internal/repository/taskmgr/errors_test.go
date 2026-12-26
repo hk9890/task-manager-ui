@@ -76,6 +76,17 @@ func TestMapWriteErrStoreBusySaysTryAgain(t *testing.T) {
 	}
 }
 
+// A write to a moved store fails again on every retry, so its toast says to open
+// the store again. The SDK's own text gives advice for the command line.
+func TestMapWriteErrStoreMovedSaysOpenAgain(t *testing.T) {
+	t.Parallel()
+	moved := fmt.Errorf("%w while this write waited for its lock: /p/.tasks; run the command again", tasks.ErrStoreMoved)
+	want := "update issue: store was moved; open it again"
+	if got := mapWriteErr("update issue", moved).Error(); got != want {
+		t.Errorf("error = %q, want %q", got, want)
+	}
+}
+
 // TestMapWriteErr drives every branch of mapWriteErr — the normalizer for the
 // write methods (CreateIssue, UpdateIssue, CloseIssue, AddComment). The
 // ErrNoStore branch in particular is otherwise unexercised by the suite.
@@ -99,6 +110,7 @@ func TestMapWriteErr(t *testing.T) {
 			Reason:  "denied (exit 1)",
 		}, domain.ErrorCodeHookDenied},
 		{"store busy", fmt.Errorf("%w: /p/.tasks: another writer held the write lock for 10s", tasks.ErrStoreBusy), domain.ErrorCodeTimeout},
+		{"store moved", fmt.Errorf("%w while this write waited for its lock: /p/.tasks; run the command again", tasks.ErrStoreMoved), domain.ErrorCodeNoDatabaseFound},
 		{"unknown", errors.New("boom"), domain.ErrorCodeUnknown},
 	}
 

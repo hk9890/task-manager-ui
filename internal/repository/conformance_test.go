@@ -913,6 +913,61 @@ func TestAddLabelsKeepsTheOtherLabelsConformance(t *testing.T) {
 	}
 }
 
+// TestClearLabelsThenAddConformance pins that a clear starts from no labels and
+// the added and removed labels of the same write still apply.
+func TestClearLabelsThenAddConformance(t *testing.T) {
+	for _, b := range freshBackends(t) {
+		created, err := b.repo.CreateIssue(context.Background(), domain.CreateIssueInput{Title: "cleared", Labels: []string{"alpha", "beta"}})
+		if err != nil {
+			t.Fatalf("%s: CreateIssue: %v", b.name, err)
+		}
+		if err := b.repo.UpdateIssue(context.Background(), created.IssueID, domain.UpdateIssueInput{
+			ClearLabels:  true,
+			AddLabels:    []string{"gamma", "delta"},
+			RemoveLabels: []string{"delta"},
+		}); err != nil {
+			t.Fatalf("%s: UpdateIssue: %v", b.name, err)
+		}
+		detail, err := b.repo.Issue(context.Background(), created.IssueID)
+		if err != nil {
+			t.Fatalf("%s: Issue: %v", b.name, err)
+		}
+		if got := detail.Summary.Labels; !equalStrings(got, []string{"gamma"}) {
+			t.Errorf("%s: labels = %v, want [gamma]", b.name, got)
+		}
+	}
+}
+
+// TestCloseReasonLimitConformance pins the longest close reason, in characters
+// and not in bytes, and that a refused close leaves the issue open.
+func TestCloseReasonLimitConformance(t *testing.T) {
+	const limit = 4096
+	for _, b := range freshBackends(t) {
+		created, err := b.repo.CreateIssue(context.Background(), domain.CreateIssueInput{Title: "long reason"})
+		if err != nil {
+			t.Fatalf("%s: CreateIssue: %v", b.name, err)
+		}
+		err = b.repo.CloseIssue(context.Background(), created.IssueID, domain.CloseIssueInput{Reason: strings.Repeat("ä", limit+1)})
+		var repoErr domain.RepositoryError
+		if !errors.As(err, &repoErr) || repoErr.Code != domain.ErrorCodeValidationFailed {
+			t.Fatalf("%s: CloseIssue over the limit = %v, want code %q", b.name, err, domain.ErrorCodeValidationFailed)
+		}
+		if want := "close_reason: must be at most 4096 characters, got 4097"; repoErr.Message != want {
+			t.Errorf("%s: message = %q, want %q", b.name, repoErr.Message, want)
+		}
+		detail, err := b.repo.Issue(context.Background(), created.IssueID)
+		if err != nil {
+			t.Fatalf("%s: Issue: %v", b.name, err)
+		}
+		if detail.Summary.Status == domain.StatusClosed {
+			t.Errorf("%s: a refused close closed the issue", b.name)
+		}
+		if err := b.repo.CloseIssue(context.Background(), created.IssueID, domain.CloseIssueInput{Reason: strings.Repeat("ä", limit)}); err != nil {
+			t.Errorf("%s: CloseIssue at the limit: %v", b.name, err)
+		}
+	}
+}
+
 // TestRemoveLabelsKeepsTheOtherLabelsConformance pins the label write the
 // issue editor takes: a removed label leaves the set, and a label the write
 // does not name stays, an agent link among them.
