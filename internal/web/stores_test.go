@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/hk9890/task-manager-ui/internal/core"
+	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/repository"
 	memoryrepo "github.com/hk9890/task-manager-ui/internal/repository/memory"
 	"github.com/hk9890/task-manager-ui/internal/storecatalog"
@@ -112,17 +113,27 @@ func TestAReadAcrossASwitchGetsA409(t *testing.T) {
 		"a read that the switch ends": func(ctx context.Context) context.Context { return ctx },
 		"a read that ends well":       context.WithoutCancel,
 	} {
-		for kind, header := range map[string]string{"a page": "", "a region": "true"} {
-			t.Run(name+", "+kind, func(t *testing.T) {
+		for _, tc := range []struct {
+			target, htmx, record string
+			gated                fakes.Method
+		}{
+			{"/board", "", "the board was not read", fakes.MethodDashboard},
+			{"/board", "true", "the board was not read", fakes.MethodDashboard},
+			{"/docs", "", "the docs were not read", fakes.MethodSearch},
+			{"/docs", "true", "the docs were not read", fakes.MethodSearch},
+			{"/search?q=a", "", "the store was not searched", fakes.MethodSearch},
+			{"/search?q=a", "true", "the store was not searched", fakes.MethodSearch},
+		} {
+			t.Run(name+", "+tc.target+", htmx "+tc.htmx, func(t *testing.T) {
 				t.Parallel()
 				var held *fakes.DelayingRepository
 				h := newHarness(t, t.TempDir(), func(o *Options) {
-					held = fakes.NewDelayingDashboardRepository(o.Services.Repo)
+					held = fakes.NewDelayingRepository(o.Services.Repo, tc.gated)
 					o.Services.Repo = contextRepository{held, ends}
 				})
 				h.offer("other")
-				r := h.request(http.MethodGet, "/board")
-				r.Header.Set("HX-Request", header)
+				r := h.request(http.MethodGet, tc.target)
+				r.Header.Set("HX-Request", tc.htmx)
 				answers := make(chan *httptest.ResponseRecorder, 1)
 				go func() { answers <- h.do(r) }()
 				awaitRead(t, held)
@@ -142,7 +153,7 @@ func TestAReadAcrossASwitchGetsA409(t *testing.T) {
 				if got := h.noticeTexts(); !slices.Equal(got, []string{"Opened store other"}) {
 					t.Errorf("the notices are %q, want the switch alone", got)
 				}
-				if got := len(h.logged.records(t, "the board was not read")); got != 0 {
+				if got := len(h.logged.records(t, tc.record)); got != 0 {
 					t.Errorf("%d records of a failed read, want none", got)
 				}
 			})
@@ -150,7 +161,7 @@ func TestAReadAcrossASwitchGetsA409(t *testing.T) {
 	}
 }
 
-// contextRepository reads the board under another context.
+// contextRepository reads the lists under another context.
 type contextRepository struct {
 	repository.Repository
 	change func(context.Context) context.Context
@@ -158,6 +169,10 @@ type contextRepository struct {
 
 func (c contextRepository) Dashboard(ctx context.Context, opts repository.DashboardOptions) (repository.DashboardData, error) {
 	return c.Repository.Dashboard(c.change(ctx), opts)
+}
+
+func (c contextRepository) Search(ctx context.Context, query domain.SearchIssuesQuery) (domain.SearchResultPage, error) {
+	return c.Repository.Search(c.change(ctx), query)
 }
 
 // heldCatalog keeps the open of one store until a test lets it go.
@@ -329,7 +344,7 @@ func TestWithNoStoreEveryPageLeadsToTheStores(t *testing.T) {
 		"a link that does not open": {core.Startup{LinkError: "invalid taskmgr link <b>"}, []string{"Cannot open the link", "invalid taskmgr link &lt;b&gt;"}, 0},
 	} {
 		h := newHarness(t, t.TempDir(), func(o *Options) { o.Startup = tc.start })
-		for _, target := range []string{"/board?q=a", "/issues/demo-1", "/settings"} {
+		for _, target := range []string{"/board?q=a", "/docs", "/search?q=a", "/issues/demo-1", "/settings"} {
 			if w := h.get(target); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/stores" {
 				t.Errorf("%s: %s: %d to %q, want 303 to the stores", name, target, w.Code, w.Header().Get("Location"))
 			}
@@ -342,6 +357,12 @@ func TestWithNoStoreEveryPageLeadsToTheStores(t *testing.T) {
 			t.Errorf("%s: status %d", name, w.Code)
 		}
 		assertHas(t, w.Body.String(), tc.wants...)
+		searched := h.request(http.MethodGet, "/stores")
+		searched.Header.Set("HX-Request", "true")
+		searched.Header.Set("HX-Request-Type", "full")
+		if got := h.do(searched).Header().Get("HX-Replace-Url"); got != "/stores" {
+			t.Errorf("%s: a search in the head leaves the address %q, want the one of the stores", name, got)
+		}
 		if got := strings.Count(w.Body.String(), `hx-post="/stores"`); got != tc.forms {
 			t.Errorf("%s: %d forms to create a store, want %d", name, got, tc.forms)
 		}

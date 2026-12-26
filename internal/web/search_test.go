@@ -152,7 +152,7 @@ func TestTheFieldInTheHeadSearchesFromEveryPage(t *testing.T) {
 	}
 	for from, history := range map[string]string{"/board?q=x": "HX-Push-Url", "/search?q=pars": "HX-Replace-Url"} {
 		w := search(from)
-		assertHas(t, w.Body.String(), "<html", "<main>", `id="pages"`)
+		assertHas(t, w.Body.String(), "<html", "<main>", `id="pages"`, `id="stores-link"`, `id="settings-link"`)
 		for _, name := range []string{"HX-Push-Url", "HX-Replace-Url"} {
 			if got := w.Header().Get(name) == "true"; got != (name == history) {
 				t.Errorf("from %s: %s is %q", from, name, w.Header().Get(name))
@@ -229,5 +229,11 @@ func TestTheAddressOfAQueryLinkSearchesWithItsFilter(t *testing.T) {
 	assertHas(t, body, `<a href="/search?all=1&amp;q=a">Remove</a>`)
 	if body := h.get("/search?q=a&all=1").Body.String(); strings.Contains(body, "Remove") || strings.Contains(body, "hidden\" name") {
 		t.Errorf("a search without the link still has its filter:\n%s", body)
+	}
+
+	h.offer("other")
+	assertLeadsToTheBoard(t, h.post("/stores/open", named("other")))
+	if got, want := h.URL(), h.origin()+"/?token="; !strings.HasPrefix(got, want) {
+		t.Errorf("after a store switch the address is %s, want the board", got)
 	}
 }
