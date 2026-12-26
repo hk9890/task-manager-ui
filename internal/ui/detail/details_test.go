@@ -560,8 +560,8 @@ func TestRenderCommentsOrdersNewestFirst(t *testing.T) {
 	}, 80, -1)
 
 	joined := strings.Join(lines, "\n")
-	newIndex := strings.Index(joined, "new · 2026-04-05 11:00")
-	oldIndex := strings.Index(joined, "old · 2026-04-05 10:00")
+	newIndex := strings.Index(joined, "new · 2026-04-05 12:00")
+	oldIndex := strings.Index(joined, "old · 2026-04-05 11:00")
 	if newIndex == -1 || oldIndex == -1 {
 		t.Fatalf("expected both comment headers, got:\n%s", joined)
 	}
@@ -585,8 +585,8 @@ func TestRenderCommentsTieBreakByIDDescending(t *testing.T) {
 	}, 80, -1)
 
 	joined := strings.Join(lines, "\n")
-	bIndex := strings.Index(joined, "bravo · 2026-04-05 10:00")
-	aIndex := strings.Index(joined, "alpha · 2026-04-05 10:00")
+	bIndex := strings.Index(joined, "bravo · 2026-04-05 11:00")
+	aIndex := strings.Index(joined, "alpha · 2026-04-05 11:00")
 	if aIndex == -1 || bIndex == -1 {
 		t.Fatalf("expected both comment headers, got:\n%s", joined)
 	}

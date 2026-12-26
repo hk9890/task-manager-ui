@@ -160,8 +160,5 @@ func hasLogIndicator(line string) bool {
 
 // FormatTime is a time of an issue or a comment as Detail writes it.
 func FormatTime(ts time.Time) string {
-	if ts.IsZero() {
-		return "unknown time"
-	}
-	return ts.Format(timeLayout)
+	return emptyFallback(core.LocalTime(ts), "unknown time")
 }

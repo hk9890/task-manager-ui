@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/core"
@@ -14,8 +13,6 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/repository"
 )
-
-const timeLayout = "2006-01-02 15:04"
 
 type issueView struct {
 	ID          string
@@ -164,7 +161,7 @@ func commentBy(comment domain.IssueComment) string {
 	if by == "" {
 		by = "unknown"
 	}
-	if at := timeText(comment.CreatedAt); at != "" {
+	if at := core.LocalTime(comment.CreatedAt); at != "" {
 		by += " · " + at
 	}
 	return by
@@ -177,10 +174,10 @@ func issueFields(detail domain.IssueDetail) []fieldView {
 	for _, field := range []fieldView{
 		{"Assignee", detail.Summary.Assignee},
 		{"Owner", detail.Creator},
-		{"Created", timeText(detail.Summary.CreatedAt)},
-		{"Updated", timeText(detail.Summary.UpdatedAt)},
+		{"Created", core.LocalTime(detail.Summary.CreatedAt)},
+		{"Updated", core.LocalTime(detail.Summary.UpdatedAt)},
 		{"Duration", core.OpenDuration(detail)},
-		{"Closed", timeText(detail.ClosedAt)},
+		{"Closed", core.LocalTime(detail.ClosedAt)},
 		{"Close reason", detail.CloseReason},
 	} {
 		if field.Text = strings.TrimSpace(displaytext.Lines(field.Text)); field.Text != "" {
@@ -188,11 +185,4 @@ func issueFields(detail domain.IssueDetail) []fieldView {
 		}
 	}
 	return fields
-}
-
-func timeText(at time.Time) string {
-	if at.IsZero() {
-		return ""
-	}
-	return at.Format(timeLayout)
 }
