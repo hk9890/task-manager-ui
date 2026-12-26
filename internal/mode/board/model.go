@@ -952,9 +952,9 @@ func (m *Model) moveRowCmd(delta int) tea.Cmd {
 }
 
 // pageRows is the number of issues a page key moves the selection by: the
-// issues a column shows at the current height.
+// issues the focused column shows at the current height.
 func (m *Model) pageRows() int {
-	return max(1, m.sectionItemCapacity()/issuerow.Height)
+	return max(1, m.issueRows(m.focusedColumn)/issuerow.Height)
 }
 
 func (m *Model) selectionChangedCmd() tea.Cmd {

@@ -44,7 +44,7 @@ func TestPageKeyBeforeTheFirstSizeMovesByTheDefaultWindow(t *testing.T) {
 
 	var l List
 	moved, handled := l.MoveKey(keys, testui.Press("pgdown"), stateOf(&l, 40, 0))
-	if !moved || !handled || l.SelectedRow != pageRows(0) || pageRows(0) != 10 {
+	if !moved || !handled || l.SelectedRow != 10 {
 		t.Fatalf("page down with no height: moved %v, handled %v, row %d; want the ten rows of the default window", moved, handled, l.SelectedRow)
 	}
 
@@ -106,5 +106,8 @@ func TestTheWindowLeavesTheLinesOfAWrappedErrorOut(t *testing.T) {
 	l.Move(11, state)
 	if l.SelectedRow != 11 || l.ScrollOffset != 10 {
 		t.Errorf("row %d at offset %d, want row 11 at offset 10", l.SelectedRow, l.ScrollOffset)
+	}
+	if got := pageRows(state); got != 2 {
+		t.Errorf("a page is %d rows, want the 2 that are drawn", got)
 	}
 }

@@ -40,7 +40,7 @@ func (l *List) Clamp(state uiboard.State) {
 	// on its own a list that shrank under a scrolled offset keeps the offset and
 	// draws its last rows with the ones above unreachable until the operator
 	// moves up. MaxOffset counts the lines the renderer draws, as capacity does.
-	content := capacity(state.Height) - uiboard.ErrorRows(state, column)
+	content := capacity(state)
 	column.SelectedRow = l.SelectedRow
 	column.ScrollOffset = min(l.ScrollOffset, uiboard.MaxOffset(column, content, state.Now))
 	l.ScrollOffset = uiboard.EnsureVisible(column, content, state.Now)
@@ -65,7 +65,7 @@ func (l *List) Move(delta int, state uiboard.State) (moved bool) {
 // is false for every other key.
 func (l *List) MoveKey(keys config.ResolvedKeyBindings, msg tea.KeyPressMsg, state uiboard.State) (moved, handled bool) {
 	rows := len(state.Columns[0].Rows)
-	page := pageRows(state.Height)
+	page := pageRows(state)
 
 	var delta int
 	switch {
@@ -157,18 +157,19 @@ func (l *List) SelectedID(rows []domain.IssueSummary) string {
 	return ""
 }
 
-// capacity returns the number of content rows a column holds in a frame of
-// height lines. It mirrors the board's section capacity; which of those rows
-// are issues is uiboard.EnsureVisible's business.
-func capacity(height int) int {
-	if height == 0 {
-		return defaultCapacity
+// capacity returns the number of content rows the column of state holds under
+// its error. It mirrors the board's section capacity; which of those rows are
+// issues is uiboard.EnsureVisible's business.
+func capacity(state uiboard.State) int {
+	rows := defaultCapacity
+	if state.Height != 0 {
+		rows = uiboard.ContentRows(state.Height)
 	}
-	return uiboard.ContentRows(height)
+	return rows - uiboard.ErrorRows(state, state.Columns[0])
 }
 
 // pageRows is the number of rows a page key moves the selection by: the rows
-// the column shows at that height.
-func pageRows(height int) int {
-	return max(1, capacity(height)/issuerow.Height)
+// the column shows.
+func pageRows(state uiboard.State) int {
+	return max(1, capacity(state)/issuerow.Height)
 }

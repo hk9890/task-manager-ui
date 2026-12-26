@@ -1868,6 +1868,9 @@ func TestMoveRowUnderAWrappedErrorKeepsTheSelectionDrawn(t *testing.T) {
 	if got := m.scrollOffset[doneColumnIndex]; got != n-2 {
 		t.Errorf("scroll offset at the last issue = %d, want %d", got, n-2)
 	}
+	if got := m.pageRows(); got != 2 {
+		t.Errorf("a page is %d issues, want the 2 that are drawn", got)
+	}
 }
 
 // TestClampScrollOffsetsKeepsTheSelectedRowInsideTheWindow pins the offset
