@@ -311,7 +311,8 @@ func key(s Session) string {
 
 // Save writes the conversations of the store at storeDir to dir, readable by
 // the operator alone. It writes a temporary file and renames it, so a crash
-// leaves the old file whole.
+// leaves the old file whole. The data is synced before the rename, so a power
+// loss does not leave the name on an empty file.
 func Save(dir, storeDir string, sessions []Session) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return err
@@ -328,6 +329,9 @@ func Save(dir, storeDir string, sessions []Session) error {
 	_, err = tmp.Write(data)
 	if err == nil {
 		err = tmp.Chmod(fileMode)
+	}
+	if err == nil {
+		err = tmp.Sync()
 	}
 	if closeErr := tmp.Close(); err == nil {
 		err = closeErr
