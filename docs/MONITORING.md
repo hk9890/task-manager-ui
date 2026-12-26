@@ -111,6 +111,20 @@ the Detail footer reads `launchers off: project path missing`; the refusal write
 no record. Re-point the entry by running
 `taskmgr store move --relink --to <store>` from the project's new location.
 
+### Configuration records of a failed start
+
+A start that stops at its configuration writes one of these ERROR records (`component=startup`, with
+`error`) to the log and to stderr, and exits `1` before an interface runs:
+
+- `failed to load config` (with `path` too, empty without `--config`) — the config file could not be read
+  or parsed, or it holds a value that is refused. `error` names the file.
+- `invalid launcher configuration` — a launcher definition is unsafe or malformed
+  (`core.ValidateLauncherDefinitions`).
+- `invalid ui configuration` — the theme or the glyph set is not a known one (`styles.Apply`).
+- `failed to encode resolved config` — `--print-config` could not write the config as YAML.
+
+`--check-config` and `--print-config` write the first three for the same configurations as a start does.
+
 ### What a healthy run logs after startup
 
 These, all expected:
