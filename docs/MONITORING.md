@@ -151,12 +151,12 @@ and errors reach stderr too.
   `no_database_found` also draws the fatal-error screen; an unreadable or corrupt
   store shows nothing on screen and the board simply renders whatever the first
   `Dashboard` call returned.
-- `dashboard refresh failed; keeping the last loaded columns` (WARN) — the rows on the
+- `dashboard refresh failed; keeping the last loaded columns` (WARN, with `error`) — the rows on the
   board are the previous load's.
 - `cardinality threshold exceeded` (WARN) — an active group (Ready, Blocked or In Progress)
   holds more than 500 issues (`dashboard.cardinalityThreshold`). Nothing is truncated and
   nothing is wrong; it is a signal that the column is unusually large.
-- `load-more for Done column failed` (WARN) — a Done page did not arrive. The error is set
+- `load-more for Done column failed` (WARN, with `error`) — a Done page did not arrive. The error is set
   on the Done column, so the operator sees it on screen too
   (`applyLoadMoreClosed`, `internal/mode/board/model.go`).
 - `failed to list central task-manager stores` (`storepicker`) — the store picker could

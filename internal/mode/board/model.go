@@ -595,7 +595,7 @@ func (m *Model) composeFailed(loadErr error) tea.Cmd {
 		m.columns[i].err = loadErr
 	}
 
-	m.logger.Warn("dashboard refresh failed; keeping the last loaded columns", "err", loadErr)
+	m.logger.Warn("dashboard refresh failed; keeping the last loaded columns", "error", loadErr)
 
 	// startReload zeroed the load-more counter for the page-1 reset that never
 	// happened. The rows it described are still on screen, so put it back.
@@ -1055,7 +1055,7 @@ func (m *Model) applyLoadMoreClosed(msg loadMoreClosedDoneMsg) tea.Cmd {
 	m.doneLoadInFlight = false
 
 	if msg.err != nil {
-		m.logger.Warn("load-more for Done column failed", "err", msg.err)
+		m.logger.Warn("load-more for Done column failed", "error", msg.err)
 		m.anchorSearch = nil
 		// Surface the error on the Done column so the user gets feedback.
 		if len(m.columns) > doneColumnIndex {
