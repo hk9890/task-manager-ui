@@ -7,6 +7,7 @@
     403: "taskmgr-ui refused the request. Open the address that it printed.",
     404: "taskmgr-ui does not know this address.",
     409: "This page shows a store that is not open now, or taskmgr-ui was started again. Load the page again.",
+    413: "The text is too long for taskmgr-ui.",
   };
 
   const clearLine = () => document.getElementById("line").replaceChildren();
@@ -125,7 +126,7 @@
     const { target, response } = event.detail.ctx;
     // After a Back that failed, the page is not the one of the address.
     if (target === document.body && !(response?.status < 400)) {
-      document.getElementById("region").dataset.whole = "";
+      document.getElementById("region")?.setAttribute("data-whole", "");
     }
     const id = drawnBy(target);
     const state = stateOf(id);
@@ -135,11 +136,111 @@
 
   // A page with changed text stays when its store number is an old one. The
   // filter is no such text: loadAgain takes it along in the address.
-  const hasChangedText = () =>
-    [...document.querySelectorAll("form:not([role=search]) :is(input, textarea, option)")].some((field) =>
-      field.matches("option")
-        ? field.selected !== field.defaultSelected
-        : field.value !== field.defaultValue || field.checked !== field.defaultChecked);
+  // A form that the server refused holds the typed text as its own.
+  const changedForms = () =>
+    [...document.querySelectorAll("form:not([role=search])")].filter((form) =>
+      "changed" in form.dataset || [...form.querySelectorAll("input, textarea, option")].some((field) =>
+        field.matches("option")
+          ? field.selected !== field.defaultSelected
+          : field.value !== field.defaultValue || field.checked !== field.defaultChecked));
+  const hasChangedText = () => changedForms().length > 0;
+
+  // The browser asks before it leaves a changed form. The tab keeps the text of
+  // a new comment instead, for each issue of each store.
+  let saved = false;
+  const isChanged = () => changedForms().some((form) => !("draft" in form.dataset));
+  addEventListener("beforeunload", (event) => {
+    if (!saved && isChanged()) event.preventDefault();
+  });
+  // A search in the head draws over the form and leaves no page. With a changed
+  // form it waits for Enter, and then opens its page, so the browser asks.
+  document.addEventListener("htmx:before:request", (event) => {
+    const { target, sourceEvent } = event.detail.ctx;
+    if (!target.matches("main") || !isChanged()) return;
+    event.preventDefault();
+    if (sourceEvent.type === "submit") location.assign(`/search?${new URLSearchParams(new FormData(sourceEvent.target))}`);
+  });
+
+  const newComment = () => document.querySelector("[data-draft] textarea");
+  const draftKey = () => `draft ${page.storeName} ${newComment().form.getAttribute("hx-post")}`;
+  const showDraft = () => {
+    if (newComment()) newComment().value = sessionStorage.getItem(draftKey()) ?? newComment().value;
+  };
+  showDraft();
+  // Back from a search in the head draws the field again.
+  document.addEventListener("htmx:after:swap", (event) => {
+    if (event.detail.ctx.target.matches("main, body")) showDraft();
+  });
+  document.addEventListener("input", (event) => {
+    if (event.target.closest("[data-draft]")) sessionStorage.setItem(draftKey(), event.target.value);
+  });
+
+  // A refusal leaves its reason and the typed text in the form.
+  const emptyDraft = () => {
+    const field = newComment();
+    sessionStorage.removeItem(draftKey());
+    field.closest("form").querySelector(".refusal")?.remove();
+    field.defaultValue = "";
+    field.value = "";
+  };
+
+  // The tab also keeps the text that it sent until the answer comes. A page left
+  // before that does not get the answer, so the next one looks for the text in
+  // the comments. A send that still runs on this page has its answer to come.
+  const sentKey = () => `sent ${draftKey()}`;
+  const dropSentDraft = () => {
+    const field = newComment();
+    if (!field || field.matches(":disabled")) return;
+    const text = sessionStorage.getItem(sentKey());
+    if (text === null) return;
+    if (![...document.querySelectorAll(".comment")].some(({ dataset }) => dataset.text === text.trim())) return;
+    sessionStorage.removeItem(sentKey());
+    if (field.value === text) emptyDraft();
+  };
+  dropSentDraft();
+  document.addEventListener("htmx:after:swap", dropSentDraft);
+  document.addEventListener("htmx:before:request", (event) => {
+    if (event.detail.ctx.sourceElement.matches("[data-draft]")) sessionStorage.setItem(sentKey(), newComment().value);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    // A refusal needs the dialog that sent the form.
+    if (event.key === "Escape" && document.querySelector("dialog[open] fieldset:disabled")) event.preventDefault();
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && event.target.matches("input, select, textarea")) {
+      event.preventDefault();
+      event.target.form?.requestSubmit();
+    }
+  });
+
+  document.addEventListener("htmx:after:request", (event) => {
+    const { sourceElement, response, hx } = event.detail.ctx;
+    if (hx.redirect) saved = true;
+    if (sourceElement.matches("[data-draft]")) sessionStorage.removeItem(sentKey());
+    if (response.status !== 204 || !sourceElement.matches("form")) return;
+    if ("draft" in sourceElement.dataset) emptyDraft();
+    sourceElement.closest("dialog")?.close();
+  });
+
+  // The foot of a page is the part that stays at the end of the window. The
+  // notices stand over it, whatever its height.
+  const feet = new ResizeObserver(([{ target }]) => {
+    if (target.isConnected) document.documentElement.style.setProperty("--foot", `${target.offsetHeight}px`);
+  });
+  const followFoot = () => {
+    const foot = document.querySelector("[data-foot]");
+    feet.disconnect();
+    if (foot) feet.observe(foot);
+    else document.documentElement.style.removeProperty("--foot");
+  };
+  followFoot();
+  document.addEventListener("htmx:after:swap", followFoot);
+
+  // A dialog comes from the server when it is asked for, and goes when it
+  // closes.
+  document.addEventListener("htmx:after:swap", () => {
+    document.querySelector("#dialog dialog:not([open])")?.showModal();
+  });
+  document.addEventListener("close", (event) => event.target.remove(), true);
 
   // htmx puts a filter in the address after its answer only, so one typed while
   // the server was away is not there yet.

@@ -124,6 +124,7 @@ func (h *harness) get(target string) *httptest.ResponseRecorder {
 func (h *harness) post(target string, fields url.Values) *httptest.ResponseRecorder {
 	r := h.request(http.MethodPost, target)
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("HX-Request", "true")
 	r.Body = io.NopCloser(strings.NewReader(fields.Encode()))
 	return h.do(r)
 }

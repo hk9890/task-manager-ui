@@ -11,6 +11,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
+	"github.com/hk9890/task-manager-ui/internal/repository"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	uiissueedit "github.com/hk9890/task-manager-ui/internal/ui/issueedit"
 )
@@ -35,6 +36,20 @@ func issueValues() core.IssueValues {
 	return core.IssueValues{Title: "Fix the header", Status: "open", Type: "bug", Priority: 1, Assignee: "hans", Labels: "ui, docs", Text: "first line\nsecond line"}
 }
 
+func formOf(values core.IssueValues) core.IssueForm { return core.IssueForm{Before: values} }
+
+func catalogs() repository.Catalogs {
+	var offered repository.Catalogs
+	for _, name := range statuses {
+		offered.Statuses = append(offered.Statuses, domain.StatusOption{Name: name})
+	}
+	for _, name := range types {
+		offered.Types = append(offered.Types, domain.TypeOption{Name: name})
+	}
+	return offered
+}
+
+// open opens the editor on the values of opts, with the choices of the store.
 func open(t *testing.T, opts Options) *Model {
 	t.Helper()
 
@@ -45,7 +60,11 @@ func open(t *testing.T, opts Options) *Model {
 	m := NewModel(keys)
 	m.SetSize(80, 24)
 	opts.IssueID = "tm-1"
-	opts.Statuses, opts.Types = statuses, types
+	shown := opts.Form.Before
+	if opts.Close {
+		shown.Status = domain.StatusClosed
+	}
+	opts.Form = core.NewIssueForm(opts.Form.Before, shown, catalogs())
 	m.Open(opts)
 	return m
 }
@@ -61,7 +80,7 @@ func openOn(t *testing.T, opts Options, field uiissueedit.Field) *Model {
 
 func openEdit(t *testing.T) *Model {
 	t.Helper()
-	return open(t, Options{Kind: KindEdit, Values: issueValues()})
+	return open(t, Options{Kind: KindEdit, Form: formOf(issueValues())})
 }
 
 // press sends keys and pastes the screen must consume and returns the
@@ -112,11 +131,11 @@ func TestFocusWalksEveryFieldOfEachKindAndWraps(t *testing.T) {
 		want []uiissueedit.Field
 	}{
 		{"create", Options{Kind: KindCreate}, []uiissueedit.Field{f.title, f.typ, f.priority, f.assignee, f.labels, f.text, f.save, f.cancel}},
-		{"edit", Options{Kind: KindEdit, Values: issueValues()}, []uiissueedit.Field{f.title, f.status, f.typ, f.priority, f.assignee, f.labels, f.text, f.save, f.cancel}},
-		{"close", Options{Kind: KindEdit, Values: issueValues(), Close: true}, []uiissueedit.Field{f.reason, f.typ, f.priority, f.assignee, f.labels, f.text, f.save, f.cancel, f.title, f.status}},
-		{"an issue closed before", Options{Kind: KindEdit, Values: closedBefore}, []uiissueedit.Field{f.title, f.status, f.typ, f.priority, f.assignee, f.labels, f.text, f.save, f.cancel}},
+		{"edit", Options{Kind: KindEdit, Form: formOf(issueValues())}, []uiissueedit.Field{f.title, f.status, f.typ, f.priority, f.assignee, f.labels, f.text, f.save, f.cancel}},
+		{"close", Options{Kind: KindEdit, Form: formOf(issueValues()), Close: true}, []uiissueedit.Field{f.reason, f.typ, f.priority, f.assignee, f.labels, f.text, f.save, f.cancel, f.title, f.status}},
+		{"an issue closed before", Options{Kind: KindEdit, Form: formOf(closedBefore)}, []uiissueedit.Field{f.title, f.status, f.typ, f.priority, f.assignee, f.labels, f.text, f.save, f.cancel}},
 		{"comment add", Options{Kind: KindCommentAdd}, []uiissueedit.Field{f.text, f.save, f.cancel}},
-		{"comment edit", Options{Kind: KindCommentEdit, Values: core.IssueValues{Text: "a comment"}}, []uiissueedit.Field{f.text, f.save, f.cancel}},
+		{"comment edit", Options{Kind: KindCommentEdit, Form: formOf(core.IssueValues{Text: "a comment"})}, []uiissueedit.Field{f.text, f.save, f.cancel}},
 	}
 	for _, tt := range tests {
 		m := open(t, tt.opts)
@@ -183,7 +202,7 @@ func TestReasonRowFollowsTheStatus(t *testing.T) {
 func TestCloseOpensOnTheReasonAndKeepsTheOldStatusAsBaseline(t *testing.T) {
 	t.Parallel()
 
-	m := open(t, Options{Kind: KindEdit, Values: issueValues(), Close: true})
+	m := open(t, Options{Kind: KindEdit, Form: formOf(issueValues()), Close: true})
 	if m.focus != uiissueedit.FieldReason {
 		t.Errorf("the focus is on %d, want the reason", m.focus)
 	}
@@ -198,7 +217,7 @@ func TestCloseOpensOnTheReasonAndKeepsTheOldStatusAsBaseline(t *testing.T) {
 func TestACloseIsTitledCloseIssue(t *testing.T) {
 	t.Parallel()
 
-	m := openOn(t, Options{Kind: KindEdit, Values: issueValues(), Close: true}, uiissueedit.FieldStatus)
+	m := openOn(t, Options{Kind: KindEdit, Form: formOf(issueValues()), Close: true}, uiissueedit.FieldStatus)
 	if view := plainView(m); !strings.Contains(view, "Close issue tm-1") {
 		t.Fatalf("a close is not titled Close issue tm-1:\n%s", view)
 	}
@@ -215,7 +234,7 @@ func TestReasonOfAnIssueClosedBeforeIsReadOnly(t *testing.T) {
 
 	values := issueValues()
 	values.Status, values.Reason = domain.StatusClosed, "shipped"
-	m := open(t, Options{Kind: KindEdit, Values: values})
+	m := open(t, Options{Kind: KindEdit, Form: formOf(values)})
 
 	view := m.View("v1", "legend")
 	if !strings.Contains(testui.AnsiEscapePattern.ReplaceAllString(view, ""), "shipped") {
@@ -233,7 +252,7 @@ func TestStepsWrapAndAValueOutsideTheCatalogComesFirst(t *testing.T) {
 
 	values := issueValues()
 	values.Type = "legacy"
-	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldType)
+	m := openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldType)
 
 	if got := m.values().Type; got != "legacy" {
 		t.Fatalf("the type opens on %q, want the value of the issue", got)
@@ -265,7 +284,7 @@ func TestStepsWrapAndAValueOutsideTheCatalogComesFirst(t *testing.T) {
 func TestCreateStartsOnTheFirstTypeAndTheGivenPriority(t *testing.T) {
 	t.Parallel()
 
-	m := open(t, Options{Kind: KindCreate, Values: core.IssueValues{Priority: 2}})
+	m := open(t, Options{Kind: KindCreate, Form: formOf(core.IssueValues{Priority: 2})})
 	if got := m.values(); got.Type != "task" || got.Priority != 2 {
 		t.Errorf("a new issue starts on type %q and P%d, want task and P2", got.Type, got.Priority)
 	}
@@ -287,7 +306,7 @@ func TestUpAndDownMoveFieldsOnARowAndTheCursorInTheText(t *testing.T) {
 		t.Fatalf("up from the priority lands on %d, want the type", m.focus)
 	}
 
-	m = openOn(t, Options{Kind: KindEdit, Values: issueValues()}, uiissueedit.FieldText)
+	m = openOn(t, Options{Kind: KindEdit, Form: formOf(issueValues())}, uiissueedit.FieldText)
 	press(t, m, keyDown, testui.Runes("X"), keyUp, testui.Press("home"), testui.Runes("Y"))
 	if m.focus != uiissueedit.FieldText {
 		t.Fatalf("an arrow inside the text left it for %d", m.focus)
@@ -318,7 +337,7 @@ func TestShiftEnterAndShiftBackspaceActAsTheKeysWithoutShift(t *testing.T) {
 		t.Errorf("shift+backspace in the text gives %q, want the last rune deleted", got)
 	}
 
-	m = openOn(t, Options{Kind: KindEdit, Values: issueValues()}, uiissueedit.FieldTitle)
+	m = openOn(t, Options{Kind: KindEdit, Form: formOf(issueValues())}, uiissueedit.FieldTitle)
 	press(t, m, testui.Press("shift+backspace"))
 	if got := m.values().Title; got != "Fix the heade" {
 		t.Errorf("shift+backspace in the title gives %q, want the last rune deleted", got)
@@ -370,7 +389,7 @@ func TestAWrappedLineOfTheTextIsLeftFromItsFirstAndLastRowOnly(t *testing.T) {
 
 	values := issueValues()
 	values.Text = strings.Repeat("word ", 40)
-	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	m := openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText)
 
 	press(t, m, keyDown)
 	if m.focus != uiissueedit.FieldText {
@@ -395,9 +414,9 @@ func TestDownLeavesALastLineThatFillsTheWidthOfTheText(t *testing.T) {
 	for _, before := range []string{"", "short\n"} {
 		for _, inLine := range [][]tea.Msg{nil, {keyEnd}} {
 			values := issueValues()
-			m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+			m := openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText)
 			values.Text = before + strings.Repeat("x", m.text.Width())
-			m = openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+			m = openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText)
 
 			press(t, m, slices.Repeat([]tea.Msg{keyDown}, strings.Count(before, "\n"))...)
 			press(t, m, inLine...)
@@ -419,7 +438,7 @@ func TestDownOnALineThatFillsTheWidthReachesTheLineBelow(t *testing.T) {
 	t.Parallel()
 
 	values := issueValues()
-	width := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText).text.Width()
+	width := openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText).text.Width()
 	tests := []struct {
 		name string
 		full string
@@ -431,7 +450,7 @@ func TestDownOnALineThatFillsTheWidthReachesTheLineBelow(t *testing.T) {
 	}
 	for _, tt := range tests {
 		values.Text = tt.full + "\nbelow"
-		m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+		m := openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText)
 
 		press(t, m, keyRight, keyRight)
 		press(t, m, slices.Repeat([]tea.Msg{keyDown}, tt.rows)...)
@@ -456,10 +475,10 @@ func TestUpOnTheLineUnderAFullLineReachesTheTextOfIt(t *testing.T) {
 	t.Parallel()
 
 	values := issueValues()
-	width := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText).text.Width()
+	width := openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText).text.Width()
 	for _, full := range []string{strings.Repeat("x", width), "aaaa " + strings.Repeat("b", width-5)} {
 		values.Text = full + "\nbelow"
-		m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+		m := openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText)
 
 		press(t, m, keyDown, keyRight, keyRight, keyUp)
 		if m.text.Line() != 0 || m.text.LineInfo().RowOffset != 0 || m.text.Column() != 2 {
@@ -479,11 +498,11 @@ func TestDownOntoARowOfWideCharactersStaysOnTheRow(t *testing.T) {
 	t.Parallel()
 
 	values := issueValues()
-	width := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText).text.Width()
+	width := openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText).text.Width()
 	wide := strings.Repeat("日", width/2)
 
 	values.Text = strings.Repeat("x", width-1) + "\n" + wide + "\nbelow"
-	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	m := openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText)
 	press(t, m, testui.Press("end"), keyDown)
 	if m.text.Line() != 1 || m.text.LineInfo().RowOffset != 0 {
 		t.Fatalf("down from the end of a line onto a row of wide characters: line %d, row %d; want line 1 and row 0",
@@ -495,7 +514,7 @@ func TestDownOntoARowOfWideCharactersStaysOnTheRow(t *testing.T) {
 	}
 
 	values.Text = strings.Repeat("x", width) + wide
-	m = openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	m = openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText)
 	press(t, m, slices.Repeat([]tea.Msg{keyRight}, width-1)...)
 	press(t, m, keyDown)
 	if m.focus != uiissueedit.FieldText || m.text.LineInfo().RowOffset != 1 {
@@ -514,9 +533,9 @@ func TestUpOntoARowOfWideCharactersKeepsTheCursorInTheWindow(t *testing.T) {
 	t.Parallel()
 
 	values := issueValues()
-	width := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText).text.Width()
+	width := openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText).text.Width()
 	values.Text = strings.Repeat("a\n", 6) + strings.Repeat("日", width/2) + strings.Repeat("\n"+strings.Repeat("x", width-1), 8)
-	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	m := openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText)
 
 	press(t, m, testui.Press("ctrl+end"))
 	press(t, m, slices.Repeat([]tea.Msg{keyUp}, 8)...)
@@ -532,9 +551,9 @@ func TestDownOffAFullLastLineKeepsTheWindowOfTheText(t *testing.T) {
 	t.Parallel()
 
 	values := issueValues()
-	width := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText).text.Width()
+	width := openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText).text.Width()
 	values.Text = strings.Repeat("a line\n", 60) + strings.Repeat("x", width)
-	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	m := openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText)
 
 	press(t, m, slices.Repeat([]tea.Msg{keyDown}, 60)...)
 	offset := m.text.ScrollYOffset()
@@ -551,9 +570,9 @@ func TestCtrlNAndCtrlPMoveAsDownAndUp(t *testing.T) {
 
 	ctrlN, ctrlP := testui.Press("ctrl+n"), testui.Press("ctrl+p")
 	values := issueValues()
-	width := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText).text.Width()
+	width := openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText).text.Width()
 	values.Text = strings.Repeat("x", width) + "\nbelow"
-	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	m := openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText)
 
 	press(t, m, keyRight, keyRight, ctrlN)
 	if m.focus != uiissueedit.FieldText || m.text.Line() != 1 || m.text.Column() != 2 {
@@ -570,7 +589,7 @@ func TestCtrlNAndCtrlPMoveAsDownAndUp(t *testing.T) {
 		t.Errorf("ctrl+p on the first line lands on %d, want the labels", m.focus)
 	}
 
-	m = openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	m = openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText)
 	press(t, m, ctrlN, ctrlN)
 	if m.focus != uiissueedit.FieldSave {
 		t.Errorf("ctrl+n on the last line lands on %d, want Save", m.focus)
@@ -586,12 +605,12 @@ func TestPageKeysAndTheWheelLeaveTheEmptyRow(t *testing.T) {
 	t.Parallel()
 
 	values := issueValues()
-	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	m := openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText)
 	width, page := m.text.Width(), m.text.Height()
 	full := strings.Repeat("x", width)
 
 	values.Text = strings.Repeat("a\n", page-1) + full + "\nbelow"
-	m = openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	m = openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText)
 	press(t, m, testui.Press("pgdown"))
 	if m.text.Line() != page-1 || m.textCursorUnderFullLine() {
 		t.Errorf("pgdown onto the empty row: line %d, row %d, column %d; want line %d on its text",
@@ -599,7 +618,7 @@ func TestPageKeysAndTheWheelLeaveTheEmptyRow(t *testing.T) {
 	}
 
 	values.Text = strings.Repeat("a\n", wheelLines-1) + full + "\nbelow"
-	m = openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	m = openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText)
 	x, y := testui.FindCell(t, m.View("v1", "legend"), "Description")
 	m.HandleMouse(mode.MouseMsg{Kind: mode.MouseWheelDown, X: x, Y: y + 1})
 	if m.text.Line() != wheelLines-1 || m.textCursorUnderFullLine() {
@@ -627,7 +646,7 @@ func TestTextOpensOnItsFirstCharacter(t *testing.T) {
 
 	values := issueValues()
 	values.Text = strings.Repeat("a line\n", 60)
-	m := open(t, Options{Kind: KindEdit, Values: values})
+	m := open(t, Options{Kind: KindEdit, Form: formOf(values)})
 
 	if view := plainView(m); strings.Count(view, "a line") != m.text.Height() {
 		t.Fatalf("the text does not fill its %d rows from the first line:\n%s", m.text.Height(), view)
@@ -645,7 +664,7 @@ func TestPageKeysAndTheWheelMoveTheTextCursor(t *testing.T) {
 
 	values := issueValues()
 	values.Text = strings.Repeat("a line\n", 60)
-	m := openOn(t, Options{Kind: KindEdit, Values: values}, uiissueedit.FieldText)
+	m := openOn(t, Options{Kind: KindEdit, Form: formOf(values)}, uiissueedit.FieldText)
 	page := m.text.Height()
 
 	press(t, m, testui.Press("pgdown"))
@@ -674,7 +693,7 @@ func TestAltChordsTypeNothing(t *testing.T) {
 	t.Parallel()
 
 	for _, focus := range []uiissueedit.Field{uiissueedit.FieldTitle, uiissueedit.FieldText} {
-		m := openOn(t, Options{Kind: KindEdit, Values: issueValues()}, focus)
+		m := openOn(t, Options{Kind: KindEdit, Form: formOf(issueValues())}, focus)
 		before := m.values()
 		for _, letter := range "audclbf" {
 			press(t, m, testui.Press("alt+"+string(letter)))
@@ -742,7 +761,7 @@ func TestPasteKeepsTheTextHandlingOfTheWidgets(t *testing.T) {
 func TestPasteIntoASteppedFieldOrDuringASaveChangesNothing(t *testing.T) {
 	t.Parallel()
 
-	m := openOn(t, Options{Kind: KindEdit, Values: issueValues()}, uiissueedit.FieldType)
+	m := openOn(t, Options{Kind: KindEdit, Form: formOf(issueValues())}, uiissueedit.FieldType)
 	press(t, m, testui.Paste("closed"))
 	if got := m.values(); got != issueValues() {
 		t.Errorf("a paste on the type changed the values to %+v", got)
@@ -762,7 +781,7 @@ func TestNoKeyStartsASelectionInTheText(t *testing.T) {
 	t.Parallel()
 
 	for _, name := range []string{"shift+right", "shift+left", "shift+up", "shift+down", "ctrl+shift+right", "alt+shift+left", "ctrl+g", "ctrl+shift+c"} {
-		m := openOn(t, Options{Kind: KindEdit, Values: issueValues()}, uiissueedit.FieldText)
+		m := openOn(t, Options{Kind: KindEdit, Form: formOf(issueValues())}, uiissueedit.FieldText)
 		press(t, m, keyRight, testui.Press(name))
 		if m.text.HasSelection() {
 			t.Errorf("%s started a selection", name)
@@ -867,7 +886,7 @@ func TestStoredTextTheWidgetsNormaliseIsNoChange(t *testing.T) {
 
 	values := issueValues()
 	values.Text = "one\ttab\r\nnext line"
-	m := open(t, Options{Kind: KindEdit, Values: values})
+	m := open(t, Options{Kind: KindEdit, Form: formOf(values)})
 
 	submit := press(t, m, keySave).(SubmitMsg)
 	if submit.Before != submit.After {
@@ -886,7 +905,7 @@ func TestRunesThatArriveTogetherAreTextAlsoWhenTheySpellAKey(t *testing.T) {
 	words := []string{"esc", "tab", "up", "down", "left", "right", "enter", "pgup", "delete", "backspace", "home"}
 	for _, focus := range []uiissueedit.Field{uiissueedit.FieldAssignee, uiissueedit.FieldText} {
 		for _, word := range words {
-			m := openOn(t, Options{Kind: KindEdit, Values: core.IssueValues{Status: "open", Type: "task"}}, focus)
+			m := openOn(t, Options{Kind: KindEdit, Form: formOf(core.IssueValues{Status: "open", Type: "task"})}, focus)
 			press(t, m, testui.Runes(word))
 
 			got := m.values().Assignee

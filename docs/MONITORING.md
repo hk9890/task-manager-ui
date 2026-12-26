@@ -173,9 +173,10 @@ and errors reach stderr too.
   session file (`internal/core/conversations.go`, and `internal/core/agentflow.go` for the store
   the operator left). The window still shows it; it is gone after a restart.
 - `issue write failed` (WARN, with `error`, `cause`, and `issue` where one is known) — the
-  store refused a write or could not take it (`Model.logWriteFailure`, `internal/app/model.go`):
-  an issue editor save, a comment delete, or the agent link label written or removed. The screen
-  shows the refusal, on the issue editor or in a toast. `cause` is the SDK's own text, which the
+  store refused a write or could not take it (`core.LogWriteFailure`, `internal/core/issue_writes.go`):
+  an issue editor save, a comment delete, or the agent link label written or removed. With
+  `component=web`, a write from a page. The screen or the page shows the refusal, on the form or in a
+  toast. `cause` is the SDK's own text, which the
   screen leaves out; for a busy store (`domain.ErrorCodeTimeout`) it names the store directory and
   how long the write waited for the lock.
 - `failed to open task-manager store`, `failed to switch task-manager store` — a store
@@ -218,10 +219,11 @@ and errors reach stderr too.
   `host`, `origin`, `cross-origin`, `login` or `store number`. The requests of one reason in one minute
   make one record, written at the end of that minute or at the stop, so a refusal of just now is not
   in the log yet. `path` is the first path, cut at 200 characters, without its query.
-- `the board was not read`, `an issue was not read`, `the docs were not read`, `a doc was not read`,
-  `the store was not searched` (WARN, `component=web`, with `error`) — the page shows the same cause, an
-  open page as a notice over its old rows. An unknown ID makes no record: the issue page answers 404, or
-  the same notice, and Docs shows its list and says that the store has no such doc.
+- `the board was not read`, `an issue was not read`, `the choices of a form were not read`, `the docs were
+  not read`, `a doc was not read`, `the store was not searched` (WARN, `component=web`, with `error`) —
+  the page shows the same cause, an open page as a notice over its old rows. An unknown ID makes no record:
+  the issue page answers 404, or the same notice, and Docs shows its list and says that the store has no
+  such doc.
 - `store change watch not started; the refresh timer is the only trigger` (WARN, `component=web`, with
   `error`), `store change watch ended; the refresh timer is the only trigger` (WARN, `component=web`) —
   the watch of the web interface on its store is off (`Server.follow`, `internal/web/live.go`). An open

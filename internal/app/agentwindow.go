@@ -515,7 +515,7 @@ func (m *Model) handlePromptDelivered(msg promptDeliveredMsg) tea.Cmd {
 	}
 	result := core.ApplyDelivery(&m.agentState, d)
 	if d.LinkErr != nil {
-		m.logWriteFailure("", d.LinkErr)
+		core.LogWriteFailure(m.logger(), "", d.LinkErr)
 	}
 	c := d.Conv
 	var added, reload tea.Cmd
@@ -565,7 +565,7 @@ func (m *Model) reportLeftStore(d core.PromptDelivery) tea.Cmd {
 		return m.showToast(fmt.Sprintf("The agent %s in the store you left failed: %v", what, d.Err), toaster.StyleError)
 	}
 	if d.LinkErr != nil {
-		m.logWriteFailure("", d.LinkErr)
+		core.LogWriteFailure(m.logger(), "", d.LinkErr)
 		return m.showToast(fmt.Sprintf("%s works in the store you left, but is not linked to every issue: %v", label, d.LinkErr), toaster.StyleError)
 	}
 	return m.showToast(fmt.Sprintf("%s works in the store you left; its answer is not reported", label), toaster.StyleInfo)

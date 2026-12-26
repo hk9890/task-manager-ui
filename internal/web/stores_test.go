@@ -344,13 +344,18 @@ func TestWithNoStoreEveryPageLeadsToTheStores(t *testing.T) {
 		"a link that does not open": {core.Startup{LinkError: "invalid taskmgr link <b>"}, []string{"Cannot open the link", "invalid taskmgr link &lt;b&gt;"}, 0},
 	} {
 		h := newHarness(t, t.TempDir(), func(o *Options) { o.Startup = tc.start })
-		for _, target := range []string{"/board?q=a", "/docs", "/search?q=a", "/issues/demo-1", "/settings"} {
+		for _, target := range []string{"/board?q=a", "/docs", "/search?q=a", "/issues/demo-1", "/issues/new", "/issues/demo-1/edit", "/settings"} {
 			if w := h.get(target); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/stores" {
 				t.Errorf("%s: %s: %d to %q, want 303 to the stores", name, target, w.Code, w.Header().Get("Location"))
 			}
 		}
 		if w := h.post("/settings", setting("theme", "catppuccin-latte")); w.Code != http.StatusUnprocessableEntity {
 			t.Errorf("%s: a setting: %d, want 422", name, w.Code)
+		}
+		for _, target := range []string{"/issues", "/issues/demo-1", "/issues/demo-1/comments", "/issues/demo-1/launch/nvim"} {
+			if w := h.post(target, url.Values{"title": {"x"}, "text": {"x"}}); w.Code != http.StatusUnprocessableEntity {
+				t.Errorf("%s: a post to %s: %d, want 422", name, target, w.Code)
+			}
 		}
 		w := h.get("/stores")
 		if w.Code != http.StatusOK {

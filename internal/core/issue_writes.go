@@ -2,6 +2,8 @@ package core
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -91,6 +93,45 @@ func SaveIssue(ctx context.Context, repo repository.Repository, issueID string, 
 		}
 	}
 	return IssueSave{Wrote: changed || closing, Closed: closing}, nil
+}
+
+// CheckNotClosedSince refuses a change of the status when the issue was closed
+// after the form opened with before. Another status would reopen it and delete
+// a reason that the operator has not seen, and the store ignores a second
+// close and its reason without an error.
+func CheckNotClosedSince(ctx context.Context, repo repository.Repository, issueID string, before, after IssueValues) error {
+	if before.Status == domain.StatusClosed || after.Status == before.Status {
+		return nil
+	}
+	issue, err := repo.Issue(ctx, issueID)
+	switch {
+	case err != nil:
+		return err
+	case issue.Summary.Status != domain.StatusClosed:
+		return nil
+	case after.Status == domain.StatusClosed:
+		return errors.New("the issue is closed already, so the reason is not saved")
+	}
+	return errors.New("the issue was closed after this form opened, so its status is not changed")
+}
+
+// LogWriteFailure records a write the store refused or could not take. An
+// interface shows the refusal; the log also keeps its cause, which the text
+// leaves out — for a busy store, the store and the wait. An error that is no
+// repository error is not a write failure, and is not recorded.
+func LogWriteFailure(log *slog.Logger, issueID string, err error) {
+	var repoErr domain.RepositoryError
+	if !errors.As(err, &repoErr) {
+		return
+	}
+	attrs := []any{"error", err.Error()}
+	if issueID != "" {
+		attrs = append(attrs, "issue", issueID)
+	}
+	if repoErr.Cause != nil {
+		attrs = append(attrs, "cause", repoErr.Cause.Error())
+	}
+	log.Warn("issue write failed", attrs...)
 }
 
 // AddComment adds a comment to an issue.

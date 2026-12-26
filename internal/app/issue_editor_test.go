@@ -397,7 +397,7 @@ func TestSaveOfACommentEditReplacesTheCommentAndNoChangeWritesNothing(t *testing
 
 	open := func(m Model) Model {
 		m.showEditor(editorTarget{kind: issueeditmode.KindCommentEdit, issueID: "tm-1", commentID: "c-1"},
-			issueeditmode.Options{Values: core.IssueValues{Text: "as it was"}})
+			issueeditmode.Options{Form: core.IssueForm{Before: core.IssueValues{Text: "as it was"}}})
 		return m
 	}
 

@@ -21,6 +21,7 @@
 <form class="filter" id="search" role="search" action="/search" method="get" hx-get="/search" hx-trigger="input delay:300ms, submit" hx-target="main" hx-select="main" hx-select-oob="#pages,#stores-link,#settings-link" hx-swap="outerMorph" hx-sync="#region:replace">
 <input type="search" name="q" value="{{.SearchText}}" placeholder="Search the store" aria-label="Search the store" autocomplete="off" spellcheck="false">
 </form>
+<a class="button" href="/issues/new">New issue</a>
 <button class="reload" type="button" hx-post="/reload" hx-swap="none">Reload</button>
 <a class="settings-link" id="settings-link" href="/settings"{{if eq .Tab "/settings"}} aria-current="page"{{end}}>Settings</a>
 <span class="version">{{.Version}}</span>

@@ -1,0 +1,31 @@
+{{define "page"}}<h1 class="form-title">{{.Heading}}</h1>
+{{template "issue-form" .Form}}
+{{end}}
+
+{{define "issue-form"}}<form id="issue-form" class="form" method="post" hx-post="{{.Action}}" hx-target="this" hx-swap="outerHTML" hx-sync="this:drop" hx-disable="find fieldset" autocomplete="off"{{if .Refusal}} data-changed{{end}}>
+{{if .Refusal}}<p class="refusal" role="alert" tabindex="-1" autofocus>{{.Refusal}}</p>
+{{end}}<fieldset>
+{{if .Cancel}}<input type="hidden" name="was-title" value="{{.Before.Title}}">
+<input type="hidden" name="was-status" value="{{.Before.Status}}">
+<input type="hidden" name="was-reason" value="{{.Before.Reason}}">
+<input type="hidden" name="was-type" value="{{.Before.Type}}">
+<input type="hidden" name="was-priority" value="{{.Before.Priority}}">
+<input type="hidden" name="was-assignee" value="{{.Before.Assignee}}">
+<input type="hidden" name="was-labels" value="{{.Before.Labels}}">
+<input type="hidden" name="was-text" value="{{.Before.Text}}">
+{{end}}<label class="wide">Title <input type="text" name="title" value="{{.Values.Title}}"{{if not (or .Refusal .Closing)}} autofocus{{end}}></label>
+{{if .Cancel}}<label>Status <select name="status">{{template "choices" .StatusChoices}}</select></label>
+{{if .ReasonReadOnly}}<div class="reason">Reason <p>{{.Before.Reason}}</p></div>
+{{else}}<label class="reason">Reason <input type="text" name="reason" value="{{.Values.Reason}}"{{if and .Closing (not .Refusal)}} autofocus{{end}}></label>
+{{end}}{{end}}<label>Type <select name="type">{{template "choices" .TypeChoices}}</select></label>
+<label>Priority <select name="priority">{{template "choices" .PriorityChoices}}</select></label>
+<label>Assignee <input type="text" name="assignee" value="{{.Values.Assignee}}"></label>
+<label>Labels <input type="text" name="labels" value="{{.Values.Labels}}" placeholder="comma separated"></label>
+<label class="wide">Description <textarea name="text" rows="16">
+{{.Values.Text}}</textarea></label>
+<div class="actions" data-foot><button type="submit" class="primary">Save</button> {{if .Cancel}}<a class="button" href="{{.Cancel}}">Cancel</a>{{else}}<a class="button" href="/board" data-back>Cancel</a>{{end}}</div>
+</fieldset>
+</form>
+{{end}}
+
+{{define "choices"}}{{range .}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}{{end}}
