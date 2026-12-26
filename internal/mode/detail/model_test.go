@@ -10,7 +10,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
-	"github.com/hk9890/task-manager-ui/internal/ui/detail"
+	uidetail "github.com/hk9890/task-manager-ui/internal/ui/detail"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/issuerow"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
@@ -276,7 +276,7 @@ func TestModelDetailPageDownInTheDependenciesPaneSkipsNoRelation(t *testing.T) {
 	m := Model{
 		selectionID:  "tm-2",
 		targetID:     "tm-2",
-		FocusPane:    detail.FocusPaneDependencies,
+		FocusPane:    uidetail.FocusPaneDependencies,
 		Detail:       issue,
 		BrowserItems: browserItemsFromDependencies(issue),
 	}
@@ -312,7 +312,7 @@ func TestModelDetailPageKeysInTheDependenciesPaneKeepTheCursorDrawn(t *testing.T
 	m := Model{
 		selectionID:  "tm-2",
 		targetID:     "tm-2",
-		FocusPane:    detail.FocusPaneDependencies,
+		FocusPane:    uidetail.FocusPaneDependencies,
 		Detail:       issue,
 		BrowserItems: browserItemsFromDependencies(issue),
 	}
@@ -368,9 +368,9 @@ func TestAPageKeyInTheDependenciesPaneMapsTheLinesInOnePass(t *testing.T) {
 	}
 
 	m := model(30)
-	owner := detail.DependencyLineRelations(m.BrowserItems, m.Detail)
+	owner := uidetail.DependencyLineRelations(m.BrowserItems, m.Detail)
 	for idx := range m.BrowserItems {
-		if got, want := slices.Index(owner, idx), detail.DependencyRefLineIndex(idx, m.BrowserItems, m.Detail); got != want {
+		if got, want := slices.Index(owner, idx), uidetail.DependencyRefLineIndex(idx, m.BrowserItems, m.Detail); got != want {
 			t.Fatalf("relation %d: DependencyLineRelations puts it on line %d, DependencyRefLineIndex on %d", idx, got, want)
 		}
 	}
@@ -392,7 +392,7 @@ func TestModelDetailPageKeysPassTheGroupDividersOfAOneRowDependenciesPane(t *tes
 	m := Model{
 		selectionID:  "tm-2",
 		targetID:     "tm-2",
-		FocusPane:    detail.FocusPaneDependencies,
+		FocusPane:    uidetail.FocusPaneDependencies,
 		Detail:       issue,
 		BrowserItems: browserItemsFromDependencies(issue),
 	}
@@ -455,7 +455,7 @@ func TestModelDetailPaneFocusMovesWithArrowKeys(t *testing.T) {
 	if consumed, _ := m.HandleKey(testui.Press("left"), 80, 10); !consumed {
 		t.Fatal("expected left key to be consumed in detail mode")
 	}
-	if got := m.focusPane(); got != detail.FocusPaneDependencies {
+	if got := m.focusPane(); got != uidetail.FocusPaneDependencies {
 		t.Fatalf("expected left from content to focus dependencies pane, got %v", got)
 	}
 
@@ -463,28 +463,28 @@ func TestModelDetailPaneFocusMovesWithArrowKeys(t *testing.T) {
 	if consumed, _ := m.HandleKey(testui.Press("left"), 80, 10); !consumed {
 		t.Fatal("expected left key to be consumed")
 	}
-	if got := m.focusPane(); got != detail.FocusPaneBrowser {
+	if got := m.focusPane(); got != uidetail.FocusPaneBrowser {
 		t.Fatalf("expected left from content to focus browser when present, got %v", got)
 	}
 
 	if consumed, _ := m.HandleKey(testui.Press("left"), 80, 10); !consumed {
 		t.Fatal("expected left key to be consumed")
 	}
-	if got := m.focusPane(); got != detail.FocusPaneBrowser {
+	if got := m.focusPane(); got != uidetail.FocusPaneBrowser {
 		t.Fatalf("expected left from browser to stay on browser, got %v", got)
 	}
 
 	if consumed, _ := m.HandleKey(testui.Press("right"), 80, 10); !consumed {
 		t.Fatal("expected right key to be consumed")
 	}
-	if got := m.focusPane(); got != detail.FocusPaneContent {
+	if got := m.focusPane(); got != uidetail.FocusPaneContent {
 		t.Fatalf("expected right from browser to focus content, got %v", got)
 	}
 
 	if consumed, _ := m.HandleKey(testui.Press("right"), 80, 10); !consumed {
 		t.Fatal("expected right key to be consumed")
 	}
-	if got := m.focusPane(); got != detail.FocusPaneContent {
+	if got := m.focusPane(); got != uidetail.FocusPaneContent {
 		t.Fatalf("expected right from content to stay on content, got %v", got)
 	}
 }
@@ -499,7 +499,7 @@ func TestModelDetailScrollBindingsMoveRelatedSelectionWhenRelatedFocused(t *test
 	m := Model{
 		selectionID: "tm-1",
 		targetID:    "tm-1",
-		FocusPane:   detail.FocusPaneBrowser,
+		FocusPane:   uidetail.FocusPaneBrowser,
 		BrowserItems: []domain.IssueReference{
 			{ID: "tm-1", Title: "One"},
 			{ID: "tm-2", Title: "two"},
@@ -547,7 +547,7 @@ func TestModelDetailEnterOnRelatedPaneEmitsOpenRelatedIssueMsg(t *testing.T) {
 	m := Model{
 		selectionID:          "tm-1",
 		targetID:             "tm-1",
-		FocusPane:            detail.FocusPaneBrowser,
+		FocusPane:            uidetail.FocusPaneBrowser,
 		BrowserSelectedIndex: 1,
 		BrowserItems: []domain.IssueReference{
 			{ID: "tm-1", Title: "One"},
@@ -798,7 +798,7 @@ func TestModelApplyLoadedDetailClearsBrowserWhenNoParentGroupContext(t *testing.
 		browserGroupParentID: "tm-parent",
 		BrowserItems:         []domain.IssueReference{{ID: "tm-parent"}, {ID: "tm-child"}},
 		BrowserSelectedIndex: 1,
-		FocusPane:            detail.FocusPaneBrowser,
+		FocusPane:            uidetail.FocusPaneBrowser,
 	}
 
 	m.ApplyLoadedDetail("tm-child", domain.IssueDetail{Summary: domain.IssueSummary{ID: "tm-child"}})
@@ -812,7 +812,7 @@ func TestModelApplyLoadedDetailClearsBrowserWhenNoParentGroupContext(t *testing.
 	if m.BrowserSelectedIndex != -1 {
 		t.Fatalf("expected browser selection reset to -1, got %d", m.BrowserSelectedIndex)
 	}
-	if m.FocusPane != detail.FocusPaneContent {
+	if m.FocusPane != uidetail.FocusPaneContent {
 		t.Fatalf("expected focus to move back to content when browser absent, got %v", m.FocusPane)
 	}
 }
@@ -1365,7 +1365,7 @@ func TestDetailsDependencyScrollOffsetAdvancesWithSelection(t *testing.T) {
 	m := Model{
 		selectionID: "tm-main",
 		targetID:    "tm-main",
-		FocusPane:   detail.FocusPaneDependencies,
+		FocusPane:   uidetail.FocusPaneDependencies,
 		Detail: domain.IssueDetail{
 			Summary:   domain.IssueSummary{ID: "tm-main", Title: "Main"},
 			BlockedBy: blockedBy,
@@ -1395,7 +1395,7 @@ func TestDetailsDependencyScrollOffsetAdvancesWithSelection(t *testing.T) {
 	paneInner := max(1, height-2) // three-pane: height-2 = 18
 	offset := m.DependenciesScrollOffset
 	if m.BrowserSelectedIndex >= 0 {
-		lineIdx := detail.DependencyRefLineIndex(m.BrowserSelectedIndex, m.BrowserItems, m.Detail)
+		lineIdx := uidetail.DependencyRefLineIndex(m.BrowserSelectedIndex, m.BrowserItems, m.Detail)
 		if lineIdx >= 0 && (lineIdx < offset || lineIdx >= offset+paneInner) {
 			t.Errorf("selection line %d not in window [%d, %d)", lineIdx, offset, offset+paneInner)
 		}
@@ -1460,7 +1460,7 @@ func TestRenderDetailChildrenAnchoredToBaseDetail(t *testing.T) {
 
 	// Verify the rendered view shows Children group with correct count in the deps pane.
 	// Use a wide terminal for layout stability.
-	view := m.View(detail.InspectorThreeColumnMinWidth, 24, false, 0)
+	view := m.View(uidetail.InspectorThreeColumnMinWidth, 24, false, 0)
 	plain := testui.Plain(view)
 	if !strings.Contains(plain, "Children · 2") {
 		t.Errorf("expected 'Children · 2' in rendered deps pane, got:\n%s", plain)
@@ -1521,7 +1521,7 @@ func TestDrillFromDepsFocusRetainedOnRealLoadWithDeps(t *testing.T) {
 	m := Model{
 		selectionID: "tm-parent",
 		targetID:    "tm-parent",
-		FocusPane:   detail.FocusPaneDependencies,
+		FocusPane:   uidetail.FocusPaneDependencies,
 		Detail: domain.IssueDetail{
 			Summary:  domain.IssueSummary{ID: "tm-parent"},
 			Children: []domain.IssueReference{{ID: "tm-child"}},
@@ -1538,7 +1538,7 @@ func TestDrillFromDepsFocusRetainedOnRealLoadWithDeps(t *testing.T) {
 	m.ApplyLoadedDetail("tm-child", PlaceholderDetail("tm-child", domain.IssueReference{ID: "tm-child"}, true))
 
 	// Placeholder phase: focus must not have been flipped to Content.
-	if m.FocusPane != detail.FocusPaneDependencies {
+	if m.FocusPane != uidetail.FocusPaneDependencies {
 		t.Errorf("placeholder phase: expected FocusPane=Dependencies, got %v", m.FocusPane)
 	}
 
@@ -1550,7 +1550,7 @@ func TestDrillFromDepsFocusRetainedOnRealLoadWithDeps(t *testing.T) {
 	})
 
 	// Non-empty rail: focus must stay on Dependencies.
-	if m.FocusPane != detail.FocusPaneDependencies {
+	if m.FocusPane != uidetail.FocusPaneDependencies {
 		t.Errorf("real load with deps: expected FocusPane=Dependencies, got %v", m.FocusPane)
 	}
 	// Counter must have been consumed (no leftover).
@@ -1568,7 +1568,7 @@ func TestDrillFromDepsFocusMovesToContentOnLeafLoad(t *testing.T) {
 	m := Model{
 		selectionID: "tm-parent",
 		targetID:    "tm-parent",
-		FocusPane:   detail.FocusPaneDependencies,
+		FocusPane:   uidetail.FocusPaneDependencies,
 		Detail: domain.IssueDetail{
 			Summary:  domain.IssueSummary{ID: "tm-parent"},
 			Children: []domain.IssueReference{{ID: "tm-leaf"}},
@@ -1584,7 +1584,7 @@ func TestDrillFromDepsFocusMovesToContentOnLeafLoad(t *testing.T) {
 	m.ApplyLoadedDetail("tm-leaf", PlaceholderDetail("tm-leaf", domain.IssueReference{ID: "tm-leaf"}, true))
 
 	// Placeholder phase: focus stays on Dependencies (deferred, not flipped early).
-	if m.FocusPane != detail.FocusPaneDependencies {
+	if m.FocusPane != uidetail.FocusPaneDependencies {
 		t.Errorf("placeholder phase: expected FocusPane=Dependencies (deferred), got %v", m.FocusPane)
 	}
 
@@ -1595,7 +1595,7 @@ func TestDrillFromDepsFocusMovesToContentOnLeafLoad(t *testing.T) {
 	})
 
 	// Empty rail: focus must move to Content.
-	if m.FocusPane != detail.FocusPaneContent {
+	if m.FocusPane != uidetail.FocusPaneContent {
 		t.Errorf("real load leaf: expected FocusPane=Content, got %v", m.FocusPane)
 	}
 	if m.drillDepsFocusCalls != 0 {
@@ -1610,7 +1610,7 @@ func TestDrillFromDepsFocusClearDrillFocusCancels(t *testing.T) {
 	t.Parallel()
 
 	m := Model{
-		FocusPane: detail.FocusPaneDependencies,
+		FocusPane: uidetail.FocusPaneDependencies,
 	}
 
 	m.loading = true
@@ -1625,7 +1625,7 @@ func TestDrillFromDepsFocusClearDrillFocusCancels(t *testing.T) {
 		Summary: domain.IssueSummary{ID: "tm-x"},
 	})
 
-	if m.FocusPane != detail.FocusPaneContent {
+	if m.FocusPane != uidetail.FocusPaneContent {
 		t.Errorf("after clearDrillFocus: expected FocusPane=Content, got %v", m.FocusPane)
 	}
 }
@@ -1639,7 +1639,7 @@ func TestModelDetailDependencySelectionStaysVisibleInResponsiveLayout(t *testing
 	t.Parallel()
 
 	const (
-		width  = 100 // below detail.InspectorTwoColumnMinWidth: responsive layout
+		width  = 100 // below uidetail.InspectorTwoColumnMinWidth: responsive layout
 		height = 30
 	)
 
@@ -1658,7 +1658,7 @@ func TestModelDetailDependencySelectionStaysVisibleInResponsiveLayout(t *testing
 	m := Model{
 		selectionID:  "tm-epic",
 		targetID:     "tm-epic",
-		FocusPane:    detail.FocusPaneBrowser,
+		FocusPane:    uidetail.FocusPaneBrowser,
 		BrowserItems: items,
 		Detail: domain.IssueDetail{
 			Summary:   domain.IssueSummary{ID: "tm-epic", Title: "Epic under test"},
