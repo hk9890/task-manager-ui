@@ -53,8 +53,9 @@ const rules = (() => {
   // none. A prompt is { text, prompt, refused }: a turn of the operator in the
   // transcript, with its mark.
   const makeChat = (text) => {
-    const chat = { number: "", open: false, dropped: [], mayChange: false, text: "", sent: "", taken: null, ...JSON.parse(text) };
+    const chat = { number: "", open: false, dropped: [], mayChange: false, text: "", sent: "", before: "", taken: null, ...JSON.parse(text) };
     let recalled = 0;
+    const lastMark = (prompts) => prompts.at(-1)?.prompt ?? "";
     // The server took the sent text as the prompt with this mark. The text comes
     // back into an empty field when the transcript says that the agent did not
     // get that prompt.
@@ -85,8 +86,13 @@ const rules = (() => {
       hide() {
         chat.open = false;
       },
-      send() {
+      send(prompts) {
         chat.sent = chat.text;
+        chat.before = lastMark(prompts);
+      },
+      // The server refused the sent text.
+      refused() {
+        chat.sent = "";
       },
       taken(prompt, prompts) {
         take(prompt);
@@ -96,11 +102,13 @@ const rules = (() => {
       // mayChange is the switch as the server drew it, for a chat that is new to
       // the tab.
       drawn({ number, mayChange, prompts }) {
-        if (number !== chat.number) Object.assign(chat, { number, dropped: [], mayChange });
+        const sentHere = number === chat.number;
+        if (!sentHere) Object.assign(chat, { number, dropped: [], mayChange });
         chat.open = true;
         // A page left before the answer does not know that the server took the text.
-        const last = prompts.at(-1);
-        if (last?.text === chat.sent.trim().split(/\s*\n\s*/).join(" ")) take(last.prompt);
+        // An equal prompt from before the send, or of another chat, is not that text.
+        const isNew = sentHere && lastMark(prompts) !== chat.before;
+        if (isNew && prompts.at(-1)?.text === chat.sent.trim().split(/\s*\n\s*/).join(" ")) take(lastMark(prompts));
         chat.sent = "";
         returnRefused(prompts);
       },
@@ -117,13 +125,17 @@ const rules = (() => {
     };
   };
 
-  // The tab keeps the text of a new comment that it sent until the answer comes.
-  // A page left before that does not get the answer, so the next one looks for
-  // the text in the comments. A send that still runs on this page has its answer
-  // to come. sent is null for none, and typed is the text in the field.
+  // The tab keeps the text of a new comment that it sent until the answer comes,
+  // with the count of the comments that had this text before.
+  const countOf = (text, comments) => comments.filter((comment) => comment === text.trim()).length;
+  const sendComment = ({ typed, comments }) => ({ text: typed, before: countOf(typed, comments) });
+  // A page left before the answer does not get it, so the next one looks for one
+  // more comment with the text. A send that still runs on this page has its
+  // answer to come. sent is what sendComment gave, null for none, and typed is
+  // the text in the field.
   const settleComment = ({ sent, typed, sending, comments }) => {
-    const there = !sending && sent !== null && comments.includes(sent.trim());
-    return { dropSent: there, dropDraft: there && typed === sent };
+    const there = !sending && sent !== null && countOf(sent.text, comments) > sent.before;
+    return { dropSent: there, dropDraft: there && typed === sent.text };
   };
 
   // A page of a store that is not open any more. A post of the page can open the
@@ -162,5 +174,5 @@ const rules = (() => {
     };
   };
 
-  return { makeRefreshes, makeChat, settleComment, makeStoreSwitch };
+  return { makeRefreshes, makeChat, sendComment, settleComment, makeStoreSwitch };
 })();

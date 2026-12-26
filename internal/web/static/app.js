@@ -287,14 +287,15 @@
   };
 
   const sentKey = () => `sent ${draftKey()}`;
+  const commentTexts = () => [...document.querySelectorAll(".comment")].map(({ dataset }) => dataset.text);
   const dropSentDraft = () => {
     const field = newComment();
     if (!field) return;
     const { dropSent, dropDraft } = rules.settleComment({
-      sent: sessionStorage.getItem(sentKey()),
+      sent: JSON.parse(sessionStorage.getItem(sentKey())),
       typed: field.value,
       sending: field.matches(":disabled"),
-      comments: [...document.querySelectorAll(".comment")].map(({ dataset }) => dataset.text),
+      comments: commentTexts(),
     });
     if (dropSent) sessionStorage.removeItem(sentKey());
     if (dropDraft) emptyDraft();
@@ -302,7 +303,8 @@
   dropSentDraft();
   document.addEventListener("htmx:after:swap", dropSentDraft);
   document.addEventListener("htmx:before:request", (event) => {
-    if (event.detail.ctx.sourceElement.matches("[data-draft]")) sessionStorage.setItem(sentKey(), newComment().value);
+    if (!event.detail.ctx.sourceElement.matches("[data-draft]")) return;
+    sessionStorage.setItem(sentKey(), JSON.stringify(rules.sendComment({ typed: newComment().value, comments: commentTexts() })));
   });
 
   // A dialog with changed text asks before it closes, as the browser does for a
@@ -455,9 +457,15 @@
     for (const key of dropped) body.append("dropped", key);
     if (open) body.set("open", "1");
   });
-  document.addEventListener("htmx:before:request", (event) => {
-    if (!/^\/chats\/[^/]+\/(send|terminal)$/.test(event.detail.ctx.request.action)) return;
-    chat.send();
+  const sendsPrompt = ({ request }) => /^\/chats\/[^/]+\/(send|terminal)$/.test(request.action);
+  document.addEventListener("htmx:before:request", ({ detail: { ctx } }) => {
+    if (!sendsPrompt(ctx)) return;
+    chat.send(prompts());
+    keepChat();
+  });
+  document.addEventListener("htmx:after:request", ({ detail: { ctx } }) => {
+    if (!sendsPrompt(ctx) || ctx.response.status < 400) return;
+    chat.refused();
     keepChat();
   });
   document.addEventListener("htmx:after:swap", (event) => {
