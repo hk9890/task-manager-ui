@@ -84,6 +84,41 @@ func TestTheDocsPreviewDrawsAFailedRead(t *testing.T) {
 	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "load failed: store is gone")
 }
 
+// The docs list can arrive while a full screen stands over the tab. The doc it
+// selects is then read when the screen closes.
+func TestTheDocsPreviewIsReadWhenAFullScreenCloses(t *testing.T) {
+	for _, tc := range []struct {
+		key    string
+		screen mode.ID
+	}{
+		{"alt+s", mode.StorePicker},
+		{"alt+c", mode.Config},
+	} {
+		services := pickerServices(t, &fakes.FakeStoreCatalog{Entries: registryEntries()}, "/stores/task-manager-ui")
+		gw := fakes.NewTracked()
+		seedReady(gw, "tm-1", "Fix login prompt", "task", 1)
+		seedReady(gw, "tm-8", "Auth redesign", "doc", 2, func(issue *memoryrepo.Issue) { issue.Description = "Body of the auth doc." })
+		services.Repo = gw
+		m := applyMessages(t, mustNewModel(t, services), []tea.Msg{tea.WindowSizeMsg{Width: 160, Height: 30}})
+		m = applyMessages(t, m, runBatch(m.Init()))
+
+		next, list := m.Update(testui.Press("tab"))
+		m = press(t, next.(Model), tc.key)
+		if m.active != tc.screen || m.screenReturn != mode.Docs {
+			t.Fatalf("setup: %q opened %q returning to %q, want %q returning to docs", tc.key, m.active, m.screenReturn, tc.screen)
+		}
+		m = applyMessages(t, m, runBatch(list))
+		if firstSelectionID(m, mode.Docs) != "tm-8" {
+			t.Fatalf("setup: the docs list did not arrive under %q", tc.screen)
+		}
+
+		m = press(t, m, "esc")
+		if view := docBody(m); m.active != mode.Docs || !strings.Contains(view, "Body of the auth doc.") {
+			t.Errorf("after %q closed, on %q, the preview does not draw the selected doc:\n%s", tc.screen, m.active, view)
+		}
+	}
+}
+
 // TestEscapeFromADrillInDrawsTheSelectedDocAgain opens a doc in Detail, drills
 // into its related task, and leaves with Escape: the Detail read is now the
 // task's, so the shell must read the doc again for the preview.
