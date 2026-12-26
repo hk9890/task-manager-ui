@@ -9,8 +9,10 @@ and which can refuse the app's writes.
 
 Configuration lives in `internal/config` and is loaded once at startup via
 `config.LoadWithOptions(...)` (the startup path used by `cmd/taskmgr-ui/main.go`;
-`config.Load()` is the simpler no-options variant). The running app never reads the file
-again, and writes it from one place: [the configuration screen](#the-configuration-screen-writes-the-file).
+`config.Load()` is the simpler no-options variant). The running app does not load the file
+again, but the settings page of the web interface shows the theme and the glyph set the file holds
+(`Services.ReadUIConfig`). The app writes the file from
+[the configuration screen and that page](#the-configuration-screen-writes-the-file).
 
 Config path resolution, in order:
 
@@ -94,8 +96,8 @@ The model is intentionally small and only covers app-shell concerns:
   - `ascii` is for a terminal whose font is not yours.
 - An unknown theme or glyph set fails startup, and `--check-config`, with the valid names.
   `theme.Validate` (`internal/theme/theme.go`) owns both lists.
-- Both change while the app runs, on the configuration screen (`open_config`), which writes the
-  new value to this file.
+- Both change while the app runs, on the configuration screen (`open_config`) and on the page
+  `/settings` of the web interface, which write the new value to this file.
 
 Example config:
 
@@ -145,13 +147,21 @@ keybindings:
 
 The `open_config` shell action opens a screen whose section Appearance has two rows, which step
 `UI.Theme` and `UI.Glyphs` through `theme.Names()` and `theme.GlyphSets()`. Each step is one
-`Model.applyConfigChange` (`internal/app/config_screen.go`), in this order: `theme.Validate`,
-`config.Set`, `styles.Apply`, then `Services.Config.UI`.
+`Model.applyConfigChange` (`internal/app/config_screen.go`), in this order:
+`Services.WriteUIConfig`, which checks the name and calls `config.Set`, `styles.Apply`, then
+`Services.Config.UI`.
+
+The page `/settings` of the web interface writes through `Services.WriteUIConfig` too
+(`Server.serveSaveSetting`, `internal/web/settings.go`). A theme then changes every open web page. In
+`--ui=both` each interface keeps the theme it draws with: a value set in one shows in the other after
+the next start.
 
 - The file comes before the apply. A write that fails changes nothing on screen, raises the toast
   `Config not changed:` with the error, and logs one record ([MONITORING.md](MONITORING.md)).
 - The file written is `Result.Path`, the path the loader resolved: the `--config` file, or the
   default path. A default file that does not exist is created, with its directory.
+- The value is written also when the app holds it already: the file can hold another one, from the
+  other interface or from another process.
 - Only the key that changed is written, as `ui.theme` or `ui.glyphs`. Every other value the app
   holds stays the one of startup: an edit made by hand while the app runs takes effect at the
   next start.

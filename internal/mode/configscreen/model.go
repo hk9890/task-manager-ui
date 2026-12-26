@@ -18,14 +18,16 @@ import (
 	uiconfigscreen "github.com/hk9890/task-manager-ui/internal/ui/configscreen"
 )
 
-// ChangeMsg asks the shell for a theme and a glyph set, one of them stepped
-// from what the screen shows. The screen emits it rather than changing either
+// ChangeMsg asks the shell for a new theme or a new glyph set: Key is the key
+// of the config file under ui, "theme" or "glyphs". It carries no other value,
+// because that one can be old when the shell handles it: a second key can come
+// before the change of the first. The screen emits it rather than changing either
 // itself: the write to the config file, the styles every surface draws with
 // and the config the app holds are the shell's, and the screen shows a new
 // value only once the shell has made it so (SetValues).
 type ChangeMsg struct {
-	Theme  string
-	Glyphs string
+	Key   string
+	Value string
 }
 
 // The rows, in the order drawn.
@@ -105,11 +107,9 @@ func (m *Model) HandleKey(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 // step asks the shell for the value before or after the selected row's, and
 // wraps at both ends of the list.
 func (m *Model) step(delta int) tea.Cmd {
-	change := ChangeMsg{Theme: m.theme, Glyphs: m.glyphs}
-	if m.selectedRow == rowTheme {
-		change.Theme = cycle(theme.Names(), m.theme, delta)
-	} else {
-		change.Glyphs = cycle(theme.GlyphSets(), m.glyphs, delta)
+	change := ChangeMsg{Key: "theme", Value: cycle(theme.Names(), m.theme, delta)}
+	if m.selectedRow == rowGlyphs {
+		change = ChangeMsg{Key: "glyphs", Value: cycle(theme.GlyphSets(), m.glyphs, delta)}
 	}
 	return func() tea.Msg { return change }
 }

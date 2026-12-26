@@ -94,9 +94,22 @@ func Colours(name string) Palette { return palettes[name] }
 // names what is valid, because a theme name is a guess until the operator sees
 // the list.
 func Validate(theme, glyphs string) error {
+	if err := ValidateName(theme); err != nil {
+		return err
+	}
+	return ValidateGlyphSet(glyphs)
+}
+
+// ValidateName is Validate for a theme alone.
+func ValidateName(theme string) error {
 	if _, ok := palettes[theme]; !ok {
 		return fmt.Errorf("unknown theme %q; valid: %s", theme, strings.Join(Names(), ", "))
 	}
+	return nil
+}
+
+// ValidateGlyphSet is Validate for a glyph set alone.
+func ValidateGlyphSet(glyphs string) error {
 	if !slices.Contains(GlyphSets(), glyphs) {
 		return fmt.Errorf("unknown glyph set %q; valid: %s", glyphs, strings.Join(GlyphSets(), ", "))
 	}

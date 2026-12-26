@@ -81,9 +81,9 @@ directory.
 `--ui=web` prints an address to open in a browser on the same machine, and `--ui=both` runs it beside
 the terminal interface, where `alt+c` shows the address. The web interface is not complete: it shows
 the board, the docs, the store search and the issues, read-only, and follows the store as it changes.
-The address holds a token that works once; after it the browser stays logged in for 30 days, and a
-bookmark of the board works after a restart. `--port` changes the port, 8275. To log every browser
-out, stop the app and delete
+It opens and creates stores, and sets the theme and the glyph set. The address holds a token that works
+once; after it the browser stays logged in for 30 days, and a bookmark of the board works after a
+restart. `--port` changes the port, 8275. To log every browser out, stop the app and delete
 `~/.local/state/taskmgr-ui/web/login.json`.
 
 The default theme, `catppuccin-mocha`, is dark and does not follow the terminal background. On a

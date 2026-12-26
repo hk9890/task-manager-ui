@@ -75,10 +75,15 @@ type Server struct {
 	ctx  context.Context
 	stop context.CancelFunc
 
+	// process is random, so a store number of an earlier process matches none.
+	process string
+
 	// mu guards every field below. Nothing that blocks runs under it.
 	mu    sync.Mutex
 	token string
 	store openStore
+	// openings counts the stores that were open.
+	openings int
 	// feed is the changes that open pages follow, and pages how many are
 	// connected: a page is connected while it is visible.
 	feed  feed
@@ -126,9 +131,11 @@ func newServer(opts Options, kept login, port int) *Server {
 		ctx:     ctx,
 		stop:    stop,
 		token:   rand.Text(),
-		store:   firstStore(opts.Services),
+		process: rand.Text(),
 		refused: map[string]*refusal{},
 	}
+	storeCtx, leave := context.WithCancel(ctx)
+	s.setStore(storeCtx, leave, opts.Services, opts.Startup)
 	s.feed = newFeed(s.store.number, opts.Services.Config.UI.Theme)
 	s.http = &http.Server{
 		Handler:           s.gate(s.routes()),
@@ -212,16 +219,17 @@ func (s *Server) Serve() {
 func (s *Server) Failed() <-chan error { return s.failed }
 
 // URL is the current address: it logs a browser in once. It opens the issue or
-// the search of the link that the app was started with, else the board.
+// the search of the link that the app was started with, else the board. After a
+// store switch it opens the board: the link is of the store of before.
 func (s *Server) URL() string {
-	start, separator := "/", "?"
-	if id := s.opts.Startup.OpenIssue; id != "" {
-		start = issueURL(id)
-	} else if query := s.opts.Startup.OpenQuery; query != nil {
-		start, separator = searchURL("", query.IncludeClosed, linkParameters(*query)), "&"
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	start, separator := "/", "?"
+	if id := s.store.startup.OpenIssue; id != "" {
+		start = issueURL(id)
+	} else if query := s.store.startup.OpenQuery; query != nil {
+		start, separator = searchURL("", query.IncludeClosed, linkParameters(*query)), "&"
+	}
 	return s.origin() + start + separator + "token=" + s.token
 }
 

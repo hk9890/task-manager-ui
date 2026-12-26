@@ -736,8 +736,8 @@ not from the picker: with no store open the picker has nothing below it.
 - Of the shell key switch it reaches only Escape, quit and help (`handleShellKey`). Every other
   shell action is inert there, the tab cycle, the store picker, the search and reload included:
   nothing below the screen is drawn. This is stricter than the picker.
-- The screen changes nothing itself. A step emits `configscreen.ChangeMsg` with both values, and
-  the shell validates, writes the config file, applies and then calls the screen's `SetValues`,
+- The screen changes nothing itself. A step emits `configscreen.ChangeMsg` with the one new value,
+  and the shell validates, writes the config file, applies and then calls the screen's `SetValues`,
   so a write that fails leaves the screen showing what is drawn
   ([CONFIGURATION.md](CONFIGURATION.md#the-configuration-screen-writes-the-file)).
 - In `--ui=both` a second section, Web interface, shows the current address of the web interface on a

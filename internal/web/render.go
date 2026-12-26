@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/theme"
@@ -53,8 +54,12 @@ type page struct {
 }
 
 // writePage answers with the whole page, or with its region alone when htmx
-// asks for it.
+// asks for it. content of a store that is not open now is not shown.
 func (s *Server) writePage(w http.ResponseWriter, r *http.Request, status int, tmpl *template.Template, title, tab string, content any) {
+	var notices []notice
+	if !s.finish(w, r, func() { notices = slices.Clone(s.notices) }) {
+		return
+	}
 	store := storeOf(r.Context())
 	name := "layout"
 	searched, _ := content.(searchView)
@@ -64,7 +69,7 @@ func (s *Server) writePage(w http.ResponseWriter, r *http.Request, status int, t
 		StoreName:   displaytext.OneLine(store.services.StoreName),
 		StoreNumber: store.number,
 		Since:       stateOf(r.Context()).since,
-		Notices:     s.currentNotices(),
+		Notices:     notices,
 		Version:     displaytext.OneLine(version.Version),
 		Tab:         tab,
 		SearchText:  searched.Query,

@@ -112,10 +112,6 @@ func TestAnIssueThatIsNotReadSaysWhy(t *testing.T) {
 	if got := len(h.logged.records(t, "an issue was not read")); got != 1 {
 		t.Errorf("%d records, want 1", got)
 	}
-
-	none := newHarness(t, t.TempDir(), func(o *Options) { o.Startup.UnresolvedStore = "No store for /tmp/x" })
-	assertHas(t, none.get("/issues/demo-1").Body.String(), "No store is open")
-	none.assertNothingRan(t, "no store")
 }
 
 // A start from an issue link prints the address of that issue, which logs in

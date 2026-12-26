@@ -171,7 +171,16 @@ And for the code around them:
 - Publish a change with `Server.publish` after it is in the store or in the state, never before. The
   store watch publishes `issues`, for the writes of this process too. A store with no watch, or
   `--no-auto-refresh`, has none.
-- Report an outcome with `Server.notify`. A request for a region that fails answers with no text and
+- Take the lock with `Server.finish` after work without the lock, such as a read, and with
+  `Server.withStore` in a goroutine. Both run the step only while the store that the work began with is
+  still open; `finish` answers the request with a 409 when it is not. Without it, the result of the old
+  store lands in the state of the new one.
+- Start each page of the store with `Server.writeNoStore`: with no store open it leads to `/stores`. Read
+  the store on `readContext`, which a store switch ends.
+- Switch the store through `Server.switchStore` (`internal/web/stores.go`) only. Add state that belongs to
+  a store to `Server.setStore`, or a switch keeps it. The terminal interface in the same process has its
+  own copy of the services and keeps its store.
+- Report an outcome with `Server.notify`, or `Server.addNotice` under the lock. A request for a region that fails answers with no text and
   leaves a notice.
 - Start every goroutine through `Server.run`: it counts the work a stop waits for, and a panic
   outside it ends the terminal interface in `--ui=both`.
@@ -245,8 +254,10 @@ central store. `--repo=memory` has no store to ask, so it keeps the target direc
 ### Switching stores
 
 `cmd/` resolves the store the app starts on. Every later store is opened in-process through
-`storecatalog.Catalog.Open` and made active by `Model.bindStore` (`internal/app/model.go`):
-[decision 0002](decisions/0002-a-store-switch-happens-inside-the-running-program.md). Core
+`storecatalog.Catalog.Open`:
+[decision 0002](decisions/0002-a-store-switch-happens-inside-the-running-program.md). The terminal
+interface makes it active by `Model.bindStore` (`internal/app/model.go`), as the rules below say; the
+web interface has its own switch ([The web interface](#the-web-interface)). Core
 Architectural Rule 3 still holds: each repository instance is bound to one store, and switching
 replaces it.
 

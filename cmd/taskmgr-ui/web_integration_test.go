@@ -226,6 +226,43 @@ func TestWebPrintsTheAddressOfTheIssueOfALink(t *testing.T) {
 	}
 }
 
+// A start in a directory with no store opens on the store list, and its form
+// makes a store that a later start in the directory finds.
+func TestWebCreatesAStoreForItsDirectory(t *testing.T) {
+	box := newSandbox(t)
+	cmd := box.command(t, "--ui=web", "--port=0")
+	cmd.Dir = t.TempDir()
+	_, address, _ := startAndReadAddress(t, cmd)
+	client := browser(t, "127.0.0.1")
+	status, final, body := readPage(t, client, address)
+	if status != http.StatusOK || final != beforeToken(address)+"/stores" || !strings.Contains(body, "No task-manager store for") {
+		t.Fatalf("%d at %s, want the stores with the reason:\n%s", status, final, body)
+	}
+
+	_, rest, _ := strings.Cut(body, `data-store="`)
+	number, _, _ := strings.Cut(rest, `"`)
+	create, err := http.NewRequest(http.MethodPost, beforeToken(address)+"/stores", strings.NewReader("kind=local&prefix=made"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	create.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	create.Header.Set("X-Store", number)
+	response, err := client.Do(create)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusNoContent || response.Header.Get("HX-Redirect") != "/board" {
+		t.Fatalf("the create: %d to %q, want 204 to the board", response.StatusCode, response.Header.Get("HX-Redirect"))
+	}
+	if _, err := tasks.Open(cmd.Dir); err != nil {
+		t.Errorf("the directory has no store: %v", err)
+	}
+	if status, final, _ := readPage(t, client, beforeToken(address)+"/"); status != http.StatusOK || final != beforeToken(address)+"/board" {
+		t.Errorf("after the create: %d at %s, want the board", status, final)
+	}
+}
+
 // openStream opens the event stream of a board that client just read, and
 // returns it with the store number of the page.
 func openStream(t *testing.T, client *http.Client, address string) (*bufio.Scanner, string) {

@@ -28,6 +28,14 @@ type notice struct {
 // notice, so a refresh that fails each minute is one line.
 func (s *Server) notify(text string, success bool) {
 	s.mu.Lock()
+	s.addNotice(text, success)
+	s.mu.Unlock()
+	s.endShownSuccesses()
+}
+
+// addNotice is notify for a caller that holds s.mu. After a success, the
+// caller calls endShownSuccesses once it let the lock go.
+func (s *Server) addNotice(text string, success bool) {
 	s.notices = slices.DeleteFunc(s.notices, func(n notice) bool { return n.Text == text && n.Success == success })
 	if len(s.notices) == maxNotices {
 		oldest := max(0, slices.IndexFunc(s.notices, func(n notice) bool { return n.Success }))
@@ -36,8 +44,14 @@ func (s *Server) notify(text string, success bool) {
 	s.lastNotice++
 	s.notices = append(s.notices, notice{ID: s.lastNotice, Text: text, Success: success})
 	s.feed.publish(topicNotices, "")
-	s.mu.Unlock()
-	s.endShownSuccesses()
+}
+
+// refuse answers a request that has no form to show the reason in: it leaves
+// text as a notice.
+func (s *Server) refuse(w http.ResponseWriter, r *http.Request, text string) {
+	if s.finish(w, r, func() { s.addNotice(text, false) }) {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+	}
 }
 
 // endShownSuccesses starts the time of each success that a visible page shows.

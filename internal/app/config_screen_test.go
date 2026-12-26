@@ -398,6 +398,32 @@ func TestAChangeIsWrittenAppliedAndKept(t *testing.T) {
 	testui.AssertContainsAll(t, plainShell(m), "> filter issues", "> T Fix login prompt")
 }
 
+// A second key can be handled before the change of the first one is applied.
+// The app and the file then hold both changes. Not parallel: it changes the
+// styles.
+func TestAChangeKeepsAnotherOneThatIsNotAppliedYet(t *testing.T) {
+	restoreStyles(t)
+	m, path := configShell(t)
+	m = openConfigScreen(t, m)
+
+	next, themeStep := m.Update(testui.Press("right"))
+	next, _ = next.Update(testui.Press("down"))
+	next, glyphStep := next.Update(testui.Press("right"))
+	m = applyMessages(t, next.(Model), append(runBatch(themeStep), runBatch(glyphStep)...))
+
+	if got := m.services.Config.UI; got.Theme != "catppuccin-frappe" || got.Glyphs != "ascii" {
+		t.Errorf("the app holds %+v, want catppuccin-frappe and ascii", got)
+	}
+	testui.AssertContainsAll(t, plainShell(m), "< catppuccin-frappe >", "< ascii >")
+	loaded, err := config.LoadWithOptions(config.LoadOptions{Path: path, RequireExplicit: true})
+	if err != nil {
+		t.Fatalf("load the written config: %v", err)
+	}
+	if got := loaded.Config.UI; got.Theme != "catppuccin-frappe" || got.Glyphs != "ascii" {
+		t.Errorf("the config file holds %+v, want catppuccin-frappe and ascii", got)
+	}
+}
+
 // The screen names a path under the home directory from ~, and a path outside
 // it as it is; the change is still written to the raw path. Not parallel: it
 // sets HOME and changes the styles.

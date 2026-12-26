@@ -1,5 +1,5 @@
 {{define "layout"}}<!doctype html>
-<html lang="en" data-theme="{{.Theme}}" data-store="{{.StoreNumber}}" data-since="{{.Since}}">
+<html lang="en" data-theme="{{.Theme}}" data-store="{{.StoreNumber}}" data-store-name="{{.StoreName}}" data-since="{{.Since}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,15 +13,16 @@
 </head>
 <body hx-headers:inherited='{"X-Store": "{{.StoreNumber}}"}'>
 <header class="bar">
-<span class="store">{{or .StoreName "taskmgr-ui"}}</span>
+<a class="store" id="stores-link" href="/stores"{{if eq .Tab "/stores"}} aria-current="page"{{end}}>{{or .StoreName "taskmgr-ui"}}</a>
 <nav id="pages" aria-label="Pages">
 <a href="/board"{{if eq .Tab "/board"}} aria-current="page"{{end}}>Board</a>
 <a href="/docs"{{if eq .Tab "/docs"}} aria-current="page"{{end}}>Docs</a>
 </nav>
-<form class="filter" id="search" role="search" action="/search" method="get" hx-get="/search" hx-trigger="input delay:300ms, submit" hx-target="main" hx-select="main" hx-select-oob="#pages" hx-swap="outerMorph" hx-sync="#region:replace">
+<form class="filter" id="search" role="search" action="/search" method="get" hx-get="/search" hx-trigger="input delay:300ms, submit" hx-target="main" hx-select="main" hx-select-oob="#pages,#stores-link,#settings-link" hx-swap="outerMorph" hx-sync="#region:replace">
 <input type="search" name="q" value="{{.SearchText}}" placeholder="Search the store" aria-label="Search the store" autocomplete="off" spellcheck="false">
 </form>
 <button class="reload" type="button" hx-post="/reload" hx-swap="none">Reload</button>
+<a class="settings-link" id="settings-link" href="/settings"{{if eq .Tab "/settings"}} aria-current="page"{{end}}>Settings</a>
 <span class="version">{{.Version}}</span>
 </header>
 <p id="lost" class="lost" role="alert" hidden>No connection to taskmgr-ui. This page goes on when the app runs again.</p>
