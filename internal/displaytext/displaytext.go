@@ -56,6 +56,10 @@ func shapes(r rune) bool {
 // or a number mark is measured as no cell and drawn by many terminals as one.
 // A tag character outside a flag shows as text, such as {U+E0061}.
 func OneLine(s string) string {
+	// Printable ASCII stays as it is, and a long text is mostly that.
+	if !strings.ContainsFunc(s, func(r rune) bool { return r < ' ' || r > '~' }) {
+		return s
+	}
 	return strings.Map(func(r rune) rune {
 		switch {
 		case unicode.IsControl(r), unicode.In(r, unicode.Zl, unicode.Zp):
