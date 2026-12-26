@@ -10,8 +10,8 @@ The repository uses a two-tier model.
 
 ### Tier 1 — Unit (`mise run test`, fast, no external processes)
 
-- Fast, deterministic, in-process. A test that shells out to `git` belongs in Tier 2 — that is why
-  the hygiene scans are tagged.
+- Fast, deterministic, in-process. A test that shells out to `git`, or that listens on a network
+  port, belongs in Tier 2 — the first is why the hygiene scans are tagged.
 - Uses a stub `repository.Repository` or the in-process `memory.Repository` for repository-backed assertions.
 - Asserts app behavior: model logic, view rendering, key handling.
 - Live in `*_test.go` files alongside the package under test (no build tag required).
@@ -20,7 +20,7 @@ The repository uses a two-tier model.
 ### Tier 2 — Integration (`mise run test:integration`, `//go:build integration`)
 
 - Tagged with `//go:build integration` and built only under `mise run test:integration` and the `test:coverage` gate that `ci` runs.
-- These exercise real OS-level seams (for example launcher subprocess execution) that a synchronous fake cannot reach.
+- These exercise real OS-level seams (for example launcher subprocess execution, or a listener on a network port) that a synchronous fake cannot reach.
 - No external tracker binary is required: the repository backend is the in-process task-manager SDK, and integration tests construct their stores directly.
 - Example: `internal/launcher/process_runner_integration_test.go`.
 
@@ -39,7 +39,7 @@ The repository uses a two-tier model.
 | App behavior given any repository state (model logic, view rendering, key handling) | Tier 1 — unit | hand-rolled stub `repository.Repository` or `memory.New()` seeded via `Seed` / `SeedComments` / `SeedClosed` / `SeedCatalogs` |
 | `taskmgr` backend semantics (reads, mutations, write-path error mapping) | `internal/repository/taskmgr/repository_test.go` | a real `tasks.Store` via `tasks.Init(t.TempDir(), ...)` wrapped by `taskmgr.New` |
 | Files the code reads or writes | Tier 1 — unit | real files under `t.TempDir()` |
-| A real OS seam, such as a subprocess | Tier 2 — a `//go:build integration` test | the real process, run under `mise run test:integration` |
+| A real OS seam: a subprocess or a listener on a network port, loopback too | Tier 2 — a `//go:build integration` test | the real process or port, run under `mise run test:integration` |
 
 - Build a `memory.Repository` with `memory.New(...)`; use `WithClock` / `WithIDGenerator` for
   deterministic timestamps and IDs.
@@ -48,7 +48,7 @@ The repository uses a two-tier model.
   conversion fails.
 - Keep seeded data small and focused so each test states one intent clearly.
 
-Decision rule: if the test does not touch a real OS seam, such as a subprocess, and costs <100ms, it is a unit test; otherwise tag it `integration`. Files under `t.TempDir()` are a unit seam, not an OS seam, and so is the in-process task-manager SDK store built there via `tasks.Init(t.TempDir(), ...)` — so the backend behavior and conformance tests that use it stay untagged.
+Decision rule: if the test does not touch a real OS seam, such as a subprocess or a network listener, and costs <100ms, it is a unit test; otherwise tag it `integration`. Files under `t.TempDir()` are a unit seam, not an OS seam, and so is the in-process task-manager SDK store built there via `tasks.Init(t.TempDir(), ...)` — so the backend behavior and conformance tests that use it stay untagged.
 
 ## Commands
 
