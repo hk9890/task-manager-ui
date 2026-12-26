@@ -40,7 +40,7 @@ func (l *List) Clamp(state uiboard.State) {
 	// on its own a list that shrank under a scrolled offset keeps the offset and
 	// draws its last rows with the ones above unreachable until the operator
 	// moves up. MaxOffset counts the lines the renderer draws, as capacity does.
-	content := capacity(state.Height)
+	content := capacity(state.Height) - uiboard.ErrorRows(state, column)
 	column.SelectedRow = l.SelectedRow
 	column.ScrollOffset = min(l.ScrollOffset, uiboard.MaxOffset(column, content, state.Now))
 	l.ScrollOffset = uiboard.EnsureVisible(column, content, state.Now)

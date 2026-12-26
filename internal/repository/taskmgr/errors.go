@@ -3,6 +3,8 @@ package taskmgr
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 
 	"github.com/hk9890/task-manager/sdk/tasks"
 
@@ -26,6 +28,44 @@ func hookDeniedMessage(denied *tasks.HookDeniedError) string {
 	return fmt.Sprintf("%s: %s denied for %s by hook %q", denied.Reason, denied.Event, denied.IssueID, denied.Hook)
 }
 
+// storeGoneMessage is what a call says once the store directory is not where the
+// app opened it. The SDK's own text is a file-system error on a path inside it,
+// or says that the issue is not found.
+const storeGoneMessage = "store was moved or deleted; open it again"
+
+func (r *Repository) storeGone() bool {
+	_, err := os.Stat(r.store.Dir())
+	return errors.Is(err, fs.ErrNotExist)
+}
+
+// writeErr is mapWriteErr for a failed write to r's store. With the store
+// directory gone the code is the one of tasks.ErrStoreMoved.
+func (r *Repository) writeErr(op string, err error) error {
+	if err != nil && r.storeGone() {
+		return repoError(domain.ErrorCodeNoDatabaseFound, op, storeGoneMessage, err)
+	}
+	return mapWriteErr(op, err)
+}
+
+// readErr is mapReadErr for a failed read of r's store. With the store directory
+// gone the code is not ErrorCodeNoDatabaseFound: an interface answers that code
+// of a read with the advice to create a store (core.StoreMissing).
+func (r *Repository) readErr(op string, err error) error {
+	if err != nil && r.storeGone() {
+		return repoError(domain.ErrorCodeUnknown, op, storeGoneMessage, err)
+	}
+	return mapReadErr(op, err)
+}
+
+// issueErr is mapIssueErr for a failed read of an issue of r's store. An issue
+// of a store that is gone is not an unknown issue.
+func (r *Repository) issueErr(op string, err error) error {
+	if err != nil && r.storeGone() {
+		return r.readErr(op, err)
+	}
+	return mapIssueErr(op, err)
+}
+
 // mapIssueErr normalizes errors from the single-issue Issue() read. An unknown
 // ID becomes repository.ErrIssueNotFound, the sentinel every backend returns
 // from Issue. Other errors fall through to mapReadErr.
@@ -41,7 +81,8 @@ func mapIssueErr(op string, err error) error {
 
 // mapReadErr normalizes errors from non-ID reads (Dashboard, Search, Catalogs,
 // HealthCheck). "Not found" is not a meaningful outcome for these, so it is not
-// special-cased here.
+// special-cased here. An error with no code of its own stands as the SDK wrote
+// it: a column of the board has no room to say "unknown" before the reason.
 func mapReadErr(op string, err error) error {
 	if err == nil {
 		return nil
@@ -54,7 +95,7 @@ func mapReadErr(op string, err error) error {
 	case errors.As(err, &ve), errors.As(err, &pe):
 		return repoError(domain.ErrorCodeValidationFailed, op, err.Error(), err)
 	default:
-		return repoError(domain.ErrorCodeUnknown, op, "", err)
+		return repoError(domain.ErrorCodeUnknown, op, err.Error(), err)
 	}
 }
 

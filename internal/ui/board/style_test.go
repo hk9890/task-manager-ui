@@ -27,7 +27,8 @@ func TestTheQuietRowsOfAColumnTakeTheirColours(t *testing.T) {
 		{what: "column that names its rows", col: Column{Empty: "No docs"}, want: testui.DrawnIn(styles.TextMutedColor, "  No docs")},
 		{what: "failed column", col: Column{Error: "timed out"}, want: testui.DrawnIn(styles.ErrorTextColor, "  load failed: timed out")},
 	} {
-		rows := renderColumnRows(tc.col, 40, 0, 0, time.Time{}, -1, tc.query, false).rows
+		errLines := frame{widths: []int{42}, innerHeight: 10}.errorLines(tc.col)
+		rows := renderColumnRows(tc.col, errLines, 40, 0, 0, time.Time{}, -1, tc.query, false).rows
 		if len(rows) == 0 || !strings.HasPrefix(rows[0], tc.want) {
 			t.Errorf("%s: want the row to open with %q, got %q", tc.what, tc.want, rows)
 		}

@@ -2,6 +2,7 @@ package rowlist
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/hk9890/task-manager-ui/internal/config"
@@ -93,5 +94,17 @@ func TestSelectionOutsideTheRowsIsTheFirstRow(t *testing.T) {
 	}
 	if got := l.SelectedID(nil); got != "" || l.Selection(nil) != nil {
 		t.Fatalf("no rows read %q", got)
+	}
+}
+
+func TestTheWindowLeavesTheLinesOfAWrappedErrorOut(t *testing.T) {
+	t.Parallel()
+
+	var l List
+	state := stateOf(&l, 12, 12) // eight content lines, four of them the error
+	state.Columns[0].Error = strings.Repeat("the store is not readable ", 20)
+	l.Move(11, state)
+	if l.SelectedRow != 11 || l.ScrollOffset != 10 {
+		t.Errorf("row %d at offset %d, want row 11 at offset 10", l.SelectedRow, l.ScrollOffset)
 	}
 }

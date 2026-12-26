@@ -324,13 +324,13 @@ func (f frame) viewColumn(state State, idx int) columnView {
 		hover = state.Hover.Row
 	}
 
-	rendered := renderColumnRows(col, innerWidth, state.SkeletonPhase, f.start+idx, state.Now, hover, state.Query, state.Search)
+	rendered := renderColumnRows(col, f.errorLines(col), innerWidth, state.SkeletonPhase, f.start+idx, state.Now, hover, state.Query, state.Search)
 	view := columnView{rows: rendered.rows, visibleIssues: len(col.Rows), first: -1, last: -1, noteRoom: innerWidth - 4}
 	if !windowed(col) {
 		return view
 	}
 
-	// The pinned error row counts against innerHeight; rowLayout.window says
+	// The pinned error lines count against innerHeight; rowLayout.window says
 	// which lines of the issue area are drawn.
 	issueRows := rendered.rows[rendered.prefix:]
 	startRow, endRow := rendered.layout.window(col, f.innerHeight-rendered.prefix, len(issueRows))
@@ -377,11 +377,11 @@ func (v columnView) extent(state State, col Column) (above, below int) {
 }
 
 // issueAt is the index of the issue col draws on content line line, or -1 when
-// that line holds a divider, the error row, or nothing. It reads the layout
+// that line holds a divider, the error, or nothing. It reads the layout
 // viewColumn windows its rows with and renders none of them: the pointer asks
 // on every cell it crosses.
 func (f frame) issueAt(col Column, now time.Time, line int) int {
-	prefix := errorRows(col)
+	prefix := len(f.errorLines(col))
 	if line < prefix || len(col.Rows) == 0 {
 		return -1
 	}
@@ -547,7 +547,7 @@ func skeletonRows(maxWidth, phase, colIndex int, impliedStatus bool) []string {
 }
 
 // columnRows is the rendered content of one column. rows holds every line in
-// draw order. prefix is the number of pinned rows (the inline error row) ahead
+// draw order. prefix is the number of pinned rows (the error lines) ahead
 // of the issue rows, and layout is where each issue landed among rows[prefix:].
 // layout is empty for the skeleton path, which draws no issues.
 type columnRows struct {
@@ -556,13 +556,34 @@ type columnRows struct {
 	layout rowLayout
 }
 
-// errorRows is the number of lines the inline error row pins at the top of
-// col: one when the column carries an error, else zero.
-func errorRows(col Column) int {
-	if strings.TrimSpace(col.Error) != "" {
-		return 1
+// ErrorRows is the number of lines the error of col takes at the top of the
+// column in Render(state). They leave that many fewer lines for its issues.
+func ErrorRows(state State, col Column) int {
+	if strings.TrimSpace(col.Error) == "" || len(state.Columns) == 0 {
+		return 0
 	}
-	return 0
+	return len(layoutFrame(state).errorLines(col))
+}
+
+// errorLines is the error of col, wrapped at the width of the narrowest column
+// drawn, so an error every column carries takes the same lines in each. It
+// takes half of a column that still has rows, and a whole empty one.
+func (f frame) errorLines(col Column) []string {
+	if strings.TrimSpace(col.Error) == "" {
+		return nil
+	}
+	limit := f.innerHeight
+	if len(col.Rows) > 0 {
+		limit = max(limit/2, 1)
+	}
+	gutter, _ := styles.SelectionPrefix(false, false)
+	width := max(f.widths[0]-2-lipgloss.Width(gutter), 1)
+	lines := textutil.WrapAtSpaces("load failed: "+displaytext.OneLine(col.Error), width)
+	if len(lines) > limit {
+		lines = lines[:limit]
+		lines[limit-1] = textutil.MarkCut(lines[limit-1], width)
+	}
+	return lines
 }
 
 // noMatchesRow is what a column draws when the query left it no row, and
@@ -587,20 +608,18 @@ func quietRow(text string, width int, style lipgloss.Style) string {
 	return style.Render(textutil.TruncateString(gutter+text, width))
 }
 
-// renderColumnRows renders col. hover is the index of the issue under the
+// renderColumnRows renders col under errLines, its error. hover is the index of the issue under the
 // pointer, or -1, and query the filter text whose words the rows mark. search
 // says the query chose the rows in the store, so an empty column is a miss.
-func renderColumnRows(col Column, maxWidth, skeletonPhase, colIndex int, now time.Time, hover int, query string, search bool) columnRows {
+func renderColumnRows(col Column, errLines []string, maxWidth, skeletonPhase, colIndex int, now time.Time, hover int, query string, search bool) columnRows {
 	var out columnRows
 	match := strings.Fields(query)
 	muted := lipgloss.NewStyle().Foreground(styles.TextMutedColor)
 
-	// Inline error row at the top (if any).
-	if errorRows(col) > 0 {
-		errRow := quietRow("load failed: "+displaytext.OneLine(col.Error), maxWidth, lipgloss.NewStyle().Foreground(styles.ErrorTextColor))
-		out.rows = append(out.rows, errRow)
-		out.prefix = 1
+	for _, line := range errLines {
+		out.rows = append(out.rows, quietRow(line, maxWidth, lipgloss.NewStyle().Foreground(styles.ErrorTextColor)))
 	}
+	out.prefix = len(errLines)
 
 	if col.Loading {
 		if len(col.Rows) == 0 {

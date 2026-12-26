@@ -159,7 +159,7 @@ The rest is the same in every set, and each has one definition:
 
 | Glyph | Means | Defined in |
 |---|---|---|
-| `…` | truncated content — one cell, so it keeps more text than `...` | `textutil.TruncateString`, `textutil.TruncateStringFront`, `textutil.MarkCut`; `legendCut` (`internal/ui/styles/legend.go`) where the legend drops hints; `capLines` (`internal/ui/toaster/toaster.go`) where a toast drops lines; `errorLines` (`internal/ui/issueedit/issueedit.go`) where the refusal of a save drops lines; `refusalLines` (`internal/ui/modal/modal.go`) where the refusal of a modal submit drops lines |
+| `…` | truncated content — one cell, so it keeps more text than `...` | `textutil.TruncateString`, `textutil.TruncateStringFront`, `textutil.MarkCut`; `legendCut` (`internal/ui/styles/legend.go`) where the legend drops hints; `capLines` (`internal/ui/toaster/toaster.go`) where a toast drops lines; `errorLines` (`internal/ui/issueedit/issueedit.go`) where the refusal of a save drops lines; `errorLines` (`internal/ui/board/board.go`) where the error of a column with rows drops lines; `refusalLines` (`internal/ui/modal/modal.go`) where the refusal of a modal submit drops lines |
 | `╭ ╮ ╰ ╯ ─ │` | a section border (a modal and the selection menu frame themselves with `styles.OverlayFrame`: the title in the top border, bold in `OverlayTitleColor`, the border in `OverlayBorderColor`, a note on the bottom border in `TextMutedColor`, each cut with `…` so that one dash stays on each side; a toast frames itself with `lipgloss.RoundedBorder()`) | `styles.FormSection` |
 | `░` | skeleton loading bar, in every slot of a skeleton row | `issuerow.SkeletonGlyph` |
 | `├─ └─ │` | comment output tree | `internal/ui/detail/comments.go` |
@@ -935,8 +935,9 @@ listing failed, which then does not read the sync state; the failure is logged
   (`internal/ui/agents`).
 - An empty column says `No issues`, or `No matches` when a query emptied it, after the selection
   gutter in `TextMutedColor`. A failed column pins `load failed: <error>` there in
-  `ErrorTextColor`. The store picker draws its loading line, its empty state and its listing error
-  the same way: after the gutter, the error in `ErrorTextColor`.
+  `ErrorTextColor`, wrapped: over the whole of an empty column, and over half of one that still has
+  rows (`errorLines`, `internal/ui/board/board.go`). The store picker draws its loading line, its
+  empty state and its listing error the same way: after the gutter, the error in `ErrorTextColor`.
   A list that names its rows says it in their noun through `Column.Empty`: `No docs` on the Docs
   tab, and `No open issue matches` in the open scope of the store search, where closed issues were
   not searched.
@@ -952,10 +953,10 @@ listing failed, which then does not read the sync state; the failure is logged
   is a row, not an issue:
   `ScrollOffset` and `SelectedRow` stay issue indices. A mode model that draws through `ui/board`
   takes its offset from `board.EnsureVisible`, bounded by `board.MaxOffset`, not from
-  `scroll.EnsureVisible` — the two count the lines the renderer draws, and reserve the inline
-  error row and the dividers between the offset and the selection, and the renderer slides the
-  window itself when a divider appears between the key press and the draw. Done keeps the
-  backend's close-date order and draws none.
+  `scroll.EnsureVisible` — the two count the lines the renderer draws, the dividers between the
+  offset and the selection among them. Pass them the content rows less `board.ErrorRows`, the lines
+  of a pinned error. The renderer slides the window itself when a divider appears between the key
+  press and the draw. Done keeps the backend's close-date order and draws none.
 - A board column's header reads its total, `Column.Total`, whatever the window shows, and
   `issuerow.SkeletonGlyph` on its first load. While a filter is active it reads `N of M`, the
   matching rows of the loaded rows (`Column.Loaded`). The store search loads one page and no

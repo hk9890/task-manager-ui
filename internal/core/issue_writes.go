@@ -178,7 +178,7 @@ func issueUpdate(before, after IssueValues) (input domain.UpdateIssueInput, chan
 	}
 	text(&input.Type, before.Type, after.Type)
 	text(&input.Assignee, strings.TrimSpace(before.Assignee), strings.TrimSpace(after.Assignee))
-	text(&input.Description, before.Text, after.Text)
+	text(&input.Description, storedDescription(before.Text), storedDescription(after.Text))
 
 	if after.Priority != before.Priority {
 		input.Priority = &after.Priority
@@ -203,6 +203,19 @@ func issueUpdate(before, after IssueValues) (input domain.UpdateIssueInput, chan
 		changed = true
 	}
 	return input, changed, closing
+}
+
+// storedDescription is text as the store keeps a description: without the blank
+// lines at its start and its end. A change of these alone writes nothing.
+func storedDescription(text string) string {
+	lines := strings.Split(text, "\n")
+	for len(lines) > 0 && strings.TrimSpace(lines[0]) == "" {
+		lines = lines[1:]
+	}
+	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
+		lines = lines[:len(lines)-1]
+	}
+	return strings.Join(lines, "\n")
 }
 
 // labelSet is labels in one order with each label once.

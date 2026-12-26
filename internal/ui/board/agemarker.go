@@ -77,10 +77,10 @@ func (l rowLayout) window(col Column, content, total int) (start, end int) {
 }
 
 // EnsureVisible returns the scroll offset that keeps col.SelectedRow on a
-// drawn line when the section holds capacity content rows. scroll.EnsureVisible
-// counts issues; this counts the lines the renderer draws — the pinned error
-// row and the age dividers between the offset and the selection — and slides
-// the window as little as possible. Both mode models take their offset from
+// drawn line when the section holds capacity content rows under its error
+// (ErrorRows). scroll.EnsureVisible counts issues; this counts the lines the
+// renderer draws, the age dividers between the offset and the selection among
+// them, and slides the window as little as possible. Both mode models take their offset from
 // here so the reservation and the drawing agree.
 func EnsureVisible(col Column, capacity int, now time.Time) int {
 	if len(col.Rows) == 0 {
@@ -91,10 +91,7 @@ func EnsureVisible(col Column, capacity int, now time.Time) int {
 	if sel < offset {
 		return sel
 	}
-	content := capacity - errorRows(col)
-	if content < 1 {
-		content = 1
-	}
+	content := max(capacity, 1)
 	layout := layoutRows(col, now)
 	for offset < sel && layout.issueRow[sel]+issuerow.Height-layout.issueStart[offset] > content {
 		offset++
@@ -103,15 +100,15 @@ func EnsureVisible(col Column, capacity int, now time.Time) int {
 }
 
 // MaxOffset returns the largest scroll offset that leaves no blank line under
-// the last issue of col when the section holds capacity content rows: the
-// first issue from which every remaining line fits. A mode model pulls a
+// the last issue of col when the section holds capacity content rows under
+// its error: the first issue from which every remaining line fits. A mode model pulls a
 // stored offset back to it after the rows or the height changed, and counts
 // lines the way EnsureVisible does.
 func MaxOffset(col Column, capacity int, now time.Time) int {
 	if len(col.Rows) == 0 {
 		return 0
 	}
-	content := max(capacity-errorRows(col), 1)
+	content := max(capacity, 1)
 	layout := layoutRows(col, now)
 	offset := len(col.Rows) - 1
 	for offset > 0 && layout.lines()-layout.issueStart[offset-1] <= content {

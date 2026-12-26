@@ -1845,6 +1845,31 @@ func TestMoveRow_ErrorColumnReservesPrefixRowInScrollWindow(t *testing.T) {
 	}
 }
 
+// An error that wraps over several lines takes them all from the scroll window.
+func TestMoveRowUnderAWrappedErrorKeepsTheSelectionDrawn(t *testing.T) {
+	m := newBoardModel(memoryrepo.New(fakes.FrozenClock()), resolvedBoardKeys(t))
+	m.SetSize(40, 14)
+
+	const n = 12
+	issues := make([]domain.IssueSummary, n)
+	for i := range issues {
+		issues[i] = domain.IssueSummary{ID: fmt.Sprintf("c%d", i), Title: fmt.Sprintf("closed %d", i), Status: "closed"}
+	}
+	m.columns[doneColumnIndex] = columnData{title: sectionTitleDone, status: domain.StatusClosed, issues: issues, total: n, exact: true, err: errors.New(strings.Repeat("the store is not readable ", 10))}
+	m.filterColumns()
+	m.focusedColumn = doneColumnIndex
+	m.keepFocusedColumnDrawn()
+
+	for range n - 1 {
+		m.moveRow(1)
+		assertSelectionDrawn(t, m)
+	}
+	// Five of the ten lines are left: two whole issues.
+	if got := m.scrollOffset[doneColumnIndex]; got != n-2 {
+		t.Errorf("scroll offset at the last issue = %d, want %d", got, n-2)
+	}
+}
+
 // TestClampScrollOffsetsKeepsTheSelectedRowInsideTheWindow pins the offset
 // clampScrollOffsets writes. It runs on every compose, but only its side effect
 // matters and nothing read it, so the anchor it scrolls to — and the argument
