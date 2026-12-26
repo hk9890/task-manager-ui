@@ -25,6 +25,8 @@ type columnView struct {
 	// Anchor is the id of the column in the page.
 	Anchor string
 	Title  string
+	// DropHint is what the head says while a card is dragged.
+	DropHint string
 	// Count is the issues of the column, or "3 of 41" under a filter.
 	Count string
 	Cards []cardView
@@ -194,9 +196,14 @@ func newBoardView(board core.Board, query core.Query, depth int, now time.Time) 
 				})
 			}
 		}
+		hint := "Drop here"
+		if column.Title == core.ColumnDone {
+			hint = "Drop here, asks for a reason"
+		}
 		view.Columns = append(view.Columns, columnView{
 			Anchor:   anchor,
 			Title:    column.Title,
+			DropHint: hint,
 			Count:    count,
 			Cards:    cards,
 			Unloaded: column.Total - len(column.Issues),

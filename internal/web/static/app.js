@@ -13,7 +13,7 @@
   const clearLine = () => document.getElementById("line").replaceChildren();
 
   // The server keeps the notices. This line is for what it cannot report.
-  const show = (text) => {
+  const show = (text, success = false) => {
     const line = document.createElement("div");
     line.className = "notice";
     const words = document.createElement("p");
@@ -24,6 +24,10 @@
     dismiss.addEventListener("click", clearLine);
     line.append(words, dismiss);
     document.getElementById("line").replaceChildren(line);
+    if (success) {
+      line.dataset.success = "";
+      setTimeout(() => line.remove(), 5000);
+    }
   };
 
   // htmx swaps no error but a 422, so the page keeps its rows and its typed
@@ -99,13 +103,102 @@
     return regions.get(id);
   };
 
+  // The region stays as it is while a card is dragged or its menu is open: a
+  // refresh waits, and so does an answer that is on its way.
+  let dragged = null;
+  const openMenu = () => document.querySelector("#region :popover-open");
+  let whenFree = Promise.withResolvers();
+  const isHeld = () => dragged !== null || openMenu() !== null;
+  const letGo = () => {
+    if (isHeld()) return;
+    whenFree.resolve();
+    whenFree = Promise.withResolvers();
+    if (stateOf("region").due) refresh("region");
+  };
+  document.addEventListener("htmx:before:request", (event) => {
+    const { ctx } = event.detail;
+    if (drawnBy(ctx.target) !== "region") return;
+    const send = ctx.fetch;
+    ctx.fetch = async (...request) => {
+      const answer = await send(...request);
+      const read = answer.text.bind(answer);
+      answer.text = async () => {
+        const text = await read();
+        // The wait is no part of the time that htmx gives the server.
+        clearTimeout(ctx.requestTimeout);
+        while (isHeld()) await whenFree.promise;
+        ctx.request.signal.throwIfAborted();
+        return text;
+      };
+      return answer;
+    };
+  });
+
+  // A drop is a click on "Move to" in the menu of the card, so both send one
+  // request. The column of the card itself is off there.
+  const columnAt = ({ target }) => {
+    const column = dragged && target.closest?.(".board > section");
+    return column && !column.contains(dragged) ? column : null;
+  };
+  const markColumn = (column) => {
+    for (const section of document.querySelectorAll(".board > section")) section.classList.toggle("over", section === column);
+  };
+  document.addEventListener("dragstart", (event) => {
+    if (!event.target.matches?.(".card")) return;
+    dragged = event.target;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", dragged.dataset.id);
+    // A browser ends a drag when the page changes under its start.
+    setTimeout(() => {
+      dragged?.classList.add("dragged");
+      dragged?.closest(".board").classList.add("dragging");
+    });
+  });
+  document.addEventListener("dragover", (event) => {
+    const column = columnAt(event);
+    if (dragged) markColumn(column);
+    if (column) event.preventDefault();
+  });
+  document.addEventListener("drop", (event) => {
+    const column = columnAt(event);
+    if (!column) return;
+    event.preventDefault();
+    dragged.querySelector(`[data-column="${column.id}"]`).click();
+  });
+  document.addEventListener("dragend", () => {
+    if (!dragged) return;
+    markColumn(null);
+    dragged.closest(".board").classList.remove("dragging");
+    dragged.classList.remove("dragged");
+    dragged = null;
+    letGo();
+  });
+
+  // The menu closes when the focus leaves it, so it cannot hold the region
+  // while the operator types a filter.
+  document.addEventListener("toggle", letGo, true);
+  document.addEventListener("focusin", ({ target }) => {
+    const menu = openMenu();
+    if (menu && !menu.contains(target) && !menu.parentElement.contains(target)) menu.hidePopover();
+  });
+  document.addEventListener("click", async ({ target }) => {
+    const id = target.dataset?.copy;
+    if (!id) return;
+    try {
+      await navigator.clipboard.writeText(id);
+      show(`Copied ${id}`, true);
+    } catch {
+      show(`The browser did not copy ${id}.`);
+    }
+  });
+
   const refresh = (id) => {
     const state = stateOf(id);
     state.due = true;
     state.timer ||= setTimeout(() => {
       state.timer = 0;
       const region = document.getElementById(id);
-      if (!region || !following || state.requests > 0) return;
+      if (!region || !following || state.requests > 0 || (id === "region" && isHeld())) return;
       state.due = false;
       if ("whole" in region.dataset) {
         location.reload();
@@ -237,8 +330,8 @@
 
   // A dialog comes from the server when it is asked for, and goes when it
   // closes.
-  document.addEventListener("htmx:after:swap", () => {
-    document.querySelector("#dialog dialog:not([open])")?.showModal();
+  document.addEventListener("htmx:after:swap", (event) => {
+    if (event.detail.ctx.target.id === "dialog") event.detail.ctx.target.querySelector("dialog")?.showModal();
   });
   document.addEventListener("close", (event) => event.target.remove(), true);
 

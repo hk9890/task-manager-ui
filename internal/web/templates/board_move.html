@@ -1,0 +1,17 @@
+{{define "close-dialog"}}<dialog aria-labelledby="dialog-title">
+<h2 id="dialog-title">Close {{.ID}}?</h2>
+<p class="by">{{.Title}}</p>
+{{template "close-form" .}}<form method="dialog" id="dialog-cancel"></form>
+</dialog>
+{{end}}
+
+{{define "close-form"}}<form id="close-form" class="form" method="post" hx-post="{{.Action}}" hx-target="this" hx-swap="outerHTML" hx-sync="this:drop" hx-disable="find fieldset" autocomplete="off"{{if .Refusal}} data-changed{{end}}>
+{{if .Refusal}}<p class="refusal" role="alert">{{.Refusal}}</p>
+{{end}}<fieldset>
+<input type="hidden" name="from" value="{{.From}}">
+<input type="hidden" name="to" value="{{.To}}">
+<label class="wide">Reason <input type="text" name="reason" value="{{.Reason}}" autofocus></label>
+<div class="buttons wide"><button type="submit" class="primary">Close</button> <button type="submit" form="dialog-cancel">Cancel</button></div>
+</fieldset>
+</form>
+{{end}}

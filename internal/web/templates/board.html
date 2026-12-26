@@ -10,13 +10,20 @@
 
 {{define "region"}}<div id="region" class="board" data-topics="issues agents" hx-sync="this:abort">{{if .Depth}}
 <input type="hidden" name="closed" value="{{.Depth}}" form="filter">{{end}}
-{{range .Columns}}<section id="{{.Anchor}}" aria-labelledby="{{.Anchor}}-title">
-<h2 id="{{.Anchor}}-title">{{.Title}} <span class="count">{{.Count}}</span></h2>
+{{range $column := .Columns}}<section id="{{.Anchor}}" aria-labelledby="{{.Anchor}}-title">
+<h2 id="{{.Anchor}}-title" data-drop="{{.DropHint}}">{{.Title}} <span class="count">{{.Count}}</span></h2>
 {{if .Cards}}<ul>
 {{range .Cards}}{{range .Dividers}}<li class="divider" id="{{.ID}}">{{.Text}}</li>
-{{end}}<li class="card" id="card-{{.ID}}" data-type="{{.Type}}">
-<p class="title"><a href="{{.URL}}">{{template "runs" .Title}}</a></p>
+{{end}}<li class="card" id="card-{{.ID}}" data-type="{{.Type}}" data-id="{{.ID}}" draggable="true">
+<p class="title"><a href="{{.URL}}" draggable="false">{{template "runs" .Title}}</a></p>
 {{template "meta" .}}
+<button type="button" class="menu-button" popovertarget="menu-{{.ID}}" aria-label="Menu of {{.ID}}">⋯</button>
+<div id="menu-{{.ID}}" class="menu" popover hx-target:inherited="#dialog" hx-swap:inherited="innerHTML">
+<a href="{{.URL}}" draggable="false">Open</a>
+<button type="button" data-copy="{{.ID}}" popovertarget="menu-{{.ID}}" popovertargetaction="hide">Copy ID</button>
+<p>Move to</p>
+{{$id := .ID}}{{$url := .URL}}{{range $.Columns}}<button type="button" data-column="{{.Anchor}}" aria-label="Move to {{.Title}}" popovertarget="menu-{{$id}}" popovertargetaction="hide" hx-post="{{$url}}/move" hx-vals='{"from": "{{$column.Title}}", "to": "{{.Title}}"}'{{if eq .Title $column.Title}} disabled{{end}}>{{.Title}}</button>
+{{end}}</div>
 </li>
 {{end}}</ul>
 {{else}}<p class="empty">No issues</p>

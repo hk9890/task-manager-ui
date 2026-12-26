@@ -39,7 +39,8 @@ internal/
                           what Detail shows of an issue: the comment order, the relation groups,
                           the time it was open and the linked agents (detail.go)
                           The board as data, with the agent marks of its cards (board.go) and its age
-                          dividers (agemarker.go), and the ID of every operator action
+                          dividers (agemarker.go), what a move of a card to another column writes
+                          (board_move.go), and the ID of every operator action
                           (actions.go)
   web/                    the web interface: the server and its stop (web.go), the login file (login.go),
                           the gate every request passes (gate.go), the route table (routes.go), the
@@ -48,7 +49,7 @@ internal/
                           Markdown of an issue as HTML (markdown.go) and the pages (board.go,
                           docs.go, search.go, issue.go, agents.go, stores.go with the store switch,
                           settings.go),
-                          the issue form and its saves (issue_form.go), and the comments and launchers of
+                          the move of a card (board_move.go), the issue form and its saves (issue_form.go), and the comments and launchers of
                           the issue page (issue_actions.go). The poll of the agents and what a page
                           does to one are in agentactions.go. templates/ is the HTML; static/ the style,
                           the script and the vendored htmx

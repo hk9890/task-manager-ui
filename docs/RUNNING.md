@@ -217,6 +217,11 @@ must report `changed: false`.
   tab, and the config file holds it and keeps its comments.
   Each write shows in `taskmgr show <id> --json`: New issue, Edit, Close with its reason, and a comment
   added, edited and deleted. An empty title comes back as the form with the typed text and the reason. A
+  drag of a card, from its title or its body, moves it to another column, and "Move to" in its menu does the
+  same with the keyboard alone. Done asks for the reason first, and Cancel writes nothing. An issue with an
+  open blocker does not move to Ready, and the notice names the blocker. A `taskmgr update` during a drag
+  does not end it, and shows after the drop. An answer that comes while a menu is open waits for the menu,
+  also for more than the 60 s of the request timeout of htmx. A
   launcher button starts the configured program, so point `shell-command` in
   `$scratch/config/taskmgr-ui/config.yaml` at a script that writes a file.
 - **Agents in the web interface** — with a fake `revier` as under Live agents, that also takes an agent

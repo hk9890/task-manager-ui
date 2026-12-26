@@ -324,7 +324,7 @@ func TestTheRootLeadsToTheBoard(t *testing.T) {
 	}
 }
 
-var controlPattern = regexp.MustCompile(`(href|src|action|hx-get|hx-post)="([^"]*)"`)
+var controlPattern = regexp.MustCompile(` (href|src|action|hx-get|hx-post)="([^"]*)"`)
 
 // Every link, file and form of a page leads to a route.
 func TestNoControlOfAPageIsDead(t *testing.T) {

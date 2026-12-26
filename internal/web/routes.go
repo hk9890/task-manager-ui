@@ -40,6 +40,7 @@ func (s *Server) routeTable() []route {
 		{method: http.MethodPost, pattern: "/issues/{id}/comments/{comment}", actions: []string{"comment.edit"}, handler: s.serveEditComment},
 		{method: http.MethodGet, pattern: "/issues/{id}/comments/{comment}/delete", handler: s.serveCommentDialog("comment-delete", "/delete")},
 		{method: http.MethodPost, pattern: "/issues/{id}/comments/{comment}/delete", actions: []string{"comment.delete"}, handler: s.serveDeleteComment},
+		{method: http.MethodPost, pattern: "/issues/{id}/move", actions: []string{"board.move-card"}, handler: s.serveMove},
 		{method: http.MethodPost, pattern: "/issues/{id}/launch/{action}", actions: []string{"launch.nvim", "launch.opencode", "launch.shell-command"}, handler: s.serveLaunch},
 		{method: http.MethodGet, pattern: "/agents", actions: []string{"nav.tab-agents", "agents.filter", "agents.select", "issue.show-agent", "agent.open-issue"}, handler: s.serveAgents},
 		{method: http.MethodPost, pattern: "/agents/focus", actions: []string{"agent.focus"}, handler: s.serveAgentFocus},
