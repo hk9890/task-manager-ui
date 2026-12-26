@@ -341,7 +341,7 @@ func TestThePromptOfThePanel(t *testing.T) {
 			{`show([you("Go on", "1")], "p-1")`, ""},
 			{`c.state().text`, `"Go on"`},
 		},
-		"a send with no answer is over when the next one begins": {
+		"a send with no answer is over when a later one is taken": {
 			{`show([], "p-1")`, ""},
 			{`c.write("Go on")`, ""},
 			{`begin("send")`, ""},
@@ -372,6 +372,28 @@ func TestThePromptOfThePanel(t *testing.T) {
 			{`texts()`, `["",[""],{"prompt":"1","text":"Why?"}]`},
 			{`end("terminal", "")`, ""},
 			{`texts()`, `["",[],{"prompt":"1","text":"Why?"}]`},
+		},
+		"Terminal after a send with no answer that the server took": {
+			{`show([], "p-1")`, ""},
+			{`c.write("Go on")`, ""},
+			{`begin("send")`, ""},
+			{`end("send")`, ""},
+			{`begin("terminal")`, ""},
+			{`end("terminal", "")`, ""},
+			{`show([you("Go on", "1")], "p-1")`, ""},
+			{`texts()`, `["",[],{"prompt":"1","text":"Go on"}]`},
+		},
+		"the answer for an earlier chat after the one of this chat": {
+			{`show([], "p-1")`, ""},
+			{`c.write("First")`, ""},
+			{`begin("send")`, ""},
+			{`show([], "p-2")`, ""},
+			{`c.write("Next")`, ""},
+			{`begin("next")`, ""},
+			{`end("next", "2")`, ""},
+			{`end("send", "1")`, ""},
+			{`c.returnRefused([you("Next", "2", true)])`, `true`},
+			{`texts()`, `["Next",[],null]`},
 		},
 		"a new chat while the Send of the earlier one runs": {
 			{`show([], "p-1")`, ""},
@@ -469,35 +491,56 @@ func TestTheSentTextOfANewComment(t *testing.T) {
 	t.Parallel()
 
 	ruleCases(t, `
-		const settle = (facts) => rules.settleComment({ sent: { text: "Done.\n", before: 0 }, typed: "Done.\n", sending: false, comments: ["Older", "Done."], ...facts });
 		const sent = rules.makeSentComments();
+		const older = { id: "comment-1", text: "Older" };
+		const done = (n) => ({ id: "comment-" + n, text: "Done." });
 		const send = (comments) => sent.send({ typed: "Done.\n", comments });
+		const settle = (sent, comments, facts) => rules.settleComment({ sent, typed: "Done.\n", sending: false, comments, ...facts });
 	`, map[string][]ruleStep{
-		"the comment is there":              {{`settle({})`, `{"dropSent":true,"dropDraft":true}`}},
-		"another text was typed since":      {{`settle({ typed: "Next" })`, `{"dropSent":true,"dropDraft":false}`}},
-		"the comment is not there":          {{`settle({ comments: ["Older"] })`, `{"dropSent":false,"dropDraft":false}`}},
-		"the answer to the send is to come": {{`settle({ sending: true })`, `{"dropSent":false,"dropDraft":false}`}},
-		"an answer with nothing sent":       {{`sent.taken(null)`, ""}},
-		"nothing was sent":                  {{`settle({ sent: null })`, `{"dropSent":false,"dropDraft":false}`}},
-		"the send of a first text":          {{`send(["Older"])`, `{"text":"Done.\n","before":0}`}},
+		"the comment is there": {
+			{`settle(send([older]), [older, done(2)])`, `{"dropSent":true,"dropDraft":true}`},
+		},
+		"another text was typed since": {
+			{`settle(send([older]), [older, done(2)], { typed: "Next" })`, `{"dropSent":true,"dropDraft":false}`},
+		},
+		"the comment is not there": {
+			{`settle(send([older]), [older])`, `{"dropSent":false,"dropDraft":false}`},
+		},
+		"the answer to the send is to come": {
+			{`settle(send([older]), [older, done(2)], { sending: true })`, `{"dropSent":false,"dropDraft":false}`},
+		},
+		"nothing was sent": {
+			{`settle(null, [older])`, `{"dropSent":false,"dropDraft":false}`},
+		},
+		"an answer with nothing sent": {
+			{`sent.taken(null)`, ""},
+		},
 		"an older comment has the text, and the server did not take the new one": {
-			{`settle({ sent: send(["Done.", "Older"]), comments: ["Done.", "Older"] })`, `{"dropSent":false,"dropDraft":false}`},
+			{`settle(send([older, done(2)]), [older, done(2)])`, `{"dropSent":false,"dropDraft":false}`},
 		},
 		"an older comment has the text, and the new one is there too": {
-			{`settle({ sent: send(["Done.", "Older"]), comments: ["Done.", "Older", "Done."] })`, `{"dropSent":true,"dropDraft":true}`},
+			{`settle(send([older, done(2)]), [older, done(2), done(3)])`, `{"dropSent":true,"dropDraft":true}`},
 		},
-		"a comment with the text of one that was deleted since": {
-			{`sent.taken(send([]))`, ""},
-			{`sent.drawn(["Older"])`, ""},
-			{`send(["Older"]).before`, "1"},
-			{`sent.drawn(["Older", "Done."])`, ""},
-			{`send(["Older"]).before`, "0"},
+		"an older comment with the text was deleted since": {
+			{`settle(send([older, done(2)]), [older, done(3)])`, `{"dropSent":true,"dropDraft":true}`},
 		},
 		"a second comment with the text, before the first one is drawn": {
+			{`sent.taken(send([older]))`, ""},
+			{`settle(send([older]), [older, done(2)])`, `{"dropSent":false,"dropDraft":false}`},
+			{`settle(send([older]), [older, done(2), done(3)])`, `{"dropSent":true,"dropDraft":true}`},
+		},
+		"a third comment with the text, before the others are drawn": {
 			{`sent.taken(send([]))`, ""},
-			{`send([])`, `{"text":"Done.\n","before":1}`},
-			{`settle({ sent: send([]), comments: ["Done."] })`, `{"dropSent":false,"dropDraft":false}`},
-			{`settle({ sent: send([]), comments: ["Done.", "Done."] })`, `{"dropSent":true,"dropDraft":true}`},
+			{`sent.taken(send([]))`, ""},
+			{`settle(send([]), [done(1), done(2)])`, `{"dropSent":false,"dropDraft":false}`},
+			{`settle(send([]), [done(1), done(2), done(3)])`, `{"dropSent":true,"dropDraft":true}`},
+		},
+		"a comment with the text of one that was drawn and deleted": {
+			{`sent.taken(send([older]))`, ""},
+			{`sent.drawn([older])`, ""},
+			{`send([older]).undrawn`, `1`},
+			{`sent.drawn([older, done(2)])`, ""},
+			{`settle(send([older]), [older, done(3)])`, `{"dropSent":true,"dropDraft":true}`},
 		},
 	})
 }

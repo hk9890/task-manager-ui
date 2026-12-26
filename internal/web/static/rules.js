@@ -55,9 +55,10 @@ const rules = (() => {
   const makeChat = (text) => {
     const chat = { number: "", open: false, dropped: [], mayChange: false, text: "", sends: [], known: [], taken: null, ...JSON.parse(text) };
     let recalled = 0;
-    // A send is { text, before }: the text that a request sent, and the number of
-    // prompts that the tab knew then. A prompt that came later is not among these.
-    // chat.sends holds the sends that still run or got no answer.
+    // A send is { number, text, before }: the text that a request sent from the chat
+    // with this number, and how many prompts the tab knew then. A prompt that came
+    // later is not among these. chat.sends holds the sends that still run or got no
+    // answer.
     const running = new Set();
     // The transcript is not on the page beside the Sessions list, and comes some
     // time after an answer, so the tab keeps the marks that it saw.
@@ -67,10 +68,10 @@ const rules = (() => {
     // The server took the sent text as the prompt with this mark. The text comes
     // back into an empty field when the transcript says that the agent did not
     // get that prompt.
-    const take = ({ text }, prompt) => {
+    const take = ({ number, text }, prompt) => {
       if (!text) return;
       if (chat.text === text) chat.text = "";
-      chat.taken = { prompt, text };
+      if (number === chat.number) chat.taken = { prompt, text };
     };
     const returnRefused = (prompts) => {
       know(...prompts.map(({ prompt }) => prompt));
@@ -97,18 +98,19 @@ const rules = (() => {
       // The caller gives the send back to sendEnds. Send and Terminal can run at
       // the same time.
       sendBegins() {
-        const send = { text: chat.text, before: chat.known.length };
+        const send = { number: chat.number, text: chat.text, before: chat.known.length };
         running.add(send);
-        chat.sends = [...chat.sends.filter((earlier) => running.has(earlier)), send];
+        chat.sends.push(send);
         return send;
       },
       // prompt is the mark of the prompt that the server made of the text, and
       // answered says that it did answer. Without an answer nobody knows here
-      // whether it took the text.
+      // whether it took the text, until a later prompt replaces it.
       sendEnds(send, { answered, prompt }, prompts) {
         running.delete(send);
         if (answered) chat.sends = chat.sends.filter((other) => other !== send);
         if (!prompt) return;
+        chat.sends = chat.sends.filter((other) => running.has(other));
         know(prompt);
         take(send, prompt);
         returnRefused(prompts);
@@ -143,30 +145,35 @@ const rules = (() => {
     };
   };
 
-  // The tab keeps the text of a new comment that it sent until the answer comes,
-  // with the count of the comments that had this text before.
-  const countOf = (text, comments) => comments.filter((comment) => comment === text.trim()).length;
-  // A comment that the server took is drawn some time after, so the page keeps the
-  // count that it leads to.
+  // The tab keeps the text of a new comment that it sent until the answer comes. A
+  // comment is { id, text }. What is kept is { text, ids, undrawn }: the comments
+  // that had this text before, and the count of the ones that the server took and
+  // the page did not draw yet.
+  const newOnes = ({ text, ids }, comments) =>
+    comments.filter((comment) => comment.text === text.trim() && !ids.includes(comment.id)).length;
   const makeSentComments = () => {
-    const counts = new Map();
+    const taken = new Map();
     return {
-      send: ({ typed, comments }) => ({ text: typed, before: Math.max(countOf(typed, comments), counts.get(typed.trim()) ?? 0) }),
+      send({ typed, comments }) {
+        const { ids, undrawn } = taken.get(typed.trim())
+          ?? { ids: comments.filter(({ text }) => text === typed.trim()).map(({ id }) => id), undrawn: 0 };
+        return { text: typed, ids, undrawn };
+      },
       // sent is null when the page found the comment before the answer came.
       taken(sent) {
-        if (sent) counts.set(sent.text.trim(), sent.before + 1);
+        if (sent) taken.set(sent.text.trim(), { ...sent, undrawn: sent.undrawn + 1 });
       },
       drawn(comments) {
-        for (const [text, count] of counts) if (countOf(text, comments) >= count) counts.delete(text);
+        for (const [text, sent] of taken) if (newOnes(sent, comments) >= sent.undrawn) taken.delete(text);
       },
     };
   };
-  // A page left before the answer does not get it, so the next one looks for one
-  // more comment with the text. A send that still runs on this page has its
-  // answer to come. sent is what send gave, null for none, and typed is the text
-  // in the field.
+  // A page left before the answer does not get it, so the next one looks for a new
+  // comment with the text. A send that still runs on this page has its answer to
+  // come. sent is what send gave, null for none, and typed is the text in the
+  // field.
   const settleComment = ({ sent, typed, sending, comments }) => {
-    const there = !sending && sent !== null && countOf(sent.text, comments) > sent.before;
+    const there = !sending && sent !== null && newOnes(sent, comments) > sent.undrawn;
     return { dropSent: there, dropDraft: there && typed === sent.text };
   };
 

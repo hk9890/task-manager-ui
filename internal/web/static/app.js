@@ -286,19 +286,19 @@
     field.value = "";
   };
 
-  const sentKey = () => `sent ${draftKey()}`;
+  const sentKey = () => `sent comment ${draftKey()}`;
   const readSent = () => JSON.parse(sessionStorage.getItem(sentKey()));
   const sentComments = rules.makeSentComments();
-  const commentTexts = () => [...document.querySelectorAll(".comment")].map(({ dataset }) => dataset.text);
+  const drawnComments = () => [...document.querySelectorAll(".comment")].map(({ id, dataset }) => ({ id, text: dataset.text }));
   const dropSentDraft = () => {
-    sentComments.drawn(commentTexts());
+    sentComments.drawn(drawnComments());
     const field = newComment();
     if (!field) return;
     const { dropSent, dropDraft } = rules.settleComment({
       sent: readSent(),
       typed: field.value,
       sending: field.matches(":disabled"),
-      comments: commentTexts(),
+      comments: drawnComments(),
     });
     if (dropSent) sessionStorage.removeItem(sentKey());
     if (dropDraft) emptyDraft();
@@ -307,7 +307,7 @@
   document.addEventListener("htmx:after:swap", dropSentDraft);
   document.addEventListener("htmx:before:request", (event) => {
     if (!event.detail.ctx.sourceElement.matches("[data-draft]")) return;
-    sessionStorage.setItem(sentKey(), JSON.stringify(sentComments.send({ typed: newComment().value, comments: commentTexts() })));
+    sessionStorage.setItem(sentKey(), JSON.stringify(sentComments.send({ typed: newComment().value, comments: drawnComments() })));
   });
 
   // A dialog with changed text asks before it closes, as the browser does for a
