@@ -133,11 +133,11 @@ func (s *Server) writeReadError(w http.ResponseWriter, r *http.Request, err erro
 	return true
 }
 
-// writeProblem answers a region with no text and a notice, and htmx keeps the
-// old rows. For a failed page of Back or Forward it keeps them too, and app.js
-// shows the text.
+// writeProblem answers a part of a page with no text and a notice, and htmx
+// keeps the old rows. For a failed page of Back or Forward it keeps them too,
+// and app.js shows the text.
 func (s *Server) writeProblem(w http.ResponseWriter, r *http.Request, status int, title, text string) {
-	if isRegionRequest(r) {
+	if isHtmxRequest(r) {
 		if status == http.StatusOK {
 			status = http.StatusInternalServerError
 		}
@@ -149,7 +149,7 @@ func (s *Server) writeProblem(w http.ResponseWriter, r *http.Request, status int
 		http.Error(w, title+". "+text, status)
 		return
 	}
-	s.writePage(w, r, status, problemTemplate, title, "/board", problemView{Title: title, Text: text})
+	s.writePage(w, r, status, problemTemplate, title, r.URL.Path, problemView{Title: title, Text: text})
 }
 
 func newBoardView(board core.Board, query core.Query, depth int, now time.Time) boardView {

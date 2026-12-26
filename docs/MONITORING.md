@@ -217,9 +217,10 @@ and errors reach stderr too.
   `host`, `origin`, `cross-origin`, `login` or `store number`. The requests of one reason in one minute
   make one record, written at the end of that minute or at the stop, so a refusal of just now is not
   in the log yet. `path` is the first path, cut at 200 characters, without its query.
-- `the board was not read`, `an issue was not read` (WARN, `component=web`, with `error`) — the page
-  shows the same cause, an open page as a notice over its old rows. An ID that the store does not have
-  is a 404 page, or the same notice, and makes no record.
+- `the board was not read`, `an issue was not read`, `the docs were not read`, `a doc was not read`,
+  `the store was not searched` (WARN, `component=web`, with `error`) — the page shows the same cause, an
+  open page as a notice over its old rows. An unknown ID makes no record: the issue page answers 404, or
+  the same notice, and Docs shows its list and says that the store has no such doc.
 - `store change watch not started; the refresh timer is the only trigger` (WARN, `component=web`, with
   `error`), `store change watch ended; the refresh timer is the only trigger` (WARN, `component=web`) —
   the watch of the web interface on its store is off (`Server.follow`, `internal/web/live.go`). An open

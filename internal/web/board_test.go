@@ -352,8 +352,9 @@ func TestNoControlOfAPageIsDead(t *testing.T) {
 	h := newHarness(t, t.TempDir())
 	h.seed("demo-1", "Fix the parser", "open")
 	h.repo.Memory.Seed(memoryrepo.Issue{ID: "demo-2", Title: "Write the guide", DependsOn: []string{"demo-1"}})
+	h.repo.Memory.Seed(memoryrepo.Issue{ID: "demo-3", Title: "The design", Type: "doc"})
 	h.seedClosed(core.ClosedPageSize + 1)
-	for page, least := range map[string]int{"/board": 10, "/issues/demo-2": 6} {
+	for page, least := range map[string]int{"/board": 11, "/issues/demo-2": 7, "/docs?doc=demo-3": 8, "/search?q=parser": 7} {
 		h.notify("Not saved", false)
 		body := h.get(page).Body.String()
 		controls := controlPattern.FindAllStringSubmatch(body, -1)

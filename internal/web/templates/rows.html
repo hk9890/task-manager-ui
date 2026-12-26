@@ -1,0 +1,3 @@
+{{define "runs"}}{{range .}}{{if .Matched}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}{{end}}
+
+{{define "meta"}}<p class="meta"><span class="type">{{.Type}}</span> <span class="priority" data-priority="{{.Priority}}">P{{.Priority}}</span>{{if .ShowStatus}} <span class="status">{{.Status}}</span>{{end}} <span class="id">{{template "runs" .IDRuns}}</span></p>{{end}}

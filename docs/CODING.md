@@ -153,8 +153,9 @@ it is built so. Five rules hold for every page and route in `internal/web`:
 1. **The state of a page is in its URL.** Each page is a fresh read of the store: no cache and no
    paging state on the server.
 2. **One region per page is live.** The same URL gives the whole page, or the region alone when htmx
-   asks for it, from one template (`Server.writePage`). The notices of the layout are a second region,
-   with the address `/notices`.
+   asks for it, from one template (`Server.writePage`). An element with `hx-select`, such as the search
+   field in the head, gets the whole page and takes its part itself. The notices of the layout are a
+   second region, with the address `/notices`.
 3. **No text field is in a live region.** A refresh then cannot take typed text away.
 4. **One lock guards all shared state**, `Server.mu`. Nothing that blocks runs under it.
 5. **One gate checks every request before any handler runs** (`internal/web/gate.go`), static files
@@ -165,6 +166,8 @@ And for the code around them:
 - A region names what it shows in `data-topics` and has an `id` and `hx-sync="this:abort"`. `app.js`
   reads it again when the event stream names one of these topics (`internal/web/live.go`). Give each
   card and row a stable `id`, or a refresh loses the focus and the open folds in it.
+- An element that draws the region, or the `main` around it, syncs on the region, as
+  `hx-sync="#region:replace"` does. Else an older answer can replace a newer one.
 - Publish a change with `Server.publish` after it is in the store or in the state, never before. The
   store watch publishes `issues`, for the writes of this process too. A store with no watch, or
   `--no-auto-refresh`, has none.

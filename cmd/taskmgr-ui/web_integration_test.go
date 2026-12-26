@@ -112,7 +112,7 @@ func startAndReadAddress(t *testing.T, cmd *exec.Cmd) (*exec.Cmd, string, *bufio
 		t.Fatalf("no address was printed: %v", err)
 	}
 	address := strings.TrimSpace(line)
-	if !strings.HasPrefix(address, "http://") || !strings.Contains(address, ".localhost:") || !strings.Contains(address, "?token=") {
+	if !strings.HasPrefix(address, "http://") || !strings.Contains(address, ".localhost:") || !strings.Contains(address, "token=") {
 		t.Fatalf("printed %q, want the address with a token", address)
 	}
 	return cmd, address, lines
@@ -321,6 +321,31 @@ func TestNoAutoRefreshWaitsForReload(t *testing.T) {
 	}
 	if _, open := <-changes; !open {
 		t.Error("the stream ended with no change after a reload")
+	}
+}
+
+// A start from a query link prints the address of its search.
+func TestWebPrintsTheAddressOfTheSearchOfALink(t *testing.T) {
+	box := newSandbox(t)
+	store, err := tasks.InitCentral(t.TempDir(), "acme", "acme")
+	if err != nil {
+		t.Fatalf("tasks.InitCentral: %v", err)
+	}
+	for title, kind := range map[string]tasks.Type{"A broken parser": "bug", "A new page": "feature"} {
+		if _, err := store.Create(tasks.CreateInput{Title: title, Type: kind}); err != nil {
+			t.Fatalf("create an issue: %v", err)
+		}
+	}
+
+	cmd := box.command(t, "--ui=web", "--port=0", "taskmgr://acme/query?q=type%20%3D%3D%20%22bug%22")
+	cmd.Dir = t.TempDir()
+	_, address, _ := startAndReadAddress(t, cmd)
+	status, final, body := readPage(t, browser(t, "127.0.0.1"), address)
+	if status != http.StatusOK || !strings.Contains(final, "/search?") || strings.Contains(final, "token") {
+		t.Errorf("%d at %s, want the search", status, final)
+	}
+	if !strings.Contains(body, "A broken parser") || strings.Contains(body, "A new page") || !strings.Contains(body, "<code>type == &#34;bug&#34;</code>") {
+		t.Errorf("want the bug alone and the expression:\n%s", body)
 	}
 }
 
