@@ -17,6 +17,12 @@ type AgentRow struct {
 	Issue *domain.IssueSummary
 }
 
+// The titles of the two groups of AgentRows.
+const (
+	LinkedAgentsTitle   = "Linked"
+	UnlinkedAgentsTitle = "Not linked"
+)
+
 // AgentLinkedIssues reads every issue that carries a link label, closed ones
 // included.
 func AgentLinkedIssues(ctx context.Context, repo repository.Repository) ([]domain.IssueSummary, error) {

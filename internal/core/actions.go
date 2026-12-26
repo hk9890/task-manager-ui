@@ -42,8 +42,6 @@ var WebExempt = map[string]string{
 // brings one takes its ID off.
 var WebPending = []string{
 	"board.move-card",
-	"nav.tab-agents", "agents.filter", "agents.select", "agent.reload", "issue.show-agent",
-	"agent.focus", "agent.resume", "agent.close", "agent.unlink", "agent.open-issue",
 	"conversation.open", "conversation.open-unread", "conversation.send", "conversation.intent",
 	"conversation.may-change", "conversation.drop-chip", "conversation.new",
 	"conversation.sessions", "conversation.open-session", "conversation.terminal",

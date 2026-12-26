@@ -8,7 +8,7 @@
 {{template "region" .}}
 {{end}}
 
-{{define "region"}}<div id="region" class="board" data-topics="issues" hx-sync="this:abort">{{if .Depth}}
+{{define "region"}}<div id="region" class="board" data-topics="issues agents" hx-sync="this:abort">{{if .Depth}}
 <input type="hidden" name="closed" value="{{.Depth}}" form="filter">{{end}}
 {{range .Columns}}<section id="{{.Anchor}}" aria-labelledby="{{.Anchor}}-title">
 <h2 id="{{.Anchor}}-title">{{.Title}} <span class="count">{{.Count}}</span></h2>

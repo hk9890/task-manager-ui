@@ -219,6 +219,14 @@ must report `changed: false`.
   added, edited and deleted. An empty title comes back as the form with the typed text and the reason. A
   launcher button starts the configured program, so point `shell-command` in
   `$scratch/config/taskmgr-ui/config.yaml` at a script that writes a file.
+- **Agents in the web interface** — with a fake `revier` as under Live agents, that also takes an agent
+  off its list on `agent close` and adds one on `agent new --resume`. The card of a linked issue says
+  `agent running`, the issue page lists the agent, and Agents has it under `Linked`; a new status in the
+  `list` of the fake shows after about 3 s, with no reload. `Bring to front`, `Resume` and `Close` each
+  show a notice and a call in the log of the fake; `Unlink` removes the label and calls no `revier`.
+  `Close` of a running agent asks first, with the focus on `Cancel`. After `Cancel`, a `Close` of an
+  idle agent closes that one and shows no question. The store switch of the web page
+  shows the agents of the other project only.
 
 ## Behaviours that need a large store
 

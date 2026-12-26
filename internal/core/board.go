@@ -1,6 +1,7 @@
 package core
 
 import (
+	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/dashboard"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 )
@@ -25,6 +26,8 @@ type BoardColumn struct {
 	// dividers of AgeMarkers stand between them. Done is in the order of the
 	// close.
 	AgeMarkers bool
+	// Agents is the agent mark of each card that has one (Board.MarkAgents).
+	Agents map[string]agent.Status
 }
 
 // Board is the board as data: its columns from left to right, and what the
@@ -50,4 +53,41 @@ func NewBoard(in dashboard.Inputs) Board {
 		},
 		Warnings: composed.Warnings,
 	}
+}
+
+// MarkAgents gives the cards of every column their agent marks (AgentMarks).
+func (b Board) MarkAgents(live map[string]agent.Status, commentSessions map[string][]string) {
+	for i, column := range b.Columns {
+		b.Columns[i].Agents = AgentMarks(column.Status, column.Issues, live, commentSessions)
+	}
+}
+
+// AgentMarks gives each of issues that links a live agent the status of the one
+// that needs the operator most, by issue ID: the agents its link labels name,
+// and in the In Progress column those that commented on it. columnStatus is
+// BoardColumn.Status, live the status of each live agent by its session, and
+// commentSessions the sessions that commented on each In Progress issue
+// (repository.DashboardData.InProgressSessions).
+func AgentMarks(columnStatus string, issues []domain.IssueSummary, live map[string]agent.Status, commentSessions map[string][]string) map[string]agent.Status {
+	var statuses map[string]agent.Status
+	for _, issue := range issues {
+		sessions := agent.LinkSessions(issue.Labels)
+		if columnStatus == domain.StatusInProgress {
+			sessions = append(sessions, commentSessions[issue.ID]...)
+		}
+		for _, session := range sessions {
+			status, isLive := live[session]
+			if !isLive {
+				continue
+			}
+			if current, linked := statuses[issue.ID]; linked && agent.Rank(current) <= agent.Rank(status) {
+				continue
+			}
+			if statuses == nil {
+				statuses = map[string]agent.Status{}
+			}
+			statuses[issue.ID] = status
+		}
+	}
+	return statuses
 }

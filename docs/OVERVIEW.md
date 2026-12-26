@@ -28,7 +28,8 @@ internal/
                           (issue_form.go), to write an issue or a comment
                           (issue_writes.go), to start a launcher (launchers.go) and to write the
                           config (uiconfig.go). The live agents and the work on them in flight
-                          (agentstate.go), and what the app does to an agent (agentactions.go).
+                          (agentstate.go), what the app does to an agent (agentactions.go), and the
+                          last message of each agent, with when it is read again (lastmessages.go).
                           What an agent gets of the context (agentcontext.go), the text of its
                           prompts and the status line of its answers (agentprompt.go), the agent
                           conversations of the store (conversations.go), and the flow of one
@@ -37,16 +38,19 @@ internal/
                           order (lists.go) and the rows of the Agents tab (agentrows.go). Also
                           what Detail shows of an issue: the comment order, the relation groups,
                           the time it was open and the linked agents (detail.go)
-                          The board as data (board.go) with its age dividers (agemarker.go), and the ID of every operator action
+                          The board as data, with the agent marks of its cards (board.go) and its age
+                          dividers (agemarker.go), and the ID of every operator action
                           (actions.go)
   web/                    the web interface: the server and its stop (web.go), the login file (login.go),
                           the gate every request passes (gate.go), the route table (routes.go), the
                           open store (state.go), the event stream, store watch and refresh timer (live.go),
                           the notices (notices.go), the templates and the colours (render.go), the
                           Markdown of an issue as HTML (markdown.go) and the pages (board.go,
-                          docs.go, search.go, issue.go, stores.go with the store switch, settings.go),
+                          docs.go, search.go, issue.go, agents.go, stores.go with the store switch,
+                          settings.go),
                           the issue form and its saves (issue_form.go), and the comments and launchers of
-                          the issue page (issue_actions.go). templates/ is the HTML; static/ the style,
+                          the issue page (issue_actions.go). The poll of the agents and what a page
+                          does to one are in agentactions.go. templates/ is the HTML; static/ the style,
                           the script and the vendored htmx
   theme/                  the theme names, the colours of each as hex values, and the glyph set names
   ui/                     rendering: a state struct in, a string out (DESIGN-GUIDE.md)

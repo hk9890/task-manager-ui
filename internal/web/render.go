@@ -22,6 +22,7 @@ var (
 	boardTemplate   = pageTemplate("board.html", "rows.html")
 	docsTemplate    = pageTemplate("docs.html", "rows.html")
 	searchTemplate  = pageTemplate("search.html", "rows.html")
+	agentsTemplate  = pageTemplate("agents.html", "rows.html")
 	issueTemplate   = pageTemplate("issue.html", "comment.html")
 	problemTemplate = pageTemplate("problem.html")
 	noticesTemplate = template.Must(template.ParseFS(templateFiles, "templates/notices.html"))

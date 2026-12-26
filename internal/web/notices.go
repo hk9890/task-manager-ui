@@ -20,6 +20,8 @@ type notice struct {
 	ID      int
 	Text    string
 	Success bool
+	// Progress says that work runs. The end of the work ends the notice.
+	Progress bool
 	// ending says that the time of a success runs.
 	ending bool
 }
@@ -28,28 +30,38 @@ type notice struct {
 // notice, so a refresh that fails each minute is one line.
 func (s *Server) notify(text string, success bool) {
 	s.mu.Lock()
-	s.addNotice(text, success)
+	s.addNotice(notice{Text: text, Success: success})
 	s.mu.Unlock()
 	s.endShownSuccesses()
 }
 
+// notifyProgress shows text on every page until ended is called.
+func (s *Server) notifyProgress(text string) (ended func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	id := s.addNotice(notice{Text: text, Progress: true})
+	return func() { s.dropNotice(id) }
+}
+
 // addNotice is notify for a caller that holds s.mu. After a success, the
 // caller calls endShownSuccesses once it let the lock go.
-func (s *Server) addNotice(text string, success bool) {
-	s.notices = slices.DeleteFunc(s.notices, func(n notice) bool { return n.Text == text && n.Success == success })
+func (s *Server) addNotice(added notice) (id int) {
+	s.notices = slices.DeleteFunc(s.notices, func(n notice) bool { return n.Text == added.Text && n.Success == added.Success })
 	if len(s.notices) == maxNotices {
 		oldest := max(0, slices.IndexFunc(s.notices, func(n notice) bool { return n.Success }))
 		s.notices = slices.Delete(s.notices, oldest, oldest+1)
 	}
 	s.lastNotice++
-	s.notices = append(s.notices, notice{ID: s.lastNotice, Text: text, Success: success})
+	added.ID = s.lastNotice
+	s.notices = append(s.notices, added)
 	s.feed.publish(topicNotices, "")
+	return added.ID
 }
 
 // refuse answers a request that has no form to show the reason in: it leaves
 // text as a notice.
 func (s *Server) refuse(w http.ResponseWriter, r *http.Request, text string) {
-	if s.finish(w, r, func() { s.addNotice(text, false) }) {
+	if s.finish(w, r, func() { s.addNotice(notice{Text: text}) }) {
 		w.WriteHeader(http.StatusUnprocessableEntity)
 	}
 }

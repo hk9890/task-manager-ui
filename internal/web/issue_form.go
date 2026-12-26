@@ -124,7 +124,7 @@ func (s *Server) serveCreateIssue(w http.ResponseWriter, r *http.Request) {
 		s.writeFormRefusal(w, r, "", core.IssueValues{Priority: core.DefaultPriority}, values, err.Error())
 		return
 	}
-	s.publishWrite(r)
+	s.publishWrite(storeOf(r.Context()))
 	s.notify("Created issue "+displaytext.OneLine(id), true)
 	s.leadToIssue(w, r, id)
 }
@@ -152,7 +152,7 @@ func (s *Server) serveSaveIssue(w http.ResponseWriter, r *http.Request) {
 		return err
 	})
 	if saved.Wrote {
-		s.publishWrite(r)
+		s.publishWrite(storeOf(r.Context()))
 	}
 	if err != nil {
 		core.LogWriteFailure(s.log, id, err)
@@ -255,10 +255,10 @@ func (s *Server) runWrite(name string, write func(context.Context) error) error 
 	return <-result
 }
 
-// publishWrite tells the pages about a write that r made. The watch of a store
-// does it by itself, and the pages of another store do not show it.
-func (s *Server) publishWrite(r *http.Request) {
-	s.withStore(storeOf(r.Context()).number, func() {
+// publishWrite tells the pages about a write of this server to store. The watch
+// of a store does it by itself, and the pages of another store do not show it.
+func (s *Server) publishWrite(store openStore) {
+	s.withStore(store.number, func() {
 		if !s.watched {
 			s.feed.publish(topicIssues, "")
 		}

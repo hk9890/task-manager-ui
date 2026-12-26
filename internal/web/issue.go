@@ -29,6 +29,7 @@ type issueView struct {
 	Comments  []commentView
 	Fields    []fieldView
 	Labels    []string
+	Agents    []linkedAgentView
 	Relations []relationView
 	// EditURL is the form on the issue, and Closed says that nothing but the
 	// form and the comments can change it.
@@ -78,7 +79,9 @@ func (s *Server) serveIssue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view := newIssueView(detail)
-	view.Launchers = newLauncherViews(storeOf(r.Context()).services, detail.Summary.ID)
+	store := storeOf(r.Context())
+	view.Launchers = newLauncherViews(store.services, detail.Summary.ID)
+	view.Agents = s.newIssueAgents(store, detail)
 	s.writePage(w, r, http.StatusOK, issueTemplate, view.ID+" "+view.Title, "", view)
 }
 

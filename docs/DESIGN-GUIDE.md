@@ -525,8 +525,8 @@ store's project. It draws the list head of the board — the rule and the query 
   for a gone agent (`Model.readSoon`). The shell calls `agents.Model.SetShown` after every message
   (`Model.Update`), so a tab switch or a resize that puts the pane on screen starts the read, and
   the tab reads nothing while another surface is up. One read per agent is in flight at a time.
-- The message is kept by agent with what the agent did when it was read; a poll that reports
-  another activity or status reads it again, and the older message stays on screen until the answer
+- The message is kept by agent with what the agent did when it was read (`core.LastMessages`); a poll
+  that reports another activity or status reads it again, and the older message stays on screen until the answer
   comes. A failed read is tried again on the next poll, never at once. The tab's reload forgets
   every message.
 - While the pane is drawn the `page_up` and `page_down` keys of the board context scroll it by its

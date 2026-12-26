@@ -1,0 +1,55 @@
+{{define "page"}}<h1 class="hidden" data-list>Agents</h1>
+<form class="filter" id="agents-filter" role="search" action="/agents" method="get" hx-get="/agents" hx-trigger="input delay:150ms, submit" hx-target="#region" hx-swap="outerMorph" hx-replace-url="true" hx-sync="#region:replace">
+<input type="search" name="q" value="{{.Query}}" placeholder="Filter agents" aria-label="Filter agents by name, activity or issue" autocomplete="off" spellcheck="false">
+</form>
+{{template "region" .}}
+{{end}}
+
+{{define "region"}}<div id="region" class="agents" data-topics="issues agents" hx-sync="this:abort">
+{{if .Selected}}<input type="hidden" name="agent" value="{{.Selected}}" form="agents-filter">
+{{end}}<div hx-target:inherited="#region" hx-swap:inherited="outerMorph" hx-push-url:inherited="true" hx-sync:inherited="#region:replace" hx-include:inherited="#agents-filter">
+{{range .Groups}}<section aria-labelledby="{{.Anchor}}-title">
+<h2 id="{{.Anchor}}-title">{{.Title}} <span class="count">{{.Count}}</span></h2>
+<ul>
+{{range .Cards}}<li class="card" id="agent-{{.Key}}">
+<p class="title"><a href="{{.PaneURL}}" hx-get="{{.SelectURL}}"{{if .Selected}} aria-current="true"{{end}}>{{template "runs" .Title}}</a></p>
+<p class="meta"><span class="agent" data-status="{{.Mark.Status}}">{{.Mark.Words}}</span>{{if .Activity}} <span>{{template "runs" .Activity}}</span>{{end}}{{if .Label}} <span>{{template "runs" .Label}}</span>{{end}}</p>
+{{if .IssueID}}<p class="meta"><span>{{template "runs" .IssueTitle}}</span> <span class="id">{{template "runs" .IssueID}}</span></p>
+{{end}}</li>
+{{end}}</ul>
+</section>
+{{else}}<p class="empty">{{.Empty}}</p>
+{{end}}</div>
+{{with .Pane}}<article class="pane" aria-labelledby="pane-title" tabindex="0">
+<header>
+<p class="meta"><span class="agent" data-status="{{.Mark.Status}}">{{.Mark.Words}}</span></p>
+<h2 id="pane-title">{{.Title}}</h2>
+<p class="actions">{{if .Gone}}<button type="button" id="agent-resume" name="agent" value="{{.Key}}" hx-post="/agents/resume" hx-swap="none">Resume</button>
+<button type="button" id="agent-unlink" name="agent" value="{{.Key}}" hx-post="/agents/unlink" hx-swap="none">Unlink</button>{{else}}<button type="button" id="agent-focus" name="agent" value="{{.Key}}" hx-post="/agents/focus" hx-swap="none">Bring to front</button>
+<button type="button" id="agent-close" name="agent" value="{{.Key}}" hx-post="/agents/close" hx-target="#dialog" hx-swap="innerHTML">Close</button>{{end}}</p>
+</header>
+<dl>
+{{if .Activity}}<dt>Activity</dt><dd>{{.Activity}}</dd>
+{{end}}<dt>Issue</dt><dd>{{with .Issue}}<a href="{{.URL}}">{{range .Title}}{{.Text}}{{end}}</a> <span class="id">{{.ID}}</span> <span class="priority" data-priority="{{.Priority}}">P{{.Priority}}</span> <span class="status">{{.Status}}</span>{{else}}none{{end}}</dd>
+{{if .Label}}<dt>Label</dt><dd>{{.Label}}</dd>
+{{end}}{{if .Session}}<dt>Session</dt><dd>{{.Session}}</dd>
+{{end}}</dl>
+<h3>Last message</h3>
+{{if .Message}}<div class="markdown">{{.Message}}</div>
+{{else}}<p class="empty">{{.Note}}</p>
+{{end}}</article>
+{{else}}<p class="empty">{{if .Selected}}This agent is not listed.{{else}}Select an agent to see what it said.{{end}}</p>
+{{end}}</div>
+{{end}}
+
+{{define "close-question"}}<dialog aria-labelledby="dialog-title">
+<h2 id="dialog-title">Close agent</h2>
+<p>{{.Text}}</p>
+<form id="agent-close-anyway" method="post" hx-post="/agents/close" hx-swap="none" hx-sync="this:drop" hx-disable="find fieldset">
+<input type="hidden" name="agent" value="{{.Key}}">
+<input type="hidden" name="force" value="1">
+<fieldset class="actions"><button type="submit" class="danger">Close</button> <button type="submit" form="dialog-cancel" autofocus>Cancel</button></fieldset>
+</form>
+<form method="dialog" id="dialog-cancel"></form>
+</dialog>
+{{end}}

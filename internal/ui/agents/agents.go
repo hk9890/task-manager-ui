@@ -7,6 +7,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/ui/board"
@@ -60,10 +61,8 @@ const (
 	// RowLines is the lines of one row: the agent, then its details.
 	RowLines = 2
 
-	linkedTitle   = "Linked"
-	unlinkedTitle = "Not linked"
-	emptyText     = "No agents"
-	noMatchText   = "No matches"
+	emptyText   = "No agents"
+	noMatchText = "No matches"
 )
 
 // line is one line of the list: a group divider or a line of a row.
@@ -90,8 +89,8 @@ func layout(rows []Row) []line {
 			lines = append(lines, line{row: i, first: true}, line{row: i})
 		}
 	}
-	group(linkedTitle, 0, linked)
-	group(unlinkedTitle, linked, len(rows))
+	group(core.LinkedAgentsTitle, 0, linked)
+	group(core.UnlinkedAgentsTitle, linked, len(rows))
 	return lines
 }
 

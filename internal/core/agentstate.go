@@ -2,6 +2,7 @@ package core
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"time"
@@ -167,6 +168,19 @@ func (s *AgentState) BySession() map[string]agent.Agent {
 	return live
 }
 
+// StatusBySession is the status of each live agent by its session, nil while
+// they are not known: what AgentMarks takes.
+func (s *AgentState) StatusBySession() map[string]agent.Status {
+	if !s.known {
+		return nil
+	}
+	statuses := make(map[string]agent.Status, len(s.live))
+	for session, a := range s.BySession() {
+		statuses[session] = a.Status
+	}
+	return statuses
+}
+
 // AgentOf is the live agent that holds conv, from the last poll.
 func (s *AgentState) AgentOf(conv *Conversation) (agent.Agent, bool) {
 	for _, a := range s.live {
@@ -273,4 +287,13 @@ func (s *AgentState) CloseStep(a agent.Agent) AgentCloseStep {
 		return CloseAgentAsks
 	}
 	return CloseAgentNow
+}
+
+// CloseAgentQuestion is what CloseAgentAsks asks about a.
+func CloseAgentQuestion(a agent.Agent) string {
+	status := string(a.Status)
+	if a.Status == agent.NeedsYou {
+		status = "waiting for you"
+	}
+	return fmt.Sprintf("%s is %s. Close it anyway?", a.Title(), status)
 }

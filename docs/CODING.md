@@ -48,6 +48,8 @@ mise run quality     # the merge gate; see What the tools enforce
    half-started agent stays open (`closeOrphan`). The steps inside a call (the harness wait,
    the session lookup, the prompt) belong to the host, not to the core. revier is
    its one implementation (`internal/agent/revier`); the core reads `agent.Agent.Ref` as opaque.
+   Each `revier` runs in a process group of its own (`newCommand`), so a ctrl+c in the terminal of
+   the app stops no agent start half done.
    Its poll is a timer under the [Switching stores](#switching-stores) rules: the tick is
    unscoped, the listing it starts is scoped.
 
@@ -80,7 +82,8 @@ mise run quality     # the merge gate; see What the tools enforce
      delivery or its answer changes a kept conversation, never for a note of a refusal or for what
      opening the window fills in: that window's copy can be older than the file.
    - The Agents tab reads the last message of the selected agent itself, through the `Host.Read`
-     the shell hands `agentsmode.NewModel` as `agents.Read`, nil without a host. It is a read, as
+     the shell hands `agentsmode.NewModel` as `agents.Read`, nil without a host.
+     `core.LastMessages` says when a message is read again, for the web interface too. It is a read, as
      the tab's issue read is, so it runs on the store's context and is scoped with the tab's other
      commands; every call that changes an agent stays with the shell.
    - The agents of an issue are `agent.Linked`: its link labels and, on an In Progress issue, its
@@ -137,7 +140,7 @@ it bans and why.
 | `internal/app` | the shell: mode lifecycle, routing, and selection and detail coordination (rule 8) |
 | `internal/mode` | the feature models of the surfaces, and the shell contracts they emit |
 | `internal/ui` | the renderers: a state struct in, a string out |
-| `internal/core` | what the app does, apart from any interface: the services, what the lists show, the rules behind the actions, and the state of the live agents (`AgentState`) and of the agent conversations (`Conversations`). One interface owns a state value and serialises every call to it. A function that blocks takes a context and returns a result; the shell calls it in a `tea.Cmd`. It starts no goroutine and locks nothing. It returns the reason for a refusal as plain text, never a toast, a style or a key name |
+| `internal/core` | what the app does, apart from any interface: the services, what the lists show, the rules behind the actions, and the state of the live agents (`AgentState`), of their last messages (`LastMessages`) and of the agent conversations (`Conversations`). One interface owns a state value and serialises every call to it. A function that blocks takes a context and returns a result; the shell calls it in a `tea.Cmd`. It starts no goroutine and locks nothing. It returns the reason for a refusal as plain text, never a toast, a style or a key name |
 | `internal/web` | the web interface: the server, its gate and its pages ([The web interface](#the-web-interface)). It calls `internal/core` and draws with `html/template` |
 | `internal/repository` | the `Repository` interface and its backends: every issue read and write (rule 1) |
 | `internal/displaytext`, `internal/theme`, `internal/agent`, `internal/agentsession` | shared leaves: text cleaning, the names and colours of the themes, the agent host seam, the kept conversations |
@@ -189,6 +192,17 @@ And for the code around them:
   (`core.LineFeeds`): a browser sends CRLF.
 - Mark the part of a page that stays at the end of the window with `data-foot`, so the notices stand
   over it.
+- Every timer of the agent poll is in `Server.followAgents` (`internal/web/agentactions.go`): it polls
+  while a page is visible. After an action that starts or closes an agent, make its change to
+  `Server.agentState` through `Server.pollAgentsAgain`.
+  A draw never calls the agent host: ask for a last message through `Server.lastMessage`.
+- Work on an agent answers its POST at once and reports with a notice. A start, a resume and a close
+  run on `context.Background()`, for the reason in [Switching stores](#switching-stores); every other
+  call to the host runs on the context of the open store. Apply its result through `Server.whileOpen`:
+  one that comes after a store switch or the stop is dropped.
+- An action that must ask first answers 200 with a `<dialog>` into `#dialog`, which stands in the layout,
+  outside the region. `app.js` opens it, and closes it when the server took the form in it with a 204. A
+  closed dialog leaves the page.
 - Report an outcome with `Server.notify`, or `Server.addNotice` under the lock. A request for a region that fails answers with no text and
   leaves a notice.
 - Start every goroutine through `Server.run`: it counts the work a stop waits for, and a panic

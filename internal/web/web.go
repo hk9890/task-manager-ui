@@ -54,7 +54,8 @@ type Options struct {
 	// the next one. It may be nil.
 	AddressChanged func()
 
-	// NoAutoRefresh starts no store watch and no refresh timer.
+	// NoAutoRefresh starts no store watch, no refresh timer and no timer of
+	// the agent poll.
 	NoAutoRefresh bool
 }
 
@@ -94,6 +95,12 @@ type Server struct {
 	// watched says that a watch reports every change of the store, the writes
 	// of this server too.
 	watched bool
+	// agentState is the live agents of the project, and lastMessages what each
+	// said. agentsWithheld says that a page waits for the next poll
+	// (awaitPollAfter).
+	agentState     core.AgentState
+	lastMessages   core.LastMessages
+	agentsWithheld bool
 	// notices is the outcomes the pages show, the oldest first.
 	notices    []notice
 	lastNotice int
@@ -202,6 +209,7 @@ func listenBoth(port int) (listeners []net.Listener, bound int, err error) {
 // Serve answers requests until Shutdown. It returns at once.
 func (s *Server) Serve() {
 	s.follow()
+	s.followAgents()
 	s.log.Info("the web interface answers", "port", s.listeners[0].Addr().(*net.TCPAddr).Port)
 	for _, listener := range s.listeners {
 		s.run("serve "+listener.Addr().String(), func() {
