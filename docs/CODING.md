@@ -161,8 +161,8 @@ it is built so. Five rules hold for every page and route in `internal/web`:
    paging state on the server.
 2. **One region per page is live.** The same URL gives the whole page, or the region alone when htmx
    asks for it, from one template (`Server.writePage`). An element with `hx-select`, such as the search
-   field in the head, gets the whole page and takes its part itself. The notices of the layout are a
-   second region, with the address `/notices`.
+   field in the head, gets the whole page and takes its part itself. The notices and the transcript of
+   the agent panel are regions of the layout, with the addresses `/notices` and `/chats/{n}?part=update`.
 3. **No text field is in a live region.** A refresh then cannot take typed text away.
 4. **One lock guards all shared state**, `Server.mu`. Nothing that blocks runs under it.
 5. **One gate checks every request before any handler runs** (`internal/web/gate.go`), static files
@@ -213,7 +213,9 @@ And for the code around them:
   closed dialog leaves the page.
 - Show an agent conversation through a `chat` (`internal/web/chat.go`): a `core.Chat` under a number that
   the tab keeps. Send and Terminal post the keys of the chips and the switch that the page shows, and
-  `Server.postedChat` takes these alone. Never take the text of an issue from the page.
+  `Server.postedChat` takes these alone. Each request under `/chats` names the chips that the operator
+  removed on the page, and `shownChat` is the chat without them. Never take the text of an issue from
+  the page.
 - Apply an answer in `Server.awaitAnswer` only: it drops one that ends with the context of the store. A
   note in its place would keep `core.CatchUp` from the real answer after the next start.
   `Server.promptDelivered` applies a delivery during the stop too.
@@ -222,7 +224,8 @@ And for the code around them:
 - htmx leaves the value of a button out when the button stands in a form that it does not send. For the
   addresses under `/chats`, `app.js` adds it, with the page and the chat of the tab.
 - Report an outcome with `Server.notify`, or `Server.addNotice` under the lock. A request for a region that fails answers with no text and
-  leaves a notice.
+  leaves a notice. Refuse a post that has no form with `Server.refuse`: its 422 tells htmx to swap nothing, so
+  the target keeps what it shows.
 - Start every goroutine through `Server.run`: it counts the work a stop waits for, and a panic
   outside it ends the terminal interface in `--ui=both`.
 - The login key goes into the cookie and nothing else; the token into the address and nothing else.

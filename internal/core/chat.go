@@ -67,15 +67,23 @@ func (c *Chat) Only(keys []string, mayChange bool) (Chat, bool) {
 	return only, true
 }
 
+// Without is the chat without the chips of keys, which the operator removed from
+// the page that shows it.
+func (c *Chat) Without(keys []string) Chat {
+	shown := *c
+	shown.Chips = slices.DeleteFunc(slices.Clone(c.Chips), func(chip ContextChip) bool { return slices.Contains(keys, chip.Key) })
+	return shown
+}
+
 // WholeBoard reports whether the context is the Board with no filter.
 func (c *Chat) WholeBoard() bool { return c.wholeBoard }
 
-// IssueID is the one issue the conversation is about, "" for none or several:
-// before the first prompt, the one of its context.
+// IssueID is the one issue the chat is about, "" for none or several: the one
+// of its context, and with no issue there, the one of the first prompt.
 func (c *Chat) IssueID() string {
-	ids := c.Conv.Kept.IssueIDs
+	ids := ChipIssueIDs(c.Chips)
 	if len(ids) == 0 {
-		ids = ChipIssueIDs(c.Chips)
+		ids = c.Conv.Kept.IssueIDs
 	}
 	if len(ids) != 1 {
 		return ""

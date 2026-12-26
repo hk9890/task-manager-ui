@@ -74,6 +74,8 @@ func (s *Server) addNotice(added notice) (id int) {
 // text as a notice.
 func (s *Server) refuse(w http.ResponseWriter, r *http.Request, text string) {
 	if s.finish(w, r, func() { s.addNotice(notice{Text: text}) }) {
+		// htmx swaps a 422, and this one has no text: it would empty the target.
+		w.Header().Set("HX-Reswap", "none")
 		w.WriteHeader(http.StatusUnprocessableEntity)
 	}
 }

@@ -373,7 +373,6 @@
     chat.sent = "";
     keepChat();
     if (form) {
-      for (const chip of form.querySelectorAll("[data-chip]")) if (chat.dropped.includes(chip.dataset.chip)) chip.remove();
       form.elements["may-change"].value = chat.mayChange ? "1" : "";
       form.elements.prompt.value = chat.text;
     }
@@ -392,7 +391,8 @@
     document.getElementById("agent-button").focus();
   };
 
-  // The server learns from each request which page and which chat the tab shows.
+  // The server learns from each request which page and which chat the tab shows,
+  // and which chips of it are removed.
   document.addEventListener("htmx:config:request", (event) => {
     const { sourceElement: source, request: { action, body } } = event.detail.ctx;
     if (!action.startsWith("/chats")) return;
@@ -400,6 +400,7 @@
     if (source.matches("button[name]")) body.set(source.name, source.value);
     body.set("page", location.pathname + location.search);
     if (chat.number) body.set("chat", chat.number);
+    for (const key of chat.dropped) body.append("dropped", key);
     if (chat.open) body.set("open", "1");
   });
   document.addEventListener("htmx:before:request", (event) => {
@@ -446,6 +447,7 @@
       chat.dropped.push(chip.dataset.chip);
       keepChat();
       chip.remove();
+      refresh("transcript");
       chatForm().elements.prompt.focus();
     }
   });
@@ -511,14 +513,21 @@
     field.setSelectionRange(field.value.length, field.value.length);
     field.scrollTop = field.scrollHeight;
   });
-  // The browser clears the selection after the button of a click goes up.
+  // A click on a button, or Shift alone, leaves the selection as it is. Only a
+  // press that changed it opens the menu, or a closed menu comes back.
+  let changedSelection = false;
+  document.addEventListener("selectionchange", () => { changedSelection = true; });
+  // The browser reports a change after the key, and clears the selection after
+  // the button of a click goes up.
+  const openChangedSelection = () => setTimeout(() => { if (changedSelection) openSelectionMenu(); });
   document.addEventListener("pointerup", ({ target }) => {
-    if (!selectionMenu().contains(target)) setTimeout(openSelectionMenu);
+    if (!selectionMenu().contains(target)) openChangedSelection();
   });
   document.addEventListener("keyup", ({ key, shiftKey }) => {
-    if (key === "Shift" || (shiftKey && key.startsWith("Arrow"))) openSelectionMenu();
+    if (key === "Shift" || (shiftKey && key.startsWith("Arrow"))) openChangedSelection();
   });
   document.addEventListener("pointerdown", ({ target }) => {
+    changedSelection = false;
     if (!selectionMenu().contains(target)) closeSelectionMenu();
   });
   document.addEventListener("mousedown", (event) => {
@@ -531,7 +540,8 @@
     // "selection.close-menu" does no more than this.
     closeSelectionMenu();
   });
-  document.addEventListener("keydown", ({ key }) => {
+  document.addEventListener("keydown", ({ key, repeat }) => {
+    if (key === "Shift" && !repeat) changedSelection = false;
     if (key === "Escape") closeSelectionMenu();
   });
 

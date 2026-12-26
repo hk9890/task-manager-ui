@@ -431,6 +431,83 @@ func TestWhatMayNotGoStartsNothing(t *testing.T) {
 	})
 }
 
+// The page swaps a 422, and the refusal of a post for the panel has no text: a
+// swap would take the open panel away.
+func TestARefusedOpenLeavesThePanel(t *testing.T) {
+	t.Parallel()
+
+	inChat(t, func(t *testing.T, h *harness) {
+		p := h.openChat(t, "issue", "demo-2")
+		unknown := p
+		unknown.chips = []string{"9"}
+		for name, w := range map[string]*httptest.ResponseRecorder{
+			"an agent not listed":     h.post("/chats", url.Values{"page": {"/agents?agent=s-none"}}),
+			"an unknown issue":        h.post("/chats", url.Values{"issue": {"demo-99"}}),
+			"a notice that is gone":   h.post("/chats", url.Values{"notice": {"99"}}),
+			"a session not listed":    h.post("/chats", url.Values{"session": {"s-none"}}),
+			"a selection of blanks":   h.post("/chats", url.Values{"selection": {" "}}),
+			"New on a chat not open":  h.press("new", panelPage{number: "x"}, ""),
+			"New with an unknown one": h.press("new", unknown, ""),
+		} {
+			if w.Code != http.StatusUnprocessableEntity || w.Header().Get("HX-Reswap") != "none" || w.Body.Len() != 0 {
+				t.Errorf("%s: %d with HX-Reswap %q and %q, want an empty 422 that swaps nothing", name, w.Code, w.Header().Get("HX-Reswap"), w.Body)
+			}
+		}
+	})
+}
+
+// The tab alone knows the chips that the operator removed, and names them.
+func TestARemovedIssueComesBackWhenThePageAsksAboutIt(t *testing.T) {
+	t.Parallel()
+
+	inChat(t, func(t *testing.T, h *harness) {
+		p := h.openChat(t, "page", "/issues/demo-2", "selection", "two seconds")
+		if len(p.chips) != 2 {
+			t.Fatalf("fixture: the chips are %q", p.chips)
+		}
+		issue := p.chips[0]
+		shown := readPanel(h.get("/chats/" + p.number + "?page=/issues/demo-2&chat=" + p.number + "&dropped=" + issue).Body.String())
+		if !slices.Equal(shown.chips, p.chips[1:]) {
+			t.Errorf("without the chip %s the panel has %q", issue, shown.chips)
+		}
+		assertHas(t, shown.body, "This page: demo-2 Write the guide.", `placeholder="Ask the agent"`)
+
+		alone := h.openChat(t, "issue", "demo-2")
+		same := []string{"issue", "demo-2", "chat", alone.number}
+		if kept := h.openChat(t, append(same, "dropped", "9")...); kept.number != alone.number {
+			t.Error("the panel shows the issue, and a second open made another chat")
+		}
+		again := h.openChat(t, append(same, "dropped", alone.chips[0])...)
+		if again.number == alone.number || len(again.chips) != 1 {
+			t.Fatalf("the chat %s has the chips %q, want a new chat with the issue", again.number, again.chips)
+		}
+		h.send(t, again, "why?")
+		if asked := h.asked(); !strings.Contains(asked[0], "taskmgr issue demo-2") {
+			t.Errorf("the agent was asked %q, want the issue", asked)
+		}
+	})
+}
+
+// A chat can open on the agent of another issue.
+func TestThePanelNamesTheIssueOfItsContext(t *testing.T) {
+	t.Parallel()
+
+	inChat(t, func(t *testing.T, h *harness) {
+		for _, id := range []string{"demo-3", "demo-4"} {
+			h.repo.Memory.Seed(memoryrepo.Issue{ID: id, Title: id, Status: "open", Labels: []string{"agent-session:s-2"}})
+		}
+		first := h.openChat(t, "issue", "demo-3")
+		h.send(t, first, "one")
+		second := h.openChat(t, "issue", "demo-4")
+		if h.chatOf(first.number).Conv != h.chatOf(second.number).Conv {
+			t.Fatal("fixture: the two chats show two conversations")
+		}
+		assertHas(t, second.body, "one", "Ask about demo-4", `data-comments="/issues/demo-4/comments"`)
+		// With no issue in the context, it is the one of the first prompt.
+		assertHas(t, h.get("/chats/"+second.number+"?chat="+second.number+"&dropped="+second.chips[0]).Body.String(), "Ask about demo-3")
+	})
+}
+
 // An intent fills its issue as the store has it now, and does not go on one
 // closed since the panel opened.
 func TestAnIntentIsOffOnAnIssueClosedMeanwhile(t *testing.T) {

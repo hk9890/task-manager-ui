@@ -33,6 +33,16 @@ type chat struct {
 	number string
 }
 
+// shownChat is c as the page of the post shows it: without the chips that the
+// operator removed there. The tab alone knows them, for the chat it names. The
+// caller holds s.mu.
+func shownChat(r *http.Request, c *chat) *chat {
+	if r.FormValue("chat") != c.number {
+		return c
+	}
+	return &chat{Chat: c.Without(r.Form["dropped"]), number: c.number}
+}
+
 // chatOf is the chat with number, nil when there is none. The caller holds
 // s.mu.
 func (s *Server) chatOf(number string) *chat {
@@ -187,8 +197,8 @@ func (s *Server) openContext(w http.ResponseWriter, r *http.Request) {
 			x.LinkedAgents = core.LinkedAgents(s.agentState.BySession(), s.agentState.PolledAt(), *x.Issue)
 		}
 		// The panel hidden on the same context shows the same conversation
-		// again.
-		if open != nil && x.SelectedText == "" && open.Shows(x) && open.WholeBoard() == x.WholeBoard {
+		// again. One with a removed chip does not show it any more.
+		if open != nil && x.SelectedText == "" && open.WholeBoard() == x.WholeBoard && shownChat(r, open).Shows(x) {
 			return open
 		}
 		var c core.Chat
@@ -325,7 +335,7 @@ type chatView struct {
 	WholeBoard bool
 	MayChange  bool
 	Intents    []intentView
-	// About is the issue of the conversation, and Comments the address of its
+	// About is the issue of the chat, and Comments the address of its
 	// comments, "" for none.
 	About    string
 	Comments string
@@ -402,6 +412,7 @@ func (s *Server) writePanel(w http.ResponseWriter, r *http.Request, number strin
 			view.Sessions = s.newSessionViews(s.conversations.SessionEntries(rows))
 		}
 		if c := s.chatOf(number); c != nil {
+			c = shownChat(r, c)
 			s.fillChatView(&view, c)
 			turns = slices.Clone(c.Conv.Kept.Turns)
 			if id := offered.Summary.ID; id != "" && !slices.Contains(core.ChipIssueIDs(c.Chips), id) {
