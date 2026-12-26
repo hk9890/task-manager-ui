@@ -32,14 +32,7 @@ func startAsync(cmd tea.Cmd) <-chan tea.Msg {
 
 func waitForInFlight(t *testing.T, delayed *fakes.DelayingRepository, want int) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		if delayed.InFlight() == want {
-			return
-		}
-		time.Sleep(time.Millisecond)
-	}
-	t.Fatalf("%d searches in flight, want %d", delayed.InFlight(), want)
+	testui.WaitForConditionWithTimeout(t, 2*time.Second, func() bool { return delayed.InFlight() == want })
 }
 
 func receive(t *testing.T, ch <-chan tea.Msg) tea.Msg {

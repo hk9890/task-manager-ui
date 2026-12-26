@@ -79,19 +79,6 @@ func startCmdSubcmdsAsync(cmd tea.Cmd) <-chan loadMoreClosedDoneMsg {
 	return ch
 }
 
-// waitForInFlight polls delayed.InFlight() until it reaches want or the
-// deadline expires. Returns the final InFlight() value.
-func waitForInFlight(delayed *fakes.DelayingRepository, want int, timeout time.Duration) int {
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		if n := delayed.InFlight(); n == want {
-			return n
-		}
-		time.Sleep(time.Millisecond)
-	}
-	return delayed.InFlight()
-}
-
 // maxInFlightWithin polls delayed.InFlight() for the given duration and returns
 // the highest value observed, returning early as soon as the count exceeds ceil.
 // It lets a "count never rises above N" assertion wait on an observable
@@ -193,9 +180,7 @@ func TestDoneLoadMore_InFlightGuard(t *testing.T) {
 	loadMoreMsgCh := startCmdSubcmdsAsync(cmd1)
 
 	// Wait until the goroutine enters delayed.Dashboard (InFlight==1).
-	if n := waitForInFlight(delayed, 1, 2*time.Second); n != 1 {
-		t.Errorf("step 1: expected 1 in-flight Dashboard call, got %d", n)
-	}
+	testui.WaitForConditionWithTimeout(t, 2*time.Second, func() bool { return delayed.InFlight() == 1 })
 
 	// --- Step 2: press j 5 more times while the response is in flight ---
 	// Each cmd's sub-cmds are started in goroutines so that any leaked
