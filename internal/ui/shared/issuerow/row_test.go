@@ -13,6 +13,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	"github.com/hk9890/task-manager-ui/internal/theme"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/renderhelpers"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
@@ -129,7 +130,7 @@ func TestRenderCompactStyledSelectedRowFillsItsWidth(t *testing.T) {
 		{ID: "TM-1", Title: "Short", Type: "not-a-type", Status: "not-a-status", Priority: 3},
 	}
 
-	for _, set := range styles.GlyphSets() {
+	for _, set := range theme.GlyphSets() {
 		if err := styles.Apply("catppuccin-mocha", set, colorprofile.TrueColor); err != nil {
 			t.Fatalf("Apply(%q): %v", set, err)
 		}

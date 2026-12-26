@@ -1,0 +1,62 @@
+/* The colours are the names of theme.css. Text that carries information is
+   --text or --subtext1: the quiet greys of the terminal are too weak for small
+   text on the light theme. A hue stands beside a word, never alone. */
+
+*, ::before, ::after { box-sizing: border-box; }
+
+html { background: var(--base); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+body { margin: 0; }
+h1, h2, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--mauve); outline-offset: 2px; }
+
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.bar { display: flex; align-items: center; gap: 1.5rem; padding: .6rem 1rem; background: var(--mantle); border-bottom: 1px solid var(--surface1); }
+.bar .store { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar nav a { padding: .25rem .6rem; border-radius: .4rem; text-decoration: none; }
+.bar nav a:hover { background: var(--surface0); }
+.bar nav a[aria-current] { background: var(--surface0); box-shadow: inset 0 -2px var(--mauve); }
+.bar .version { margin-left: auto; color: var(--subtext1); font-size: .85rem; white-space: nowrap; }
+
+main { padding: 1rem; }
+
+.filter input { width: 100%; max-width: 32rem; padding: .45rem .7rem; font: inherit; color: var(--text); background: var(--mantle); border: 1px solid var(--overlay1); border-radius: .4rem; }
+.filter input::placeholder { color: var(--subtext1); opacity: 1; }
+
+.columns { display: none; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; align-items: start; margin-top: 1rem; }
+.board h2 { position: sticky; top: 0; z-index: 1; padding: .5rem 0; font-size: 1rem; background: var(--base); border-bottom: 2px solid var(--surface2); }
+.count { margin-left: .3rem; font-weight: 400; color: var(--subtext1); }
+.empty { padding: .6rem 0; color: var(--subtext1); }
+
+.card { margin-top: .5rem; padding: .5rem .7rem; background: var(--mantle); border: 1px solid var(--surface1); border-left: 4px solid var(--overlay1); border-radius: .4rem; }
+.card .title { overflow-wrap: anywhere; }
+.card .meta { display: flex; flex-wrap: wrap; gap: .2rem .7rem; margin-top: .2rem; font-size: .85rem; color: var(--subtext1); }
+.card .id { margin-left: auto; font-family: ui-monospace, monospace; }
+.card[data-type="bug"] { border-left-color: var(--red); }
+.card[data-type="task"] { border-left-color: var(--blue); }
+.card[data-type="feature"] { border-left-color: var(--green); }
+.card[data-type="epic"] { border-left-color: var(--mauve); }
+.priority[data-priority="0"], .priority[data-priority="1"] { padding: 0 .3rem; font-weight: 700; color: var(--text); border: 1px solid var(--peach); border-radius: .3rem; }
+.priority[data-priority="0"] { border-color: var(--red); }
+.status { box-shadow: inset 0 -2px var(--teal); }
+mark { color: var(--text); font-weight: 700; background: var(--surface0); box-shadow: inset 0 -2px var(--yellow); }
+
+.problem { max-width: 45rem; }
+.problem h1 { font-size: 1.3rem; }
+.problem p { margin-top: .7rem; white-space: pre-line; overflow-wrap: anywhere; }
+
+#notices { position: fixed; left: 1rem; bottom: 1rem; z-index: 2; max-width: 34rem; }
+#notices p { padding: .6rem .9rem; background: var(--mantle); border: 1px solid var(--red); border-radius: .4rem; overflow-wrap: anywhere; }
+
+@media (max-width: 999px) {
+  .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .columns { display: flex; gap: 1rem; margin-top: 1rem; }
+}
+
+@media (max-width: 699px) {
+  .board { grid-template-columns: minmax(0, 1fr); }
+  .bar { flex-wrap: wrap; gap: .5rem 1rem; }
+}

@@ -231,8 +231,8 @@ func TestBoardModeNavigationEmitsSelectionChangedAndActionRequest(t *testing.T) 
 
 	m := newBoardModel(memoryrepo.New(fakes.FrozenClock()), resolvedBoardKeys(t))
 	m.columns = []columnData{
-		{title: sectionTitleReady, issues: []domain.IssueSummary{{ID: "tm-1", Title: "Ready first", Priority: 1, Status: "open", Type: "task"}}, total: 1, exact: true},
-		{title: sectionTitleInProgress, issues: []domain.IssueSummary{{ID: "tm-7", Title: "Progress one", Priority: 2, Status: "in_progress", Type: "task"}, {ID: "tm-8", Title: "Progress two", Priority: 1, Status: "in_progress", Type: "bug"}}, total: 2, exact: true},
+		{title: sectionTitleReady, status: "open", issues: []domain.IssueSummary{{ID: "tm-1", Title: "Ready first", Priority: 1, Status: "open", Type: "task"}}, total: 1, exact: true},
+		{title: sectionTitleInProgress, status: domain.StatusInProgress, issues: []domain.IssueSummary{{ID: "tm-7", Title: "Progress one", Priority: 2, Status: "in_progress", Type: "task"}, {ID: "tm-8", Title: "Progress two", Priority: 1, Status: "in_progress", Type: "bug"}}, total: 2, exact: true},
 	}
 	m.filterColumns()
 	m.focusedColumn = 0
@@ -304,8 +304,8 @@ func TestBoardModeUsesConfiguredBindings(t *testing.T) {
 
 	m := newBoardModel(memoryrepo.New(fakes.FrozenClock()), keys)
 	m.columns = []columnData{
-		{title: sectionTitleReady, issues: []domain.IssueSummary{{ID: "tm-1", Title: "Ready first", Priority: 1, Status: "open", Type: "task"}}, total: 1, exact: true},
-		{title: sectionTitleInProgress, issues: []domain.IssueSummary{{ID: "tm-7", Title: "Progress one", Priority: 2, Status: "in_progress", Type: "task"}, {ID: "tm-8", Title: "Progress two", Priority: 1, Status: "in_progress", Type: "bug"}}, total: 2, exact: true},
+		{title: sectionTitleReady, status: "open", issues: []domain.IssueSummary{{ID: "tm-1", Title: "Ready first", Priority: 1, Status: "open", Type: "task"}}, total: 1, exact: true},
+		{title: sectionTitleInProgress, status: domain.StatusInProgress, issues: []domain.IssueSummary{{ID: "tm-7", Title: "Progress one", Priority: 2, Status: "in_progress", Type: "task"}, {ID: "tm-8", Title: "Progress two", Priority: 1, Status: "in_progress", Type: "bug"}}, total: 2, exact: true},
 	}
 	m.filterColumns()
 	m.focusedColumn = 0
@@ -347,8 +347,8 @@ func TestBoardModeUsesConfiguredBindings(t *testing.T) {
 func populatedModel(repo repository.Repository, keys config.ResolvedKeyBindings) *Model {
 	m := newBoardModel(repo, keys)
 	m.columns = []columnData{
-		{title: sectionTitleReady, issues: []domain.IssueSummary{{ID: "tm-1", Title: "Ready one"}}, total: 1, exact: true},
-		{title: sectionTitleInProgress, issues: []domain.IssueSummary{{ID: "tm-2", Title: "Progress one"}, {ID: "tm-3", Title: "Progress two"}}, total: 2, exact: true},
+		{title: sectionTitleReady, status: "open", issues: []domain.IssueSummary{{ID: "tm-1", Title: "Ready one"}}, total: 1, exact: true},
+		{title: sectionTitleInProgress, status: domain.StatusInProgress, issues: []domain.IssueSummary{{ID: "tm-2", Title: "Progress one"}, {ID: "tm-3", Title: "Progress two"}}, total: 2, exact: true},
 	}
 	m.filterColumns()
 	m.focusedColumn = 1
@@ -605,10 +605,10 @@ func TestBoardModeRefreshKeepsStaleIssuesVisible(t *testing.T) {
 
 	// Seed the model with loaded data as if a prior load already completed.
 	m.columns = []columnData{
-		{title: sectionTitleNotReady, issues: nil, loading: false},
-		{title: sectionTitleReady, issues: []domain.IssueSummary{{ID: "tm-1", Title: "Ready one"}}, loading: false, total: 1, exact: true},
-		{title: sectionTitleInProgress, issues: []domain.IssueSummary{{ID: "tm-2", Title: "IP one"}}, loading: false, total: 1, exact: true},
-		{title: sectionTitleDone, issues: nil, loading: false},
+		{title: sectionTitleNotReady, status: "open", issues: nil, loading: false},
+		{title: sectionTitleReady, status: "open", issues: []domain.IssueSummary{{ID: "tm-1", Title: "Ready one"}}, loading: false, total: 1, exact: true},
+		{title: sectionTitleInProgress, status: domain.StatusInProgress, issues: []domain.IssueSummary{{ID: "tm-2", Title: "IP one"}}, loading: false, total: 1, exact: true},
+		{title: sectionTitleDone, status: domain.StatusClosed, issues: nil, loading: false},
 	}
 	m.filterColumns()
 
@@ -1011,7 +1011,7 @@ func TestBoardModeScrollWindowAdvancesWithSelection(t *testing.T) {
 		}
 	}
 	m.columns = []columnData{
-		{title: sectionTitleReady, issues: issues, total: rowCount, exact: true},
+		{title: sectionTitleReady, status: "open", issues: issues, total: rowCount, exact: true},
 	}
 	m.filterColumns()
 	m.focusedColumn = 0
@@ -1064,7 +1064,7 @@ func TestBoardModeScrollWindowRendererSlicesRows(t *testing.T) {
 		}
 	}
 	m.columns = []columnData{
-		{title: sectionTitleReady, issues: issues, total: rowCount, exact: true},
+		{title: sectionTitleReady, status: "open", issues: issues, total: rowCount, exact: true},
 	}
 	m.filterColumns()
 	m.focusedColumn = 0
@@ -1204,10 +1204,10 @@ func TestDoneLoadMore_DispatchesOnThreshold(t *testing.T) {
 	const loaded = 35
 	closedIssues := makeClosedIssues(loaded)
 	m.columns = []columnData{
-		{title: sectionTitleNotReady},
-		{title: sectionTitleReady},
-		{title: sectionTitleInProgress},
-		{title: sectionTitleDone, issues: closedIssues, total: 736, exact: false},
+		{title: sectionTitleNotReady, status: "open"},
+		{title: sectionTitleReady, status: "open"},
+		{title: sectionTitleInProgress, status: domain.StatusInProgress},
+		{title: sectionTitleDone, status: domain.StatusClosed, issues: closedIssues, total: 736, exact: false},
 	}
 	m.filterColumns()
 
@@ -1304,10 +1304,10 @@ func TestDoneLoadMore_ThresholdBoundary(t *testing.T) {
 
 			const loaded = 35
 			m.columns = []columnData{
-				{title: sectionTitleNotReady},
-				{title: sectionTitleReady},
-				{title: sectionTitleInProgress},
-				{title: sectionTitleDone, issues: makeClosedIssues(loaded), total: 736, exact: false},
+				{title: sectionTitleNotReady, status: "open"},
+				{title: sectionTitleReady, status: "open"},
+				{title: sectionTitleInProgress, status: domain.StatusInProgress},
+				{title: sectionTitleDone, status: domain.StatusClosed, issues: makeClosedIssues(loaded), total: 736, exact: false},
 			}
 			m.filterColumns()
 			m.doneLoadedCount = loaded
@@ -1342,10 +1342,10 @@ func TestDoneLoadMore_NoDispatchAtSliceEnd(t *testing.T) {
 	const total = 35
 	closedIssues := makeClosedIssues(total)
 	m.columns = []columnData{
-		{title: sectionTitleNotReady},
-		{title: sectionTitleReady},
-		{title: sectionTitleInProgress},
-		{title: sectionTitleDone, issues: closedIssues, total: total, exact: true},
+		{title: sectionTitleNotReady, status: "open"},
+		{title: sectionTitleReady, status: "open"},
+		{title: sectionTitleInProgress, status: domain.StatusInProgress},
+		{title: sectionTitleDone, status: domain.StatusClosed, issues: closedIssues, total: total, exact: true},
 	}
 	m.filterColumns()
 
@@ -1396,10 +1396,10 @@ func TestDoneLoadMore_MergesIncomingPage(t *testing.T) {
 
 	priorIssues := makeClosedIssues(priorCount)
 	m.columns = []columnData{
-		{title: sectionTitleNotReady},
-		{title: sectionTitleReady},
-		{title: sectionTitleInProgress},
-		{title: sectionTitleDone, issues: priorIssues, total: 736, exact: false},
+		{title: sectionTitleNotReady, status: "open"},
+		{title: sectionTitleReady, status: "open"},
+		{title: sectionTitleInProgress, status: domain.StatusInProgress},
+		{title: sectionTitleDone, status: domain.StatusClosed, issues: priorIssues, total: 736, exact: false},
 	}
 	m.filterColumns()
 	m.doneLoadedCount = priorCount
@@ -1476,10 +1476,10 @@ func TestDoneLoadMore_ManualReloadResetsToPage1(t *testing.T) {
 	const staleLoaded = 85
 	staleClosed := makeClosedIssues(staleLoaded)
 	m.columns = []columnData{
-		{title: sectionTitleNotReady},
-		{title: sectionTitleReady},
-		{title: sectionTitleInProgress},
-		{title: sectionTitleDone, issues: staleClosed, total: 736, exact: false},
+		{title: sectionTitleNotReady, status: "open"},
+		{title: sectionTitleReady, status: "open"},
+		{title: sectionTitleInProgress, status: domain.StatusInProgress},
+		{title: sectionTitleDone, status: domain.StatusClosed, issues: staleClosed, total: 736, exact: false},
 	}
 	m.filterColumns()
 	m.doneLoadedCount = staleLoaded
@@ -1561,10 +1561,10 @@ func TestDoneLoadMore_AutoRefreshKeepsThePagedDepth(t *testing.T) {
 
 	// Arrange: 85 Done issues loaded (deep into pagination), the cursor on row 50.
 	m.columns = []columnData{
-		{title: sectionTitleNotReady},
-		{title: sectionTitleReady},
-		{title: sectionTitleInProgress},
-		{title: sectionTitleDone, issues: closed, total: 736, exact: false},
+		{title: sectionTitleNotReady, status: "open"},
+		{title: sectionTitleReady, status: "open"},
+		{title: sectionTitleInProgress, status: domain.StatusInProgress},
+		{title: sectionTitleDone, status: domain.StatusClosed, issues: closed, total: 736, exact: false},
 	}
 	m.filterColumns()
 	m.doneLoadedCount = loaded
@@ -1736,10 +1736,10 @@ func TestDoneLoadMore_MergeReSyncsSelectionWhenDoneFocused(t *testing.T) {
 	const incomingCount = 50
 	priorIssues := makeClosedIssues(priorCount)
 	m.columns = []columnData{
-		{title: sectionTitleNotReady},
-		{title: sectionTitleReady},
-		{title: sectionTitleInProgress},
-		{title: sectionTitleDone, issues: priorIssues, total: 736, exact: false},
+		{title: sectionTitleNotReady, status: "open"},
+		{title: sectionTitleReady, status: "open"},
+		{title: sectionTitleInProgress, status: domain.StatusInProgress},
+		{title: sectionTitleDone, status: domain.StatusClosed, issues: priorIssues, total: 736, exact: false},
 	}
 	m.filterColumns()
 	m.doneLoadedCount = priorCount
@@ -1815,7 +1815,7 @@ func TestMoveRow_ErrorColumnReservesPrefixRowInScrollWindow(t *testing.T) {
 	}
 	// Focused Done column carrying an inline error alongside loaded rows
 	// (the failed-load-more shape that keeps its issues).
-	m.columns[doneColumnIndex] = columnData{title: sectionTitleDone, issues: issues, total: n, exact: true, err: errors.New("load failed")}
+	m.columns[doneColumnIndex] = columnData{title: sectionTitleDone, status: domain.StatusClosed, issues: issues, total: n, exact: true, err: errors.New("load failed")}
 	m.filterColumns()
 	m.focusedColumn = doneColumnIndex
 	m.keepFocusedColumnDrawn()
@@ -1883,6 +1883,7 @@ func TestClampScrollOffsetsKeepsTheSelectedRowInsideTheWindow(t *testing.T) {
 			m.SetSize(120, 26)
 			m.columns[doneColumnIndex] = columnData{
 				title:  sectionTitleDone,
+				status: domain.StatusClosed,
 				issues: makeClosedIssues(n),
 				total:  n,
 				exact:  true,
@@ -2381,10 +2382,10 @@ func TestBoardPageAndBoundKeysMoveTheSelection(t *testing.T) {
 	m.SetSize(120, 26)
 	const rows = 30
 	m.columns = []columnData{
-		{title: sectionTitleNotReady},
-		{title: sectionTitleReady, issues: makeClosedIssues(rows), total: rows, exact: true},
-		{title: sectionTitleInProgress},
-		{title: sectionTitleDone},
+		{title: sectionTitleNotReady, status: "open"},
+		{title: sectionTitleReady, status: "open", issues: makeClosedIssues(rows), total: rows, exact: true},
+		{title: sectionTitleInProgress, status: domain.StatusInProgress},
+		{title: sectionTitleDone, status: domain.StatusClosed},
 	}
 	m.filterColumns()
 	m.focusedColumn = 1
@@ -2427,10 +2428,10 @@ func TestDoneLoadMore_EndKeyLoadsTheNextPage(t *testing.T) {
 
 	const loaded = 35
 	m.columns = []columnData{
-		{title: sectionTitleNotReady},
-		{title: sectionTitleReady},
-		{title: sectionTitleInProgress},
-		{title: sectionTitleDone, issues: makeClosedIssues(loaded), total: 736, exact: false},
+		{title: sectionTitleNotReady, status: "open"},
+		{title: sectionTitleReady, status: "open"},
+		{title: sectionTitleInProgress, status: domain.StatusInProgress},
+		{title: sectionTitleDone, status: domain.StatusClosed, issues: makeClosedIssues(loaded), total: 736, exact: false},
 	}
 	m.filterColumns()
 	m.doneLoadedCount = loaded

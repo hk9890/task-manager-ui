@@ -28,7 +28,7 @@ mise run quality     # the merge gate; see What the tools enforce
 
 3. **Repository is source-specific.** A `taskmgr.Repository` instance is bound to one task-manager store (one project directory). Federation is a future layer above repositories, not a change to the core interface.
 
-4. **Dashboard composition is centralized.** `internal/dashboard.Compose` is pure: `dashboard.Inputs` in, `dashboard.Columns` out. `core.DashboardInputs` and `core.ClosedPageInputs` map one `repository.DashboardData` result into `Inputs` (`internal/core/lists.go`), and the board model owns query routing; the renderer stays independent of where the data came from.
+4. **Dashboard composition is centralized.** `internal/dashboard.Compose` is pure: `dashboard.Inputs` in, `dashboard.Columns` out, and `core.NewBoard` gives them the titles and the status each column implies. `core.DashboardInputs` and `core.ClosedPageInputs` map one `repository.DashboardData` result into `Inputs` (`internal/core/lists.go`), and the board model owns query routing; the renderer stays independent of where the data came from.
 
 5. **Issue editing is one in-app screen.** The issue editor is a full screen in two packages: `internal/mode/issueedit` holds the widgets and the keys, `internal/ui/issueedit` draws it.
 
@@ -137,19 +137,56 @@ it bans and why.
 | `internal/mode` | the feature models of the surfaces, and the shell contracts they emit |
 | `internal/ui` | the renderers: a state struct in, a string out |
 | `internal/core` | what the app does, apart from any interface: the services, what the lists show, the rules behind the actions, and the state of the live agents (`AgentState`) and of the agent conversations (`Conversations`). One interface owns a state value and serialises every call to it. A function that blocks takes a context and returns a result; the shell calls it in a `tea.Cmd`. It starts no goroutine and locks nothing. It returns the reason for a refusal as plain text, never a toast, a style or a key name |
+| `internal/web` | the web interface: the server, its gate and its pages ([The web interface](#the-web-interface)). It calls `internal/core` and draws with `html/template` |
 | `internal/repository` | the `Repository` interface and its backends: every issue read and write (rule 1) |
-| `internal/displaytext`, `internal/agent`, `internal/agentsession` | shared leaves: text cleaning, the agent host seam, the kept conversations |
+| `internal/displaytext`, `internal/theme`, `internal/agent`, `internal/agentsession` | shared leaves: text cleaning, the names and colours of the themes, the agent host seam, the kept conversations |
 
 Add an import rule as a `depguard` rule in `.golangci.yml`. Prove it fires with a throwaway import
 before you merge it: an import that closes a cycle fails type-checking first and proves nothing, so
 put the probe in a new package under the directory the rule covers.
+
+## The web interface
+
+[Decision 0011](decisions/0011-taskmgr-ui-can-serve-a-web-interface-from-the-same-binary.md) is why
+it is built so. Five rules hold for every page and route in `internal/web`:
+
+1. **The state of a page is in its URL.** Each page is a fresh read of the store: no cache and no
+   paging state on the server.
+2. **One region per page is live.** The same URL gives the whole page, or the region alone when htmx
+   asks for it, from one template (`Server.writePage`).
+3. **No text field is in a live region.** A refresh then cannot take typed text away.
+4. **One lock guards all shared state**, `Server.mu`. Nothing that blocks runs under it.
+5. **One gate checks every request before any handler runs** (`internal/web/gate.go`), static files
+   too. Never add a route outside `Server.routeTable`, and never relax a step for one route.
+
+And for the code around them:
+
+- Start every goroutine through `Server.run`: it counts the work a stop waits for, and a panic
+  outside it ends the terminal interface in `--ui=both`.
+- The login key goes into the cookie and nothing else; the token into the address and nothing else.
+  Log neither, nor a query.
+- Use no inline script, no `style` attribute, no `hx-on` and no `js:` value: the content security
+  policy blocks them.
+- Take a colour as `var(--name)` from the names `makeThemeCSS` writes. Never call `styles.Apply` or
+  read `internal/ui/styles` for a page: the terminal interface writes those variables while it runs.
+- A new operator action is an ID in `core.Actions`. Name it in its route, and take it off
+  `core.WebPending`.
+- To update htmx, replace `htmx.min.js` and `htmx.LICENSE` in `internal/web/static/`, and the version
+  and checksum in `VENDOR` there and in `internal/web/assets_test.go`.
 
 ## CLI startup semantics
 
 `taskmgr-ui --help` is the flag roster. Only what `--help` cannot say is written here.
 
 - `--help`, `--version`, `--print-config` and `--check-config` return without booting
-  Bubble Tea. Everything else starts the TUI.
+  Bubble Tea. Everything else starts the interface that `--ui` names: `tui` (the default), `web` or
+  `both`.
+- `--ui=web` and `--ui=both` open the port and read or make the login file before an interface runs,
+  so a port in use or a login file that cannot be used exits `1` with nothing drawn. `--ui=tui` does
+  neither.
+- `--ui=web` ends with exit `0` on SIGINT, SIGTERM and SIGHUP. A second SIGINT or SIGTERM ends the
+  stop at once; a second SIGHUP does not, because a closing terminal sends several. Under `nohup` the
+  server ignores SIGHUP. In `--ui=both` the server ends with the TUI.
 - Relative `--config` and `--cwd` paths resolve against the process start cwd.
 - `--store-name` takes precedence over `--cwd` for store selection.
 - The one positional argument is a `taskmgr://` link. `cmd/` opens it with `tasks.ParseLink` and
@@ -239,8 +276,8 @@ replaces it.
 | Condition | Exit code |
 | --- | --- |
 | Successful `--help`, `--version`, `--print-config`, `--check-config` | `0` |
-| Runtime/config failures (cwd/config load, config marshal, etc.) | `1` |
-| CLI usage failures (unknown flag, a second positional arg, a link with `--store-name` or `--repo=memory`) | `2` |
+| Runtime/config failures (cwd/config load, config marshal, a port in use, a login file that cannot be used) | `1` |
+| CLI usage failures (unknown flag, a second positional arg, a link with `--store-name` or `--repo=memory`, an unknown `--ui`, `--port` with `--ui=tui`) | `2` |
 
 ### Version/build metadata
 

@@ -93,7 +93,7 @@ The model is intentionally small and only covers app-shell concerns:
     one they show as boxes.
   - `ascii` is for a terminal whose font is not yours.
 - An unknown theme or glyph set fails startup, and `--check-config`, with the valid names.
-  `styles.Validate` (`internal/ui/styles/theme.go`) owns both lists.
+  `theme.Validate` (`internal/theme/theme.go`) owns both lists.
 - Both change while the app runs, on the configuration screen (`open_config`), which writes the
   new value to this file.
 
@@ -143,9 +143,9 @@ keybindings:
 
 ## The configuration screen writes the file
 
-The `open_config` shell action opens a screen with one section, Appearance, whose two rows step
-`UI.Theme` and `UI.Glyphs` through `styles.Themes()` and `styles.GlyphSets()`. Each step is one
-`Model.applyConfigChange` (`internal/app/config_screen.go`), in this order: `styles.Validate`,
+The `open_config` shell action opens a screen whose section Appearance has two rows, which step
+`UI.Theme` and `UI.Glyphs` through `theme.Names()` and `theme.GlyphSets()`. Each step is one
+`Model.applyConfigChange` (`internal/app/config_screen.go`), in this order: `theme.Validate`,
 `config.Set`, `styles.Apply`, then `Services.Config.UI`.
 
 - The file comes before the apply. A write that fails changes nothing on screen, raises the toast

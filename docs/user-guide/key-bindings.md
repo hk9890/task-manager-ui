@@ -25,7 +25,7 @@ chords and on keys that print nothing.
 - `delete` — close the selected issue: opens the editor with the status on `closed` and the cursor on the close reason; nothing is written until you save
 - `alt+a` — comment on the selected issue, in the editor
 - `alt+s` — open the store picker: every central task store on this machine
-- `alt+c` — open the configuration screen: the theme and the glyph set
+- `alt+c` — open the configuration screen: the theme and the glyph set, and with `--ui=both` the address of the web interface
 - `alt+v` — launch `nvim` action in detail mode
 - `alt+p` — launch `opencode` action in detail mode
 - `alt+l` — launch `shell-command` action in detail mode
@@ -400,8 +400,12 @@ name and ID prefix.
 
 The full-screen list of settings, opened with `alt+c` or the `config` button on
 the menu bar, from a tab, the store search or detail. It does not open from the
-store picker. It has one section, Appearance, with two rows: `theme` and
-`glyphs`.
+store picker. The section Appearance has two rows: `theme` and `glyphs`.
+
+With `--ui=both` a second section, Web interface, shows the current address of
+the web interface. The line is read-only: no key moves to it, and a mouse drag
+over it copies it. A window too narrow for the address says how many columns it
+needs.
 
 - `up`, `down` — move between the rows
 - `left`, `right` — step the value of the row back or forward; the list wraps at both ends

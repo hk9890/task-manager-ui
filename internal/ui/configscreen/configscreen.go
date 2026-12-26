@@ -7,6 +7,8 @@
 package configscreen
 
 import (
+	"fmt"
+
 	"charm.land/lipgloss/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
@@ -20,7 +22,8 @@ const (
 	// gutter.
 	labelWidth = 14
 
-	sectionTitle = "Appearance"
+	sectionTitle    = "Appearance"
+	webSectionTitle = "Web interface"
 )
 
 // Row is one setting: its name and the value it has now.
@@ -37,7 +40,10 @@ type State struct {
 	// Rows are the settings of the Appearance section, in the order drawn.
 	Rows        []Row
 	SelectedRow int
-	Version     string
+	// WebURL is the current address of the web interface that runs beside this
+	// one, read-only. Empty draws no line for it.
+	WebURL  string
+	Version string
 	// Help is the key legend on the last line, in place of the shell footer.
 	// It arrives styled, from styles.KeyLegend at styles.ScreenTextWidth.
 	Help   string
@@ -61,12 +67,25 @@ func Render(state State) string {
 		body = append(body, renderRow(row, idx == state.SelectedRow, state.Width))
 	}
 
-	// A screen too short for all of it loses its first lines, as far as it
-	// takes to draw the selected row: styles.Screen cuts from the end.
-	selectedLine := len(body) - len(state.Rows) + state.SelectedRow
-	if rows := styles.ScreenBodyRows(state.Height); rows > 0 && selectedLine >= rows {
-		body = body[selectedLine-rows+1:]
+	var web []string
+	if state.WebURL != "" {
+		web = []string{"", " " + styles.SectionHeading(webSectionTitle, state.Width-2), renderWebURL(state.WebURL, state.Width)}
 	}
+
+	if rows := styles.ScreenBodyRows(state.Height); rows > 0 {
+		// A screen too short for both sections drops the blank line and the
+		// heading of the second one first, and keeps the address.
+		if missing := len(body) + len(web) - rows; missing > 0 && len(web) > 0 {
+			web = web[min(missing, len(web)-1):]
+		}
+		// The rows of the settings then lose their first lines, as far as it
+		// takes to draw the selected row.
+		selectedLine := len(body) - len(state.Rows) + state.SelectedRow
+		settings := max(rows-len(web), 1)
+		body = body[max(selectedLine-settings+1, 0):]
+		body = body[:min(settings, len(body))]
+	}
+	body = append(body, web...)
 
 	return styles.Screen(styles.ScreenConfig{
 		Title:    title,
@@ -77,6 +96,16 @@ func Render(state State) string {
 		Width:    state.Width,
 		Height:   state.Height,
 	})
+}
+
+// renderWebURL draws the address under the labels of the rows. Part of it opens
+// nothing, so a screen too narrow for it says how wide the window must be.
+func renderWebURL(url string, width int) string {
+	line := "   " + url
+	if needed := lipgloss.Width(line); needed > width {
+		line = fmt.Sprintf("   widen the window to %d columns for the address", needed)
+	}
+	return textutil.TruncateString(line, width)
 }
 
 // renderRow draws one setting one cell in, as the section heading: the

@@ -17,10 +17,11 @@ they carry Bubble Tea state of their own. `loading` is stateless but owns a mess
 
 - Name a role from `internal/ui/styles/colors.go`; never write a hex literal or a palette colour at
   a call site.
-- A role takes its colour in `applyFlavor` (`internal/ui/styles/theme.go`), from the Catppuccin
-  flavour of the theme. That function is the only place a colour is chosen, so a new role is one
-  declaration in `colors.go` and one line there, and it then holds in every theme.
-- A new theme is one entry in `flavors`, and in `lightThemes` when it draws on a light background —
+- A role takes its colour in `applyPalette` (`internal/ui/styles/theme.go`), from the palette of the
+  theme (`theme.Colours`, `internal/theme/theme.go`). That function is the only place a role gets its
+  colour, so a new role is one declaration in `colors.go` and one line there, and it then holds in
+  every theme.
+- A new theme is one entry in `palettes` (`internal/theme/theme.go`), which says if it is dark —
   `styles.Dark` picks the glamour style that `markdownStyle` starts from.
 - `styles.Apply` runs from `cmd/taskmgr-ui` before the first frame, and again on each change made
   on the configuration screen (`Model.applyConfigChange`, `internal/app/config_screen.go`). The
@@ -74,7 +75,7 @@ they carry Bubble Tea state of their own. `loading` is stateless but owns a mess
   empty there and draw no band. What is left under the pointer is the bold label of a button and
   the text colour of a tab; a row shows nothing.
 - On a palette profile the terminal draws every other colour in the entry nearest to it, and
-  `applyFlavor` chooses the entry itself where that one loses the role. Red is the nearest entry
+  `applyPalette` chooses the entry itself where that one loses the role. Red is the nearest entry
   of the 256-colour cube (`colourCube`), and on 16 colours bright red, or red on latte, so P0 and
   every error keep a hue. On 16 colours the selection surface is the grey next to the background:
   bright black, or white on latte, where the muted text is then bright black. Every pair the
@@ -107,7 +108,7 @@ The `nerd` set draws each of the three as a one-cell icon instead (`glyphSets` i
 `internal/ui/styles/glyphs.go`), and one icon serves both status widths.
 
 - A list whose every row has one status says it once: a board column sets `Column.Status`
-  (`columnStatus`, `internal/mode/board/model.go`), and a card with that status leaves its token
+  (`core.BoardColumn.Status`, `internal/core/board.go`), and a card with that status leaves its token
   out (`RenderConfig.ImpliedStatus`). Only a status that differs is drawn, such as `BLK` in Not
   Ready. The Docs column implies open, so only a closed doc draws its status; the store search and
   Detail set none and draw every status.
@@ -722,7 +723,7 @@ out.
 The configuration screen opens from a tab, the store search and Detail (`Model.openConfig`), and
 not from the picker: with no store open the picker has nothing below it.
 
-- Its title is `Configuration`. It has one section, Appearance, under a `styles.SectionHeading`
+- Its title is `Configuration`. It has the section Appearance, under a `styles.SectionHeading`
   that starts one cell in and stops one cell short of the edge, as a section of help does, with a
   row for the theme and one for the glyph set. Each row is one blank cell, the selection gutter,
   the label in `SettingLabelColor` padded to `labelWidth`, and the value between
@@ -730,7 +731,7 @@ not from the picker: with no store open the picker has nothing below it.
   `TextPrimaryColor`, the markers in `TextMutedColor`, or `TextSecondaryColor` on the band. The
   markers say the value is stepped, not typed. The band ends where the heading's rule ends.
 - `move_up` and `move_down` of the board context move the cursor, clamped. `left`, `right` and
-  `enter` step the value through `styles.Themes()` or `styles.GlyphSets()` and wrap at both ends.
+  `enter` step the value through `theme.Names()` or `theme.GlyphSets()` and wrap at both ends.
   The three are matched as the keys themselves, without Alt, so an `alt+` chord stays a shell key.
 - Of the shell key switch it reaches only Escape, quit and help (`handleShellKey`). Every other
   shell action is inert there, the tab cycle, the store picker, the search and reload included:
@@ -739,11 +740,16 @@ not from the picker: with no store open the picker has nothing below it.
   the shell validates, writes the config file, applies and then calls the screen's `SetValues`,
   so a write that fails leaves the screen showing what is drawn
   ([CONFIGURATION.md](CONFIGURATION.md#the-configuration-screen-writes-the-file)).
+- In `--ui=both` a second section, Web interface, shows the current address of the web interface on a
+  read-only line, which no cursor reaches (`State.WebURL`). It is the way to the address: the TUI
+  covers the terminal it was printed in. A drag copies it. It fits a terminal of 80 columns whole;
+  a narrower one shows the columns it needs instead, never a part of the address (`renderWebURL`).
 - The subtitle names the file a change is written to, with the home directory as `~`
   (`shortHome`, `internal/app/config_screen.go`). A path too long for the line loses its
   front, so the file name stays.
-- A screen too short for the body loses the body's first lines, as far as it takes to draw the
-  selected row (`Render`, `internal/ui/configscreen/configscreen.go`).
+- A screen too short for the body loses the blank line and the heading of Web interface, then the
+  body's first lines, as far as it takes to draw the selected row and the address (`Render`,
+  `internal/ui/configscreen/configscreen.go`).
 - A selection that lands under the screen starts no detail load; Escape starts it
   (`ensureDetailForCurrentSelectionCmd`), so the Detail below shows the issue its keys act on.
 - It takes no mouse event. The bar button opens it and the keys work it.

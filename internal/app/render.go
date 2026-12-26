@@ -170,7 +170,7 @@ func (m Model) renderSurface() string {
 	case mode.StorePicker:
 		return firstLines(m.storePicker.View(m.spinnerFrame, styles.KeyLegend(storePickerHints(m.keys, m.storeOpen), styles.ScreenTextWidth(m.width))), m.height)
 	case mode.Config:
-		return firstLines(m.configScreen.View(version.Version, styles.KeyLegend(configScreenHints(m.keys), styles.ScreenTextWidth(m.width))), m.height)
+		return firstLines(m.configScreen.View(version.Version, styles.KeyLegend(configScreenHints(m.keys), styles.ScreenTextWidth(m.width)), m.webURL()), m.height)
 	case mode.IssueEdit:
 		return firstLines(m.editor.View(version.Version, styles.KeyLegend(editorHints(m.keys, m.editorTarget.kind), styles.ScreenTextWidth(m.width))), m.height)
 	}

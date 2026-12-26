@@ -5,13 +5,12 @@ package issuerow
 
 import (
 	"image/color"
-	"slices"
 	"strings"
-	"unicode"
 
 	"charm.land/lipgloss/v2"
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
+	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/renderhelpers"
@@ -241,44 +240,15 @@ func priorityStyle(priority int, selected, recede bool) lipgloss.Style {
 // styling a run adds no cell, so the caller's width math holds. A word the cut
 // went through is not marked.
 func MarkMatches(text string, words []string, base lipgloss.Style) string {
-	runes := []rune(text)
-	folded := foldRunes(runes)
-	matched := make([]bool, len(runes))
-	for _, word := range words {
-		needle := foldRunes([]rune(word))
-		for start := 0; len(needle) > 0 && start+len(needle) <= len(folded); start++ {
-			if slices.Equal(folded[start:start+len(needle)], needle) {
-				for i := range needle {
-					matched[start+i] = true
-				}
-			}
-		}
-	}
-
 	var out strings.Builder
-	for start := 0; start < len(runes); {
-		end := start
-		for end < len(runes) && matched[end] == matched[start] {
-			end++
-		}
+	for _, run := range core.MatchRuns(text, words) {
 		style := base
-		if matched[start] {
+		if run.Matched {
 			style = styles.MatchTextStyle
 		}
-		out.WriteString(style.Render(string(runes[start:end])))
-		start = end
+		out.WriteString(style.Render(run.Text))
 	}
 	return out.String()
-}
-
-// foldRunes lower-cases rune by rune, so an index into the result is an index
-// into runes. strings.ToLower can change the length of the text.
-func foldRunes(runes []rune) []rune {
-	folded := make([]rune, len(runes))
-	for i, r := range runes {
-		folded[i] = unicode.ToLower(r)
-	}
-	return folded
 }
 
 // RenderReferenceCompact renders a one-line compact row for related issues,

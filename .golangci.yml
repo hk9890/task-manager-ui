@@ -71,6 +71,33 @@ linters:
               desc: "no renderer in internal/core: core returns facts, and each interface draws them its own way"
             - pkg: github.com/hk9890/task-manager-ui/internal/ui/
               desc: "no renderer in internal/core: core returns facts, and each interface draws them its own way"
+        web-no-terminal:
+          files:
+            - "${base-path}/internal/web/**"
+          deny:
+            - pkg: charm.land/
+              desc: "no charm.land module in internal/web: a page is HTML, and a terminal library draws none"
+            - pkg: github.com/hk9890/task-manager-ui/internal/app$
+              desc: "no terminal shell in internal/web: the two interfaces share internal/core, never each other"
+            - pkg: github.com/hk9890/task-manager-ui/internal/app/
+              desc: "no terminal shell in internal/web: the two interfaces share internal/core, never each other"
+            - pkg: github.com/hk9890/task-manager-ui/internal/mode$
+              desc: "no mode in internal/web: the two interfaces share internal/core, never each other"
+            - pkg: github.com/hk9890/task-manager-ui/internal/mode/
+              desc: "no mode in internal/web: the two interfaces share internal/core, never each other"
+            - pkg: github.com/hk9890/task-manager-ui/internal/ui$
+              desc: "no terminal renderer in internal/web: its colours are variables that the terminal interface writes while it runs, so a web request that reads them is a data race"
+            - pkg: github.com/hk9890/task-manager-ui/internal/ui/
+              desc: "no terminal renderer in internal/web: its colours are variables that the terminal interface writes while it runs, so a web request that reads them is a data race"
+        only-cmd-imports-web:
+          files:
+            - "${base-path}/internal/**"
+            - "!${base-path}/internal/web/**"
+          deny:
+            - pkg: github.com/hk9890/task-manager-ui/internal/web$
+              desc: "no web interface in the other packages of internal/: cmd/ starts it, and what an interface shares is in internal/core"
+            - pkg: github.com/hk9890/task-manager-ui/internal/web/
+              desc: "no web interface in the other packages of internal/: cmd/ starts it, and what an interface shares is in internal/core"
         # displaytext imports the standard library only, so the packages that
         # read a string from outside and the ones that draw it can both use it.
         displaytext-stdlib-only:

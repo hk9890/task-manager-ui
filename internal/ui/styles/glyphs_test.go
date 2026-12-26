@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"charm.land/lipgloss/v2"
+
+	"github.com/hk9890/task-manager-ui/internal/theme"
 )
 
 // TestGlyphSetMarkersAreOneCell pins the width every row and frame is laid out
@@ -12,11 +14,11 @@ import (
 func TestGlyphSetMarkersAreOneCell(t *testing.T) {
 	t.Parallel()
 
-	if len(GlyphSets()) != 3 {
-		t.Fatalf("GlyphSets() = %v, want ascii, nerd and unicode", GlyphSets())
+	if len(theme.GlyphSets()) != 3 {
+		t.Fatalf("theme.GlyphSets() = %v, want ascii, nerd and unicode", theme.GlyphSets())
 	}
 
-	for _, name := range GlyphSets() {
+	for _, name := range theme.GlyphSets() {
 		set := glyphSets[name]
 
 		markers := map[string]string{
@@ -109,7 +111,7 @@ func TestGlyphSetIssueVocabulary(t *testing.T) {
 func TestGlyphSetNamesEveryArrowKey(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range GlyphSets() {
+	for _, name := range theme.GlyphSets() {
 		set := glyphSets[name]
 		keys := map[string]string{"left": set.KeyLeft, "right": set.KeyRight, "up": set.KeyUp, "down": set.KeyDown}
 		for key, glyph := range keys {

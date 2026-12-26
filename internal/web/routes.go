@@ -1,0 +1,66 @@
+package web
+
+import (
+	"embed"
+	"net/http"
+	"path"
+)
+
+// route is one path of the interface. actions is the IDs of core.Actions that
+// it brings to the web.
+type route struct {
+	method  string
+	pattern string
+	actions []string
+	handler http.HandlerFunc
+}
+
+func (s *Server) routeTable() []route {
+	return []route{
+		{method: http.MethodGet, pattern: "/{$}", handler: s.serveRoot},
+		{method: http.MethodGet, pattern: "/board", actions: []string{"nav.tab-board", "board.filter"}, handler: s.serveBoard},
+		{method: http.MethodGet, pattern: "/static/theme.css", handler: s.serveThemeCSS},
+		{method: http.MethodGet, pattern: "/static/{file}", handler: s.serveStatic},
+	}
+}
+
+func (s *Server) routes() http.Handler {
+	mux := http.NewServeMux()
+	for _, r := range s.routeTable() {
+		mux.HandleFunc(r.method+" "+r.pattern, r.handler)
+	}
+	return mux
+}
+
+func (s *Server) serveRoot(w http.ResponseWriter, r *http.Request) {
+	http.Redirect(w, r, "/board", http.StatusSeeOther)
+}
+
+//go:embed static
+var staticFiles embed.FS
+
+// staticTypes is the content type of each kind of file that is served. The
+// table of the machine is not asked: with nosniff, a wrong entry there would
+// turn the script off.
+var staticTypes = map[string]string{
+	".css": "text/css; charset=utf-8",
+	".js":  "text/javascript; charset=utf-8",
+	".svg": "image/svg+xml",
+}
+
+func (s *Server) serveStatic(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("file")
+	contentType, served := staticTypes[path.Ext(name)]
+	data, err := staticFiles.ReadFile("static/" + name)
+	if !served || err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", contentType)
+	_, _ = w.Write(data)
+}
+
+func (s *Server) serveThemeCSS(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", staticTypes[".css"])
+	_, _ = w.Write(themeCSS)
+}

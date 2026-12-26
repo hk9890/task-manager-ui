@@ -8,7 +8,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/config"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
-	"github.com/hk9890/task-manager-ui/internal/ui/styles"
+	"github.com/hk9890/task-manager-ui/internal/theme"
 )
 
 var (
@@ -76,7 +76,7 @@ func TestUpAndDownMoveTheCursorAndStopAtBothEnds(t *testing.T) {
 func TestStepKeysAskForTheNeighbourAndWrap(t *testing.T) {
 	t.Parallel()
 
-	themes, sets := styles.Themes(), styles.GlyphSets()
+	themes, sets := theme.Names(), theme.GlyphSets()
 	firstTheme, lastTheme := themes[0], themes[len(themes)-1]
 	firstSet, lastSet := sets[0], sets[len(sets)-1]
 
@@ -121,14 +121,14 @@ func TestStepKeysAskForTheNeighbourAndWrap(t *testing.T) {
 func TestSetValuesIsWhatTheNextStepStartsFrom(t *testing.T) {
 	t.Parallel()
 
-	themes := styles.Themes()
+	themes := theme.Names()
 	m := newModel(t, themes[0], "unicode")
 	m.SetValues(themes[1], "unicode")
 
 	if change := press(t, m, keyRight); change == nil || change.Theme != themes[2] {
 		t.Fatalf("asked for %+v, want the theme %q", change, themes[2])
 	}
-	if view := m.View("dev", ""); !strings.Contains(view, themes[1]) {
+	if view := m.View("dev", "", ""); !strings.Contains(view, themes[1]) {
 		t.Errorf("the screen does not show the theme in use, %q:\n%s", themes[1], view)
 	}
 }
@@ -143,7 +143,7 @@ func TestOpenPutsTheCursorOnTheFirstRow(t *testing.T) {
 	if m.selectedRow != rowTheme {
 		t.Errorf("the cursor is on row %d after Open, want the first", m.selectedRow)
 	}
-	view := m.View("dev", "")
+	view := m.View("dev", "", "")
 	testui.AssertContainsAll(t, view, "/tmp/other.yaml", "catppuccin-latte", "ascii")
 }
 

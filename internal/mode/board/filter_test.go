@@ -240,10 +240,10 @@ func TestFilterClampsTheScrollOfANarrowedColumn(t *testing.T) {
 	m := newBoardModel(newDashboardStub(repository.DashboardData{}), resolvedBoardKeys(t))
 	m.SetSize(120, 14)
 	m.columns = []columnData{
-		{title: sectionTitleNotReady},
-		{title: sectionTitleReady, issues: makeClosedIssues(40), total: 40, exact: true},
-		{title: sectionTitleInProgress},
-		{title: sectionTitleDone},
+		{title: sectionTitleNotReady, status: "open"},
+		{title: sectionTitleReady, status: "open", issues: makeClosedIssues(40), total: 40, exact: true},
+		{title: sectionTitleInProgress, status: domain.StatusInProgress},
+		{title: sectionTitleDone, status: domain.StatusClosed},
 	}
 	m.filterColumns()
 	m.focusedColumn = 1
@@ -326,10 +326,10 @@ func TestDoneLoadMoreCountsInTheFilteredList(t *testing.T) {
 	m := newBoardModel(stub, resolvedBoardKeys(t))
 	m.SetSize(120, 25)
 	m.columns = []columnData{
-		{title: sectionTitleNotReady},
-		{title: sectionTitleReady},
-		{title: sectionTitleInProgress},
-		{title: sectionTitleDone, issues: makeClosedIssues(loaded), total: 736, exact: false},
+		{title: sectionTitleNotReady, status: "open"},
+		{title: sectionTitleReady, status: "open"},
+		{title: sectionTitleInProgress, status: domain.StatusInProgress},
+		{title: sectionTitleDone, status: domain.StatusClosed, issues: makeClosedIssues(loaded), total: 736, exact: false},
 	}
 	m.filterColumns()
 	m.doneLoadedCount = loaded

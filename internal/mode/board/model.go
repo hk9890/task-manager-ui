@@ -21,13 +21,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 )
 
-// Section titles for the fixed four-column layout.
 const (
-	sectionTitleNotReady   = "Not Ready"
-	sectionTitleReady      = "Ready"
-	sectionTitleInProgress = "In Progress"
-	sectionTitleDone       = "Done"
-
 	// queryPlaceholder is what the query line says while nothing is typed.
 	queryPlaceholder = "filter issues"
 
@@ -37,19 +31,7 @@ const (
 	doneColumnIndex       = 3
 )
 
-// columnStatus is the status each column says by itself, by its title: Not
-// Ready and Ready hold open issues, In Progress and Done their own status. A
-// card leaves that token out and shows only a status that differs, such as a
-// blocked one.
-var columnStatus = map[string]string{
-	sectionTitleNotReady:   "open",
-	sectionTitleReady:      "open",
-	sectionTitleInProgress: domain.StatusInProgress,
-	sectionTitleDone:       domain.StatusClosed,
-}
-
 const (
-
 	// loadMoreThreshold is the number of remaining loaded items below which
 	// the model dispatches a background load-more when the cursor approaches
 	// the end of the Done column.
@@ -88,6 +70,8 @@ type loadMoreClosedDoneMsg struct {
 // columnData holds the loaded data for one board column after composition.
 type columnData struct {
 	title string
+	// status is the status the title says by itself (core.BoardColumn.Status).
+	status string
 	// issues is every loaded row; shown is the rows of it the query matches,
 	// and is issues itself while the query is empty. Selection, scroll, hit
 	// test, hover and View read shown. The Done paging reads issues.
@@ -236,12 +220,19 @@ func NewModel(ctx context.Context, repo repository.Repository, logger *slog.Logg
 // initialLoadingColumns returns the 4 fixed board columns in their cold-start
 // loading state (loading=true, no issues, no error).
 func initialLoadingColumns() []columnData {
-	return []columnData{
-		{title: sectionTitleNotReady, loading: true},
-		{title: sectionTitleReady, loading: true},
-		{title: sectionTitleInProgress, loading: true},
-		{title: sectionTitleDone, loading: true},
+	var columns []columnData
+	for _, col := range core.NewBoard(dashboard.Inputs{}).Columns {
+		columns = append(columns, columnData{title: col.Title, status: col.Status, loading: true})
 	}
+	return columns
+}
+
+func columnsOf(board core.Board) []columnData {
+	columns := make([]columnData, 0, len(board.Columns))
+	for _, col := range board.Columns {
+		columns = append(columns, columnData{title: col.Title, status: col.Status, issues: col.Issues, total: col.Total, exact: col.Exact})
+	}
+	return columns
 }
 
 // Init loads board data from the repository via a single Dashboard call.
@@ -373,7 +364,7 @@ func (m *Model) uiColumn(colIdx, selectedRow int) uiboard.Column {
 		Error:        errStr,
 		AgeMarkers:   colIdx != doneColumnIndex,
 		Agents:       m.agentMarksOf(colIdx),
-		Status:       columnStatus[col.title],
+		Status:       col.status,
 	}
 }
 
@@ -551,7 +542,7 @@ func (m *Model) startReload(rm mode.RefreshMode) tea.Cmd {
 	return loadDashboardCmd(m.ctx, m.repo, opts)
 }
 
-// compose runs dashboard.Compose from a single DashboardData result and
+// compose runs core.NewBoard on a single DashboardData result and
 // settles the focus/selection. It is the single composition entry point for
 // both successful and error dashboard loads.
 func (m *Model) compose(data repository.DashboardData, loadErr error) tea.Cmd {
@@ -559,10 +550,10 @@ func (m *Model) compose(data repository.DashboardData, loadErr error) tea.Cmd {
 		return m.composeFailed(loadErr)
 	}
 
-	cols := dashboard.Compose(core.DashboardInputs(data, m.sectionItemCapacity()))
+	board := core.NewBoard(core.DashboardInputs(data, m.sectionItemCapacity()))
 
 	// Emit warnings to slog. Compose produces exactly one kind.
-	for _, w := range cols.Warnings {
+	for _, w := range board.Warnings {
 		m.logger.Warn("cardinality threshold exceeded",
 			"group", w.Group,
 			"count", w.Count,
@@ -581,12 +572,7 @@ func (m *Model) compose(data repository.DashboardData, loadErr error) tea.Cmd {
 	m.anchorSearch = nil
 
 	// Build the four fixed columns, clearing loading flags atomically.
-	m.columns = []columnData{
-		{title: sectionTitleNotReady, issues: cols.NotReady.Issues, total: cols.NotReady.Total, exact: cols.NotReady.TotalIsExact, loading: false},
-		{title: sectionTitleReady, issues: cols.Ready.Issues, total: cols.Ready.Total, exact: cols.Ready.TotalIsExact, loading: false},
-		{title: sectionTitleInProgress, issues: cols.InProgress.Issues, total: cols.InProgress.Total, exact: cols.InProgress.TotalIsExact, loading: false},
-		{title: sectionTitleDone, issues: cols.Done.Issues, total: cols.Done.Total, exact: cols.Done.TotalIsExact, loading: false},
-	}
+	m.columns = columnsOf(board)
 	m.filterColumns()
 
 	// Ensure selectedRow and scrollOffset maps have an entry for each column.
@@ -1116,23 +1102,18 @@ func (m *Model) applyLoadMoreClosed(msg loadMoreClosedDoneMsg) tea.Cmd {
 		priorClosed = m.columns[doneColumnIndex].issues
 	}
 
-	cols := dashboard.Compose(core.ClosedPageInputs(priorClosed, msg.data))
+	done := columnsOf(core.NewBoard(core.ClosedPageInputs(priorClosed, msg.data)))[doneColumnIndex]
 
 	// Update doneClosedTotal in case it changed (e.g. issues added/closed mid-session).
 	m.doneClosedTotal = msg.data.ClosedTotal
 
 	// doneLoadedCount is derived from the merged slice length (after dedup),
 	// not blindly from len(msg.data.Closed), to stay in sync after ID conflicts.
-	m.doneLoadedCount = len(cols.Done.Issues)
+	m.doneLoadedCount = len(done.issues)
 
 	// Replace the Done column in-place; all other columns are unchanged.
 	if len(m.columns) > doneColumnIndex {
-		m.columns[doneColumnIndex] = columnData{
-			title:  sectionTitleDone,
-			issues: cols.Done.Issues,
-			total:  cols.Done.Total,
-			exact:  cols.Done.TotalIsExact,
-		}
+		m.columns[doneColumnIndex] = done
 		m.filterColumns()
 		m.markAgents()
 	}

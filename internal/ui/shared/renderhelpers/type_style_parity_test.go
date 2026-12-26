@@ -16,6 +16,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
 
+	"github.com/hk9890/task-manager-ui/internal/theme"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/renderhelpers"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
@@ -30,7 +31,7 @@ func forEachGlyphSet(t *testing.T, check func(t *testing.T)) {
 		}
 	})
 
-	for _, set := range styles.GlyphSets() {
+	for _, set := range theme.GlyphSets() {
 		if err := styles.Apply("catppuccin-mocha", set, colorprofile.TrueColor); err != nil {
 			t.Fatalf("Apply(%q): %v", set, err)
 		}

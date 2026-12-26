@@ -2,11 +2,12 @@ package styles
 
 import (
 	"image/color"
-	"strings"
 	"testing"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
+
+	"github.com/hk9890/task-manager-ui/internal/theme"
 )
 
 // restoreInitialStyles puts back the theme and the glyph set the package starts
@@ -24,16 +25,16 @@ func restoreInitialStyles(t *testing.T) {
 func TestApplyAssignsEveryRoleInEveryTheme(t *testing.T) {
 	restoreInitialStyles(t)
 
-	if len(Themes()) != 4 {
-		t.Fatalf("Themes() = %v, want the four Catppuccin flavours", Themes())
+	if len(theme.Names()) != 4 {
+		t.Fatalf("theme.Names() = %v, want the four Catppuccin flavours", theme.Names())
 	}
 
-	for _, theme := range Themes() {
-		if err := Apply(theme, initialGlyphs, initialProfile); err != nil {
-			t.Fatalf("Apply(%q): %v", theme, err)
+	for _, themeName := range theme.Names() {
+		if err := Apply(themeName, initialGlyphs, initialProfile); err != nil {
+			t.Fatalf("Apply(%q): %v", themeName, err)
 		}
-		if got, want := Dark(), theme != "catppuccin-latte"; got != want {
-			t.Errorf("%s: Dark() = %v, want %v", theme, got, want)
+		if got, want := Dark(), themeName != "catppuccin-latte"; got != want {
+			t.Errorf("%s: Dark() = %v, want %v", themeName, got, want)
 		}
 
 		roles := map[string]color.Color{
@@ -92,16 +93,16 @@ func TestApplyAssignsEveryRoleInEveryTheme(t *testing.T) {
 		}
 		for name, role := range roles {
 			if _, ok := role.(color.RGBA); !ok {
-				t.Errorf("%s: role %s = %v, want a true colour", theme, name, role)
+				t.Errorf("%s: role %s = %v, want a true colour", themeName, name, role)
 			}
 		}
 
 		if len(SkeletonShades) != 3 {
-			t.Fatalf("%s: SkeletonShades has %d shades, want 3", theme, len(SkeletonShades))
+			t.Fatalf("%s: SkeletonShades has %d shades, want 3", themeName, len(SkeletonShades))
 		}
 		for i, shade := range SkeletonShades {
 			if _, ok := shade.(color.RGBA); !ok {
-				t.Errorf("%s: SkeletonShades[%d] = %v, want a true colour", theme, i, shade)
+				t.Errorf("%s: SkeletonShades[%d] = %v, want a true colour", themeName, i, shade)
 			}
 		}
 	}
@@ -117,35 +118,6 @@ func TestApplyRebuildsTheStylesWithTheRoles(t *testing.T) {
 	}
 	if got := IssueTypeBugStyle.GetForeground(); got != IssueTypeBugColor {
 		t.Fatalf("IssueTypeBugStyle foreground = %v, want the applied role %v", got, IssueTypeBugColor)
-	}
-}
-
-func TestValidateRejectsUnknownNamesAndListsTheValidOnes(t *testing.T) {
-	t.Parallel()
-
-	if err := Validate(initialTheme, initialGlyphs); err != nil {
-		t.Fatalf("Validate rejected the initial names: %v", err)
-	}
-
-	cases := []struct {
-		name, theme, glyphs string
-		want                []string
-	}{
-		{name: "unknown theme", theme: "solarized", glyphs: "nerd", want: append([]string{`unknown theme "solarized"`}, Themes()...)},
-		{name: "empty theme", theme: "", glyphs: "nerd", want: []string{`unknown theme ""`}},
-		{name: "unknown glyph set", theme: initialTheme, glyphs: "emoji", want: append([]string{`unknown glyph set "emoji"`}, GlyphSets()...)},
-	}
-	for _, tc := range cases {
-		err := Validate(tc.theme, tc.glyphs)
-		if err == nil {
-			t.Errorf("%s: Validate(%q, %q) = nil, want an error", tc.name, tc.theme, tc.glyphs)
-			continue
-		}
-		for _, want := range tc.want {
-			if !strings.Contains(err.Error(), want) {
-				t.Errorf("%s: error %q does not name %q", tc.name, err, want)
-			}
-		}
 	}
 }
 
@@ -179,7 +151,7 @@ func drawn(c color.Color, profile colorprofile.Profile, base color.Color) [3]uin
 // Surface1 in one, so the active tab, the search button and the selection bar
 // were drawn in the colour of their own background.
 func TestEveryPairTheChromeDrawsStaysTwoColoursOnEveryTerminal(t *testing.T) {
-	applyOnEveryTerminal(t, func(name, theme string, profile colorprofile.Profile) {
+	applyOnEveryTerminal(t, func(name, themeName string, profile colorprofile.Profile) {
 		onSelection := []struct {
 			role string
 			fg   color.Color
@@ -225,10 +197,10 @@ func TestEveryPairTheChromeDrawsStaysTwoColoursOnEveryTerminal(t *testing.T) {
 			}{row.role + " on the selection band", row.fg, RowSelectedBgColor})
 		}
 
-		base := lipgloss.Color(flavors[theme].Base().Hex)
+		base := lipgloss.Color(theme.Colours(themeName).Base)
 		for _, pair := range pairs {
 			if fg := drawn(pair.fg, profile, base); fg == drawn(pair.bg, profile, base) {
-				t.Errorf("%s, %s: %s is drawn in its background's colour %v", name, theme, pair.what, fg)
+				t.Errorf("%s, %s: %s is drawn in its background's colour %v", name, themeName, pair.what, fg)
 			}
 		}
 	})
@@ -238,7 +210,7 @@ func TestEveryPairTheChromeDrawsStaysTwoColoursOnEveryTerminal(t *testing.T) {
 // the 256 colours and to bright black of the 16, so P0, the bug type, a
 // blocked issue and every error were grey, P0 quieter than P1.
 func TestTheRedRolesStayRedOnEveryTerminal(t *testing.T) {
-	applyOnEveryTerminal(t, func(name, theme string, profile colorprofile.Profile) {
+	applyOnEveryTerminal(t, func(name, themeName string, profile colorprofile.Profile) {
 		for _, role := range []struct {
 			name string
 			c    color.Color
@@ -253,7 +225,7 @@ func TestTheRedRolesStayRedOnEveryTerminal(t *testing.T) {
 		} {
 			rgb := drawn(role.c, profile, nil)
 			if red, rest := int(rgb[0]), max(int(rgb[1]), int(rgb[2])); red-rest < 64 {
-				t.Errorf("%s, %s: %s is drawn as %v, want a red", name, theme, role.name, rgb)
+				t.Errorf("%s, %s: %s is drawn as %v, want a red", name, themeName, role.name, rgb)
 			}
 		}
 	})

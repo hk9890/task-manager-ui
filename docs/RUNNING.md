@@ -1,6 +1,7 @@
 # Running
 
-How an agent launches and drives `taskmgr-ui` by hand to reproduce a bug or verify a change. Call the
+How an agent launches and drives `taskmgr-ui` by hand to reproduce a bug or verify a change. For the
+web interface see [Web launch contract](#web-launch-contract). For the terminal interface, call the
 Skill tool with `tui-dev:tui-drive` to start, drive, read, screenshot and record it; it takes the
 app's facts from [Launch contract](#launch-contract). tui-drive runs on Linux only. A person runs the
 app against this project's own store with `mise run taskmgr-ui`.
@@ -34,6 +35,36 @@ checkout.
 - **Home:** the app's home and config directory are the wrapper's own. The config screen writes
   there, not to your `~/.config/taskmgr-ui/config.yaml`, and the store picker lists no central
   stores. The log lands under `$scratch/state/taskmgr-ui/` ([MONITORING.md](MONITORING.md)).
+
+## Web launch contract
+
+Call the Skill tool with `web-dev:web-drive` to drive the web interface. Set `scratch` as above, to the
+scratch directory web-drive names.
+
+- **Build:** `go build -o "${scratch:?}/bin/taskmgr-ui" ./cmd/taskmgr-ui`.
+- **Before the start:** seed the store at `$scratch/store`
+  ([Seed a throwaway store](#seed-a-throwaway-store)), and put the fake `revier` at
+  `$scratch/fakebin/revier`, as [Launch contract](#launch-contract) says.
+- **Start:** this one command, in the background. `--port=0` takes a free port, so two runs do not
+  meet; port 8275 can be in use by the operator's own app.
+
+  ```bash
+  cd "${scratch:?}/store" && exec env PATH="$scratch/fakebin:$PATH" XDG_STATE_HOME="$scratch/state" XDG_CONFIG_HOME="$scratch/config" "$scratch/bin/taskmgr-ui" --ui=web --port=0
+  ```
+
+- **State:** `XDG_STATE_HOME` holds the login file (`taskmgr-ui/web/login.json`) and the log. Set it on
+  every start: without it the run uses the login and the address of the operator.
+- **Ready line:** the first line of stdout, `http://<name>.localhost:<port>/?token=…`. It is the URL.
+- **Sign-in:** open the ready line. Its token works once and gives the browser a cookie; the address
+  then has no token. For a second browser, open the line the app printed last. A browser that has
+  the cookie opens `http://<name>.localhost:<port>/board` itself, also after a restart on the same
+  `XDG_STATE_HOME` and `--port`.
+- **No browser opens:** the app prints the address and starts none.
+- **curl:** it leads names under `.localhost` to the machine itself. Keep the cookie with
+  `-c "$scratch/jar" -b "$scratch/jar"`; `127.0.0.1` and `localhost` get a 403 on purpose.
+- **Both interfaces:** start `--ui=both --port=0` under tui-drive with `--network`, or no browser
+  outside its sandbox reaches the port. The address is on the configuration screen (`alt+c`).
+- **Stop:** SIGTERM or SIGINT, exit 0.
 
 ## Seed a throwaway store
 
@@ -158,6 +189,10 @@ must report `changed: false`.
   first, so the fake must answer both. `shift+tab` from Board opens the
   Agents tab: the agent stands under `Linked`, one with no link under `Not linked`, each with
   the `.state.name` the fake gives; `enter`, `alt+x` and `alt+o` act on the selected one.
+
+- **Web interface** — the board has four columns, and a word in the filter leaves and marks the cards
+  that match. The browser console has no error, and each request goes to the address itself. A title
+  such as `<script>alert(1)</script>` shows as text.
 
 ## Behaviours that need a large store
 

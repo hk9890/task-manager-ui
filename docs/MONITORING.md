@@ -46,6 +46,10 @@ Implemented behavior:
 - the state directory also holds `sessions/`: the agent conversations of each store, one
   `<hash of the store directory>.json` file each, mode 0600 (`internal/agentsession`). The log
   prune does not touch it; a conversation older than 30 days is dropped when the file is read
+- the state directory also holds `web/login.json`, mode 0600: the host name and the login key of the
+  web interface (`internal/web/login.go`). `--ui=web` and `--ui=both` make it once and never change
+  it. Its key is a secret: never print the file into a log, an issue or a chat. A delete gives a new
+  address and logs every browser out, both at the next start
 - stderr mirroring for warnings/errors and debug-prefix compatibility
 - stderr-only fallback with a single warning if the persistent sink is
   unavailable
@@ -60,7 +64,7 @@ Structured records include at least:
 - `build_version`
 - `component`, on records emitted through a component logger: `startup`
   (`cmd/taskmgr-ui/main.go`), and `agents`, `board`, `docs`, `search`,
-  `storepicker` (`internal/app/model.go`).
+  `storepicker` (`internal/app/model.go`), and `web` (`internal/web`).
   Shell-level records — the health check below among them — go through the root logger
   and carry no `component` key.
 
@@ -95,8 +99,9 @@ store name when `--store-name` was given.
 A start with a `taskmgr://` link resolves the store the link names. It writes the same
 `resolved task-manager store` record when the store opens. A link that does not parse or does
 not resolve writes the `startup` ERROR `cannot open the link`, with `link` and `error`, and the
-app shows the same error on its startup-error screen. It writes no `interactive startup failed`
-and nothing to stderr: a link handler's window closes with the process.
+app shows the same error on its startup-error screen, or on its page. It writes no
+`interactive startup failed`. With `--ui=tui` and `--ui=both` it writes nothing to stderr: a link
+handler's window closes with the process. With `--ui=web` the ERROR reaches stderr too.
 
 A `WARN` follows the record when `project_path` is not accessible. Resolution
 checks the store directory, never the project path recorded for it, so a
@@ -126,13 +131,20 @@ These, all expected:
   the terminal has the focus, at the focus-in after a longer blur, and at once after a store
   switch.
 
+- `the web interface answers` (INFO, `component=web`, with `port`) — the server of `--ui=web` or
+  `--ui=both` started.
+- `a browser logged in with the address of the web interface` (INFO, `component=web`) — a token was
+  used, and the address has the next one. One that no operator made means that another local user or
+  program read the address: delete `web/login.json` and start again.
+
 Anything else after startup means something went wrong.
 
 ### Runtime failure records
 
 These are what a session that went wrong leaves behind, and the first thing to read
-when a run misbehaved. All reach the persistent log only, because stderr is
-suppressed for the interactive session.
+when a run misbehaved. With `--ui=tui` and `--ui=both` all reach the persistent log only, because
+stderr is suppressed for the interactive session. `--ui=web` draws no screen, so there the warnings
+and errors reach stderr too.
 
 - `task-manager health check failed` — emitted for every failure code. Only
   `no_database_found` also draws the fatal-error screen; an unreadable or corrupt
@@ -200,6 +212,24 @@ suppressed for the interactive session.
   discarded because a reload landed first; expected, not a fault. Visible only under
   `--debug`.
 
+- `web requests refused` (WARN, `component=web`, with `reason`, `count` and `path`) — the gate of the web
+  interface refused requests (`Server.logRefused`, `internal/web/gate.go`). `reason` is the step:
+  `host`, `origin`, `cross-origin`, `login` or `store number`. The requests of one reason in one minute
+  make one record, written at the end of that minute or at the stop, so a refusal of just now is not
+  in the log yet. `path` is the first path, cut at 200 characters, without its query.
+- `the board was not read` (WARN, `component=web`, with `error`) — the page shows the same cause.
+- `the web server failed` (ERROR, `component=web`, with `address` and `error`) — a listener ended. In
+  `--ui=both` the TUI stays; start the app again to get the web interface back.
+- `panic in the web server` (ERROR, `component=web`, with `work`, `panic` and `stack`),
+  `a web page was not drawn` (ERROR, `component=web`, with `template` and `error`) — a bug. The process
+  goes on.
+- a message that starts with `http:` (WARN, `component=web`) — from `net/http` itself, through
+  `http.Server.ErrorLog` (`newServer`, `internal/web/web.go`). `http: panic serving <address>`, with
+  the cause and the stack in the same message, is a panic in a page handler: a bug. The answer to
+  that request is missing or cut short, and the process goes on.
+- `the web server stopped with work in flight` (WARN, `component=web`) — a write or an agent start was
+  not over 10 s after the stop. Its result is not recorded.
+
 ### Guard traces
 
 Every surface suppresses work that arrives while its own is still in flight and records
@@ -235,9 +265,12 @@ machine-visible startup diagnostics to `stderr` with the compatibility prefix
   structured log records — for interactive startup and for startup-only commands such
   as `--check-config` and `--print-config`
 
-The store-resolution record described above is not part of the `stderr` mirror:
-it is emitted after stderr suppression is raised for the interactive session, so
+With `--ui=tui` and `--ui=both` the mirror ends there. The store-resolution record described above
+is not part of it: it is emitted after stderr suppression is raised for the interactive session, so
 it reaches the persistent log only.
+
+`--ui=web` never suppresses stderr, so `--debug` mirrors every record of the run, the
+store-resolution record and the DEBUG records included.
 
 The repository backend is in-process, so there is no per-command argv/exit-code/duration
 execution trace, and the backend emits no diagnostic records of its own.
@@ -251,8 +284,9 @@ taskmgr-ui --cwd /path/to/project --debug --check-config 2> /tmp/taskmgr-ui-debu
 ```
 
 Launching the product itself is [RUNNING.md](RUNNING.md)'s subject — a stderr redirect
-around an interactive run captures almost nothing, because stderr is suppressed once the
-TUI starts.
+around a run with `--ui=tui` or `--ui=both` captures almost nothing, because stderr is suppressed
+once the TUI starts. Around `--ui=web` it captures the warnings and errors, and every record with
+`--debug`.
 
 Use the persistent JSON Lines log when you need durable machine-readable
 diagnostics. Each process writes to its own file named after its `session_id`

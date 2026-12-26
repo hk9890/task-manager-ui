@@ -14,8 +14,8 @@ import (
 // for a ~1.2 s breathing pulse.
 var SkeletonShades []color.Color
 
-// Every colour role. Apply assigns each from the theme's flavour: a colour is
-// chosen once, in applyFlavor (theme.go), and nowhere else.
+// Every colour role. Apply assigns each from the theme's palette: a colour is
+// chosen once, in applyPalette (theme.go), and nowhere else.
 var (
 	TextPrimaryColor            color.Color
 	TextMutedColor              color.Color

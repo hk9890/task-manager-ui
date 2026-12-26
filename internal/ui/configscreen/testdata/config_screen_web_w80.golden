@@ -1,0 +1,14 @@
+ Configuration                                                            v1.2.3
+ ───────────────────────────────────────────────────────────────────────────────
+ written to /home/user/.config/taskmgr-ui/config.yaml as it changes
+────────────────────────────────────────────────────────────────────────────────
+
+ Appearance ───────────────────────────────────────────────────────────────────
+ ▌ theme         ‹ catppuccin-mocha ›
+   glyphs        ‹ unicode ›
+
+ Web interface ────────────────────────────────────────────────────────────────
+   http://k3x9q2m7ab.localhost:8275/?token=ABCDEFGHIJKLMNOPQRSTUVWXYZ
+
+
+ down/up move • left/right change • esc back • ctrl+c quit

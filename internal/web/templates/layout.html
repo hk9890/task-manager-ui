@@ -1,0 +1,28 @@
+{{define "layout"}}<!doctype html>
+<html lang="en" data-theme="{{.Theme}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="htmx-config" content='{"noSwap":[204,304,"40x","41x",421,423,424,425,426,428,429,431,451,"5xx"],"morphIgnore":["data-htmx-powered","open"]}'>
+<title>{{.Title}} · {{or .StoreName "taskmgr-ui"}}</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/theme.css">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/htmx.min.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body hx-headers:inherited='{"X-Store": "{{.StoreNumber}}"}'>
+<header class="bar">
+<span class="store">{{or .StoreName "taskmgr-ui"}}</span>
+<nav aria-label="Pages">
+<a href="/board"{{if eq .Tab "/board"}} aria-current="page"{{end}}>Board</a>
+</nav>
+<span class="version">{{.Version}}</span>
+</header>
+<main>
+{{template "page" .Content}}
+</main>
+<div id="notices" role="status"></div>
+</body>
+</html>
+{{end}}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/displaytext"
 	configscreenmode "github.com/hk9890/task-manager-ui/internal/mode/configscreen"
+	"github.com/hk9890/task-manager-ui/internal/theme"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 	"github.com/hk9890/task-manager-ui/internal/ui/toaster"
@@ -25,7 +26,7 @@ const toastMargin = 10
 // It runs in Update and not in a command: styles.Apply assigns the package
 // variables every renderer reads, and View reads them on this goroutine.
 func (m *Model) applyConfigChange(change configscreenmode.ChangeMsg) tea.Cmd {
-	err := styles.Validate(change.Theme, change.Glyphs)
+	err := theme.Validate(change.Theme, change.Glyphs)
 	if err == nil {
 		err = m.services.WriteUIConfig(change.Theme, change.Glyphs)
 	}
@@ -51,6 +52,15 @@ func (m *Model) applyConfigChange(change configscreenmode.ChangeMsg) tea.Cmd {
 	m.applyWorkspaceSizeToBrowseModes()
 	m.detail.ClampScroll(m.detailViewportWidth(), m.detailViewportHeight())
 	return nil
+}
+
+// webURL is the current address of the web interface beside this one, empty
+// for none.
+func (m Model) webURL() string {
+	if m.runtime.WebURL == nil {
+		return ""
+	}
+	return m.runtime.WebURL()
 }
 
 // shortHome is path as the configuration screen names it: with the home

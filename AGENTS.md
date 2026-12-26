@@ -3,9 +3,10 @@
 ## Repository purpose
 
 A terminal UI for browsing task-manager issues, creating and updating work, and launching external
-tools from issue context. Go and Bubble Tea over the task-manager Go SDK
-(`github.com/hk9890/task-manager/sdk/tasks`) — the store is opened in-process, so there is no server,
-no database and no tracker subprocess.
+tools from issue context, and a web interface beside it (`--ui=web`, `--ui=both`), which is not
+complete. Go, Bubble Tea and htmx over the task-manager Go SDK
+(`github.com/hk9890/task-manager/sdk/tasks`) — the store is opened in-process, so there is no server
+to install, no daemon, no database and no tracker subprocess.
 
 ## Use-case routing
 
@@ -39,6 +40,12 @@ contract, the architectural rules, and which doc outranks it inside each area.
 key, a glyph, or a colour.** It is the interaction law; it names the rules that are gated, and the
 rest is held at review.
 
+### The web interface
+
+**MUST read the record 0011 in [docs/decisions/](docs/decisions/) and
+[The web interface](docs/CODING.md#the-web-interface) before creating or editing ANY file under
+`internal/web/`.** They own the gate that every request passes and the rules a page is built on.
+
 ### Go tooling
 
 **MUST call the Skill tool with `go-dev:go-standard` before editing `.mise.toml`, `.golangci.yml`,
@@ -60,8 +67,8 @@ tiers, which one a new test belongs in, the golden-file conventions, and what ma
 ### Running the app to reproduce a bug or verify a change
 
 **MUST read [docs/RUNNING.md](docs/RUNNING.md) before launching the binary by hand, before driving it
-with the `tui-dev:tui-drive` skill, and before reproducing a reported bug.** It owns the launch
-contract, the seeded store, and the gotchas of driving the app.
+with the `tui-dev:tui-drive` or the `web-dev:web-drive` skill, and before reproducing a reported
+bug.** It owns the launch contract of each interface, the seeded store, and the gotchas of driving the app.
 
 ### Diagnosing a failure, or reading what a past run did
 

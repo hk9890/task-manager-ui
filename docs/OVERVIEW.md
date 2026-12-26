@@ -7,8 +7,9 @@ The map of this repository: where things live and how to find them fast. Module
 
 ```
 cmd/taskmgr-ui/           entrypoint: flag parsing, config resolution, logging setup, repository
-                          backend selection. Resolves the store the app starts on; every later
-                          store is opened through storecatalog/ from the picker
+                          backend selection, and which interface runs (web.go for --ui=web and
+                          both). Resolves the store the app starts on; every later store is opened
+                          through storecatalog/ from the picker
 internal/
   app/                    the root shell: mode lifecycle, routing, selection and detail
                           coordination, the screen margin, the shell half of the issue editor
@@ -35,8 +36,16 @@ internal/
                           order (lists.go) and the rows of the Agents tab (agentrows.go). Also
                           what Detail shows of an issue: the comment order, the relation groups
                           and the linked agents (detail.go)
+                          The board as data (board.go), and the ID of every operator action
+                          (actions.go)
+  web/                    the web interface: the server and its stop (web.go), the login file (login.go),
+                          the gate every request passes (gate.go), the route table (routes.go), the
+                          open store (state.go), the templates and the colours (render.go) and the
+                          pages (board.go). templates/ is the HTML; static/ the style, the script and
+                          the vendored htmx
+  theme/                  the theme names, the colours of each as hex values, and the glyph set names
   ui/                     rendering: a state struct in, a string out (DESIGN-GUIDE.md)
-    styles/                 every colour role, the themes, the glyph sets, the key legend, the
+    styles/                 every colour role, the glyph sets, the key legend, the
                             shared FormSection chrome and Screen, the chrome of the full screens
     shared/                 issuerow, markdown, renderhelpers, textutil — reused across modes
     board/                  the columns and the query line above them; the docs tab and the
@@ -45,8 +54,8 @@ internal/
     agents/                 the Agents tab: the query line, the agents in two groups, two lines
                             each, and the Agent pane beside them on a wide screen
     storepicker/            the full-screen store list; not a tab, so it renders instead of the shell
-    configscreen/           the full-screen configuration screen: the theme and the glyph set;
-                            it renders instead of the shell too
+    configscreen/           the full-screen configuration screen: the theme, the glyph set and,
+                            in --ui=both, the web address; it renders instead of the shell too
     issueedit/              the full-screen issue editor: an issue's fields and description,
                             or a comment's text; it renders instead of the shell too
     helpscreen/             the full-screen help: every key, in sections; it renders instead of
@@ -93,8 +102,10 @@ rg -n '^type \w+Msg\b' internal/                           # every Bubble Tea me
 rg -n '^\t[A-Z]\w+\(' internal/repository/repository.go    # every repository operation
 rg -n '^func Render' internal/ui/                          # every top-level renderer
 rg -n '^func HitTest' internal/ui/                         # what each renderer draws at a cell; the mouse reads through these
-rg -n '^\t\w+Color = ' internal/ui/styles/theme.go          # every colour role, and the colour each theme gives it
-rg -n '^\t"[a-z-]+": +\{?' internal/ui/styles/glyphs.go internal/ui/styles/theme.go   # every glyph set and theme name
+rg -n '^\t\w+Color = ' internal/ui/styles/theme.go          # every colour role of the TUI, and the palette colour it takes
+rg -n '^\t\w+ +string$' internal/theme/theme.go            # every colour of a theme's palette
+rg -n 'pattern: ' internal/web/routes.go                   # every route of the web interface
+rg -n '^\t"[a-z-]+": +\{?' internal/ui/styles/glyphs.go internal/theme/theme.go   # every glyph set and theme name
 rg -n '<config-key>' internal/config/                      # where a config key is read
 rg -n 'files:|pkg:|allow:' .golangci.yml                  # the import rules (depguard)
 ```
