@@ -62,7 +62,7 @@ func TestAnUnlinkedAgentLeavesTheAgentsTabBeforeTheReload(t *testing.T) {
 	gone := agent.GoneAgent("s-gone-0123")
 	dropLinkLabel(t, m, gone.Session)
 
-	m = updateOnly(m, agentUnlinkedMsg{agent: gone, unlinked: []string{"tm-1"}})
+	m = updateOnly(m, agentUnlinkedMsg{epoch: m.storeEpoch, agent: gone, unlinked: []string{"tm-1"}})
 	if view := plainShell(m); strings.Contains(view, "gone  ") || strings.Contains(view, "  gone") {
 		t.Errorf("the Agents tab draws the unlinked agent:\n%s", view)
 	}

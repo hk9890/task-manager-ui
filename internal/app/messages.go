@@ -53,8 +53,10 @@ type agentClosedMsg struct {
 }
 
 // agentUnlinkedMsg carries the result of unlinking a gone agent: the issues
-// its link label was removed from, and err when a removal failed.
+// its link label was removed from, and err when a removal failed. epoch is the
+// store the unlink began on: the message is not scoped.
 type agentUnlinkedMsg struct {
+	epoch    int
 	agent    agent.Agent
 	unlinked []string
 	err      error

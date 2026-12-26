@@ -207,8 +207,9 @@ And for the code around them:
   while a page is visible. After an action that starts or closes an agent, make its change to
   `Server.agentState` through `Server.pollAgentsAgain`.
   A draw never calls the agent host: ask for a last message through `Server.lastMessage`.
-- Work on an agent answers its POST at once and reports with a notice. A start, a prompt, a resume and a
-  close run on `context.Background()`, for the reason in [Switching stores](#switching-stores); every other
+- Work on an agent answers its POST at once and reports with a notice. A start, a prompt, a resume, a
+  close and an unlink run on `context.Background()`, for the reason in [Switching stores](#switching-stores).
+  They write the link labels there, not through `Server.runWrite`, for which the POST would wait. Every other
   call to the host runs on the context of the open store. Apply its result through `Server.whileOpen`:
   one that comes after a store switch or the stop is dropped. The delivery of a prompt is the exception:
   `Server.promptDelivered` records it after both.
@@ -338,12 +339,14 @@ replaces it.
   its last message must not reach the new store's chain. The wait also re-arms only from its own
   handler; an open overlay does not stop it, because `Model.overlayConsumes` takes only keys and
   the modal's own messages from the shell.
-- An agent start, resume and close are the exception to `Model.scoped`: each command is unscoped
-  and runs on no store's context, so a store switch neither stops the host call half done (a resume
-  cancelled there makes the host close the tab it opened) nor drops the toast of its result.
-  The prompts of the agent window are unscoped for the same reason. A start, a prompt and a close
-  write their link label change to the repository they began on, and each tags its result with
-  that store's epoch (`Model.sendPrompt`, `Model.resumeAgent`, `Model.closeAgent`). The handler
+- An agent start, resume, close and unlink are the exception to `Model.scoped`: each command is unscoped
+  and runs on no store's context, so a store switch neither stops it half done (a resume
+  cancelled there makes the host close the tab it opened, and an unlink leaves the label on some of
+  its issues) nor drops the toast of its result.
+  The prompts of the agent window are unscoped for the same reason. A start, a prompt, a close
+  and an unlink write their link label change to the repository they began on, and each tags its result with
+  that store's epoch (`Model.sendPrompt`, `Model.resumeAgent`, `Model.closeAgent`,
+  `Model.unlinkGoneAgent`). The handler
   reloads, polls, drops the agent or starts the wait for the answer only when that epoch is the
   active one. A prompt of a store left is recorded in that store's session file alone
   (`core.ApplyLeftDelivery`), unless that store is open again: its conversation then goes on as if

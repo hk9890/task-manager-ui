@@ -199,19 +199,23 @@ func (m *Model) closeAgent(a agent.Agent, force bool) tea.Cmd {
 }
 
 // unlinkGoneAgent removes the link label of a gone agent from the open
-// issues that carry it, so it is no gone row afterwards.
+// issues that carry it, so it is no gone row afterwards. As a close, it is
+// unscoped and runs on no store's context: a store switch must not leave the
+// label on some of them, nor lose the report.
 func (m *Model) unlinkGoneAgent(a agent.Agent) tea.Cmd {
-	ctx, repo := m.ctx, m.services.Repo
-	return m.scoped(func() tea.Msg {
-		unlinked, err := core.UnlinkAgent(ctx, repo, a.Session)
-		return agentUnlinkedMsg{agent: a, unlinked: unlinked, err: err}
-	})
+	repo, epoch := m.services.Repo, m.storeEpoch
+	return func() tea.Msg {
+		unlinked, err := core.UnlinkAgent(context.Background(), repo, a.Session)
+		return agentUnlinkedMsg{epoch: epoch, agent: a, unlinked: unlinked, err: err}
+	}
 }
 
-// handleAgentUnlinked reports an unlink of a gone agent.
+// handleAgentUnlinked reports an unlink of a gone agent. After a store switch
+// the surfaces are left alone, as handleAgentClosed leaves them.
 func (m *Model) handleAgentUnlinked(msg agentUnlinkedMsg) tea.Cmd {
+	active := msg.epoch == m.storeEpoch
 	var reload tea.Cmd
-	if len(msg.unlinked) > 0 {
+	if active && len(msg.unlinked) > 0 {
 		reload = m.reloadAfterLink(msg.unlinked...)
 	}
 	label := displaytext.OneLine(msg.agent.Title())
@@ -219,7 +223,11 @@ func (m *Model) handleAgentUnlinked(msg agentUnlinkedMsg) tea.Cmd {
 		core.LogWriteFailure(m.logger(), "", msg.err)
 		return batchCmds(reload, m.showToast(fmt.Sprintf("Could not unlink %s: %s", label, displaytext.OneLine(msg.err.Error())), toaster.StyleError))
 	}
-	return batchCmds(reload, m.dropAgent(msg.agent), m.showToast("Unlinked "+label, toaster.StyleSuccess))
+	report := m.showToast("Unlinked "+label, toaster.StyleSuccess)
+	if !active {
+		return report
+	}
+	return batchCmds(reload, m.dropAgent(msg.agent), report)
 }
 
 // dropAgent takes an agent the app closed and unlinked off the Details pane

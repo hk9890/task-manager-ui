@@ -341,20 +341,19 @@ func (s *Server) closeAgent(store openStore, a agent.Agent, force bool) {
 }
 
 // unlinkAgent removes the link label of the gone agent a from the open issues
-// of store.
+// of store. As the close, it runs on no context of the request or the store: a
+// store switch or the stop must not leave the label on some of them.
 func (s *Server) unlinkAgent(store openStore, a agent.Agent) {
 	s.run("agent unlink", func() {
-		unlinked, err := core.UnlinkAgent(store.ctx, store.services.Repo, a.Session)
+		unlinked, err := core.UnlinkAgent(context.Background(), store.services.Repo, a.Session)
 		if len(unlinked) > 0 {
 			s.publishWrite(store)
 		}
-		switch {
-		case store.ctx.Err() != nil:
-		case err != nil:
+		if err != nil {
 			core.LogWriteFailure(s.log, "", err)
 			s.notify("Could not unlink "+titleOf(a)+": "+displaytext.OneLine(err.Error()), false)
-		default:
-			s.notify("Unlinked "+titleOf(a), true)
+			return
 		}
+		s.notify("Unlinked "+titleOf(a), true)
 	})
 }
