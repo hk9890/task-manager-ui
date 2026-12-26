@@ -116,7 +116,7 @@ func TestDeleteKeyAsksAndYesDeletesTheSelectedComment(t *testing.T) {
 	if !m.showActionModal || len(writeCalls(gw)) != 0 {
 		t.Fatalf("the delete key: question up %v, writes %v; want the question and no write", m.showActionModal, writeCalls(gw))
 	}
-	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Delete comment", "bob · 2026-05-01", "Delete", "Cancel")
+	testui.AssertContainsAll(t, testui.Plain(testui.View(m)), "Delete comment", "bob · 2026-05-01 12:01", "Delete", "Cancel")
 
 	mark := gw.CallCount()
 	m = pressKey(t, m, "y")

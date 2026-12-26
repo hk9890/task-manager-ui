@@ -23,7 +23,6 @@ import (
 const (
 	defaultDetailWidth  = 80
 	defaultDetailHeight = 24
-	timeLayout          = "2006-01-02 15:04"
 
 	// Kept for compatibility with existing tests/callers.
 	InspectorTwoColumnMinWidth   = 110

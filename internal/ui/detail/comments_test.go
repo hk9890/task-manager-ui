@@ -52,6 +52,17 @@ func commentsState(t *testing.T) State {
 	}
 }
 
+func TestACommentShowsItsLocalTime(t *testing.T) {
+	t.Parallel()
+
+	state := commentsState(t)
+	state.Detail.Comments = []domain.IssueComment{
+		{ID: "c-1", Author: "alice", Body: "In the morning", CreatedAt: mustTime(t, "2026-12-26T07:44:00Z")},
+		{ID: "c-2", Author: "bob", Body: "Around midnight", CreatedAt: mustTime(t, "2026-12-31T23:30:00Z")},
+	}
+	testui.AssertContainsAll(t, Render(state), "alice · 2026-12-26 08:44", "bob · 2027-01-01 00:30")
+}
+
 func TestRenderSelectedCommentGolden(t *testing.T) {
 	t.Parallel()
 
@@ -158,7 +169,7 @@ func TestCommentsAreSeparatedByARuleAndTheAuthorLineIsBold(t *testing.T) {
 		t.Errorf("three comments are separated by %d rules, want 2", rules)
 	}
 
-	author := lipgloss.NewStyle().Bold(true).Render("[1/3] carol · 2026-04-05 14:00")
+	author := lipgloss.NewStyle().Bold(true).Render("[1/3] carol · 2026-04-05 15:00")
 	if !strings.Contains(strings.Join(content.lines, "\n"), author) {
 		t.Errorf("the author line is not bold:\n%q", content.lines[content.heading+1])
 	}

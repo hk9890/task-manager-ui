@@ -1303,6 +1303,8 @@ in `internal/app/agentwindow.go`) is a conversation with one coding agent, over 
   the model's cursor. The store keeps a time to the second, so comments of one second take the
   reverse of the backend's order, never an order by ID. An issue with no comment still draws the heading, as `Comments (0)`, because
   the `add` button stands on it.
+- A date and time is drawn with `core.LocalTime`, in the time zone of the machine, in both
+  interfaces. What is stored, sorted, logged or compared is never converted.
 - A comment starts with its author line, bold: `[i/N] author · time`. Two comments are separated
   by a blank line, `contentHeaderRule` and a blank line; the three lines belong to no comment.
 - The issue editor's widgets hold a TAB as 4 spaces and CRLF as LF. `Model.Open` reads its

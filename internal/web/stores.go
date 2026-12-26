@@ -119,7 +119,7 @@ func syncText(status storecatalog.SyncStatus) string {
 	case status.Running:
 		state = "Sync running"
 	case !status.LastSync.IsZero():
-		state = "Last sync " + timeText(status.LastSync.Local())
+		state = "Last sync " + core.LocalTime(status.LastSync)
 	}
 	return state + " · " + status.Branch
 }

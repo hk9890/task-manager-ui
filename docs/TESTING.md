@@ -43,6 +43,9 @@ The repository uses a two-tier model.
 
 - Build a `memory.Repository` with `memory.New(...)`; use `WithClock` / `WithIDGenerator` for
   deterministic timestamps and IDs.
+- A package whose tests assert a drawn time sets `time.Local` to a fixed zone other than UTC in its
+  `TestMain` (`internal/web/main_test.go`), so the time is the same on every machine and a missing
+  conversion fails.
 - Keep seeded data small and focused so each test states one intent clearly.
 
 Decision rule: if the test does not touch a real OS seam, such as a subprocess, and costs <100ms, it is a unit test; otherwise tag it `integration`. Files under `t.TempDir()` are a unit seam, not an OS seam, and so is the in-process task-manager SDK store built there via `tasks.Init(t.TempDir(), ...)` — so the backend behavior and conformance tests that use it stay untagged.
