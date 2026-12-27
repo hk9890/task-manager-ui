@@ -1001,7 +1001,7 @@ func TestScrollResetOnIssueSwitchViaApplyLoadedDetail(t *testing.T) {
 	m.selectionID = "tm-2"
 	m.targetID = "tm-2"
 	ref := domain.IssueReference{ID: "tm-2", Title: "Issue B"}
-	m.ApplyLoadedDetail("tm-2", PlaceholderDetail("tm-2", ref, true))
+	m.ApplyLoadedDetail("tm-2", PlaceholderDetail("tm-2", ref))
 
 	// All scroll offsets must be zero immediately (before repository responds).
 	if m.ContentScrollOffset != 0 {
@@ -1027,7 +1027,7 @@ func TestPlaceholderDetailHasEmptyDescriptionAndSkeletonSeamRendersGlyph(t *test
 	t.Parallel()
 
 	ref := domain.IssueReference{ID: "tm-10", Title: "Some issue", Status: "open", Type: "task", Priority: 1}
-	detail := PlaceholderDetail("tm-10", ref, true)
+	detail := PlaceholderDetail("tm-10", ref)
 
 	if detail.Summary.ID != "tm-10" {
 		t.Errorf("expected placeholder summary ID tm-10, got %q", detail.Summary.ID)
@@ -1415,7 +1415,7 @@ func TestDrillFromDepsFocusRetainedOnRealLoadWithDeps(t *testing.T) {
 	m.selectionID = "tm-child"
 	m.targetID = "tm-child"
 	m.setDrillFromDepsFocus()
-	m.ApplyLoadedDetail("tm-child", PlaceholderDetail("tm-child", domain.IssueReference{ID: "tm-child"}, true))
+	m.ApplyLoadedDetail("tm-child", PlaceholderDetail("tm-child", domain.IssueReference{ID: "tm-child"}))
 
 	// Placeholder phase: focus must not have been flipped to Content.
 	if m.FocusPane != uidetail.FocusPaneDependencies {
@@ -1461,7 +1461,7 @@ func TestDrillFromDepsFocusMovesToContentOnLeafLoad(t *testing.T) {
 	m.selectionID = "tm-leaf"
 	m.targetID = "tm-leaf"
 	m.setDrillFromDepsFocus()
-	m.ApplyLoadedDetail("tm-leaf", PlaceholderDetail("tm-leaf", domain.IssueReference{ID: "tm-leaf"}, true))
+	m.ApplyLoadedDetail("tm-leaf", PlaceholderDetail("tm-leaf", domain.IssueReference{ID: "tm-leaf"}))
 
 	// Placeholder phase: focus stays on Dependencies (deferred, not flipped early).
 	if m.FocusPane != uidetail.FocusPaneDependencies {

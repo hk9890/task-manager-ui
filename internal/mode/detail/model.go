@@ -121,7 +121,7 @@ func (m *Model) BeginLoad(issueID string, opts BeginLoadOptions) {
 		m.errText = ""
 		m.setDrillFromDepsFocus()
 		if opts.Ref != nil {
-			m.ApplyLoadedDetail(issueID, PlaceholderDetail(issueID, *opts.Ref, true))
+			m.ApplyLoadedDetail(issueID, PlaceholderDetail(issueID, *opts.Ref))
 		}
 		return
 	}
@@ -134,7 +134,7 @@ func (m *Model) BeginLoad(issueID string, opts BeginLoadOptions) {
 	if opts.Ref != nil && strings.TrimSpace(m.Detail.Summary.ID) != issueID {
 		// A browse selection change supersedes any pending drill-focus sequence.
 		m.clearDrillFocus()
-		m.ApplyLoadedDetail(issueID, PlaceholderDetail(issueID, *opts.Ref, true))
+		m.ApplyLoadedDetail(issueID, PlaceholderDetail(issueID, *opts.Ref))
 	}
 
 	m.loading = true
@@ -700,15 +700,13 @@ func (m *Model) moveRelatedSelection(delta, maxWidth, viewportHeight int) bool {
 // Skeleton seam (bypassing markdown rendering).
 // It is exported so the app layer can call it synchronously on selection-change
 // (before the repository response arrives) to reset scroll offsets immediately.
-func PlaceholderDetail(issueID string, ref domain.IssueReference, ok bool) domain.IssueDetail {
+func PlaceholderDetail(issueID string, ref domain.IssueReference) domain.IssueDetail {
 	summary := domain.IssueSummary{
 		ID:       strings.TrimSpace(issueID),
+		Title:    ref.Title,
 		Type:     ref.Type,
 		Priority: ref.Priority,
 		Status:   ref.Status,
-	}
-	if ok {
-		summary.Title = ref.Title
 	}
 
 	return domain.IssueDetail{
