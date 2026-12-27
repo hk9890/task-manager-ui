@@ -30,10 +30,9 @@ type Model struct {
 	loading     bool
 	errText     string
 
-	Detail        domain.IssueDetail
-	previewDetail domain.IssueDetail
-	Keys          config.ResolvedKeyBindings
-	FocusPane     uidetail.FocusPane
+	Detail    domain.IssueDetail
+	Keys      config.ResolvedKeyBindings
+	FocusPane uidetail.FocusPane
 	// commentIndex is the selected comment, counted in core.OrderedComments.
 	// revealComment asks the next ClampScroll to scroll to it: the shell sets
 	// the cursor before the reload that moves the comment arrives, and a
@@ -122,7 +121,7 @@ func (m *Model) BeginLoad(issueID string, opts BeginLoadOptions) {
 		m.errText = ""
 		m.setDrillFromDepsFocus()
 		if opts.Ref != nil {
-			m.ApplyLoadedDetail(issueID, PlaceholderDetail(issueID, *opts.Ref, true))
+			m.ApplyLoadedDetail(issueID, PlaceholderDetail(issueID, *opts.Ref))
 		}
 		return
 	}
@@ -135,7 +134,7 @@ func (m *Model) BeginLoad(issueID string, opts BeginLoadOptions) {
 	if opts.Ref != nil && strings.TrimSpace(m.Detail.Summary.ID) != issueID {
 		// A browse selection change supersedes any pending drill-focus sequence.
 		m.clearDrillFocus()
-		m.ApplyLoadedDetail(issueID, PlaceholderDetail(issueID, *opts.Ref, true))
+		m.ApplyLoadedDetail(issueID, PlaceholderDetail(issueID, *opts.Ref))
 	}
 
 	m.loading = true
@@ -257,7 +256,6 @@ func (m *Model) ApplyLoadedDetail(issueID string, d domain.IssueDetail) {
 	if len(d.Comments) == 0 && m.FocusPane == uidetail.FocusPaneComments {
 		m.FocusPane = uidetail.FocusPaneContent
 	}
-	m.previewDetail = domain.IssueDetail{}
 	m.syncBrowserPanel(issueID)
 	if m.drillDepsFocusCalls > 0 {
 		m.drillDepsFocusCalls--
@@ -288,31 +286,8 @@ func (m *Model) SelectComment(index int) {
 	m.revealComment = true
 }
 
-// ApplyPreviewDetail stores loaded preview detail without mutating browser-panel state.
-func (m *Model) ApplyPreviewDetail(d domain.IssueDetail) {
-	m.previewDetail = d
-}
-
 // SelectBrowserIssue updates the highlighted browser item for a target issue.
 func (m *Model) SelectBrowserIssue(issueID string) {
-	m.selectBrowserIssue(issueID)
-}
-
-// AnchorSelection records issueID as the shell's selected issue and re-anchors
-// the dependency rail on it, without starting a load.
-//
-// BeginLoad does both as part of the load protocol. The shell calls this on the
-// two paths where it skips the load — the target is already loading, or is
-// already loaded and not due for a refresh — because the rail would otherwise
-// stay on whatever row the operator last moved the cursor to, and
-// isPreviewingTarget() decides preview-vs-full rendering by comparing targetID
-// against this selection id.
-func (m *Model) AnchorSelection(issueID string) {
-	issueID = strings.TrimSpace(issueID)
-	if issueID == "" {
-		return
-	}
-	m.selectionID = issueID
 	m.selectBrowserIssue(issueID)
 }
 
@@ -323,7 +298,6 @@ func (m *Model) View(maxWidth, viewportHeight int, compact bool, skeletonPhase i
 	if compact || viewportHeight <= 0 {
 		return uidetail.Render(uidetail.State{
 			SelectionID:   state.SelectionID,
-			TargetID:      state.TargetID,
 			Detail:        state.Detail,
 			ButtonKeys:    state.ButtonKeys,
 			Loading:       state.Loading,
@@ -339,34 +313,28 @@ func (m *Model) View(maxWidth, viewportHeight int, compact bool, skeletonPhase i
 	return uidetail.Render(state)
 }
 
-// skeletonContent reports whether the panes draw skeleton rows. True in two
-// cases:
-//  1. preview path: target differs from selection and preview detail has not yet loaded.
-//  2. direct-nav path: a load is in flight and only the placeholder summary is
-//     present — no description, comments, or relations yet. Without this branch
-//     the user sees "(no description)" / "(none)" fallbacks during the in-flight
-//     window, which misrepresents loading state as empty content.
+// skeletonContent reports whether the panes draw skeleton rows: a load is in
+// flight and only the placeholder summary is present — no description,
+// comments, or relations yet. Without it the user sees "(no description)" /
+// "(none)" fallbacks during the in-flight window, which misrepresents loading
+// state as empty content.
 func (m *Model) skeletonContent() bool {
-	previewSkeleton := m.isPreviewingTarget() && strings.TrimSpace(m.previewDetail.Summary.ID) == ""
-	directNavSkeleton := m.loading && !m.isPreviewingTarget() &&
+	return m.loading &&
 		strings.TrimSpace(m.Detail.Description) == "" &&
 		len(m.Detail.Comments) == 0 &&
 		len(m.Detail.BlockedBy) == 0 &&
 		len(m.Detail.Blocks) == 0 &&
 		len(m.Detail.Related) == 0
-	return previewSkeleton || directNavSkeleton
 }
 
 // viewState is the three-pane detail as the renderer sees it. View and the hit
 // test build the same value, so a click lands on the row that is drawn under
 // it.
 func (m *Model) viewState(maxWidth, viewportHeight, skeletonPhase int) uidetail.State {
-	d := m.RenderDetail()
-	blockingLoad := m.loading && !m.isPreviewingTarget() && strings.TrimSpace(m.Detail.Summary.ID) == ""
+	blockingLoad := m.loading && strings.TrimSpace(m.Detail.Summary.ID) == ""
 	return uidetail.State{
 		SelectionID: m.selectionID,
-		TargetID:    m.targetID,
-		Detail:      d,
+		Detail:      m.Detail,
 		ButtonKeys: uidetail.ButtonKeys{
 			EditIssue:     m.Keys.DisplayLabel(config.ShellContext, config.ShellActionUpdateIssue),
 			AddComment:    m.Keys.DisplayLabel(config.ShellContext, config.ShellActionCommentIssue),
@@ -374,7 +342,7 @@ func (m *Model) viewState(maxWidth, viewportHeight, skeletonPhase int) uidetail.
 			DeleteComment: m.Keys.DisplayLabel(config.DetailContext, config.DetailActionDeleteComment),
 			LaunchAgent:   m.Keys.DisplayLabel(config.ShellContext, config.ShellActionLaunchAgent),
 		},
-		Agents:                   core.LinkedAgents(m.liveAgents, m.liveAgentsPolledAt, d),
+		Agents:                   core.LinkedAgents(m.liveAgents, m.liveAgentsPolledAt, m.Detail),
 		BrowserSelectedIssueID:   m.browserSelectedIssueID(),
 		Loading:                  blockingLoad,
 		Skeleton:                 m.skeletonContent(),
@@ -708,63 +676,19 @@ func (m *Model) moveRelatedSelection(delta, maxWidth, viewportHeight int) bool {
 	return m.BrowserSelectedIndex != previous
 }
 
-// RenderDetail returns detail used for content/details panes while keeping
-// dependency-browser context anchored to the selected issue.
-func (m *Model) RenderDetail() domain.IssueDetail {
-	content := m.Detail
-	if targetID := strings.TrimSpace(m.targetID); targetID != "" && targetID != strings.TrimSpace(m.selectionID) {
-		if strings.TrimSpace(m.previewDetail.Summary.ID) == targetID {
-			content = m.previewDetail
-		} else {
-			ref, ok := m.browserReferenceByID(targetID)
-			content = PlaceholderDetail(targetID, ref, ok)
-		}
-	}
-
-	content.BlockedBy = append([]domain.IssueReference(nil), m.Detail.BlockedBy...)
-	content.Blocks = append([]domain.IssueReference(nil), m.Detail.Blocks...)
-	content.Related = append([]domain.IssueReference(nil), m.Detail.Related...)
-	content.Children = append([]domain.IssueReference(nil), m.Detail.Children...)
-	content.ParentGroupBrowser = m.Detail.ParentGroupBrowser
-	return content
-}
-
-func (m *Model) isPreviewingTarget() bool {
-	targetID := strings.TrimSpace(m.targetID)
-	if targetID == "" {
-		return false
-	}
-	return targetID != strings.TrimSpace(m.selectionID)
-}
-
-func (m *Model) browserReferenceByID(issueID string) (domain.IssueReference, bool) {
-	issueID = strings.TrimSpace(issueID)
-	if issueID == "" {
-		return domain.IssueReference{}, false
-	}
-	for _, ref := range m.BrowserItems {
-		if strings.TrimSpace(ref.ID) == issueID {
-			return ref, true
-		}
-	}
-	return domain.IssueReference{}, false
-}
-
 // PlaceholderDetail returns a lightweight IssueDetail suitable for display while
 // the real repository response is in-flight.  Description is empty — the caller
 // must set State.Skeleton=true so the Content pane renders ▓ rows via the
 // Skeleton seam (bypassing markdown rendering).
 // It is exported so the app layer can call it synchronously on selection-change
 // (before the repository response arrives) to reset scroll offsets immediately.
-func PlaceholderDetail(issueID string, ref domain.IssueReference, ok bool) domain.IssueDetail {
+func PlaceholderDetail(issueID string, ref domain.IssueReference) domain.IssueDetail {
 	summary := domain.IssueSummary{
 		ID:       strings.TrimSpace(issueID),
+		Title:    ref.Title,
 		Type:     ref.Type,
 		Priority: ref.Priority,
 		Status:   ref.Status,
-	}
-	if ok {
-		summary.Title = ref.Title
 	}
 
 	return domain.IssueDetail{
