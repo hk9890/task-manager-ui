@@ -269,7 +269,7 @@ func TestRenderColoursTheChromeAndTheHeading(t *testing.T) {
 		"written to":    testui.Foreground(styles.ScreenSubtitleColor),
 		"Appearance":    "1;" + testui.Foreground(styles.SectionHeadingColor),
 	} {
-		if got := testui.SGRBefore(testui.LineOf(t, view, text), text); got != want {
+		if got := testui.SGRBefore(t, testui.LineOf(t, view, text), text); got != want {
 			t.Errorf("%q is drawn with %q, want %q", text, got, want)
 		}
 	}
@@ -278,7 +278,7 @@ func TestRenderColoursTheChromeAndTheHeading(t *testing.T) {
 		t.Fatal("fixture: the subtitle role has the muted colour")
 	}
 
-	if got, want := testui.SGRBefore(testui.LineOf(t, view, "Appearance"), "─"), testui.Foreground(styles.ShellRuleColor); got != want {
+	if got, want := testui.SGRBefore(t, testui.LineOf(t, view, "Appearance"), "─"), testui.Foreground(styles.ShellRuleColor); got != want {
 		t.Errorf("the rule after the heading is drawn with %q, want the rule colour %q", got, want)
 	}
 }
@@ -302,7 +302,7 @@ func TestRenderColoursTheStepMarkersAndTheValue(t *testing.T) {
 		{"theme", styles.Glyphs.StepNext, secondary},
 		{"theme", "catppuccin-mocha", testui.Foreground(styles.TextPrimaryColor)},
 	} {
-		if got := testui.SGRBefore(testui.LineOf(t, view, tc.label), tc.text); got != tc.want {
+		if got := testui.SGRBefore(t, testui.LineOf(t, view, tc.label), tc.text); got != tc.want {
 			t.Errorf("%q on the %s row is drawn with %q, want %q", tc.text, tc.label, got, tc.want)
 		}
 	}

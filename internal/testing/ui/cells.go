@@ -26,9 +26,16 @@ func DrawnIn(c color.Color, text string) string {
 
 var sgrPattern = regexp.MustCompile("\x1b\\[([0-9;]*)m")
 
-// SGRBefore is the SGR parameters in force where text first starts on line.
-func SGRBefore(line, text string) string {
-	before, _, _ := strings.Cut(line, text)
+// SGRBefore is the parameters of the last SGR sequence before text on line, ""
+// without one. A style that is written as several sequences, such as a band and
+// the text colour on it, gives the last one alone.
+func SGRBefore(tb testing.TB, line, text string) string {
+	tb.Helper()
+
+	before, _, found := strings.Cut(line, text)
+	if !found {
+		tb.Fatalf("%q is not on the line in one run: %q", text, line)
+	}
 	codes := sgrPattern.FindAllStringSubmatch(before, -1)
 	if len(codes) == 0 {
 		return ""

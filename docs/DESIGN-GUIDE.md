@@ -32,7 +32,7 @@ they carry Bubble Tea state of their own. `loading` is stateless but owns a mess
   theme renders markdown in another glamour style and a glyph set draws tokens of another width.
   An `Apply` of another colour profile moves no width and needs no clamp.
 - A test draws with `catppuccin-mocha` and the `unicode` glyphs, which the package starts on; one
-  that applies another restores it in `t.Cleanup` and stays out of `t.Parallel`.
+  that applies another calls `styletest.RestoreInitial` and stays out of `t.Parallel`.
 - The roles are grouped by what they mean, not by hue: text (`TextPrimaryColor`, `TextMutedColor`,
   `TextSecondaryColor`), shell chrome (`ShellTab*`, `ShellAction*`, `ShellHoverBgColor`,
   `ShellRuleColor`, `ShellFooterHelpColor`), the query line and its matches (`QueryAccentColor`,

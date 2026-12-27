@@ -368,36 +368,36 @@ func TestRenderColoursTheTitleTheHeadingsTheRulesAndTheKeys(t *testing.T) {
 		t.Fatalf("fixture: the roles share a colour: rule %q, muted %q, heading %q, text %q, key %q", rule, muted, heading, text, key)
 	}
 
-	if got := testui.SGRBefore(testui.LineOf(t, view, "Keyboard Help"), "Keyboard Help"); got != "1;"+text {
+	if got := testui.SGRBefore(t, testui.LineOf(t, view, "Keyboard Help"), "Keyboard Help"); got != "1;"+text {
 		t.Errorf("the title is drawn with %q, want bold in the text colour %q", got, text)
 	}
-	if got := testui.SGRBefore(testui.LineOf(t, view, "v1.2.3"), "v1.2.3"); got != muted {
+	if got := testui.SGRBefore(t, testui.LineOf(t, view, "v1.2.3"), "v1.2.3"); got != muted {
 		t.Errorf("the version is drawn with %q, want the muted colour %q", got, muted)
 	}
 	for _, row := range []int{1, 3} {
-		if got := testui.SGRBefore(strings.Split(view, "\n")[row], "─"); got != rule {
+		if got := testui.SGRBefore(t, strings.Split(view, "\n")[row], "─"); got != rule {
 			t.Errorf("the rule on row %d is drawn with %q, want the rule colour %q", row, got, rule)
 		}
 	}
-	if got, want := testui.SGRBefore(testui.LineOf(t, view, subtitle), subtitle), testui.Foreground(styles.ScreenSubtitleColor); got != want || want == muted {
+	if got, want := testui.SGRBefore(t, testui.LineOf(t, view, subtitle), subtitle), testui.Foreground(styles.ScreenSubtitleColor); got != want || want == muted {
 		t.Errorf("the subtitle is drawn with %q, want the subtitle colour %q, which is not the muted %q", got, want, muted)
 	}
 
 	for _, section := range sampleSections() {
 		line := testui.LineOf(t, view, section.Title)
-		if got := testui.SGRBefore(line, section.Title); got != "1;"+heading {
+		if got := testui.SGRBefore(t, line, section.Title); got != "1;"+heading {
 			t.Errorf("the heading %q is drawn with %q, want bold in the heading colour %q", section.Title, got, heading)
 		}
-		if got := testui.SGRBefore(line, "─"); got != rule {
+		if got := testui.SGRBefore(t, line, "─"); got != rule {
 			t.Errorf("the rule after %q is drawn with %q, want the rule colour %q", section.Title, got, rule)
 		}
 
 		for _, entry := range section.Entries {
 			line := testui.LineOf(t, view, entry.Desc)
-			if got := testui.SGRBefore(line, entry.Key); got != key {
+			if got := testui.SGRBefore(t, line, entry.Key); got != key {
 				t.Errorf("the key %q is drawn with %q, want the secondary colour %q", entry.Key, got, key)
 			}
-			if got := testui.SGRBefore(line, entry.Desc); got != text {
+			if got := testui.SGRBefore(t, line, entry.Desc); got != text {
 				t.Errorf("the description %q is drawn with %q, want the text colour %q", entry.Desc, got, text)
 			}
 		}
@@ -419,13 +419,12 @@ func TestRenderColoursAWrappedLineAndMutesTheIndicator(t *testing.T) {
 	if !strings.HasPrefix(testui.Plain(line), strings.Repeat(" ", 3+len("shift+tab/ctrl+pgup")+2)+"opened") {
 		t.Fatalf("fixture: %q is not a wrapped line of a description", testui.Plain(line))
 	}
-	if got := testui.SGRBefore(line, "opened from; hide a toast"); got != text {
+	if got := testui.SGRBefore(t, line, "opened from; hide a toast"); got != text {
 		t.Errorf("the wrapped line is drawn with %q, want the text colour %q", got, text)
 	}
-	muted := lipgloss.NewStyle().Foreground(styles.TextMutedColor).Render("…")
-	muted, _, _ = strings.Cut(muted, "…")
+	muted := testui.DrawnIn(styles.TextMutedColor, "…")
 	for _, mark := range []string{"… (2 earlier)", "more)"} {
-		if line := testui.LineOf(t, view, mark); !strings.HasPrefix(line, keyIndent+muted+"…") {
+		if line := testui.LineOf(t, view, mark); !strings.HasPrefix(line, keyIndent+muted) {
 			t.Errorf("the indicator %q is not muted at the key column: %q", mark, line)
 		}
 	}
