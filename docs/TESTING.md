@@ -189,9 +189,9 @@ Size, cells and colour in an `internal/app` test:
   The hover roles are chosen by the profile passed to `styles.Apply`, so a test of a 256- or a
   16-colour terminal passes that profile to both, as
   `applyOnEveryTerminal` does (`internal/ui/styles/row_highlight_test.go`). A test that
-  calls `styles.Apply` calls `styletest.RestoreInitial` (`internal/testing/styletest`) first: it
-  puts back the theme, the glyph set and the profile the package starts on. The tests inside
-  `internal/ui/styles` restore them themselves, because `styletest` imports that package.
+  calls `styles.Apply` calls `styletest.RestoreInitial` (`internal/testing/styletest`) first. The
+  tests inside `internal/ui/styles` restore the styles themselves, because `styletest` imports that
+  package.
 
 Golden file convention:
 
