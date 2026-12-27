@@ -1,7 +1,6 @@
 package issuerow
 
 import (
-	"image/color"
 	"regexp"
 	"slices"
 	"strings"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/agent"
 	"github.com/hk9890/task-manager-ui/internal/domain"
+	"github.com/hk9890/task-manager-ui/internal/testing/styletest"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/theme"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/renderhelpers"
@@ -118,11 +118,7 @@ func TestRenderCompactStyledIncludesANSI(t *testing.T) {
 // other.
 func TestRenderCompactStyledSelectedRowFillsItsWidth(t *testing.T) {
 	// Apply writes package variables, so this test is not parallel.
-	t.Cleanup(func() {
-		if err := styles.Apply("catppuccin-mocha", "unicode", colorprofile.TrueColor); err != nil {
-			t.Fatalf("restore the initial styles: %v", err)
-		}
-	})
+	styletest.RestoreInitial(t)
 	testui.ForceTrueColor(t)
 
 	issues := []domain.IssueSummary{
@@ -485,12 +481,6 @@ func TestRenderCompactLeavesOutTheStatusTheListImplies(t *testing.T) {
 	}
 }
 
-// foreground is the escape a run in c opens with.
-func foreground(c color.Color) string {
-	on, _, _ := strings.Cut(lipgloss.NewStyle().Foreground(c).Render("x"), "x")
-	return on
-}
-
 // A closed row recedes: its title is drawn in the secondary text colour and
 // its priority muted, whatever the priority. Selected, it is drawn as any
 // other row, and an open row keeps its priority colour.
@@ -504,9 +494,9 @@ func TestRenderCompactClosedRowRecedesUnlessSelected(t *testing.T) {
 		issue := domain.IssueSummary{ID: "TM-3", Title: "Receding", Type: "task", Status: status, Priority: 1}
 		return RenderCompact(RenderConfig{Issue: issue, Width: 40, Styled: true, Selected: selected})
 	}
-	recededTitle := foreground(styles.TextSecondaryColor) + "Receding"
-	mutedPriority := foreground(styles.TextMutedColor) + "P1"
-	p1 := foreground(styles.IssuePriorityP1Color) + "P1"
+	recededTitle := testui.DrawnIn(styles.TextSecondaryColor, "Receding")
+	mutedPriority := testui.DrawnIn(styles.TextMutedColor, "P1")
+	p1 := testui.DrawnIn(styles.IssuePriorityP1Color, "P1")
 
 	closed := render("closed", false)
 	if !strings.Contains(closed[0], recededTitle) {
@@ -546,7 +536,7 @@ func TestRenderCompactSelectedRowLiftsTheQuietPriority(t *testing.T) {
 
 	for _, priority := range []int{2, 3} {
 		token := renderhelpers.CompactPriority(priority)
-		if selected := render(priority, true); !strings.Contains(selected, foreground(styles.TextSecondaryColor)+token) {
+		if selected := render(priority, true); !strings.Contains(selected, testui.DrawnIn(styles.TextSecondaryColor, token)) {
 			t.Errorf("P%d selected: the priority is not in the secondary text colour: %q", priority, selected)
 		}
 		unselected := render(priority, false)
@@ -560,7 +550,7 @@ func TestRenderCompactSelectedRowLiftsTheQuietPriority(t *testing.T) {
 		}
 	}
 
-	if got := render(1, true); !strings.Contains(got, foreground(styles.IssuePriorityP1Color)+"P1") {
+	if got := render(1, true); !strings.Contains(got, testui.DrawnIn(styles.IssuePriorityP1Color, "P1")) {
 		t.Errorf("P1 selected: the priority lost its colour: %q", got)
 	}
 }

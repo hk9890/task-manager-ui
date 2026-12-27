@@ -22,8 +22,8 @@ func TestRenderReferenceCompactClosedRowRecedesUnlessSelected(t *testing.T) {
 			Selected: selected,
 		})
 	}
-	recededTitle := foreground(styles.TextSecondaryColor) + "Relation"
-	mutedPriority := foreground(styles.TextMutedColor) + "P1"
+	recededTitle := testui.DrawnIn(styles.TextSecondaryColor, "Relation")
+	mutedPriority := testui.DrawnIn(styles.TextMutedColor, "P1")
 
 	if got := render("closed", false); !strings.Contains(got, recededTitle) || !strings.Contains(got, mutedPriority) {
 		t.Errorf("a closed relation row does not recede: %q", got)

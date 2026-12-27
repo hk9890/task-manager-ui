@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/hk9890/task-manager-ui/internal/testing/styletest"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
@@ -71,11 +72,7 @@ func TestAThemeSwitchRendersAgain(t *testing.T) {
 
 	clearMarkdownCaches()
 	t.Cleanup(clearMarkdownCaches)
-	t.Cleanup(func() {
-		if err := styles.Apply("catppuccin-mocha", "unicode", colorprofile.TrueColor); err != nil {
-			t.Fatalf("restore the start theme: %v", err)
-		}
-	})
+	styletest.RestoreInitial(t)
 
 	render := func(theme string) string {
 		t.Helper()

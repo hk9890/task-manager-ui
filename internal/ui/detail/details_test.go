@@ -12,6 +12,7 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
+	"github.com/hk9890/task-manager-ui/internal/testing/styletest"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/issuerow"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/textutil"
@@ -1722,11 +1723,7 @@ func TestTheDependenciesHeaderCountsEveryRelation(t *testing.T) {
 func TestContentHeaderRuleTakesTheAppliedTheme(t *testing.T) {
 	// Apply and the colour profile are process-wide, so this test is not parallel.
 	testui.ForceTrueColor(t)
-	t.Cleanup(func() {
-		if err := styles.Apply("catppuccin-mocha", "unicode", colorprofile.TrueColor); err != nil {
-			t.Fatalf("restore the initial styles: %v", err)
-		}
-	})
+	styletest.RestoreInitial(t)
 
 	started := contentHeaderRule(3)
 	if err := styles.Apply("catppuccin-latte", "unicode", colorprofile.TrueColor); err != nil {

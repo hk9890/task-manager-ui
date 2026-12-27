@@ -24,6 +24,39 @@ func DrawnIn(c color.Color, text string) string {
 	return on + text
 }
 
+var sgrPattern = regexp.MustCompile("\x1b\\[([0-9;]*)m")
+
+// SGRBefore is the parameters of the last SGR sequence before text on line, ""
+// without one. A style that is written as several sequences, such as a band and
+// the text colour on it, gives the last one alone.
+func SGRBefore(tb testing.TB, line, text string) string {
+	tb.Helper()
+
+	before, _, found := strings.Cut(line, text)
+	if !found {
+		tb.Fatalf("%q is not on the line in one run: %q", text, line)
+	}
+	codes := sgrPattern.FindAllStringSubmatch(before, -1)
+	if len(codes) == 0 {
+		return ""
+	}
+	return codes[len(codes)-1][1]
+}
+
+// Foreground is the SGR parameter Lip Gloss writes for a foreground in c.
+func Foreground(c color.Color) string {
+	return sgrPattern.FindStringSubmatch(DrawnIn(c, ""))[1]
+}
+
+// LineOf is the line of view that text is drawn on. The text must appear
+// exactly once.
+func LineOf(tb testing.TB, view, text string) string {
+	tb.Helper()
+
+	_, y := FindCell(tb, view, text)
+	return strings.Split(view, "\n")[y]
+}
+
 // FindCell returns the terminal cell where text starts in a rendered view,
 // with (0, 0) the view's first cell. It is how a hit-test test asks "where was
 // this drawn" of the renderer itself instead of repeating its arithmetic. The

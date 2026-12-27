@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"charm.land/lipgloss/v2"
-
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
@@ -38,8 +36,7 @@ func TestAHeadingIsDrawnInTheTextRoleWithNoBackground(t *testing.T) {
 	clearMarkdownCaches()
 	t.Cleanup(clearMarkdownCaches)
 
-	on, _, _ := strings.Cut(lipgloss.NewStyle().Foreground(styles.TextPrimaryColor).Render("x"), "x")
-	text := strings.TrimSuffix(strings.TrimPrefix(on, "\x1b["), "m")
+	text := testui.Foreground(styles.TextPrimaryColor)
 
 	got := testui.Downsample(NewRenderer().RenderReadOnly("# Title\n\n## Part\n\nbody", 60))
 	if strings.Contains(got, "48;") {

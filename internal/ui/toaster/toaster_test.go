@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/hk9890/task-manager-ui/internal/testing/styletest"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/theme"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
@@ -132,11 +133,7 @@ func TestOverlayUsesProvidedTerminalWidth(t *testing.T) {
 
 func TestToastGlyphWidthsAgreeWithWcwidth(t *testing.T) {
 	// Apply writes package variables, so this test is not parallel.
-	t.Cleanup(func() {
-		if err := styles.Apply("catppuccin-mocha", "unicode", colorprofile.TrueColor); err != nil {
-			t.Fatalf("restore the initial styles: %v", err)
-		}
-	})
+	styletest.RestoreInitial(t)
 
 	// The frame is sized with lipgloss.Width and drawn by a terminal following
 	// wcwidth. A glyph the two measure differently makes overlay.Place splice

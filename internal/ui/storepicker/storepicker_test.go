@@ -1,7 +1,6 @@
 package storepicker
 
 import (
-	"image/color"
 	"strings"
 	"testing"
 
@@ -538,8 +537,7 @@ func TestTheListingErrorIsDrawnInTheErrorTextColour(t *testing.T) {
 
 	view := Render(State{Rows: sampleRows(), Error: "registry unreadable", Width: 100, Height: 12, Help: "help"})
 
-	on, _, _ := strings.Cut(lipgloss.NewStyle().Foreground(styles.ErrorTextColor).Render("x"), "x")
-	if want := on + "  Store listing failed: "; !strings.Contains(view, want) {
+	if want := testui.DrawnIn(styles.ErrorTextColor, "  Store listing failed: "); !strings.Contains(view, want) {
 		t.Errorf("expected %q in the view: %q", want, view)
 	}
 }
@@ -551,14 +549,10 @@ func TestTheSelectedPathIsSecondaryText(t *testing.T) {
 	rows := []Row{{Name: "alpha", ProjectPath: "/work/alpha", Usable: true}, {Name: "beta", ProjectPath: "/work/beta", Usable: true}}
 	view := Render(State{Rows: rows, SelectedRow: 0, Width: 80, Height: 12, Help: "help"})
 
-	inColour := func(c color.Color, text string) string {
-		on, _, _ := strings.Cut(lipgloss.NewStyle().Foreground(c).Render("x"), "x")
-		return on + text
-	}
-	if !strings.Contains(view, inColour(styles.TextSecondaryColor, "/work/alpha")) {
+	if !strings.Contains(view, testui.DrawnIn(styles.TextSecondaryColor, "/work/alpha")) {
 		t.Errorf("the selected path is not in TextSecondaryColor: %q", view)
 	}
-	if !strings.Contains(view, inColour(styles.TextMutedColor, "/work/beta")) {
+	if !strings.Contains(view, testui.DrawnIn(styles.TextMutedColor, "/work/beta")) {
 		t.Errorf("an unselected path is not in TextMutedColor: %q", view)
 	}
 }

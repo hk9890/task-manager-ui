@@ -17,6 +17,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
+	"github.com/hk9890/task-manager-ui/internal/testing/styletest"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
@@ -40,18 +41,6 @@ func openConfigScreen(t *testing.T, m Model) Model {
 		t.Fatalf("active mode after the config key: got %q, want %q", m.active, mode.Config)
 	}
 	return m
-}
-
-// restoreStyles is for a test that changes the theme or the glyph set: both
-// are package variables of internal/ui/styles. Such a test is not parallel,
-// and puts back what that package starts on.
-func restoreStyles(t *testing.T) {
-	t.Helper()
-	t.Cleanup(func() {
-		if err := styles.Apply("catppuccin-mocha", "unicode", colorprofile.TrueColor); err != nil {
-			t.Fatalf("restore the initial styles: %v", err)
-		}
-	})
 }
 
 func TestConfigScreenOpensOnItsKeyAndShowsWhatIsInUse(t *testing.T) {
@@ -348,7 +337,7 @@ func TestEscapeFromTheConfigScreenShowsTheSelectionThatLandedUnderIt(t *testing.
 // with, and kept in the config the app holds. Not parallel: it changes the
 // styles.
 func TestAChangeIsWrittenAppliedAndKept(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 	m, path := configShell(t)
 	m = openConfigScreen(t, m)
 	textBefore, boardBefore := styles.TextPrimaryColor, m.board.View(0)
@@ -402,7 +391,7 @@ func TestAChangeIsWrittenAppliedAndKept(t *testing.T) {
 // The app and the file then hold both changes. Not parallel: it changes the
 // styles.
 func TestAChangeKeepsAnotherOneThatIsNotAppliedYet(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 	m, path := configShell(t)
 	m = openConfigScreen(t, m)
 
@@ -428,7 +417,7 @@ func TestAChangeKeepsAnotherOneThatIsNotAppliedYet(t *testing.T) {
 // it as it is; the change is still written to the raw path. Not parallel: it
 // sets HOME and changes the styles.
 func TestTheConfigScreenNamesTheHomeDirectoryAsTilde(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 
@@ -479,7 +468,7 @@ func TestShortHomeNamesAPathUnderHomeFromTilde(t *testing.T) {
 // 256-colour terminal the hover is a grey of the ramp, not the true-colour
 // surface (docs/DESIGN-GUIDE.md). Not parallel: it changes the styles.
 func TestAChangeIsAppliedOnTheProfileOfTheTerminal(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 	m, _ := configShell(t)
 	m.runtime.ColorProfile = colorprofile.ANSI256
 	m = openConfigScreen(t, m)
@@ -505,7 +494,7 @@ func TestAChangeIsAppliedOnTheProfileOfTheTerminal(t *testing.T) {
 
 // The screen is opened again on what is in use, not on what it showed last.
 func TestConfigScreenReopensOnTheValuesInUse(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 	m, _ := configShell(t)
 	m = openConfigScreen(t, m)
 	m = press(t, m, "down", "right", "esc")
@@ -520,7 +509,7 @@ func TestConfigScreenReopensOnTheValuesInUse(t *testing.T) {
 // A write that fails changes nothing: not the styles, not the config the app
 // holds, not what the screen shows. The operator is told in a toast.
 func TestAFailedWriteChangesNothingAndShowsAToast(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	notADir := filepath.Join(t.TempDir(), "file")
 	if err := os.WriteFile(notADir, []byte("x"), 0o644); err != nil {
@@ -580,7 +569,7 @@ func TestAFailedWriteChangesNothingAndShowsAToast(t *testing.T) {
 // no width until the toast draws it as a space. The reason is cleaned before
 // it is wrapped, so no line of the toast is wider than the terminal.
 func TestAFailedWriteUnderAHostilePathKeepsTheToastInsideTheTerminal(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	// A directory in the place of the config file: the read fails, and its
 	// error names the path as it is.
