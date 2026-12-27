@@ -53,15 +53,15 @@ run = "gotestsum --format pkgname-and-test-fails -- -race ./..."
 CGO_ENABLED = "1"
 
 [tasks."test:integration"]
-description = "Integration tests (build tag: integration)"
-run = "gotestsum --format pkgname-and-test-fails -- -race -tags=integration ./..."
+description = "Unit and integration tests (build tag: integration); writes coverage.out"
+run = "gotestsum --format pkgname-and-test-fails -- -race -tags=integration -coverprofile=coverage.out -covermode=atomic ./..."
 [tasks."test:integration".env]
 CGO_ENABLED = "1"
 
 [tasks."test:coverage"]
-description = "Run unit+integration tests and enforce coverage threshold"
+description = "Run test:integration and enforce the coverage threshold on its profile"
+depends = ["test:integration"]
 run = """
-go test -race -tags=integration -coverprofile=coverage.out -covermode=atomic ./...
 COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
 COVERAGE_INT=${COVERAGE%.*}
 echo "Total coverage: ${COVERAGE}% (threshold: ${COVERAGE_THRESHOLD:-75}%)"
@@ -69,8 +69,6 @@ if [ "$COVERAGE_INT" -lt "${COVERAGE_THRESHOLD:-75}" ]; then
   echo "FAIL: below threshold"; exit 1
 fi
 """
-[tasks."test:coverage".env]
-CGO_ENABLED = "1"
 
 [tasks."test:coverage:report"]
 description = "Per-file coverage, least-covered first (run by hand; gates nothing)"
@@ -153,7 +151,7 @@ find .claude/hooks -name '*.sh' -print0 | xargs -0 --no-run-if-empty bash -n
 '''
 
 [tasks."ci:portable"]
-description = "The half of the merge gate that runs on every OS (macOS CI job)"
+description = "The half of the merge gate that runs on every OS (the macOS workflow)"
 depends = ["scripts:check", "fmt:check", "build", "vet", "test"]
 
 [tasks.ci]
@@ -165,9 +163,9 @@ description = "Fast pre-commit gate (NO integration tests; ~15s)"
 depends = ["vet", "lint", "test"]
 
 [tasks.quality]
-# test:integration runs the unit tests too: the tag adds the tagged files.
+# test:coverage runs test:integration, which runs the unit tests too: the tag adds the tagged files.
 description = "The merge gate: fmt + vet + lint + tidy + build + release check + scripts + unit and integration tests + coverage. The linux CI job runs it."
-depends = ["fmt:check", "vet", "lint", "tidy:check", "build", "release:check", "scripts:check", "test:integration", "test:coverage"]
+depends = ["fmt:check", "vet", "lint", "tidy:check", "build", "release:check", "scripts:check", "test:coverage"]
 
 [tasks."fmt:check"]
 description = "Fail if any file is not formatted"

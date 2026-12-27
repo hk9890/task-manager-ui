@@ -48,6 +48,7 @@ no hook is served by the main checkout's copy. Installing it is a once-per-clone
 
 1. `commit-commands:commit-push-pr`.
 2. Review the PR against [REVIEWING.md](REVIEWING.md) with `/worktree-flow:worktree-review <pr>`.
-3. `gh pr checks --required` green. `govulncheck` is not required: a new advisory turns it red on
-   every PR.
+3. `gh pr checks --required` green. Two checks are not required: `govulncheck`, because a new
+   advisory turns it red on every PR, and `macOS`, because GitHub often has no free runner for it. A
+   test that fails on macOS is still a defect of the PR: fix it before the merge.
 4. `git status` clean in the worktree.

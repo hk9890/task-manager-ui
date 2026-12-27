@@ -417,7 +417,7 @@ seams; named type + constructor for stateful wrappers.
 ## What the tools enforce
 
 `mise run quality` is the merge gate, and `mise run ci` its alias; the linux CI job runs exactly it,
-and `ci:portable` is the subset that runs on macOS too. `mise run quality:fast` is the ~15s
+and `ci:portable` is the subset that the `macOS` workflow runs. `mise run quality:fast` is the ~15s
 pre-commit subset. Run `mise tasks` for the rest.
 
 This table says where each rule is written. It does not restate the rules — open the source when you
@@ -432,7 +432,7 @@ need the exact one.
 | `release:check` | a valid GoReleaser config | `.goreleaser.yaml` |
 | `scripts:check` | shell syntax under `scripts/` and `.claude/hooks/` | `.mise.toml` |
 | `test` | the unit tier | [TESTING.md](TESTING.md) |
-| `test:coverage` | the unit + integration tiers against a coverage floor — 75 locally, 69 in CI | `.mise.toml`, `.github/workflows/ci.yml` |
+| `test:coverage` | a coverage floor on the profile that `test:integration` writes — 75 locally, 69 in CI | `.mise.toml`, `.github/workflows/ci.yml` |
 | `test:integration` | the real-OS-seam tier, plus five repo hygiene scans: no leaked tracker IDs, no stale doc citations, no dead link anchors, every `internal/` package in the OVERVIEW.md map, and every INFO, WARN and ERROR message literal in MONITORING.md ([DOCUMENTING.md](DOCUMENTING.md)) | `internal/testing/hygiene/tracker_id_hygiene_integration_test.go`, `internal/testing/hygiene/doc_citation_hygiene_integration_test.go` (the fence rule of the anchor gate in `internal/testing/hygiene/doc_fences_test.go`), `internal/testing/hygiene/overview_package_map_integration_test.go`, `internal/testing/hygiene/log_message_hygiene_integration_test.go` |
 
 The five hygiene scans are ordinary Go tests, tagged `//go:build integration` because they shell
