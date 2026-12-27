@@ -896,11 +896,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.detailLoadFailedID = ""
 		m.docs.ShowDoc(msg.detail)
 
-		if strings.TrimSpace(msg.issueID) == strings.TrimSpace(m.detail.SelectionID()) {
-			m.detail.ApplyLoadedDetail(msg.issueID, msg.detail)
-		} else {
-			m.detail.ApplyPreviewDetail(msg.detail)
-		}
+		m.detail.ApplyLoadedDetail(msg.issueID, msg.detail)
 		m.detail.ClampScroll(m.detailViewportWidth(), m.detailViewportHeight())
 		return m, modeCmd
 	case launchActionResultMsg:

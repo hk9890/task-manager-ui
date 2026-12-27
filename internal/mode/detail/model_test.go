@@ -574,45 +574,7 @@ func TestModelDetailEnterOnRelatedPaneEmitsOpenRelatedIssueMsg(t *testing.T) {
 	}
 }
 
-func TestModelRenderDetailUsesLoadingPreviewStubUntilPreviewDetailArrives(t *testing.T) {
-	t.Parallel()
-
-	m := Model{
-		selectionID: "tm-1",
-		targetID:    "tm-2",
-		Detail: domain.IssueDetail{
-			Summary:   domain.IssueSummary{ID: "tm-1", Title: "Anchor", Status: "open", Type: "task", Priority: 1},
-			BlockedBy: []domain.IssueReference{{ID: "tm-2", Title: "Preview candidate", Status: "blocked", Type: "bug", Priority: 2}},
-		},
-		BrowserItems: []domain.IssueReference{{ID: "tm-2", Title: "Preview candidate", Status: "blocked", Type: "bug", Priority: 2}},
-	}
-
-	render := m.RenderDetail()
-	if render.Summary.ID != "tm-2" {
-		t.Fatalf("expected loading preview summary for target tm-2, got %q", render.Summary.ID)
-	}
-	// PlaceholderDetail now stores Description="" and relies on State.Skeleton=true
-	// (set by View()) to render ▓ rows via the Skeleton seam.  Verify that the
-	// rendered view (which goes through the Skeleton seam) contains the glyph.
-	view := testui.Downsample(m.View(100, 20, false, 0))
-	if !strings.Contains(view, issuerow.SkeletonGlyph) {
-		t.Fatalf("expected placeholder view to contain skeleton glyph, got:\n%s", view)
-	}
-	if got := render.BlockedBy; len(got) != 1 || got[0].ID != "tm-2" {
-		t.Fatalf("expected dependency rail to stay anchored to base detail, got %#v", got)
-	}
-
-	m.ApplyPreviewDetail(domain.IssueDetail{Summary: domain.IssueSummary{ID: "tm-2", Title: "Preview loaded", Status: "in_progress", Type: "bug", Priority: 2}, Description: "loaded preview"})
-	render = m.RenderDetail()
-	if render.Summary.ID != "tm-2" || render.Summary.Title != "Preview loaded" {
-		t.Fatalf("expected loaded preview detail to render, got %#v", render.Summary)
-	}
-	if render.Description != "loaded preview" {
-		t.Fatalf("expected loaded preview description, got %q", render.Description)
-	}
-}
-
-// TestRenderDetailOptimisticallyShowsTargetHeaderWhileLoading locks the
+// TestADrillInShowsTheTargetHeaderWhileLoading locks the
 // "see content while deps load" behavior (taskmgr-d4bz). When the user drills into a
 // dependency row, the Content header (title + ID·status·priority) and Core
 // metadata are painted immediately from the already-known IssueReference (via
@@ -621,23 +583,20 @@ func TestModelRenderDetailUsesLoadingPreviewStubUntilPreviewDetailArrives(t *tes
 // dependency groups ride in the SAME taskmgr payload as the content body, this
 // optimistic header is the achievable form of "decoupling" — it needs no extra
 // subprocess call.
-func TestRenderDetailOptimisticallyShowsTargetHeaderWhileLoading(t *testing.T) {
+func TestADrillInShowsTheTargetHeaderWhileLoading(t *testing.T) {
 	t.Parallel()
 
 	target := domain.IssueReference{ID: "tm-2", Title: "Investigate cache stampede", Status: "in_progress", Type: "bug", Priority: 0}
 	m := Model{
-		selectionID: "tm-1",
-		targetID:    "tm-2", // drilled target differs from the anchored selection
-		loading:     true,
 		Detail: domain.IssueDetail{
 			Summary:   domain.IssueSummary{ID: "tm-1", Title: "Anchor", Status: "open", Type: "task", Priority: 1},
 			BlockedBy: []domain.IssueReference{target},
 		},
-		BrowserItems: []domain.IssueReference{target},
 	}
+	m.BeginLoad("tm-2", BeginLoadOptions{Ref: &target, Drill: true})
 
 	// Optimistic header/core come straight from the known ref — no load needed.
-	render := m.RenderDetail()
+	render := m.Detail
 	if render.Summary.ID != "tm-2" || render.Summary.Title != "Investigate cache stampede" {
 		t.Fatalf("expected optimistic header from known ref, got %#v", render.Summary)
 	}
@@ -1078,18 +1037,8 @@ func TestPlaceholderDetailHasEmptyDescriptionAndSkeletonSeamRendersGlyph(t *test
 		t.Errorf("placeholder description should be empty (skeleton via seam), got %q", detail.Description)
 	}
 
-	// A model that is previewing a target (TargetID != SelectionID, no preview
-	// loaded) should render skeleton glyphs via the Skeleton seam in View().
-	m := Model{
-		selectionID: "tm-1",
-		targetID:    "tm-10",
-		BrowserItems: []domain.IssueReference{
-			{ID: "tm-10", Title: "Some issue", Status: "open", Type: "task", Priority: 1},
-		},
-		Detail: domain.IssueDetail{
-			Summary: domain.IssueSummary{ID: "tm-1"},
-		},
-	}
+	var m Model
+	m.BeginLoad("tm-10", BeginLoadOptions{Ref: &ref})
 	view := testui.Downsample(m.View(100, 20, false, 0))
 	if !strings.Contains(view, issuerow.SkeletonGlyph) {
 		t.Errorf("expected rendered view to contain skeleton glyph %q via Skeleton seam, got:\n%s", issuerow.SkeletonGlyph, view)
@@ -1399,75 +1348,6 @@ func TestDetailsDependencyScrollOffsetAdvancesWithSelection(t *testing.T) {
 		if lineIdx >= 0 && (lineIdx < offset || lineIdx >= offset+paneInner) {
 			t.Errorf("selection line %d not in window [%d, %d)", lineIdx, offset, offset+paneInner)
 		}
-	}
-}
-
-// TestRenderDetailChildrenAnchoredToBaseDetail verifies that RenderDetail always
-// overlays Children from m.Detail (the anchor issue), not from any preview target.
-// This guards the index↔line desync blind spot: if content.Children came from the
-// preview issue instead of m.Detail, BrowserItems (built from m.Detail.Children)
-// and the rendered deps pane would disagree.
-func TestRenderDetailChildrenAnchoredToBaseDetail(t *testing.T) {
-	t.Parallel()
-
-	anchorChildren := []domain.IssueReference{
-		{ID: "tm-child1", Title: "Child of anchor"},
-		{ID: "tm-child2", Title: "Another child of anchor"},
-	}
-
-	m := Model{
-		// Anchor issue (SelectionID) has two children.
-		selectionID: "tm-anchor",
-		// TargetID differs: we are previewing tm-target.
-		targetID: "tm-target",
-		Detail: domain.IssueDetail{
-			Summary:  domain.IssueSummary{ID: "tm-anchor", Title: "Anchor epic", Status: "open", Type: "epic", Priority: 1},
-			Children: anchorChildren,
-			BlockedBy: []domain.IssueReference{
-				{ID: "tm-target", Title: "Target (also a blocker)", Status: "open", Type: "task", Priority: 2},
-			},
-		},
-		// BrowserItems built from anchor detail.
-		BrowserItems: []domain.IssueReference{
-			{ID: "tm-target", Title: "Target (also a blocker)"},
-			{ID: "tm-child1", Title: "Child of anchor"},
-			{ID: "tm-child2", Title: "Another child of anchor"},
-		},
-	}
-
-	// Apply a preview detail for tm-target that has DIFFERENT children.
-	m.ApplyPreviewDetail(domain.IssueDetail{
-		Summary:  domain.IssueSummary{ID: "tm-target", Title: "Target issue", Status: "open", Type: "task", Priority: 2},
-		Children: []domain.IssueReference{{ID: "tm-other-child", Title: "Target's own child"}},
-	})
-
-	render := m.RenderDetail()
-
-	// Children in the rendered detail must come from m.Detail (the anchor), not
-	// from the preview target.
-	if len(render.Children) != len(anchorChildren) {
-		t.Errorf("expected %d children from anchor detail, got %d: %#v",
-			len(anchorChildren), len(render.Children), render.Children)
-	}
-	for i, want := range anchorChildren {
-		if i >= len(render.Children) {
-			break
-		}
-		if render.Children[i].ID != want.ID {
-			t.Errorf("Children[%d]: want ID %q, got %q", i, want.ID, render.Children[i].ID)
-		}
-	}
-
-	// Verify the rendered view shows Children group with correct count in the deps pane.
-	// Use a wide terminal for layout stability.
-	view := m.View(uidetail.InspectorThreeColumnMinWidth, 24, false, 0)
-	plain := testui.Plain(view)
-	if !strings.Contains(plain, "Children · 2") {
-		t.Errorf("expected 'Children · 2' in rendered deps pane, got:\n%s", plain)
-	}
-	// The preview target's child must NOT appear — only anchor's children are shown.
-	if strings.Contains(plain, "other-child") {
-		t.Errorf("expected preview target's child to be absent from deps pane, got:\n%s", plain)
 	}
 }
 

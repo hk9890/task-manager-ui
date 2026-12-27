@@ -1,6 +1,7 @@
 package app
 
 import (
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -9,9 +10,11 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
+	detailmode "github.com/hk9890/task-manager-ui/internal/mode/detail"
 	issueeditmode "github.com/hk9890/task-manager-ui/internal/mode/issueedit"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	uidetail "github.com/hk9890/task-manager-ui/internal/ui/detail"
 )
 
 // detailModelOnIssue returns a model in Detail with tm-1 loaded and settled.
@@ -142,6 +145,54 @@ func TestGuardedSelectionPathStillAnchorsTheDetail(t *testing.T) {
 	}})
 
 	if got := m.detail.SelectionID(); got != "tm-1" {
-		t.Errorf("selection id after a guarded re-selection = %q, want tm-1; RenderDetail decides preview-vs-full from this value", got)
+		t.Errorf("selection id after a guarded re-selection = %q, want tm-1", got)
+	}
+}
+
+// TestAResultForAnotherIssueChangesNothing: the read of an issue the operator
+// left can land after the read of the next one began.
+func TestAResultForAnotherIssueChangesNothing(t *testing.T) {
+	t.Parallel()
+
+	m := detailModelOnIssue(t, fakes.NewTracked())
+	m.detail.BeginLoad("tm-1", detailmode.BeginLoadOptions{})
+
+	m = applyMessages(t, m, []tea.Msg{detailLoadedMsg{issueID: "tm-9", detail: domain.IssueDetail{
+		Summary:     domain.IssueSummary{ID: "tm-9", Title: "Left behind"},
+		Description: "late body",
+	}}})
+
+	if !m.detail.IsLoading() {
+		t.Error("the result for tm-9 ended the load of tm-1")
+	}
+	if got := m.detail.Detail; got.Summary.ID != "tm-1" || got.Description != "detail body" {
+		t.Errorf("the detail is %q with the text %q, want tm-1 with its own text", got.Summary.ID, got.Description)
+	}
+}
+
+// TestAShorterReloadClampsTheScroll: a reload keeps the scroll offset of the
+// issue, which can be past the end of the new text.
+func TestAShorterReloadClampsTheScroll(t *testing.T) {
+	t.Parallel()
+
+	m := detailModelOnIssue(t, fakes.NewTracked())
+	reload := func(description string) {
+		m.detail.BeginLoad("tm-1", detailmode.BeginLoadOptions{})
+		m = applyMessages(t, m, []tea.Msg{detailLoadedMsg{issueID: "tm-1", detail: domain.IssueDetail{
+			Summary:     domain.IssueSummary{ID: "tm-1", Title: "Ready first"},
+			Description: description,
+		}}})
+	}
+
+	reload(strings.Repeat("paragraph\n\n", 200))
+	m.detail.FocusPane = uidetail.FocusPaneContent
+	m = applyMessages(t, m, []tea.Msg{testui.Press("end")})
+	if m.detail.ContentScrollOffset == 0 {
+		t.Fatal("setup: end did not scroll the long text")
+	}
+
+	reload("short")
+	if got := m.detail.ContentScrollOffset; got != 0 {
+		t.Errorf("the scroll offset is %d after a reload to a text that fits the pane, want 0", got)
 	}
 }
