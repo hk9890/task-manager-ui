@@ -49,7 +49,6 @@ var readOnlyMarkdown = markdown.NewRenderer()
 // State is the issue detail renderer input.
 type State struct {
 	SelectionID            string
-	TargetID               string
 	Detail                 domain.IssueDetail
 	BrowserSelectedIssueID string // cursor row (movable by ↑/↓); marked with the app-wide selection gutter while the Dependencies pane has the focus
 	ButtonKeys             ButtonKeys
@@ -125,15 +124,11 @@ func Render(state State) string {
 	if state.Loading && strings.TrimSpace(state.Detail.Summary.ID) == "" {
 		// Cold start: no prior detail is available yet.  Render a skeleton
 		// placeholder so the layout stays stable without a full-screen takeover.
-		target := selected
-		if strings.TrimSpace(state.TargetID) != "" {
-			target = state.TargetID
-		}
 		height := state.Height
 		if height <= 0 {
 			height = defaultDetailHeight
 		}
-		return renderColdStartSkeleton(target, state.Width, height, state.SkeletonPhase)
+		return renderColdStartSkeleton(selected, state.Width, height, state.SkeletonPhase)
 	}
 	// Refresh (same or different previously-loaded issue): fall through to the
 	// normal detail layout so stale content stays visible while the spinner

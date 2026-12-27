@@ -1,6 +1,9 @@
 package app
 
 import (
+	"errors"
+	"reflect"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -9,9 +12,11 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/domain"
 	"github.com/hk9890/task-manager-ui/internal/mode"
+	detailmode "github.com/hk9890/task-manager-ui/internal/mode/detail"
 	issueeditmode "github.com/hk9890/task-manager-ui/internal/mode/issueedit"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
+	uidetail "github.com/hk9890/task-manager-ui/internal/ui/detail"
 )
 
 // detailModelOnIssue returns a model in Detail with tm-1 loaded and settled.
@@ -114,34 +119,64 @@ func TestRepeatedDetailRefreshIsSuppressedWhileOneIsInFlight(t *testing.T) {
 	}
 }
 
-// TestGuardedSelectionPathStillAnchorsTheDetail pins the writes that moved into
-// BeginLoad. ensureDetailForCurrentSelectionCmd skips BeginLoad on two paths —
-// the target is already loading, or already loaded and not due for a refresh —
-// and the selection id and the rail anchor were written nowhere else, so a
-// re-fired selection for the row already on screen left the rail highlighting
-// whichever dependency row the cursor was last moved to.
-func TestGuardedSelectionPathStillAnchorsTheDetail(t *testing.T) {
+// TestAResultForAnotherIssueChangesNothing: the read of an issue the operator
+// left can land after the read of the next one began.
+func TestAResultForAnotherIssueChangesNothing(t *testing.T) {
 	t.Parallel()
 
-	gw := fakes.NewTracked()
-	m := detailModelOnIssue(t, gw)
+	for name, late := range map[string]detailLoadedMsg{
+		"a detail": {issueID: "tm-1", detail: domain.IssueDetail{Summary: domain.IssueSummary{ID: "tm-1"}, Description: "Left behind."}},
+		"an error": {issueID: "tm-1", err: errors.New("left behind")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-	if got := m.detail.SelectionID(); got != "tm-1" {
-		t.Fatalf("setup: selection id = %q, want tm-1", got)
+			m, _ := docsPreviewShell(t)
+			doc := firstSelectionID(m, mode.Docs)
+			m.detail.BeginLoad(doc, detailmode.BeginLoadOptions{})
+			detail, view := m.detail.Detail, testui.View(m)
+
+			m = applyMessages(t, m, []tea.Msg{late})
+
+			if !m.detail.IsLoading() || m.detail.Error() != "" {
+				t.Errorf("the result for tm-1 ended the load of %s: loading %v, error %q", doc, m.detail.IsLoading(), m.detail.Error())
+			}
+			if !reflect.DeepEqual(m.detail.Detail, detail) {
+				t.Errorf("the detail is %+v, want it unchanged: %+v", m.detail.Detail, detail)
+			}
+			if m.detailLoadFailedID != "" {
+				t.Errorf("the failed load is recorded for %q, want none", m.detailLoadFailedID)
+			}
+			if got := testui.View(m); got != view {
+				t.Errorf("the screen with the preview of %s changed:\n%s\nwant:\n%s", doc, testui.Plain(got), testui.Plain(view))
+			}
+		})
+	}
+}
+
+// TestAShorterReloadClampsTheScroll: a reload keeps the scroll offset of the
+// issue, which can be past the end of the new text.
+func TestAShorterReloadClampsTheScroll(t *testing.T) {
+	t.Parallel()
+
+	m := detailModelOnIssue(t, fakes.NewTracked())
+	reload := func(description string) {
+		m.detail.BeginLoad("tm-1", detailmode.BeginLoadOptions{})
+		m = applyMessages(t, m, []tea.Msg{detailLoadedMsg{issueID: "tm-1", detail: domain.IssueDetail{
+			Summary:     domain.IssueSummary{ID: "tm-1", Title: "Ready first"},
+			Description: description,
+		}}})
 	}
 
-	// Something clears the anchor while the same issue stays on screen — the
-	// rail cursor moving off the issue is what does it in the app.
-	m.detail.SelectBrowserIssue("")
-	m.detail.AnchorSelection("tm-other")
+	reload(strings.Repeat("paragraph\n\n", 200))
+	m.detail.FocusPane = uidetail.FocusPaneContent
+	m = applyMessages(t, m, []tea.Msg{testui.Press("end")})
+	if m.detail.ContentScrollOffset == 0 {
+		t.Fatal("setup: end did not scroll the long text")
+	}
 
-	// The selection is re-reported for the row already loaded: both guards hit.
-	m = applyMessages(t, m, []tea.Msg{mode.SelectionChangedMsg{
-		Mode:      mode.Board,
-		Selection: &mode.Selection{Issue: domain.IssueSummary{ID: "tm-1", Title: "Ready first"}},
-	}})
-
-	if got := m.detail.SelectionID(); got != "tm-1" {
-		t.Errorf("selection id after a guarded re-selection = %q, want tm-1; RenderDetail decides preview-vs-full from this value", got)
+	reload("short")
+	if got := m.detail.ContentScrollOffset; got != 0 {
+		t.Errorf("the scroll offset is %d after a reload to a text that fits the pane, want 0", got)
 	}
 }

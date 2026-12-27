@@ -789,7 +789,6 @@ func TestColdStartSkeletonLayoutStabilityMatchesLoadedDetail(t *testing.T) {
 			// Cold-start render: Loading=true, no prior detail (ID="").
 			skeletonView := Render(State{
 				SelectionID: "tm-99",
-				TargetID:    "tm-99",
 				Loading:     true,
 				Width:       tc.width,
 				Height:      tc.height,
@@ -841,7 +840,6 @@ func TestColdStartSkeletonContainsAllThreePaneSectionHeaders(t *testing.T) {
 
 			view := Render(State{
 				SelectionID: "tm-99",
-				TargetID:    "tm-99",
 				Loading:     true,
 				Width:       tc.width,
 				Height:      24,
@@ -1106,7 +1104,6 @@ func TestSkeletonRenderDoesNotShowLiteralZeroOrNoneInCountsAndDeps(t *testing.T)
 	// Use the cold-start skeleton path: Loading=true, Skeleton=true, no prior detail.
 	view := Render(State{
 		SelectionID: "tm-sk",
-		TargetID:    "tm-sk",
 		Loading:     true,
 		Skeleton:    true,
 		Width:       180,
@@ -1129,7 +1126,6 @@ func TestSkeletonRenderAtTwoColumnWidthDoesNotShowLiteralZeroOrNone(t *testing.T
 
 	view := Render(State{
 		SelectionID: "tm-sk2",
-		TargetID:    "tm-sk2",
 		Loading:     true,
 		Skeleton:    true,
 		Width:       InspectorTwoColumnMinWidth,
