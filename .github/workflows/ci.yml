@@ -18,16 +18,25 @@ env:
 
 jobs:
   quality-gates:
-    name: Validate scripts, lint, build, vet, and test
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # No Windows: docs/decisions/0007-windows-is-not-a-supported-platform.md
-        os: [ubuntu-latest, macos-latest]
+    # The branch protection of main requires the check by this name.
+    name: Validate scripts, lint, build, vet, and test (ubuntu-latest)
+    runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Before mise: its tool install writes read-only files into ~/go/pkg/mod,
+      # and the restore cannot write over them.
+      - name: Restore the Go caches
+        id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &go-cache-paths |
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ github.sha }}
+          restore-keys: go-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
 
       - name: Install mise (handles Go toolchain via .mise.toml)
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
@@ -36,10 +45,19 @@ jobs:
           # "latest"; bump deliberately.
           version: 2026.10.10
 
-      - name: Merge gate (linux)
-        if: matrix.os == 'ubuntu-latest'
+      # Keep the compiled packages and run every test: the hygiene scans list
+      # their files through git, which the test cache of Go does not see.
+      - name: Drop the cached test results
+        run: go clean -testcache
+
+      - name: Merge gate
         run: mise run quality
 
-      - name: Merge gate (macOS)
-        if: matrix.os == 'macos-latest'
-        run: mise run ci:portable
+      # A pull request reads the cache of main and writes none: its own copy
+      # would serve only itself and push others out of the storage limit.
+      - name: Save the Go caches
+        if: github.event_name != 'pull_request' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *go-cache-paths
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}

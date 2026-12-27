@@ -26,7 +26,14 @@ well when the release changes runtime behaviour.
 2. Write the `CHANGELOG.md` section (see below) and land it like any other
    change: worktree, PR, merge ([CHANGE-WORKFLOW.md](CHANGE-WORKFLOW.md)). `main`
    is not a working branch, and a release is no exception.
-3. Fast-forward `main` to the merged commit and run `mise run ci` on it.
+3. Fast-forward `main` to the merged commit and run `mise run ci` on it. The `macOS` workflow must
+   be green on that commit too: no merge waits for it. Where GitHub had no free runner, the run
+   fails after 15 minutes; start it again with `gh run rerun <run-id> --failed`.
+
+   ```bash
+   gh run list --workflow=macos.yml --commit "$(git rev-parse HEAD)"
+   ```
+
 4. Tag that commit and push the tag:
 
    ```bash

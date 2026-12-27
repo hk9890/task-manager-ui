@@ -19,7 +19,7 @@ The repository uses a two-tier model.
 
 ### Tier 2 — Integration (`mise run test:integration`, `//go:build integration`)
 
-- Tagged with `//go:build integration` and built only under `mise run test:integration` and the `test:coverage` gate that `ci` runs.
+- Tagged with `//go:build integration`, so `mise run test` leaves them out. `mise run test:integration` runs them, and the `test:coverage` gate of `ci` runs that task.
 - These exercise real OS-level seams (for example launcher subprocess execution, or a listener on a network port) that a synchronous fake cannot reach.
 - No external tracker binary is required: the repository backend is the in-process task-manager SDK, and integration tests construct their stores directly.
 - Example: `internal/launcher/process_runner_integration_test.go`.
@@ -55,10 +55,10 @@ Decision rule: if the test does not touch a real OS seam, such as a subprocess o
 
 ```bash
 mise run test                # unit tests only (fast, no external deps)
-mise run test:integration    # integration tests only (build tag: integration)
+mise run test:integration    # unit + integration tests; writes coverage.out
 mise run test:all            # unit + integration tests
 mise run test:verbose        # unit tests with -v
-mise run test:coverage       # unit + integration tests with the coverage-threshold gate
+mise run test:coverage       # test:integration, then the coverage threshold
 mise run test:coverage:report # per-file coverage, least covered first; no threshold, gates nothing
 mise run test:coverage:uncovered # the line ranges no test executes; no threshold, gates nothing
 mise run quality             # the merge gate, and exactly what the linux CI job runs; ci is its alias
