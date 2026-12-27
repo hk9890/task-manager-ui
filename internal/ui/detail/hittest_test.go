@@ -38,7 +38,6 @@ func hitTestState(t *testing.T, width, height int) State {
 	detail.ParentGroupBrowser.Parent = hitTestRefs("pa", 1)[0]
 	return State{
 		SelectionID: "tm-root",
-		TargetID:    "tm-root",
 		Detail:      detail,
 		ButtonKeys:  defaultButtonKeys(t),
 		Width:       width,

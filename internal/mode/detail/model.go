@@ -291,22 +291,6 @@ func (m *Model) SelectBrowserIssue(issueID string) {
 	m.selectBrowserIssue(issueID)
 }
 
-// AnchorSelection records issueID as the shell's selected issue and re-anchors
-// the dependency rail on it, without starting a load.
-//
-// BeginLoad does both as part of the load protocol. The shell calls this on the
-// two paths where it skips the load — the target is already loading, or is
-// already loaded and not due for a refresh — because the rail would otherwise
-// stay on whatever row the operator last moved the cursor to.
-func (m *Model) AnchorSelection(issueID string) {
-	issueID = strings.TrimSpace(issueID)
-	if issueID == "" {
-		return
-	}
-	m.selectionID = issueID
-	m.selectBrowserIssue(issueID)
-}
-
 // View renders the detail surface for pane and dedicated detail mode.
 func (m *Model) View(maxWidth, viewportHeight int, compact bool, skeletonPhase int) string {
 	state := m.viewState(maxWidth, viewportHeight, skeletonPhase)
@@ -314,7 +298,6 @@ func (m *Model) View(maxWidth, viewportHeight int, compact bool, skeletonPhase i
 	if compact || viewportHeight <= 0 {
 		return uidetail.Render(uidetail.State{
 			SelectionID:   state.SelectionID,
-			TargetID:      state.TargetID,
 			Detail:        state.Detail,
 			ButtonKeys:    state.ButtonKeys,
 			Loading:       state.Loading,
@@ -351,7 +334,6 @@ func (m *Model) viewState(maxWidth, viewportHeight, skeletonPhase int) uidetail.
 	blockingLoad := m.loading && strings.TrimSpace(m.Detail.Summary.ID) == ""
 	return uidetail.State{
 		SelectionID: m.selectionID,
-		TargetID:    m.targetID,
 		Detail:      m.Detail,
 		ButtonKeys: uidetail.ButtonKeys{
 			EditIssue:     m.Keys.DisplayLabel(config.ShellContext, config.ShellActionUpdateIssue),
