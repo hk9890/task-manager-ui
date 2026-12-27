@@ -17,6 +17,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/repository"
 	"github.com/hk9890/task-manager-ui/internal/repository/memory"
 	"github.com/hk9890/task-manager-ui/internal/testing/repofixture"
+	"github.com/hk9890/task-manager-ui/internal/testing/styletest"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
@@ -204,19 +205,6 @@ func TestRunCWDExecuteOnlyExitsWithCode1(t *testing.T) {
 
 func noopLogger(logging.Options) *logging.Manager { return nil }
 
-// restoreStyles is for a test whose run gets past config validation: run then
-// applies the configured theme and glyph set, which are package variables of
-// internal/ui/styles. Such a test is not parallel, and puts back what that
-// package starts on.
-func restoreStyles(t *testing.T) {
-	t.Helper()
-	t.Cleanup(func() {
-		if err := styles.Apply("catppuccin-mocha", "unicode", colorprofile.TrueColor); err != nil {
-			t.Fatalf("restore the initial styles: %v", err)
-		}
-	})
-}
-
 // --- stderr suppression around interactive runtime ---
 
 // TestStartInteractiveSuppressesStderrDuringRun verifies that startInteractive
@@ -228,7 +216,7 @@ func restoreStyles(t *testing.T) {
 // bytes.Buffer stderr, and a stubbed "start" function that fires a slog.Warn
 // via the manager's logger and records whether stderr was clear at that point.
 func TestStartInteractiveSuppressesStderrDuringRun(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	stateDir := t.TempDir()
 	var stderr bytes.Buffer
@@ -288,7 +276,7 @@ func TestStartInteractiveSuppressesStderrDuringRun(t *testing.T) {
 // works correctly when logManager is nil (no logger configured), which is a
 // supported path via the noopLogger stub.
 func TestStartInteractiveNoLogManagerDoesNotPanic(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	defer func() {
 		if r := recover(); r != nil {
@@ -482,7 +470,7 @@ func TestParseCLIRepoFlags(t *testing.T) {
 // The link reaches the start: run hands it to startInteractive, which opens
 // the store it names rather than the working directory's.
 func TestRunPassesTheLinkToTheStart(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	var seen startupOptions
 	code := runWithLogger(
@@ -510,7 +498,7 @@ func TestRunPassesTheLinkToTheStart(t *testing.T) {
 // and a valid fixture file produced by repofixture.Save, using a stub start that
 // asserts the startupOptions have the correct repoFlag and repoFile set.
 func TestRunRepoMemoryLoadsFromFile(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	// Build a tiny in-memory repo and save it to a temp file.
 	r := memory.New()
@@ -563,7 +551,7 @@ func TestRunRepoMemoryLoadsFromFile(t *testing.T) {
 // TestRunPassesStoreNameToStartup pins the wiring between the --store-name flag
 // and the startup options buildRepository resolves from.
 func TestRunPassesStoreNameToStartup(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	var seenOpts startupOptions
 	var stderr bytes.Buffer
@@ -593,7 +581,7 @@ func TestRunPassesStoreNameToStartup(t *testing.T) {
 // config file the loader resolved and the file the configuration screen
 // writes a change to.
 func TestRunPassesTheResolvedConfigPathToStartup(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	configPath := filepath.Join(t.TempDir(), "config.yaml")
 	var seenOpts startupOptions
@@ -625,7 +613,7 @@ func TestRunPassesTheResolvedConfigPathToStartup(t *testing.T) {
 // screen applies a theme on. The environment makes the test's output a
 // 256-colour terminal. Not parallel: it sets the environment.
 func TestRunPassesTheTerminalColourProfileToStartup(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 	t.Setenv("TTY_FORCE", "1")
 	t.Setenv("TERM", "xterm-256color")
 	for _, name := range []string{"COLORTERM", "NO_COLOR", "CLICOLOR_FORCE", "TMUX", "WT_SESSION", "GOOGLE_CLOUD_SHELL"} {
@@ -1003,7 +991,7 @@ func TestRun_CheckConfigRejectsUnsafeLauncherDefinition(t *testing.T) {
 // that does not resolve exits 1 with the valid names, on every path that
 // loads the config: --check-config must reach the verdict a start reaches.
 func TestRun_RejectsUnknownThemeAndGlyphSet(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	unknownTheme := config.Default()
 	unknownTheme.UI.Theme = "solarized"
@@ -1050,7 +1038,7 @@ func TestRun_RejectsUnknownThemeAndGlyphSet(t *testing.T) {
 // TestRun_AppliesTheConfiguredThemeAndGlyphSet pins the wiring between the
 // config and what every surface draws with.
 func TestRun_AppliesTheConfiguredThemeAndGlyphSet(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	cfg := config.Default()
 	cfg.UI.Theme = "catppuccin-latte"
@@ -1078,7 +1066,7 @@ func TestRun_AppliesTheConfiguredThemeAndGlyphSet(t *testing.T) {
 // TestRun_CheckConfigWarnsAboutUnlaunchableAction covers a definition that is
 // safe but that no keybinding can start.
 func TestRun_CheckConfigWarnsAboutUnlaunchableAction(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	cfg := config.Default()
 	cfg.Launcher.Definitions = append(cfg.Launcher.Definitions, config.LauncherDefinition{

@@ -5,6 +5,7 @@ import (
 
 	"github.com/charmbracelet/colorprofile"
 
+	"github.com/hk9890/task-manager-ui/internal/testing/styletest"
 	"github.com/hk9890/task-manager-ui/internal/theme"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
@@ -45,11 +46,7 @@ func TestSkeletonPhaseNegativeReturnsZero(t *testing.T) {
 // divide the count would repeat or skip a frame where the count wraps.
 func TestGlyphCyclesTheAppliedSpinnerWithoutAJumpAtTheWrap(t *testing.T) {
 	// Apply writes package variables, so this test is not parallel.
-	t.Cleanup(func() {
-		if err := styles.Apply("catppuccin-mocha", "unicode", colorprofile.TrueColor); err != nil {
-			t.Fatalf("restore the initial styles: %v", err)
-		}
-	})
+	styletest.RestoreInitial(t)
 
 	for _, set := range theme.GlyphSets() {
 		if err := styles.Apply("catppuccin-mocha", set, colorprofile.TrueColor); err != nil {

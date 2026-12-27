@@ -12,11 +12,12 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/logging"
+	"github.com/hk9890/task-manager-ui/internal/testing/styletest"
 	appversion "github.com/hk9890/task-manager-ui/internal/version"
 )
 
 func TestRun_NonInteractiveFlagsDoNotStartBubbleTea(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	resolved := config.Default()
 	tests := []struct {
@@ -82,7 +83,7 @@ func TestRun_NonInteractiveFlagsDoNotStartBubbleTea(t *testing.T) {
 }
 
 func TestRun_PrintConfigWritesResolvedYAMLAndSource(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	resolved := config.Default()
 	configPath := filepath.Join(t.TempDir(), "custom.yaml")
@@ -130,7 +131,7 @@ func TestRun_PrintConfigWritesResolvedYAMLAndSource(t *testing.T) {
 }
 
 func TestRun_CheckConfigPrintsWarningsAndSuccess(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	var stdout, stderr bytes.Buffer
 	code := runWithLogger([]string{"--check-config", "--debug"}, &stdout, &stderr,
@@ -167,7 +168,7 @@ func TestRun_CheckConfigPrintsWarningsAndSuccess(t *testing.T) {
 }
 
 func TestRun_NonInteractiveDebugCreatesPersistentStartupLogs(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	stateDir := t.TempDir()
 	var stdout, stderr bytes.Buffer
@@ -297,7 +298,7 @@ func TestRun_UsageErrorsExitCode2(t *testing.T) {
 }
 
 func TestRun_CWDAndConfigResolutionAndStartOptions(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	startDir := t.TempDir()
 	projectDir := filepath.Join(startDir, "project")

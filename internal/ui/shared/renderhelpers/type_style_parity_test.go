@@ -16,6 +16,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
 
+	"github.com/hk9890/task-manager-ui/internal/testing/styletest"
 	"github.com/hk9890/task-manager-ui/internal/theme"
 	"github.com/hk9890/task-manager-ui/internal/ui/shared/renderhelpers"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
@@ -25,11 +26,7 @@ import (
 // variables, so neither the caller nor check is parallel.
 func forEachGlyphSet(t *testing.T, check func(t *testing.T)) {
 	t.Helper()
-	t.Cleanup(func() {
-		if err := styles.Apply("catppuccin-mocha", "unicode", colorprofile.TrueColor); err != nil {
-			t.Fatalf("restore the initial styles: %v", err)
-		}
-	})
+	styletest.RestoreInitial(t)
 
 	for _, set := range theme.GlyphSets() {
 		if err := styles.Apply("catppuccin-mocha", set, colorprofile.TrueColor); err != nil {

@@ -13,6 +13,7 @@ import (
 	"github.com/hk9890/task-manager-ui/internal/core"
 	"github.com/hk9890/task-manager-ui/internal/mode"
 	"github.com/hk9890/task-manager-ui/internal/testing/fakes"
+	"github.com/hk9890/task-manager-ui/internal/testing/styletest"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/helpscreen"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
@@ -558,11 +559,7 @@ func TestTheHelpScrollHoldsAfterAResize(t *testing.T) {
 // The help screen holds no text of an older theme or glyph set: it is drawn
 // from the roles on every frame, and it scrolls on after the change.
 func TestTheHelpScreenFollowsAThemeChange(t *testing.T) {
-	t.Cleanup(func() {
-		if err := styles.Apply("catppuccin-mocha", "unicode", colorprofile.TrueColor); err != nil {
-			t.Fatalf("restore the initial styles: %v", err)
-		}
-	})
+	styletest.RestoreInitial(t)
 	testui.ForceTrueColor(t)
 
 	m := newHelpShell(t, config.Default(), 16)

@@ -6,13 +6,14 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
 
+	"github.com/hk9890/task-manager-ui/internal/testing/styletest"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
 
 // The program reports the terminal's colour profile after the start, and the
 // hover roles are chosen by it.
 func TestAReportedColorProfileReappliesTheRoles(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 	m, _ := filterShell(t)
 	ui := m.services.Config.UI
 

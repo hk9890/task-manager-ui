@@ -1,7 +1,6 @@
 package helpscreen
 
 import (
-	"image/color"
 	"regexp"
 	"slices"
 	"strconv"
@@ -354,76 +353,51 @@ func TestRenderClampsTheOffset(t *testing.T) {
 	}
 }
 
-var sgrPattern = regexp.MustCompile(`\x1b\[([0-9;]*)m`)
-
-// lineOf is the line of view that text is drawn on.
-func lineOf(t *testing.T, view, text string) string {
-	t.Helper()
-
-	_, y := testui.FindCell(t, view, text)
-	return strings.Split(view, "\n")[y]
-}
-
-// sgrBefore is the SGR parameters in force where text first starts on line.
-func sgrBefore(line, text string) string {
-	before, _, _ := strings.Cut(line, text)
-	codes := sgrPattern.FindAllStringSubmatch(before, -1)
-	if len(codes) == 0 {
-		return ""
-	}
-	return codes[len(codes)-1][1]
-}
-
-// foreground is the SGR parameter Lip Gloss writes for a colour role.
-func foreground(role color.Color) string {
-	return sgrPattern.FindStringSubmatch(lipgloss.NewStyle().Foreground(role).Render("x"))[1]
-}
-
 // The colours are the roles': a text-only check passes on a screen drawn in
 // one colour. Not parallel: the colour profile is process-wide.
 func TestRenderColoursTheTitleTheHeadingsTheRulesAndTheKeys(t *testing.T) {
 	testui.ForceTrueColor(t)
 
 	view := Render(sampleState(120, 20))
-	rule := foreground(styles.ShellRuleColor)
-	muted := foreground(styles.ShellFooterHelpColor)
-	heading := foreground(styles.SectionHeadingColor)
-	text := foreground(styles.TextPrimaryColor)
-	key := foreground(styles.TextSecondaryColor)
+	rule := testui.Foreground(styles.ShellRuleColor)
+	muted := testui.Foreground(styles.ShellFooterHelpColor)
+	heading := testui.Foreground(styles.SectionHeadingColor)
+	text := testui.Foreground(styles.TextPrimaryColor)
+	key := testui.Foreground(styles.TextSecondaryColor)
 	if rule == muted || rule == heading || key == muted || key == text {
 		t.Fatalf("fixture: the roles share a colour: rule %q, muted %q, heading %q, text %q, key %q", rule, muted, heading, text, key)
 	}
 
-	if got := sgrBefore(lineOf(t, view, "Keyboard Help"), "Keyboard Help"); got != "1;"+text {
+	if got := testui.SGRBefore(testui.LineOf(t, view, "Keyboard Help"), "Keyboard Help"); got != "1;"+text {
 		t.Errorf("the title is drawn with %q, want bold in the text colour %q", got, text)
 	}
-	if got := sgrBefore(lineOf(t, view, "v1.2.3"), "v1.2.3"); got != muted {
+	if got := testui.SGRBefore(testui.LineOf(t, view, "v1.2.3"), "v1.2.3"); got != muted {
 		t.Errorf("the version is drawn with %q, want the muted colour %q", got, muted)
 	}
 	for _, row := range []int{1, 3} {
-		if got := sgrBefore(strings.Split(view, "\n")[row], "─"); got != rule {
+		if got := testui.SGRBefore(strings.Split(view, "\n")[row], "─"); got != rule {
 			t.Errorf("the rule on row %d is drawn with %q, want the rule colour %q", row, got, rule)
 		}
 	}
-	if got, want := sgrBefore(lineOf(t, view, subtitle), subtitle), foreground(styles.ScreenSubtitleColor); got != want || want == muted {
+	if got, want := testui.SGRBefore(testui.LineOf(t, view, subtitle), subtitle), testui.Foreground(styles.ScreenSubtitleColor); got != want || want == muted {
 		t.Errorf("the subtitle is drawn with %q, want the subtitle colour %q, which is not the muted %q", got, want, muted)
 	}
 
 	for _, section := range sampleSections() {
-		line := lineOf(t, view, section.Title)
-		if got := sgrBefore(line, section.Title); got != "1;"+heading {
+		line := testui.LineOf(t, view, section.Title)
+		if got := testui.SGRBefore(line, section.Title); got != "1;"+heading {
 			t.Errorf("the heading %q is drawn with %q, want bold in the heading colour %q", section.Title, got, heading)
 		}
-		if got := sgrBefore(line, "─"); got != rule {
+		if got := testui.SGRBefore(line, "─"); got != rule {
 			t.Errorf("the rule after %q is drawn with %q, want the rule colour %q", section.Title, got, rule)
 		}
 
 		for _, entry := range section.Entries {
-			line := lineOf(t, view, entry.Desc)
-			if got := sgrBefore(line, entry.Key); got != key {
+			line := testui.LineOf(t, view, entry.Desc)
+			if got := testui.SGRBefore(line, entry.Key); got != key {
 				t.Errorf("the key %q is drawn with %q, want the secondary colour %q", entry.Key, got, key)
 			}
-			if got := sgrBefore(line, entry.Desc); got != text {
+			if got := testui.SGRBefore(line, entry.Desc); got != text {
 				t.Errorf("the description %q is drawn with %q, want the text colour %q", entry.Desc, got, text)
 			}
 		}
@@ -439,19 +413,19 @@ func TestRenderColoursAWrappedLineAndMutesTheIndicator(t *testing.T) {
 	state := sampleState(60, 9)
 	state.Offset = 2
 	view := Render(state)
-	text := foreground(styles.TextPrimaryColor)
+	text := testui.Foreground(styles.TextPrimaryColor)
 
-	line := lineOf(t, view, "opened from; hide a toast")
+	line := testui.LineOf(t, view, "opened from; hide a toast")
 	if !strings.HasPrefix(testui.Plain(line), strings.Repeat(" ", 3+len("shift+tab/ctrl+pgup")+2)+"opened") {
 		t.Fatalf("fixture: %q is not a wrapped line of a description", testui.Plain(line))
 	}
-	if got := sgrBefore(line, "opened from; hide a toast"); got != text {
+	if got := testui.SGRBefore(line, "opened from; hide a toast"); got != text {
 		t.Errorf("the wrapped line is drawn with %q, want the text colour %q", got, text)
 	}
 	muted := lipgloss.NewStyle().Foreground(styles.TextMutedColor).Render("…")
 	muted, _, _ = strings.Cut(muted, "…")
 	for _, mark := range []string{"… (2 earlier)", "more)"} {
-		if line := lineOf(t, view, mark); !strings.HasPrefix(line, keyIndent+muted+"…") {
+		if line := testui.LineOf(t, view, mark); !strings.HasPrefix(line, keyIndent+muted+"…") {
 			t.Errorf("the indicator %q is not muted at the key column: %q", mark, line)
 		}
 	}

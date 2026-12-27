@@ -7,10 +7,11 @@ import (
 
 	"github.com/hk9890/task-manager-ui/internal/config"
 	"github.com/hk9890/task-manager-ui/internal/logging"
+	"github.com/hk9890/task-manager-ui/internal/testing/styletest"
 )
 
 func TestTheInterfaceFlagsReachTheStart(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	for _, tc := range []struct {
 		args []string
@@ -36,7 +37,7 @@ func TestTheInterfaceFlagsReachTheStart(t *testing.T) {
 
 // Only an interface that draws on the terminal keeps the log off stderr.
 func TestTheLogReachesStderrOnlyWithoutATerminalInterface(t *testing.T) {
-	restoreStyles(t)
+	styletest.RestoreInitial(t)
 
 	for ui, want := range map[string]bool{"tui": false, "both": false, "web": true} {
 		var stderr bytes.Buffer

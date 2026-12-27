@@ -2,14 +2,13 @@ package configscreen
 
 import (
 	"fmt"
-	"image/color"
-	"regexp"
 	"strings"
 	"testing"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
 
+	"github.com/hk9890/task-manager-ui/internal/testing/styletest"
 	testui "github.com/hk9890/task-manager-ui/internal/testing/ui"
 	"github.com/hk9890/task-manager-ui/internal/ui/styles"
 )
@@ -121,11 +120,7 @@ func TestRenderNeverCutsTheAddressOfTheWebInterface(t *testing.T) {
 // The cursor and the step markers come from the applied glyph set. Not
 // parallel: it applies another set.
 func TestRenderDrawsTheAppliedGlyphSet(t *testing.T) {
-	t.Cleanup(func() {
-		if err := styles.Apply("catppuccin-mocha", "unicode", colorprofile.TrueColor); err != nil {
-			t.Fatalf("restore the initial styles: %v", err)
-		}
-	})
+	styletest.RestoreInitial(t)
 
 	unicode := Render(sampleState(100, 12))
 
@@ -262,27 +257,6 @@ func TestTheBandEndsWhereTheHeadingRuleEnds(t *testing.T) {
 	}
 }
 
-var sgrPattern = regexp.MustCompile(`\x1b\[([0-9;]*)m`)
-
-// sgrBefore is the SGR parameters in force where text first starts on the
-// line of view it is drawn on.
-func sgrBefore(t *testing.T, view, text string) string {
-	t.Helper()
-
-	_, y := testui.FindCell(t, view, text)
-	before, _, _ := strings.Cut(strings.Split(view, "\n")[y], text)
-	codes := sgrPattern.FindAllStringSubmatch(before, -1)
-	if len(codes) == 0 {
-		return ""
-	}
-	return codes[len(codes)-1][1]
-}
-
-// foreground is the SGR parameter Lip Gloss writes for a colour role.
-func foreground(role color.Color) string {
-	return sgrPattern.FindStringSubmatch(lipgloss.NewStyle().Foreground(role).Render("x"))[1]
-}
-
 // The colours are the roles': a text-only check passes on a screen drawn in
 // one colour. Not parallel: the colour profile is process-wide.
 func TestRenderColoursTheChromeAndTheHeading(t *testing.T) {
@@ -290,39 +264,23 @@ func TestRenderColoursTheChromeAndTheHeading(t *testing.T) {
 
 	view := Render(sampleState(100, 12))
 	for text, want := range map[string]string{
-		"Configuration": "1;" + foreground(styles.TextPrimaryColor),
-		"v1.2.3":        foreground(styles.ShellFooterHelpColor),
-		"written to":    foreground(styles.ScreenSubtitleColor),
-		"Appearance":    "1;" + foreground(styles.SectionHeadingColor),
+		"Configuration": "1;" + testui.Foreground(styles.TextPrimaryColor),
+		"v1.2.3":        testui.Foreground(styles.ShellFooterHelpColor),
+		"written to":    testui.Foreground(styles.ScreenSubtitleColor),
+		"Appearance":    "1;" + testui.Foreground(styles.SectionHeadingColor),
 	} {
-		if got := sgrBefore(t, view, text); got != want {
+		if got := testui.SGRBefore(testui.LineOf(t, view, text), text); got != want {
 			t.Errorf("%q is drawn with %q, want %q", text, got, want)
 		}
 	}
 
-	if foreground(styles.ScreenSubtitleColor) == foreground(styles.TextMutedColor) {
+	if testui.Foreground(styles.ScreenSubtitleColor) == testui.Foreground(styles.TextMutedColor) {
 		t.Fatal("fixture: the subtitle role has the muted colour")
 	}
 
-	_, y := testui.FindCell(t, view, "Appearance")
-	_, rule, _ := strings.Cut(strings.Split(view, "\n")[y], "Appearance")
-	if codes := sgrPattern.FindAllStringSubmatch(rule, -1); len(codes) < 2 || codes[1][1] != foreground(styles.ShellRuleColor) {
-		t.Errorf("the rule after the heading is not in the rule colour %q: %q", foreground(styles.ShellRuleColor), rule)
+	if got, want := testui.SGRBefore(testui.LineOf(t, view, "Appearance"), "─"), testui.Foreground(styles.ShellRuleColor); got != want {
+		t.Errorf("the rule after the heading is drawn with %q, want the rule colour %q", got, want)
 	}
-}
-
-// sgrBeforeOnRow is the SGR parameters in force where text first starts on
-// the row that draws label.
-func sgrBeforeOnRow(t *testing.T, view, label, text string) string {
-	t.Helper()
-
-	_, y := testui.FindCell(t, view, label)
-	before, _, _ := strings.Cut(strings.Split(view, "\n")[y], text)
-	codes := sgrPattern.FindAllStringSubmatch(before, -1)
-	if len(codes) == 0 {
-		return ""
-	}
-	return codes[len(codes)-1][1]
 }
 
 // The step markers are quiet chrome: muted, and on the band of the selected
@@ -332,19 +290,19 @@ func TestRenderColoursTheStepMarkersAndTheValue(t *testing.T) {
 	testui.ForceTrueColor(t)
 
 	view := Render(sampleState(100, 12))
-	muted, secondary := foreground(styles.TextMutedColor), foreground(styles.TextSecondaryColor)
+	muted, secondary := testui.Foreground(styles.TextMutedColor), testui.Foreground(styles.TextSecondaryColor)
 	if muted == secondary {
 		t.Fatal("fixture: the muted and the secondary role share a colour")
 	}
 	for _, tc := range []struct{ label, text, want string }{
 		{"glyphs", styles.Glyphs.StepPrev, muted},
 		{"glyphs", styles.Glyphs.StepNext, muted},
-		{"glyphs", "unicode", foreground(styles.TextPrimaryColor)},
+		{"glyphs", "unicode", testui.Foreground(styles.TextPrimaryColor)},
 		{"theme", styles.Glyphs.StepPrev, secondary},
 		{"theme", styles.Glyphs.StepNext, secondary},
-		{"theme", "catppuccin-mocha", foreground(styles.TextPrimaryColor)},
+		{"theme", "catppuccin-mocha", testui.Foreground(styles.TextPrimaryColor)},
 	} {
-		if got := sgrBeforeOnRow(t, view, tc.label, tc.text); got != tc.want {
+		if got := testui.SGRBefore(testui.LineOf(t, view, tc.label), tc.text); got != tc.want {
 			t.Errorf("%q on the %s row is drawn with %q, want %q", tc.text, tc.label, got, tc.want)
 		}
 	}

@@ -180,15 +180,18 @@ Size, cells and colour in an `internal/app` test:
   (`internal/app/mouse_test.go`), which adds the margin.
 - Assert a foreground, a background or bold on the escape codes, under `testui.ForceTrueColor`.
   A stripped golden passes with the wrong colour. `testui.DrawnIn` gives a text as it is drawn in a
-  foreground.
+  foreground. `testui.SGRBefore` gives the codes in force where a text starts on a line,
+  `testui.LineOf` that line, and `testui.Foreground` the code of a colour role to compare with.
 - Set the render profile with `testui.ForceTrueColor` or `testui.UseColorProfile`. Without one the
   suite renders for `colorprofile.NoTTY`, which strips every SGR sequence, bold and reverse too.
   `colorprofile.ASCII` is a terminal without colour: it keeps bold, underline and reverse and
   drops every colour, as the program does under `NO_COLOR`.
   The hover roles are chosen by the profile passed to `styles.Apply`, so a test of a 256- or a
   16-colour terminal passes that profile to both, as
-  `applyOnEveryTerminal` does (`internal/ui/styles/row_highlight_test.go`). Restore the start theme
-  with `colorprofile.TrueColor`, the profile the package starts on.
+  `applyOnEveryTerminal` does (`internal/ui/styles/row_highlight_test.go`). A test that
+  calls `styles.Apply` calls `styletest.RestoreInitial` (`internal/testing/styletest`) first: it
+  puts back the theme, the glyph set and the profile the package starts on. The tests inside
+  `internal/ui/styles` restore them themselves, because `styletest` imports that package.
 
 Golden file convention:
 
