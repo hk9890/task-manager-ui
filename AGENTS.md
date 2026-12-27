@@ -29,8 +29,8 @@ ask.
 ### Coding and file changes
 
 **MUST read [docs/CODING.md](docs/CODING.md) before creating or editing ANY file under `cmd/`,
-`internal/`, or `scripts/`, or `.mise.toml` or `.github/workflows/ci.yml`.** It owns the startup
-contract, the architectural rules, and which doc outranks it inside each area.
+`internal/`, or `scripts/`, or `.mise.toml`, `.github/workflows/ci.yml` or
+`.github/workflows/macos.yml`.** It owns the startup contract, the architectural rules, and which doc outranks it inside each area.
 
 ### Designing or changing what the operator sees
 

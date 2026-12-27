@@ -19,7 +19,7 @@ The repository uses a two-tier model.
 
 ### Tier 2 — Integration (`mise run test:integration`, `//go:build integration`)
 
-- Tagged with `//go:build integration` and built only under `mise run test:integration`, which the `test:coverage` gate of `ci` runs.
+- Tagged with `//go:build integration`, so `mise run test` leaves them out. `mise run test:integration` runs them, and the `test:coverage` gate of `ci` runs that task.
 - These exercise real OS-level seams (for example launcher subprocess execution, or a listener on a network port) that a synchronous fake cannot reach.
 - No external tracker binary is required: the repository backend is the in-process task-manager SDK, and integration tests construct their stores directly.
 - Example: `internal/launcher/process_runner_integration_test.go`.

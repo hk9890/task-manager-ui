@@ -25,13 +25,8 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install mise (handles Go toolchain via .mise.toml)
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-        with:
-          # Pin the mise binary to a known-good release rather than auto-floating
-          # "latest"; bump deliberately.
-          version: 2026.10.10
-
+      # Before mise: its tool install writes read-only files into ~/go/pkg/mod,
+      # and the restore cannot write over them.
       - name: Restore the Go caches
         id: go-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -42,6 +37,13 @@ jobs:
             ~/go/pkg/mod
           key: go-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ github.sha }}
           restore-keys: go-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
+
+      - name: Install mise (handles Go toolchain via .mise.toml)
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          # Pin the mise binary to a known-good release rather than auto-floating
+          # "latest"; bump deliberately.
+          version: 2026.10.10
 
       # Keep the compiled packages and run every test: the hygiene scans list
       # their files through git, which the test cache of Go does not see.
