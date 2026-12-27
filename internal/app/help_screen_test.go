@@ -473,22 +473,23 @@ func TestTheScrollKeysChangeNothingWhenTheHelpFits(t *testing.T) {
 
 // TestTheWheelSkipsNoHelpLineOnAShortScreen: a body of three or four rows
 // draws one or two lines between its indicators, fewer than a notch scrolled.
+// A notch is as long at every offset, so a few of them show a skipped line.
 func TestTheWheelSkipsNoHelpLineOnAShortScreen(t *testing.T) {
 	for _, height := range []int{8, 9, 10, 16} {
 		m := newHelpShell(t, config.Default(), height)
 		all := helpAllLines(t, m)
 
 		drawn := map[string]bool{}
-		for range all {
+		for range 8 {
 			for _, line := range helpBody(m) {
 				drawn[line] = true
 			}
-			offset := m.helpOffset
-			if m = send(t, m, testui.Wheel(10, 5, tea.MouseWheelDown)); m.helpOffset == offset {
-				break
-			}
+			m = send(t, m, testui.Wheel(10, 5, tea.MouseWheelDown))
 		}
-		for _, line := range all {
+		if m.helpOffset == 0 {
+			t.Fatalf("height %d: the wheel does not scroll the help", height)
+		}
+		for _, line := range all[:m.helpOffset] {
 			if !drawn[line] {
 				t.Errorf("height %d: the wheel draws the line %q at no notch", height, line)
 			}

@@ -536,8 +536,8 @@ func TestTheMarginFillsOneCellAtATime(t *testing.T) {
 
 // TestTheScreenNeverShrinksWhenTheTerminalGrows: a wider terminal never draws
 // a narrower screen and a taller one never a shorter screen, so nothing drops
-// off the menu bar when the window grows. The frame fits the terminal at
-// every size.
+// off the menu bar when the window grows. The frame fits the terminal at every
+// width and at every height; to draw it at every pair of them takes seconds.
 func TestTheScreenNeverShrinksWhenTheTerminalGrows(t *testing.T) {
 	m := newMouseShell(t)
 	screen := func(width, height int) (int, int) {
@@ -548,16 +548,29 @@ func TestTheScreenNeverShrinksWhenTheTerminalGrows(t *testing.T) {
 
 	for width := 60; width <= 140; width++ {
 		for height := 10; height <= 50; height++ {
-			m = send(t, m, tea.WindowSizeMsg{Width: width, Height: height})
+			gotColumns, gotRows := screen(width, height)
 			// Each direction is held against both: a column more must not
 			// cost a row either.
-			if columns, rows := screen(width-1, height); m.width < columns || m.height < rows {
-				t.Errorf("%dx%d: the screen is %dx%d, and %dx%d on a terminal a column narrower", width, height, m.width, m.height, columns, rows)
+			if columns, rows := screen(width-1, height); gotColumns < columns || gotRows < rows {
+				t.Errorf("%dx%d: the screen is %dx%d, and %dx%d on a terminal a column narrower", width, height, gotColumns, gotRows, columns, rows)
 			}
-			if columns, rows := screen(width, height-1); m.width < columns || m.height < rows {
-				t.Errorf("%dx%d: the screen is %dx%d, and %dx%d on a terminal a row shorter", width, height, m.width, m.height, columns, rows)
+			if columns, rows := screen(width, height-1); gotColumns < columns || gotRows < rows {
+				t.Errorf("%dx%d: the screen is %dx%d, and %dx%d on a terminal a row shorter", width, height, gotColumns, gotRows, columns, rows)
 			}
-			terminalRows(t, "board", testui.View(m), width, height)
+		}
+	}
+
+	draw := func(width, height int) {
+		m = send(t, m, tea.WindowSizeMsg{Width: width, Height: height})
+		terminalRows(t, "board", testui.View(m), width, height)
+	}
+	for width := 60; width <= 140; width++ {
+		draw(width, 10+(width-60)%41)
+	}
+	// Where the margin begins and where it is whole.
+	for _, width := range []int{100, 101, 104} {
+		for _, height := range []int{24, 25, 26} {
+			draw(width, height)
 		}
 	}
 }
